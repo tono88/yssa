@@ -28,16 +28,16 @@ En la carpeta principal están los datos:
 | Archivo | Uso |
 | --- | --- |
 | `zonas.png` | Un color plano por zona, sin suavizado. Se consulta el píxel bajo el jugador para disparar `EnZona`. El gris (40, 40, 40) es `salon`. |
-| `zonas.ron` | Las zonas con su forma (Rect o Elipse), su color en `zonas.png`, las rutas con sus puntos y la lista de capas. Los ids son los de `assets/guion/circulo_0.ron`. |
+| `zonas.ron` | Las 23 zonas (las 22 del guion más el taller de Bruno) con su forma (Rect o Elipse), su color en `zonas.png`, las rutas con sus puntos y la lista de capas. Los ids son los de `assets/guion/circulo_0.ron`. |
 | `rincones.ron` | Los rincones que se descubren: id, posición, zona, texto y la ruta que abren. |
 | `colision.png` | Blanco se camina y negro está bloqueado. Bloquean los soportes, las raíces del gran árbol, las casas, los poros hondos y los bordes de las grietas. |
 
 En `colision.png`, las grietas solo se cruzan por:
-- el puente de hilo;
+- el puente azul;
 - las terrazas de la bomba;
 - la junta de cabeza;
 - las rampas junto al lindero;
-- el paso de la pelusa.
+- el paso del matorral gris.
 
 Para pasar de píxeles a coordenadas de mundo, con el mapa centrado: `x_mundo = x - 2048` y `y_mundo = 1280 - y`. Los PNG grandes deberían ir por Git LFS si se suben a `assets/`.
 
@@ -46,15 +46,15 @@ Para pasar de píxeles a coordenadas de mundo, con el mapa centrado: `x_mundo = 
 - **Visibles:** el viejo camino, el camino del lindero, el ramal sur y los caminos por el fondo de cada grieta.
 - **Secretas (punteadas):**
   - el túnel de las galerías, bajo la piedra, hasta el fondo de la casa de Edda;
-  - el rastro de migas hasta las terrazas;
-  - el paso de la pelusa;
-  - el puente de hilo sobre la grieta norte.
+  - el rastro de piedras doradas hasta las terrazas;
+  - el paso del matorral gris;
+  - el puente azul sobre la grieta norte.
 
 ## Rincones
 
-El nudo de la madera, la cabeza de clavo, el botón perdido, el puente de hilo, la pelusa, las migas, el tronco negro (un cabello), la pared pintada de la grieta norte, el túnel viejo y la mano ocre.
+El remolino, la cúpula fría, la cúpula rosa, el puente azul, el matorral gris, las piedras doradas, el tronco negro, la pared pintada de la grieta norte, el túnel viejo y la mano ocre.
 
-Los textos de los rincones nuevos son propuestas; el guionista puede cambiarlos. La mano ocre viene del libro y la pared pintada sale de una frase de Joel.
+Los nombres que ve el jugador nunca nombran el objeto humano (nudo, clavo, botón, hilo, pelusa, migas): eso destaparía la mesa. Los ids sí los usan, para el equipo. Los textos tienen el visto bueno del guionista. La mano ocre no lleva texto en `rincones.ron`, porque el juego lo toma del guion (`circulo_0.ron`) y así no hay dos fuentes.
 
 ## Fuentes
 

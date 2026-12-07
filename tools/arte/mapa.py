@@ -254,6 +254,7 @@ for q in range(6): polyp('edificios', [(600 + q * 24, 2140), (618 + q * 24, 2140
 house(1070, 2160, 180, 110, '#e08a3a', rot=-0.05, ink=0.75)
 for q in range(5): linep('edificios', [(1000 + q * 12, 2240), (1150 + q * 12, 2235)], 5, '#b08a4e', opacity=0.6, pad=4)  # madera apilada
 house(260, 2340, 140, 95, '#d9653f', rot=0.08, ink=0.75)                                                          # casa de Orla
+house(1150, 1880, 140, 90, '#7f9a4e', rot=-0.12, ink=0.75); ellp('edificios', (1225, 1930), 16, 16, '#9aa3ae', opacity=0.6)  # taller (Bruno)
 house(600, 960, 120, 80, '#e6b05a', ink=0.7); ellp('edificios', (680, 1000), 20, 20, '#d9653f', opacity=0.6)     # comedor del viejo camino
 house(1700, jy(J2, 1700) - 30, 160, 80, '#8fc7e8', ink=0.8)                                                       # estacion de bombeo (en la grieta)
 ellp('rincones', (1790, jy(J2, 1790) + 20), 26, 26, '#4f93c2', opacity=0.6, ink=0.6)
@@ -297,38 +298,38 @@ NU = (3330, 380)
 for q, rr_ in enumerate((150, 115, 80, 45)):
     ellp('rincones', NU, rr_ * 1.3, rr_, '#a8774e' if q % 2 == 0 else '#8a5a3e', opacity=0.35, ink=0.35, rot=0.1)
 ellp('rincones', NU, 36, 26, '#5a4050', opacity=0.6, rot=0.1)
-rincon('nudo', 'El nudo', NU, 'salon', 'Un remolino de vetas que baja hacia un ojo oscuro. Desde el borde se oye el agua de las grietas.')
+rincon('nudo', 'El remolino', NU, 'salon', 'Un remolino de vetas que baja hacia un ojo oscuro. Desde el borde se oye el agua de las grietas.')
 # cabeza de clavo: cupula de metal
 CL = (2120, 980)
 ellp('rincones', CL, 62, 62, '#9aa3ae', opacity=0.55, ink=0.7, reserve=0.8); ellp('rincones', (CL[0] - 18, CL[1] - 20), 18, 12, '#ffffff', opacity=0.6)
 BLOCK.append(('ell', (CL[0], CL[1], 62, 62)))
-rincon('clavo', 'La cabeza de clavo', CL, 'salon', 'Una cúpula de metal frío en mitad del salón. Al mediodía quema; de noche guarda calor.')
+rincon('clavo', 'La cúpula fría', CL, 'salon', 'Una cúpula de metal frío en mitad del salón. Cuando la franja de luz le pasa por encima, quema; después guarda el calor durante semanas.')
 # boton perdido: refugio con cuatro ventanas
 BT = (3520, 2380)
 ellp('rincones', BT, 110, 104, '#d07890', opacity=0.55, ink=0.75, reserve=0.6)
 for dx, dy in ((-28, -28), (28, -28), (-28, 28), (28, 28)): ellp('rincones', (BT[0] + dx, BT[1] + dy), 13, 13, '#5a3040', opacity=0.6)
-rincon('boton', 'El botón', BT, 'salon', 'Una cúpula rosa con cuatro agujeros. Alguien vive dentro y no quiere visitas.')
+rincon('boton', 'La cúpula rosa', BT, 'salon', 'Una cúpula rosa con cuatro agujeros. Alguien vive dentro y no quiere visitas.')
 # hilo: puente sobre la grieta norte
 HI = [(2200, jy(J1, 2200) - 110), (2215, jy(J1, 2215)), (2235, jy(J1, 2235) + 110)]
 linep('rincones', smooth_path(HI, 10), 5, '#4f93c2', opacity=0.7, ink=0.4)
-rincon('hilo', 'El puente de hilo', HI[1], 'grietas_norte', 'Una fibra azul cruza la grieta. Los niños la usan de puente; los viejos, no.', ruta='cruce_grieta_norte')
+rincon('hilo', 'El puente azul', HI[1], 'grietas_norte', 'Una fibra azul cruza la grieta. Los niños la usan de puente; los viejos, no.', ruta='cruce_grieta_norte')
 # pelusa: matorral
 PE = (3920, 1880)
 for q in range(40):
     a = rng.uniform(0, 2 * math.pi); r_ = rng.uniform(0, 110)
     linep('rincones', [(PE[0] + r_ * math.cos(a), PE[1] + r_ * math.sin(a)), (PE[0] + (r_ + 60) * math.cos(a + 0.4), PE[1] + (r_ + 60) * math.sin(a + 0.4))], 2.5, '#9a8fb8', opacity=0.45, bloom=0, pad=4)
-rincon('pelusa', 'La pelusa', PE, 'salon', 'Un matorral gris y suave por donde se baja a la grieta sur sin que nadie te vea.', ruta='paso_pelusa')
+rincon('pelusa', 'El matorral gris', PE, 'salon', 'Un matorral gris y suave por donde se baja a la grieta sur sin que nadie te vea.', ruta='paso_pelusa')
 # migas
 for q in range(9):
     x, y = 2600 - q * 30 + rng.uniform(-15, 15), 1600 + q * 55
     ellp('rincones', (x, y), rng.uniform(10, 20), rng.uniform(8, 16), '#e6b05a', opacity=0.6, ink=0.4, pad=4)
-rincon('migas', 'Las migas', (2500, 1800), 'salon', 'Un rastro de piedras doradas que alguien dejó caer. Lleva a las terrazas.', ruta='rastro_migas')
+rincon('migas', 'Las piedras doradas', (2500, 1800), 'salon', 'Un rastro de piedras doradas y blandas que nadie recuerda haber traído. Huelen a algo que da hambre. Lleva a las terrazas.', ruta='rastro_migas')
 # cabello: tronco caido junto a las galerias
 linep('rincones', smooth_path([(980, 160), (1100, 260), (1180, 420), (1230, 620)], 10), 4, '#4a3020', opacity=0.6, ink=0.3)
 rincon('cabello', 'El tronco negro', (1150, 330), 'barrio_luz', 'Un tronco larguísimo, negro y flexible, caído entre las casas. Nadie recuerda de qué árbol cayó.')
-rincon('mural', 'La pared pintada', (2010, jy(J1, 2010) - 52), 'grietas_norte', 'En la pared de la grieta hay un dibujo de puntos y una línea roja. «Eso no está en ningún registro.»')
+rincon('mural', 'La pared pintada', (2010, jy(J1, 2010) - 52), 'grietas_norte', 'En la pared de la grieta hay una hilera de puntos y una línea roja a la altura del pecho. Los niños dicen que por debajo de la línea no se guarda nada.')
 rincon('tunel_galerias', 'El túnel viejo', (820, 760), 'galerias_viejas', 'Un poro que sigue y sigue por debajo de la piedra hasta el fondo de la casa de Edda.', ruta='tunel_galerias')
-rincon('mano_ocre', 'La mano ocre', (420, 380), 'galerias_viejas', 'Una mano pintada con pigmento ocre, restaurada tantas veces que ya es más pintura nueva que vieja.')
+rincon('mano_ocre', 'La mano ocre', (420, 380), 'galerias_viejas', '')  # el texto lo da el guion (circulo_0.ron, descubrimiento mano_ocre)
 ellp('rincones', (420, 380), 16, 20, '#c98a3a', opacity=0.75, ink=0.5, pad=4)
 
 tick('rincones')
@@ -349,6 +350,7 @@ zone('instituto_estacionamiento', 'Instituto · estacionamiento', 'rect', [570, 
 zone('carpinteria', 'Carpintería', 'ellipse', [1070, 2160, 110, 75])
 zone('carpinteria_sala', 'Carpintería · sala', 'ellipse', [1100, 2150, 45, 35])
 zone('casa_orla', 'Casa de Orla', 'ellipse', [260, 2340, 100, 75])
+zone('taller', 'Taller', 'ellipse', [1150, 1880, 95, 70], nota='lo usan los eventos de Bruno')
 zone('estacion_bombeo', 'Estación de bombeo', 'ellipse', [1730, J2, 130, 80])
 zone('grieta_bomba', 'Grieta de la bomba (terrazas)', 'rect', [2360, J2 - 140, 2680, J2 + 60])
 zone('grietas_norte', 'Grietas del norte', 'rect', [1400, J1 - 80, 4096, J1 + 80])
@@ -363,9 +365,9 @@ RUTAS = [
     dict(id='camino_grieta_norte', nombre='Por la grieta del norte', puntos=norte[::4], nota='va por el fondo de la grieta'),
     dict(id='camino_grieta_sur', nombre='Por la grieta sur', puntos=sur[::4], nota='va por el fondo de la grieta'),
     dict(id='tunel_galerias', nombre='Túnel de las galerías (secreto)', puntos=[[700, 520], [820, 760], [900, 1000], [960, 1260]], nota='bajo la piedra: no hay colisión de superficie'),
-    dict(id='rastro_migas', nombre='Rastro de migas (secreto)', puntos=[[2650, 1380], [2500, 1650], [2400, 1900], [2380, J2 - 60]], nota='lleva a las terrazas'),
-    dict(id='paso_pelusa', nombre='Paso de la pelusa (secreto)', puntos=[[3900, 1900], [3800, 2050], [3650, J2 - 30]], nota='bajada oculta a la grieta sur'),
-    dict(id='cruce_grieta_norte', nombre='Puente de hilo', puntos=[list(map(int, p)) for p in HI], nota='único cruce de la grieta norte al este de la junta de cabeza'),
+    dict(id='rastro_migas', nombre='Rastro de piedras doradas (secreto)', puntos=[[2650, 1380], [2500, 1650], [2400, 1900], [2380, J2 - 60]], nota='lleva a las terrazas'),
+    dict(id='paso_pelusa', nombre='Paso del matorral gris (secreto)', puntos=[[3900, 1900], [3800, 2050], [3650, J2 - 30]], nota='bajada oculta a la grieta sur'),
+    dict(id='cruce_grieta_norte', nombre='Puente azul', puntos=[list(map(int, p)) for p in HI], nota='único cruce de la grieta norte al este de la junta de cabeza'),
 ]
 
 # ================= salpicaduras y goteos, con medida =================
@@ -474,7 +476,7 @@ with open(os.path.join(OUT, 'zonas.ron'), 'w', encoding='utf-8') as f:
         f.write('        Ruta(id: %s, nombre: %s, puntos: [%s], nota: %s),\n' % (ron_str(r_['id']), ron_str(r_['nombre']), pts, ron_str(r_['nota'])))
     f.write('    ],\n    capas: [%s],\n)\n' % ', '.join(ron_str(f'{i:02d}_{n}.png') for i, n in enumerate(ORDER)))
 with open(os.path.join(OUT, 'rincones.ron'), 'w', encoding='utf-8') as f:
-    f.write('// Rincones que se descubren explorando (#45). pos en px de las capas. ruta: id de una ruta de zonas.ron, si abre una.\n[\n')
+    f.write('// Rincones que se descubren explorando (#45). pos en px de las capas. ruta: id de una ruta de zonas.ron, si abre una.\n// El nombre visible nunca nombra el objeto humano. que vacio: el texto lo da el guion (descubrimiento con el mismo id).\n[\n')
     for r_ in RINCONES:
         f.write('    Rincon(id: %s, nombre: %s, pos: (%d, %d), zona: %s, que: %s, ruta: %s),\n' % (
             ron_str(r_['id']), ron_str(r_['nombre']), r_['pos'][0], r_['pos'][1], ron_str(r_['zona']), ron_str(r_['que']),
