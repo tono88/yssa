@@ -28,6 +28,8 @@ Guion(
     eventos: [Evento],                 // avisos con ventana de tiempo (bucle simultáneo)
     descubrimientos: [Descubrimiento], // lo que se encuentra explorando una zona
     ramas: [Rama],                     // «qué pasaría si», con precio y regreso al canon
+    relecturas: [Relectura],           // (opcional) literatura que alguien vuelve prueba
+    no_es_para_mi: [Linea],            // (opcional) respuesta de quien no es la persona indicada
     llave: Llave,                      // fichas que abren el siguiente círculo
 )
 ```
@@ -43,7 +45,8 @@ Guion(
   `interrumpe: true` corta cualquier otra actividad (solo la alarma de desprendimiento).
   `sin_ti: [Linea]` (opcional) es lo que el jugador lee cuando dejó pasar el evento: una nota corta en
   voz de un personaje, nunca un contador. Si el evento se repite, se usa la siguiente variante y la
-  última se queda fija. El balance semanal de «lo que pasó sin ti» se arma solo con estas notas.
+  última se queda fija. En los eventos semanales las variantes son una progresión: primero preguntan
+  por ti, después dejan de preguntar, al final alguien ocupa tu lugar. El balance semanal de «lo que pasó sin ti» se arma solo con estas notas.
 - **Descubrimiento**: `id, zona, que, requiere: Cond, da_ficha: Option, efectos, fuente`.
 - **Rama**: `id, disparador: Cond, cambia, precio, vuelve_a`. Toda rama cuesta algo y vuelve al canon. No hay deshacer.
 - **Llave**: `fichas_valle, fichas_sala, nota, abre`. Subir de círculo exige una pista del Valle y una de la sala.
@@ -69,6 +72,45 @@ Las acciones del mundo las registra el juego o un efecto `Marcar`.
 Claves de estado que pasan de un círculo a otro: `nudos_ari`, `nudos_con_papa`, `nudos_chuecos`,
 `sesgo_vigilancia`, `secreto_erik`, `tardanzas`, `silencios`, `comidas_perdidas`,
 `encargos_taller`, `dinero`, `firmas_sin_permiso`, `semanas_perdidas`, `factor_pct`.
+
+## Releer con otros: de literatura a prueba
+
+El narrador desconfía de lo que no puede medir. Por eso una ficha con `marca: Literatura` entra
+al cuaderno en la página de atrás, a lápiz, y **no cuenta para la `llave`** aunque esté atada con
+`une_con`. Se vuelve prueba cuando otra persona la relee. No hay menú: es una acción en el mundo.
+
+1. El jugador saca una ficha del cuaderno y la lleva a la vista (una sola a la vez).
+2. Camina hasta una persona. Si existe una `Relectura` de esa ficha con esa persona y su `cuando`
+   se cumple (casi siempre `Cerca` + `EnZona`, a veces tener otra ficha), ocurre sola.
+3. La persona la relee con sus palabras (`lineas`). La ficha pasa a `Prueba`, se muda a la página
+   de adelante y se le añade al pie la `anotacion`, con la letra de quien la releyó. Se aplican los `efectos`.
+4. Si la persona no es la indicada, contesta su línea de `no_es_para_mi` y no pasa nada más. El
+   único costo es el camino y la hora. La misma persona no repite la línea dos veces el mismo día.
+5. No todas las fichas de literatura tienen relectura. Algunas se quedan a lápiz todo el juego, y
+   está bien: «contradicción» solo se tacha en el círculo 5.
+
+```ron
+relecturas: [Relectura(id, ficha, con, cuando: Cond, lineas: [Linea], anotacion, efectos: [Efecto])],
+no_es_para_mi: [Linea],   // una por personaje; vale en todos los círculos
+```
+
+Ambos campos son opcionales en `Guion`. `Hizo("rel_…")` es verdadero después de la relectura.
+En el círculo 0, la ficha `algo_muy_largo` está en la llave: hay que llevársela a Emil al mirador.
+
+| Ficha | Quién la relee | Dónde |
+|---|---|---|
+| `ve_despacio` | Ari | terreno |
+| `algo_muy_largo` | Emil | mirador |
+| `cronicas_noche` | Ilse | tercer sótano del archivo |
+| `dejarles_una_luz` | Edda | cuarto del fondo |
+| `persona_lenta` | Joel | grieta de la bomba |
+| `circulo_grande` | Vera | sótano, con el ocho por ciento ya medido |
+| `la_hora_de_quien` | Emil | laboratorio |
+| `como_una_mano` | Emil | borde norte, con la secuencia vista |
+| `espere_porque_no_sabia` | Niko | sótano |
+| `una_lampara_de_mas` | Ilse | donde esté, con la ficha de las dos noches |
+| `mano_abierta` | Joel | terreno |
+| `todavia_no` | Ari | casa de Orla |
 
 ## Dos reglas de escritura que salieron del playtest
 

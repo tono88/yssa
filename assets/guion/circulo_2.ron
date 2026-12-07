@@ -543,10 +543,20 @@ Guion(
         Evento(id: "ev_sabado_medir_c2", disparador: CadaSemana(dia: Sabado, desde: (8, 0), hasta: (12, 0)), actividad: Vivir,
             aviso: Some(Linea(quien: "clara", texto: "Mañana es sábado. Ari ya preparó el cordel.", fuente: Libro)),
             lugar: "terreno", ventana_min: 240, si_atiendes: None, si_no_atiendes: [Sumar("nudos_ari", 1), Sumar("nudos_chuecos", 1), Vinculo("ari", -1)], interrumpe: false,
-            sin_ti: [Linea(quien: "ari", texto: "Sábado. Papá no vino. Faltan pocos nudos para que se vaya.", fuente: Nuevo), Linea(quien: "clara", texto: "Ari midió solo. Contó los nudos que faltan, no los que hay.", fuente: Nuevo)]),
+            sin_ti: [
+                Linea(quien: "ari", texto: "Sábado. Papá no vino. ¿Va a venir antes de irse?", fuente: Nuevo),
+                Linea(quien: "clara", texto: "Ari midió solo. Contó los nudos que faltan, no los que hay.", fuente: Nuevo),
+                Linea(quien: "joel", texto: "Ari me dijo que mejor aprende a hacerlos él, por si son más de cuatro.", fuente: Nuevo),
+                Linea(quien: "clara", texto: "Hoy el nudo lo hizo Ari. Le quedó derecho.", fuente: Nuevo),
+            ]),
         Evento(id: "ev_domingo_comida_c2", disparador: CadaSemana(dia: Domingo, desde: (12, 0), hasta: (15, 0)), actividad: Vivir,
             aviso: None, lugar: "casa_edda", ventana_min: 180, si_atiendes: None, si_no_atiendes: [Vinculo("edda", -1), Sumar("comidas_perdidas", 1)], interrumpe: false,
-            sin_ti: [Linea(quien: "edda", texto: "Te quedan pocos domingos y hoy no viniste. Te lo digo una vez y ya.", fuente: Nuevo)]),
+            sin_ti: [
+                Linea(quien: "edda", texto: "Te quedan pocos domingos y hoy no viniste. ¿El próximo sí?", fuente: Nuevo),
+                Linea(quien: "ilse", texto: "Mamá cocinó de más. No preguntó por ti. Miró la puerta dos veces.", fuente: Nuevo),
+                Linea(quien: "joel", texto: "Mamá dijo que ya comerás cuando vuelvas. Lo dijo como quien cierra una cuenta.", fuente: Nuevo),
+                Linea(quien: "edda", texto: "Hoy tu sitio lo ocupó Emil. Alguien tiene que comerse lo que cocino.", fuente: Nuevo),
+            ]),
         Evento(id: "ev_decirle_a_clara", disparador: Cuando(Hizo("ensayo_aprobado")), actividad: Pagar,
             aviso: Some(Linea(quien: "narrador", texto: "La fecha ya está pegada en la pared del sótano. Todavía no se lo he dicho a Clara.", fuente: Libro)),
             lugar: "casa_orla", ventana_min: 4320, si_atiendes: Some("el_permiso"), si_no_atiendes: [Marcar("clara_se_entero_por_otro")], interrumpe: false,
@@ -606,6 +616,41 @@ Guion(
         Rama(id: "rama_protocolos_sin_ilse", disparador: Hizo("protocolos_sin_revisar"), cambia: "Nadie encuentra el paso repetido en la secuencia de emergencia.", precio: "El retorno manual falla una vez en el círculo 5 y hay que repetirlo. Cuesta años.", vuelve_a: "llamada_de_erik"),
         Rama(id: "rama_silla_de_mas", disparador: Hizo("se_sento_en_la_silla_de_mas"), cambia: "Te sientas en la silla de más durante la última comida. Edda apoya la mano en el respaldo.", precio: "Ninguno. En el regreso, el narrador ya no lamenta «no se lo dije».", vuelve_a: "cuaderno_de_batallas"),
         Rama(id: "rama_cuatro_nudos", disparador: Todas([Hizo("indicador_cambio"), NoHizo("giro_el_seguro")]), cambia: "No tocas nada. El retorno se ejecuta. Vuelves a las cuatro semanas.", precio: "Nunca sabes quiénes eran. Es un final, no una derrota.", vuelve_a: "dejar_que_vuelva"),
+    ],
+
+    // Fichas de «literatura» que alguien relee y vuelve prueba. Ver LEEME.md, «Releer con otros».
+    relecturas: [
+        Relectura(
+            id: "rel_una_lampara_de_mas", ficha: "una_lampara_de_mas", con: "ilse", cuando: Todas([Cerca("ilse"), TieneFicha("dos_noches")]),
+            lineas: [
+                Linea(quien: "ilse", texto: "Una costumbre de contar a los que faltan, repetida cada año durante siglos, es una serie de datos. Alguien llevaba la cuenta.", fuente: Nuevo),
+            ],
+            anotacion: "Ilse: una costumbre repetida cada año es una serie. Alguien contaba a los que faltaban.",
+            efectos: [Vinculo("ilse", 1)],
+        ),
+        Relectura(
+            id: "rel_mano_abierta", ficha: "mano_abierta", con: "joel", cuando: Todas([Cerca("joel"), EnZona("terreno")]),
+            lineas: [
+                Linea(quien: "joel", texto: "La espiga no se suelta. La probamos doce veces. Ari anotó las doce.", fuente: Nuevo),
+                Linea(quien: "joel", texto: "No es un adorno. Es un ensamble.", fuente: Nuevo),
+            ],
+            anotacion: "Joel: doce pruebas. La espiga no se suelta.",
+            efectos: [Vinculo("joel", 1), Vinculo("ari", 1)],
+        ),
+        Relectura(
+            id: "rel_todavia_no", ficha: "todavia_no", con: "ari", cuando: Todas([Cerca("ari"), EnZona("casa_orla")]),
+            lineas: [
+                Linea(quien: "ari", texto: "Conté las sillas como tú. Personas, platos, sillas. Sobra una. Entonces sí hay lugar.", fuente: Nuevo),
+            ],
+            anotacion: "Ari: personas, platos, sillas. Sobra una. Hay lugar.",
+            efectos: [Vinculo("ari", 1), Sumar("sesgo_vigilancia", -1)],
+        ),
+    ],
+
+    // Lo que contesta cada quien cuando le llevas una ficha que no es para él. Vale en todos los círculos.
+    no_es_para_mi: [
+        Linea(quien: "holm", texto: "Eso no entra en un informe. Guárdelo de todos modos.", fuente: Nuevo),
+        Linea(quien: "ivo", texto: "No sé qué decirte de eso.", fuente: Nuevo),
     ],
 
     llave: Llave(

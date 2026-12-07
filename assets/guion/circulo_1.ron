@@ -713,10 +713,26 @@ Guion(
         Evento(id: "ev_sabado_medir_c1", disparador: CadaSemana(dia: Sabado, desde: (8, 0), hasta: (12, 0)), actividad: Vivir,
             aviso: Some(Linea(quien: "clara", texto: "Mañana es sábado. Ari ya preparó el cordel.", fuente: Libro)),
             lugar: "terreno", ventana_min: 240, si_atiendes: None, si_no_atiendes: [Sumar("nudos_ari", 1), Sumar("nudos_chuecos", 1), Vinculo("ari", -1)], interrumpe: false,
-            sin_ti: [Linea(quien: "ari", texto: "Sábado. Papá no vino. Está midiendo relojes.", fuente: Libro), Linea(quien: "clara", texto: "Ari hizo el nudo con Joel y enrolló el cordel antes de que yo se lo pidiera.", fuente: Nuevo), Linea(quien: "ari", texto: "El tío Joel hace los nudos chuecos. Ya me acostumbré.", fuente: Nuevo)]),
+            sin_ti: [
+                Linea(quien: "ari", texto: "Sábado. Papá no vino. Está midiendo relojes. ¿Los relojes también crecen?", fuente: Nuevo),
+                Linea(quien: "clara", texto: "Ari preguntó si los sábados del instituto duran más que los nuestros.", fuente: Nuevo),
+                Linea(quien: "joel", texto: "Hice el nudo. Chueco, dice. Preguntó cuándo vuelves a hacerlos tú.", fuente: Nuevo),
+                Linea(quien: "clara", texto: "Ari hizo el nudo con Joel y enrolló el cordel antes de que yo se lo pidiera. No preguntó.", fuente: Nuevo),
+                Linea(quien: "ari", texto: "El tío Joel hace los nudos chuecos. Ya me acostumbré.", fuente: Nuevo),
+                Linea(quien: "joel", texto: "Ari ya los cuenta en dos montones: los tuyos y los míos. El mío va creciendo.", fuente: Nuevo),
+                Linea(quien: "clara", texto: "Hoy Ari midió y Joel anotó. Tienen un sistema. Funciona.", fuente: Nuevo),
+            ]),
         Evento(id: "ev_domingo_comida_c1", disparador: CadaSemana(dia: Domingo, desde: (12, 0), hasta: (15, 0)), actividad: Vivir,
             aviso: None, lugar: "casa_edda", ventana_min: 180, si_atiendes: None, si_no_atiendes: [Vinculo("edda", -1), Sumar("comidas_perdidas", 1)], interrumpe: false,
-            sin_ti: [Linea(quien: "edda", texto: "Hoy éramos menos. Puse la silla igual.", fuente: Nuevo), Linea(quien: "joel", texto: "Mamá preguntó si comías. Le dije que sí. No sé si comes.", fuente: Nuevo)]),
+            sin_ti: [
+                Linea(quien: "edda", texto: "Hoy éramos menos. Puse la silla igual. ¿Estás comiendo?", fuente: Nuevo),
+                Linea(quien: "joel", texto: "Mamá preguntó si comías. Le dije que sí. No sé si comes.", fuente: Nuevo),
+                Linea(quien: "ilse", texto: "Mamá guardó tu plato hasta la noche. Después lo guardó en otro lado.", fuente: Nuevo),
+                Linea(quien: "edda", texto: "No te guardé plato. Si vienes, hay.", fuente: Nuevo),
+                Linea(quien: "joel", texto: "Mamá ya pone la mesa sin contarte. No lo hace por mal. Es que cuenta bien.", fuente: Nuevo),
+                Linea(quien: "ilse", texto: "Orla vino a comer y se sentó en tu sitio. Mamá y ella se entienden sin hablar.", fuente: Nuevo),
+                Linea(quien: "edda", texto: "Los domingos sigo cocinando para todos. Tú eres parte de todos, cuando vienes.", fuente: Nuevo),
+            ]),
         Evento(id: "ev_madrugada_ocho", disparador: Momento(semana: 2, dia: Viernes, desde: (2, 0), hasta: (6, 0)), actividad: Acoplarse,
             aviso: Some(Linea(quien: "emil", texto: "Los tres. Ven.", fuente: Nuevo)),
             lugar: "laboratorio", ventana_min: 240, si_atiendes: Some("ocho_por_ciento"), si_no_atiendes: [Vinculo("emil", -1)], interrumpe: false,
@@ -787,6 +803,52 @@ Guion(
         Rama(id: "rama_sin_captador", disparador: Todas([NoHizo("conecto_captador"), Hizo("autorizo_arranque")]), cambia: "Nadie oye la señal. Arno corta un día entero antes de que la rama se aparte.", precio: "No hay fichas de la señal ni de la inflamación: la moratoria se queda sin su prueba y Vera tiene que buscarla en el archivo.", vuelve_a: "tala_gesto"),
         Rama(id: "rama_las_cuentas", disparador: Hizo("mostro_las_cuentas"), cambia: "Le muestras a Clara la comparación de los dos sueldos antes de que hable.", precio: "No hay «setenta por ciento» ni mano de regreso.", vuelve_a: "aviso_de_ilse"),
         Rama(id: "rama_comedor", disparador: Todas([Hizo("sabado_de_liv"), EnZona("comedor_viejo_camino")]), cambia: "Vas al comedor sin que te inviten.", precio: "Ilse se levanta antes de que entres. El nudo trece lo hace Joel.", vuelve_a: "error_de_niko"),
+    ],
+
+    // Fichas de «literatura» que alguien relee y vuelve prueba. Ver LEEME.md, «Releer con otros».
+    relecturas: [
+        Relectura(
+            id: "rel_circulo_grande", ficha: "circulo_grande", con: "vera", cuando: Todas([Cerca("vera"), EnZona("sotano"), TieneFicha("ocho_por_ciento")]),
+            lineas: [
+                Linea(quien: "vera", texto: "Ya no es un dibujo. Tiene un número, una fecha y tres nombres. Lo paso a la otra página.", fuente: Nuevo),
+            ],
+            anotacion: "Vera: el círculo ya tiene número. Ocho por ciento.",
+            efectos: [Vinculo("vera", 1)],
+        ),
+        Relectura(
+            id: "rel_la_hora_de_quien", ficha: "la_hora_de_quien", con: "emil", cuando: Todas([Cerca("emil"), EnZona("laboratorio")]),
+            lineas: [
+                Linea(quien: "emil", texto: "Un reloj no mide el tiempo. Mide otro reloj.", fuente: Libro),
+                Linea(quien: "emil", texto: "Tu hijo lo dijo mejor. Le pongo su nombre.", fuente: Nuevo),
+            ],
+            anotacion: "Emil: la pregunta de Ari es la del experimento. Queda con su nombre.",
+            efectos: [Vinculo("emil", 1), Vinculo("ari", 1)],
+        ),
+        Relectura(
+            id: "rel_como_una_mano", ficha: "como_una_mano", con: "emil", cuando: Todas([Cerca("emil"), EnZona("borde_norte"), TieneFicha("la_sostiene")]),
+            lineas: [
+                Linea(quien: "emil", texto: "No lo escribas como comparación. Mira los bordes en la secuencia: se pliegan y se estiran.", fuente: Nuevo),
+            ],
+            anotacion: "Emil: los bordes se pliegan. No es una comparación.",
+            efectos: [Sumar("sesgo_vigilancia", -1)],
+        ),
+        Relectura(
+            id: "rel_espere_porque_no_sabia", ficha: "espere_porque_no_sabia", con: "niko", cuando: Todas([Cerca("niko"), EnZona("sotano")]),
+            lineas: [
+                Linea(quien: "niko", texto: "Eso es un protocolo. Esperar sin saber cuánto, y repetir lo que el otro hace hasta que mire.", acotacion: Some("Lo copia en una hoja aparte."), fuente: Nuevo),
+                Linea(quien: "niko", texto: "¿Me lo puedo quedar?", fuente: Nuevo),
+            ],
+            anotacion: "Niko: es un protocolo. Esperar sin saber cuánto; repetir; esperar.",
+            efectos: [Vinculo("niko", 1), Marcar("niko_tiene_la_rueda")],
+        ),
+    ],
+
+    // Lo que contesta cada quien cuando le llevas una ficha que no es para él. Vale en todos los círculos.
+    no_es_para_mi: [
+        Linea(quien: "vera", texto: "Sin fecha ni nombre no lo anoto.", fuente: Nuevo),
+        Linea(quien: "mara", texto: "Eso no es de mi estación.", fuente: Nuevo),
+        Linea(quien: "niko", texto: "No sé. ¿Se lo preguntaste a ella?", fuente: Nuevo),
+        Linea(quien: "arno", texto: "Yo de eso no sé. Pregúntale a mi hija.", fuente: Nuevo),
     ],
 
     llave: Llave(

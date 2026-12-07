@@ -454,7 +454,14 @@ Guion(
         Evento(id: "ev_foto_escuela", disparador: Momento(semana: 2, dia: Lunes, desde: (16, 0), hasta: (16, 0)), actividad: Vivir,
             aviso: Some(Linea(quien: "clara", texto: "¿Vienes?", acotacion: Some("Fotografía: Ari sentado junto a la puerta de la escuela, con los zapatos puestos y la mochila en las rodillas."), fuente: Libro)),
             lugar: "escuela", ventana_min: 5, si_atiendes: Some("escuela_a_tiempo"), si_no_atiendes: [Sumar("tardanzas", 1)], interrumpe: false,
-            sin_ti: [Linea(quien: "clara", texto: "Lo recogí yo. Estaba sentado junto a la puerta, con la mochila en las rodillas. No preguntó por ti.", fuente: Nuevo)]),
+            sin_ti: [
+                Linea(quien: "clara", texto: "Lo recogí yo. Estaba sentado junto a la puerta, con la mochila en las rodillas. Preguntó si te había pasado algo.", fuente: Nuevo),
+                Linea(quien: "clara", texto: "Lo recogí yo. Preguntó si venías mañana.", fuente: Nuevo),
+                Linea(quien: "clara", texto: "Hoy no preguntó. Ya tenía los zapatos puestos cuando llegué.", fuente: Nuevo),
+                Linea(quien: "clara", texto: "La maestra me dijo que Ari ya no mira hacia la puerta a la salida.", fuente: Nuevo),
+                Linea(quien: "orla", texto: "Lo recogí yo, que me queda de paso. Vino contándome de unos tornillos.", fuente: Nuevo),
+                Linea(quien: "clara", texto: "Ari le dijo a la maestra que a él lo recoge su abuela. No lo dijo triste.", fuente: Nuevo),
+            ]),
         Evento(id: "ev_bruno_clientes", disparador: Momento(semana: 2, dia: Lunes, desde: (14, 0), hasta: (14, 0)), actividad: Vivir,
             aviso: Some(Linea(quien: "bruno", texto: "Tres clientes nuevos. Te los traigo a ti. A ti te cuesta menos decir que no.", fuente: Libro)),
             lugar: "taller", ventana_min: 90, si_atiendes: None, si_no_atiendes: [Sumar("encargos_taller", 3)], interrumpe: false,
@@ -470,10 +477,26 @@ Guion(
         Evento(id: "ev_sabado_medir", disparador: CadaSemana(dia: Sabado, desde: (8, 0), hasta: (12, 0)), actividad: Vivir,
             aviso: Some(Linea(quien: "clara", texto: "Mañana es sábado. Ari ya preparó el cordel.", fuente: Libro)),
             lugar: "terreno", ventana_min: 240, si_atiendes: None, si_no_atiendes: [Sumar("nudos_ari", 1), Sumar("nudos_chuecos", 1), Vinculo("ari", -1)], interrumpe: false,
-            sin_ti: [Linea(quien: "ari", texto: "Sábado. Creció. Vino el tío Joel. El nudo le quedó chueco.", fuente: Nuevo), Linea(quien: "clara", texto: "Segundo nudo sin ti. Ari ya no preguntó.", fuente: Nuevo), Linea(quien: "joel", texto: "Le hice el nudo yo. Me dijo que tú lo aprietas más.", fuente: Nuevo)]),
+            sin_ti: [
+                Linea(quien: "ari", texto: "Sábado. Creció. Papá no vino. ¿Viene el otro sábado?", fuente: Nuevo),
+                Linea(quien: "clara", texto: "Segundo nudo sin ti. Ari preguntó a qué hora llegabas. Le dije que no sabía.", fuente: Nuevo),
+                Linea(quien: "joel", texto: "Le hice el nudo yo. Me dijo que tú lo aprietas más.", fuente: Nuevo),
+                Linea(quien: "clara", texto: "Ari ya no preguntó. Preparó el cordel y esperó al tío en la puerta.", fuente: Nuevo),
+                Linea(quien: "ari", texto: "Sábado. Creció. Vino el tío Joel. Ya sabe dónde va la estaca.", fuente: Nuevo),
+                Linea(quien: "joel", texto: "Ari me enseñó a medir como mides tú. Dice que yo lo hago más rápido.", fuente: Nuevo),
+                Linea(quien: "clara", texto: "Hoy Ari le dijo a Joel «nuestro árbol». Te lo cuento para que lo sepas, nada más.", fuente: Nuevo),
+            ]),
         Evento(id: "ev_domingo_comida", disparador: CadaSemana(dia: Domingo, desde: (12, 0), hasta: (15, 0)), actividad: Vivir,
             aviso: None, lugar: "casa_edda", ventana_min: 180, si_atiendes: None, si_no_atiendes: [Vinculo("edda", -1), Sumar("comidas_perdidas", 1)], interrumpe: false,
-            sin_ti: [Linea(quien: "edda", texto: "Sobró comida. Te guardé un plato. La silla también sobró, pero esa sobra siempre.", fuente: Nuevo), Linea(quien: "ilse", texto: "Mamá puso tu plato igual. Lo retiró ella al final, sin decir nada.", fuente: Nuevo)]),
+            sin_ti: [
+                Linea(quien: "edda", texto: "Sobró comida. Te guardé un plato. ¿Vienes el domingo que viene?", fuente: Nuevo),
+                Linea(quien: "ilse", texto: "Mamá preguntó dos veces si ya venías. Puso tu plato igual.", fuente: Nuevo),
+                Linea(quien: "edda", texto: "Te guardé un plato. Si no pasas por él, se lo doy al perro de Joel.", fuente: Nuevo),
+                Linea(quien: "joel", texto: "Hoy mamá no preguntó. Sirvió y ya.", fuente: Nuevo),
+                Linea(quien: "ilse", texto: "Mamá puso un plato menos. La silla de más sí la puso.", fuente: Nuevo),
+                Linea(quien: "edda", texto: "Vino el muchacho de Joel a comer. Se sentó donde te sientas tú. Come bien.", fuente: Nuevo),
+                Linea(quien: "joel", texto: "Ari se sentó en tu lugar para alcanzar el pan. Nadie le dijo que se cambiara.", fuente: Nuevo),
+            ]),
         Evento(id: "ev_tararea", disparador: Cuando(Hizo("mirador_ciento_trece")), actividad: Deducir,
             aviso: Some(Linea(quien: "clara", texto: "Ari dice que el árbol del terreno tararea.", fuente: Libro)),
             lugar: "terreno_base_arbol", ventana_min: 10080, si_atiendes: Some("terreno_escucho"), si_no_atiendes: [], interrumpe: false,
@@ -518,6 +541,65 @@ Guion(
         Rama(id: "rama_a_tiempo_escuela", disparador: Hizo("llego_a_tiempo_escuela"), cambia: "Ari enseña los tornillos y quiere aprender los pasos de rosca.", precio: "No vas al salón: la ficha del árbol 113 llega una semana después.", vuelve_a: "mirador_ciento_trece"),
         Rama(id: "rama_cronicas_a_emil", disparador: Todas([TieneFicha("cronicas_noche"), Hizo("envio_tabla_con_cronicas")]), cambia: "Emil adelanta la hipótesis de la noche al círculo 1. Ilse: «Por una vez no le buscaste la falla a lo que no te gusta».", precio: "Ninguno.", vuelve_a: "trae_el_reloj_viejo"),
         Rama(id: "rama_verdad_camioneta", disparador: Hizo("llego_a_la_camioneta_antes_que_arno"), cambia: "Joel sabe de Liv semanas antes.", precio: "Erik deja de llamarte.", vuelve_a: "silla_de_erik"),
+    ],
+
+    // Fichas de «literatura» que alguien relee y vuelve prueba. Ver LEEME.md, «Releer con otros».
+    relecturas: [
+        Relectura(
+            id: "rel_ve_despacio", ficha: "ve_despacio", con: "ari", cuando: Todas([Cerca("ari"), EnZona("terreno")]),
+            lineas: [
+                Linea(quien: "ari", texto: "No lo inventé. Lo conté. Tiene dos. Los conté tres sábados y siempre son dos.", acotacion: Some("Te quita el dibujo y señala con el dedo."), fuente: Nuevo),
+                Linea(quien: "narrador", texto: "Tres sábados es una serie.", fuente: Nuevo),
+            ],
+            anotacion: "Ari: contados tres sábados. Siempre dos.",
+            efectos: [Vinculo("ari", 1), Sumar("sesgo_vigilancia", -1)],
+        ),
+        Relectura(
+            id: "rel_algo_muy_largo", ficha: "algo_muy_largo", con: "emil", cuando: Todas([Cerca("emil"), EnZona("mirador")]),
+            lineas: [
+                Linea(quien: "emil", texto: "Subidas y bajadas de presión. Duración de una subida: entre cuatro y once jornadas. Si fuera un sonido, sería el más lento jamás registrado.", acotacion: Some("Busca una hoja suelta entre las tazas."), fuente: Libro),
+                Linea(quien: "emil", texto: "Tu hijo lo oyó con las manos. Yo necesité un captador.", fuente: Nuevo),
+            ],
+            anotacion: "Emil: lo mismo, en su captador. Subidas de cuatro a once jornadas.",
+            efectos: [Vinculo("emil", 1), Sumar("sesgo_vigilancia", -1)],
+        ),
+        Relectura(
+            id: "rel_cronicas_noche", ficha: "cronicas_noche", con: "ilse", cuando: Todas([Cerca("ilse"), EnZona("archivo_tercer_sotano")]),
+            lineas: [
+                Linea(quien: "ilse", texto: "Tres copistas, tres siglos, la misma frase con las mismas palabras. Un cuento cambia cuando se copia. Esto no cambió.", fuente: Nuevo),
+                Linea(quien: "ilse", texto: "No es literatura. Es un registro mal archivado.", fuente: Nuevo),
+            ],
+            anotacion: "Ilse: tres copias de tres siglos, idénticas. Registro.",
+            efectos: [Vinculo("ilse", 1), Sumar("sesgo_vigilancia", -1)],
+        ),
+        Relectura(
+            id: "rel_dejarles_una_luz", ficha: "dejarles_una_luz", con: "edda", cuando: Todas([Cerca("edda"), EnZona("casa_edda_fondo")]),
+            lineas: [
+                Linea(quien: "edda", texto: "Tu bisabuela guardaba semilla en esa caja de ahí. No lo decía bonito como el niño. Lo hacía.", acotacion: Some("Señala una de las tres cajas del cuarto del fondo."), fuente: Nuevo),
+            ],
+            anotacion: "Edda: la caja de semilla de la bisabuela sigue en el cuarto del fondo.",
+            efectos: [Vinculo("edda", 1)],
+        ),
+        Relectura(
+            id: "rel_persona_lenta", ficha: "persona_lenta", con: "joel", cuando: Todas([Cerca("joel"), EnZona("grieta_bomba")]),
+            lineas: [
+                Linea(quien: "joel", texto: "La señora de los vasos tarda un día entero en contestarte si le preguntas por su marido. Nadie en la grieta piensa que no hay nadie.", fuente: Nuevo),
+                Linea(quien: "joel", texto: "Lo que pasa es que hay que volver al día siguiente.", fuente: Nuevo),
+            ],
+            anotacion: "Joel: hay gente que contesta al día siguiente. Hay que volver.",
+            efectos: [Vinculo("joel", 1), Sumar("sesgo_vigilancia", -1)],
+        ),
+    ],
+
+    // Lo que contesta cada quien cuando le llevas una ficha que no es para él. Vale en todos los círculos.
+    no_es_para_mi: [
+        Linea(quien: "ilse", texto: "Esto no lo puedo fechar. Llévaselo a quien estuvo ahí.", fuente: Nuevo),
+        Linea(quien: "joel", texto: "A mí no me preguntes eso. Yo sé de paredes.", fuente: Nuevo),
+        Linea(quien: "ari", texto: "Eso ya lo sé.", fuente: Nuevo),
+        Linea(quien: "clara", texto: "¿Me lo enseñas para que te diga que es cierto, o para contármelo?", fuente: Nuevo),
+        Linea(quien: "emil", texto: "Me gusta. No lo puedo medir. Todavía.", fuente: Nuevo),
+        Linea(quien: "edda", texto: "¿Comiste?", fuente: Nuevo),
+        Linea(quien: "aron", texto: "Esa es buena. Guárdala.", fuente: Nuevo),
     ],
 
     llave: Llave(
