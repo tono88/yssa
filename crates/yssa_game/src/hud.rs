@@ -91,7 +91,7 @@ fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
         Text::new(""),
         TextFont {
             font: cursiva.clone().into(),
-            font_size: FontSize::Px(30.0),
+            font_size: FontSize::Px(26.0),
             ..default()
         },
         TextLayout::justify(Justify::Center),
@@ -132,8 +132,12 @@ fn factor_legible(f: f64) -> String {
 }
 
 /// El texto grande de lo que cuesta mirar.
-fn texto_coste(nudos: u64, sabados: u64, baliza: Option<&str>) -> String {
+fn texto_coste(nudos: u64, sabados: u64, baliza: Option<&str>, visor: Option<&str>) -> String {
     let mut s = String::new();
+    if let Some(visor) = visor {
+        s += visor;
+        s += "\n\n";
+    }
     if nudos > 0 {
         // Un nudo por semana; a partir de cierto punto ya no caben.
         let visibles = nudos.min(40) as usize;
@@ -209,6 +213,7 @@ fn actualizar_hud(
             reloj.tiempo.nudos_del_cordel(),
             crate::valle::sabados_pasados(mirada.desde, juego.partida.segundos),
             mirada.baliza.as_ref().map(|(m, _)| m.as_str()),
+            mirada.visor.as_ref().map(|(m, _)| m.as_str()),
         );
     }
     if let Ok(mut texto) = ayuda.single_mut() {
@@ -272,11 +277,25 @@ mod tests {
 
     #[test]
     fn el_coste_de_mirar_se_lee_en_grande() {
-        assert_eq!(texto_coste(0, 0, None), "Abajo todavía es la misma semana");
-        let t = texto_coste(3, 2, Some("Clara: «Te guardé el plato.»"));
+        assert_eq!(
+            texto_coste(0, 0, None, None),
+            "Abajo todavía es la misma semana"
+        );
+        let t = texto_coste(3, 2, Some("Clara: «Te guardé el plato.»"), None);
         assert!(t.starts_with("• • •\nHan pasado 2 sábados sin ti"), "{t}");
         assert!(t.ends_with("La baliza trae un mensaje. Clara: «Te guardé el plato.»"));
+        // Lo que enseña el visor va primero.
+        assert!(
+            texto_coste(0, 0, None, Some("Una copa tiembla.")).starts_with("Una copa tiembla.\n\n")
+        );
         // Un cordel muy largo no desborda la pantalla.
-        assert!(texto_coste(500, 500, None).lines().next().unwrap().len() < 200);
+        assert!(
+            texto_coste(500, 500, None, None)
+                .lines()
+                .next()
+                .unwrap()
+                .len()
+                < 200
+        );
     }
 }

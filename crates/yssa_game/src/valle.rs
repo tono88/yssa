@@ -43,6 +43,7 @@ impl Plugin for VallePlugin {
                 correr_el_reloj,
                 explorar,
                 poblar_el_mapa,
+                recompensa_de_mirar,
                 pasar_dialogo,
                 teclas_de_paneles,
                 seguir_al_narrador,
@@ -118,6 +119,21 @@ pub struct Mirada {
     pub desde: f64,
     /// Mensaje y segundos que le quedan en pantalla.
     pub baliza: Option<(String, f32)>,
+    /// Lo que se ve por el visor en esta mirada, y cuánto le queda.
+    pub visor: Option<(String, f32)>,
+    /// Esta mirada ya dio lo suyo.
+    dada: bool,
+}
+
+/// Lo que da mirar desde el mirador, en orden (descubrimientos del guion).
+/// No se ofrecen con E en el mapa: llegan al terminar de subir la mirada.
+const MIRADAS: [&str; 3] = ["primera_mirada", "segunda_mirada", "tercera_mirada"];
+
+/// El árbol de la segunda hilera que «tiembla» entre la placa vieja y la de
+/// hoy mientras dura el visor de la primera mirada.
+#[derive(Component)]
+struct Tiembla {
+    base: Vec3,
 }
 
 /// Sábados que han empezado entre dos momentos del Valle (en segundos desde
@@ -547,6 +563,8 @@ fn cambiar_de_vista(
                 altura.meta = circulo_maximo(&juego, &depurar).min(2.0);
                 mirada.desde = juego.partida.segundos;
                 mirada.baliza = None;
+                mirada.visor = None;
+                mirada.dada = false;
                 bitacora.anotar("Te asomas. Abajo, el Valle sigue corriendo.".into());
             } else {
                 bitacora.anotar("Para mirar a los árboles hay que subir al mirador.".into());
@@ -729,6 +747,7 @@ fn a_mano<'a>(partida: &'a Partida, mapa: &Mapa, (x, y): (f32, f32)) -> Option<&
     partida
         .al_alcance()
         .into_iter()
+        .filter(|id| !MIRADAS.contains(id))
         .find(|id| mapa.rincon(id).is_none() || mapa.alcanza_rincon(id, x, y))
 }
 
@@ -773,6 +792,87 @@ fn explorar(
         &mut dialogo,
         Some(&mut paneles),
     );
+}
+
+/// Qué da esta mirada: el primer descubrimiento de mirador que el guion ya
+/// permite. Devuelve su texto, para el visor.
+fn dar_la_mirada(partida: &mut Partida) -> Option<(String, Vec<Suceso>)> {
+    let id = MIRADAS
+        .into_iter()
+        .find(|id| partida.al_alcance().contains(id))?;
+    let que = partida
+        .guion
+        .descubrimientos
+        .iter()
+        .find(|d| d.id == id)?
+        .que
+        .clone();
+    Some((que, partida.explorar(id)))
+}
+
+/// Mirar da algo: al terminar de subir, el visor enseña lo que cambió entre
+/// la placa vieja y la de hoy, y deja una ficha. Una vez por mirada.
+fn recompensa_de_mirar(
+    time: Res<Time>,
+    vista: Res<Vista>,
+    altura: Res<Altura>,
+    mapa: Res<MapaDelValle>,
+    mut commands: Commands,
+    mut juego: ResMut<Juego>,
+    mut mirada: ResMut<Mirada>,
+    mut bitacora: ResMut<Bitacora>,
+    mut dialogo: ResMut<Dialogo>,
+    mut paneles: ResMut<Paneles>,
+    personas: Query<(Entity, &Transform), (With<crate::persona::Persona>, Without<Tiembla>)>,
+    mut tiembla: Query<(&mut Transform, &Tiembla)>,
+) {
+    let mirando = *vista == Vista::Acoplado && altura.subiendo && altura.s >= 1.0;
+    if let Some((_, resta)) = &mut mirada.visor {
+        *resta -= time.delta_secs();
+        if *resta <= 0.0 || !mirando {
+            mirada.visor = None;
+        }
+    }
+    // La copa que tiembla: salta el ancho de un dedo entre las dos placas.
+    if tiembla.is_empty() {
+        let sitio = Vec3::new(
+            0.45,
+            0.0,
+            crate::auditorio::PRIMERA_FILA_Z + crate::auditorio::SEPARACION_FILAS,
+        );
+        if let Some((e, tr)) = personas.iter().min_by(|a, b| {
+            let d = |t: &Transform| t.translation.distance_squared(sitio);
+            d(a.1).total_cmp(&d(b.1))
+        }) {
+            commands.entity(e).insert(Tiembla {
+                base: tr.translation,
+            });
+        }
+    }
+    let salto = mirada.visor.is_some() && (time.elapsed_secs() * 1.1) as u32 % 2 == 1;
+    for (mut tr, t) in &mut tiembla {
+        let x = t.base.x + if salto { 0.05 } else { 0.0 };
+        if tr.translation.x != x {
+            tr.translation.x = x;
+        }
+    }
+    if !mirando || mirada.dada {
+        return;
+    }
+    // Mirar también es quedarse quieto (la tercera mirada lo pide).
+    juego.partida.mundo.quieto_segundos += time.delta_secs();
+    if let Some((que, sucesos)) = dar_la_mirada(&mut juego.partida) {
+        mirada.dada = true;
+        mirada.visor = Some((que, 16.0));
+        contar(
+            &juego.partida,
+            &mapa.0,
+            sucesos,
+            &mut bitacora,
+            &mut dialogo,
+            Some(&mut paneles),
+        );
+    }
 }
 
 /// Pone y quita a los personajes del guion en el mapa, los anima y le dice
@@ -1994,6 +2094,32 @@ mod tests {
         assert_eq!(x, Val::Px(1280.0 - ANCHO_GLOBO - 16.0));
         assert_eq!(abajo, Val::Px(800.0 - 120.0));
         assert_eq!(lugar_del_globo(None, pantalla).0, Val::Percent(18.0));
+    }
+
+    #[test]
+    fn la_primera_mirada_da_una_ficha_y_no_se_ofrece_con_e() {
+        let mut p = partida();
+        let mapa = cargar_mapa();
+        p.mover_a(Some("mirador"));
+        // En el mapa, E no ofrece las miradas.
+        let centro = (1440.0, 1490.0);
+        assert!(a_mano(&p, &mapa, centro).is_none_or(|id| !MIRADAS.contains(&id)));
+        let antes = p.mundo.fichas.len();
+        let (que, sucesos) = dar_la_mirada(&mut p).expect("la primera mirada siempre da algo");
+        assert!(que.contains("visor"), "{que}");
+        assert!(
+            sucesos
+                .iter()
+                .any(|s| matches!(s, Suceso::FichaNueva { .. }))
+        );
+        assert_eq!(p.mundo.fichas.len(), antes + 1);
+        assert!(p.mundo.hechos.contains("primera_mirada"));
+        // Cada mirada da una sola cosa. Con la escena de Emil en el mirador
+        // ya vivida, la siguiente da la segunda; la tercera pide más.
+        assert!(!p.mundo.hechos.contains("segunda_mirada"));
+        assert!(dar_la_mirada(&mut p).is_some());
+        assert!(p.mundo.hechos.contains("segunda_mirada"));
+        assert!(dar_la_mirada(&mut p).is_none());
     }
 
     #[test]

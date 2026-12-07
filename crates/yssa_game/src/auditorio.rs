@@ -40,8 +40,8 @@ const FONDO_SALON: f32 = 18.0;
 const FILAS: usize = 5;
 const ASIENTOS_POR_FILA: usize = 10;
 const SEPARACION_ASIENTOS: f32 = 0.95;
-const SEPARACION_FILAS: f32 = 1.25;
-const PRIMERA_FILA_Z: f32 = -1.4;
+pub const SEPARACION_FILAS: f32 = 1.25;
+pub const PRIMERA_FILA_Z: f32 = -1.4;
 /// La mesa de demostraciones: la meseta del Valle.
 pub const MESA_CENTRO: Vec3 = Vec3::new(0.0, 0.78, -3.4);
 pub const MESA_TAMANO: Vec3 = Vec3::new(4.0, 0.06, 1.3);

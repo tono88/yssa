@@ -55,6 +55,7 @@ fn capturar(
     mut plan: ResMut<Plan>,
     mut t: ResMut<Transicion>,
     mut altura: ResMut<crate::camara::Altura>,
+    mut juego: ResMut<crate::valle::Juego>,
     mut vista: ResMut<crate::valle::Vista>,
     mut salir: MessageWriter<AppExit>,
 ) {
@@ -78,6 +79,10 @@ fn capturar(
     // Captura solo cuando la cámara ya llegó a su parada, no a medio camino.
     if plan.espera > 0.0 || t.actual != t.objetivo {
         return;
+    }
+    // Las capturas de la mirada se hacen como en el juego: desde el mirador.
+    if plan.mapa_hecho && juego.partida.mundo.zona.as_deref() != Some("mirador") {
+        juego.partida.mover_a(Some("mirador"));
     }
     if !plan.mapa_hecho {
         commands
