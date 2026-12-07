@@ -1,0 +1,4 @@
+# Con `cargo run`, Bevy busca `assets/` en la raíz del repositorio y no en la
+# carpeta del crate. Una build distribuida los busca junto al ejecutable.
+[env]
+BEVY_ASSET_ROOT = { value = "", relative = true }

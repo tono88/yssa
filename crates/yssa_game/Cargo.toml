@@ -10,4 +10,8 @@ name = "yssa"
 path = "src/main.rs"
 
 [dependencies]
+yssa_core.workspace = true
 bevy.workspace = true
+
+[lints]
+workspace = true

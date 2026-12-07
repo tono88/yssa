@@ -6429,6 +6429,7 @@ name = "yssa_game"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "yssa_core",
 ]
 
 [[package]]

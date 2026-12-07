@@ -34,8 +34,23 @@ En Linux hacen falta estas bibliotecas:
 sudo apt-get install libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
 ```
 
+## Prototipo de cámara
+
+Teclas: `0`, `1`, `2` cambian de círculo; `3` es una vista previa del círculo 3
+para ver los rostros; `←` y `→` hacen ajuste fino; `Espacio` pausa el reloj.
+
+Para revisar sin jugar, el modo de capturas recorre los círculos, guarda un PNG
+de cada uno y se cierra:
+
+```sh
+YSSA_CAPTURAS=capturas cargo run -p yssa_game
+```
+
 ## Gestión
 
 El desarrollo se sigue en el [tablero del proyecto](https://github.com/users/tono88/projects/2)
 y en los issues por hito.
 
+## Licencias
+
+- Fuentes Liberation Serif: SIL Open Font License 1.1 (`assets/fuentes/LICENCIA-Liberation.txt`).

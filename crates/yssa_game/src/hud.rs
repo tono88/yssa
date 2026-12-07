@@ -1,0 +1,132 @@
+//! Rótulo del círculo y relojes, al estilo del cuaderno de campo.
+
+use bevy::prelude::*;
+use yssa_core::Circulo;
+
+use crate::camara::Transicion;
+use crate::reloj::Reloj;
+
+pub struct HudPlugin;
+
+impl Plugin for HudPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Startup, crear_hud)
+            .add_systems(Update, actualizar_hud);
+    }
+}
+
+const TINTA: Color = Color::srgb(0.22, 0.16, 0.12);
+const TINTA_SUAVE: Color = Color::srgba(0.22, 0.16, 0.12, 0.75);
+
+#[derive(Component)]
+struct Rotulo;
+
+#[derive(Component)]
+struct Relojes;
+
+fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
+    let cursiva: Handle<Font> = assets.load("fuentes/LiberationSerif-Italic.ttf");
+    let normal: Handle<Font> = assets.load("fuentes/LiberationSerif-Regular.ttf");
+
+    commands.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            right: Val::Px(28.0),
+            bottom: Val::Px(52.0),
+            ..default()
+        },
+        Text::new(""),
+        TextFont {
+            font: cursiva.clone().into(),
+            font_size: FontSize::Px(30.0),
+            ..default()
+        },
+        TextColor(TINTA),
+        Rotulo,
+    ));
+    commands.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(24.0),
+            top: Val::Px(20.0),
+            ..default()
+        },
+        Text::new(""),
+        TextFont {
+            font: normal.clone().into(),
+            font_size: FontSize::Px(17.0),
+            ..default()
+        },
+        TextColor(TINTA),
+        Relojes,
+    ));
+    commands.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(24.0),
+            bottom: Val::Px(18.0),
+            ..default()
+        },
+        Text::new(
+            "0 · 1 · 2  cambiar de círculo     3  vista previa del rostro     ← →  ajuste fino     espacio  pausa",
+        ),
+        TextFont {
+            font: cursiva.into(),
+            font_size: FontSize::Px(15.0),
+            ..default()
+        },
+        TextColor(TINTA_SUAVE),
+    ));
+}
+
+fn factor_legible(f: f64) -> String {
+    if f >= 1.0e6 {
+        format!("×{:.1} millones", f / 1.0e6)
+    } else if f >= 1.0e3 {
+        format!("×{:.0} mil", f / 1.0e3)
+    } else {
+        format!("×{f:.1}")
+    }
+}
+
+fn actualizar_hud(
+    t: Res<Transicion>,
+    reloj: Res<Reloj>,
+    mut rotulo: Query<&mut Text, (With<Rotulo>, Without<Relojes>)>,
+    mut relojes: Query<&mut Text, (With<Relojes>, Without<Rotulo>)>,
+) {
+    let c = t.circulo();
+    let p = t.parametros();
+    if let Ok(mut texto) = rotulo.single_mut() {
+        let previa = if c > Circulo::Aplauso {
+            " (vista previa)"
+        } else {
+            ""
+        };
+        texto.0 = format!(
+            "Círculo {} · {}{}\n{}",
+            c.indice(),
+            c.nombre(),
+            previa,
+            c.pregunta()
+        );
+    }
+    if let Ok(mut texto) = relojes.single_mut() {
+        let r = &reloj.tiempo;
+        let pausa = if reloj.en_pausa { "   (en pausa)" } else { "" };
+        texto.0 = format!(
+            "Acoplamiento {}   ·   cámara {:.0}°{}\n\
+             Vivido por el narrador: {}\n\
+             En el Valle: {}\n\
+             En el auditorio: {}\n\
+             Nudos del cordel de Ari: {}",
+            factor_legible(p.factor_acoplamiento),
+            p.inclinacion_grados,
+            pausa,
+            yssa_core::reloj::texto_duracion(r.vividos),
+            r.texto_valle(),
+            r.texto_humano(),
+            r.nudos_del_cordel(),
+        );
+    }
+}
