@@ -173,9 +173,9 @@ fn crear(
     // El marco es el narrador de espaldas pintado en grande por arte: de
     // cerca se le ve nítido.
     let grande = (
-        assets.load::<Image>("arte/percepcion/narrador_espaldas_256.png"),
+        assets.load::<Image>("arte/percepcion/narrador_espaldas_512.png"),
         atlas.add(TextureAtlasLayout::from_grid(
-            UVec2::splat(256),
+            UVec2::splat(512),
             2,
             1,
             None,
@@ -355,9 +355,9 @@ fn primer_plano(
     let e = 1.0 + (MARCO - 1.0) * suave(*llegado);
     let alfa = fundido(altura.s, altura.subiendo);
     m.translation.x = pies.x;
-    // La hoja del marco va a cuatro veces el tamaño del dibujo del mapa.
+    // La hoja del marco va a ocho veces el tamaño del dibujo del mapa.
     m.translation.y = pies.y + 29.5 * e;
-    m.scale = Vec3::new(e / 4.0, e / 4.0, 1.0);
+    m.scale = Vec3::new(e / 8.0, e / 8.0, 1.0);
     sprite.color.set_alpha(alfa);
     dibujo.color.set_alpha(1.0 - alfa);
     if let Some(atlas) = &mut sprite.texture_atlas {
@@ -370,8 +370,8 @@ fn primer_plano(
 /// desde el centro: en fila a su lado, en su mismo plano.
 fn hueco(i: usize, vista: Vec2) -> Vec2 {
     Vec2::new(
-        (SITIO.x + 0.15 + 0.118 * i as f32) * vista.x,
-        (SUELO - 0.035 * (i % 2) as f32) * vista.y,
+        (SITIO.x + 0.125 + 0.105 * i as f32) * vista.x,
+        (SUELO - 0.025) * vista.y,
     )
 }
 
@@ -669,8 +669,8 @@ fn percibir(
                     let masa = match (con_nombre, circulo) {
                         _ if destello => 1.2,
                         (_, 1) => 0.9,
-                        (true, _) => 1.6,
-                        (false, 2) => 3.0,
+                        (true, _) => 2.2,
+                        (false, 2) => 3.8,
                         (false, _) => 3.4,
                     };
                     // La hoja de enjambres va al doble de tamaño que las demás.
@@ -765,6 +765,8 @@ mod tests {
         for i in 0..5 {
             let h = hueco(i, VISTA);
             assert!(h.x > anterior + 100.0, "hueco {i} pisa al anterior");
+            // En el piso libre: por encima de las notas, bajo el público.
+            assert!(h.y < SUELO * VISTA.y);
             assert!(h.x < VISTA.x / 2.0 && h.y > yo.y);
             anterior = h.x;
         }
