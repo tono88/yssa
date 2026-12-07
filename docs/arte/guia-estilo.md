@@ -80,5 +80,7 @@ El título va en una capa aparte, con letra provisional, para cambiarlo por el l
 - `tools/arte/acuarela.py` genera los bocetos de los círculos. Se usa con `python3 tools/arte/acuarela.py 2 salida/` y acepta `detalle` como tercer argumento.
 - `tools/arte/hojas.py` genera las hojas de personaje: `python3 tools/arte/hojas.py salida/`.
 - `tools/arte/keyart.py` genera el key art y las cinco cápsulas de Steam: `python3 tools/arte/keyart.py salida/`.
+- `tools/arte/logotipo.py` genera las tres propuestas de logotipo (`marketing/logotipo/`), a partir de fuentes OFL que están en `tools/arte/fuentes/`.
+- `tools/arte/texturas.py` genera las texturas que repiten en mosaico para la vista 3D (`assets/arte/texturas/`): follaje, corteza, corteza con bandas, roca, madera de la mesa, madera del suelo y grano de papel.
 - Las fuentes editables son `.ora` por capas (halos, cuerpos, rostros, tinta, salpicaduras, etc.) y van por Git LFS a `assets/`. Mientras tanto viven en los archivos del proyecto, en `arte/`.
 - Requisitos: Python 3, `numpy` y `Pillow`.
