@@ -99,7 +99,7 @@ no_es_para_mi: [Linea],   // una por personaje; vale en todos los círculos
 ```
 
 `pista` (opcional) es lo que el narrador anota al pie de la ficha a lápiz: sugiere a quién llevarla
-sin decir el nombre del todo. La ficha de la llave (`algo_muy_largo`) se relee con Emil esté donde esté.
+sin decir el nombre del todo. Quien relee debe estar en su sitio un tramo largo del día: Emil pasa en el mirador de las 12 a la medianoche.
 
 Ambos campos son opcionales en `Guion`. `Hizo("rel_…")` es verdadero después de la relectura.
 En el círculo 0, la ficha `algo_muy_largo` está en la llave: hay que llevársela a Emil al mirador.
