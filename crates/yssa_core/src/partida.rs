@@ -508,6 +508,22 @@ impl Partida {
         sucesos
     }
 
+    /// Otro ciclo: el Valle vuelve al lunes de la primera semana y todo lo
+    /// vivido se deshace, menos el cuaderno. Las fichas, sus nudos y lo que
+    /// otros releyeron se quedan con el narrador.
+    pub fn otro_ciclo(&self, hora_inicial: u8) -> Partida {
+        let mundo = Mundo {
+            fichas: self.mundo.fichas.clone(),
+            ataduras: self.mundo.ataduras.clone(),
+            releidas: self.mundo.releidas.clone(),
+            circulo_abierto: self.mundo.circulo_abierto,
+            ..Mundo::default()
+        };
+        let mut p = Partida::nueva(self.guion.clone(), mundo, hora_inicial);
+        p.orden_fichas = self.orden_fichas.clone();
+        p
+    }
+
     /// El objetivo visible del cuaderno, en voz del narrador.
     pub fn objetivo(&self) -> Option<&str> {
         self.guion.objetivo(self.cabos_que_faltan())
@@ -1155,5 +1171,23 @@ mod tests {
             unreachable!()
         };
         assert_ne!(primera, segunda);
+    }
+
+    #[test]
+    fn en_otro_ciclo_solo_queda_el_cuaderno() {
+        let mut p = partida();
+        p.mover_a(Some("mirador")); // ficha a
+        p.avanzar(9.0 * HORA + 60.0);
+        p.mover_a(Some("escuela")); // ficha b
+        p.atar("a", "b");
+        p.avanzar(60.0 * 24.0 * HORA);
+        let antes = p.fichas_por_recientes().len();
+        let q = p.otro_ciclo(8);
+        assert!(!q.terminada());
+        assert_eq!(q.instante().semana, 0);
+        assert!(q.mundo.estan_atadas("a", "b"));
+        assert_eq!(q.fichas_por_recientes().len(), antes);
+        assert!(q.notas.is_empty());
+        assert!(!q.mundo.hechos.contains("mirador"));
     }
 }

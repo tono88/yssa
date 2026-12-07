@@ -1447,6 +1447,17 @@ fn teclas_de_paneles(
         }
         return;
     }
+    if juego.partida.terminada() {
+        // Fin del tramo: lo único que queda es empezar otro ciclo.
+        if pulsadas.una(KeyCode::Enter) {
+            juego.partida = juego.partida.otro_ciclo(7);
+            *paneles = Paneles::default();
+            bitacora.0.clear();
+            dialogo.cola.clear();
+            bitacora.anotar("Lunes otra vez. Nadie recuerda nada. El cuaderno sí.".into());
+        }
+        return;
+    }
     if pulsadas.una(KeyCode::Tab) {
         paneles.cuaderno = !paneles.cuaderno;
         paneles.cabo = None;
@@ -1582,6 +1593,69 @@ fn pista_de_relectura(p: &Partida, mapa: &Mapa, ficha: &str) -> String {
         }
         None => "La llevas a la vista. Ya es prueba: nadie tiene que releerla.".into(),
     }
+}
+
+/// La pantalla de fin de tramo: qué se llevó el narrador de estas semanas
+/// y qué dejó pasar. Después, otro ciclo.
+fn texto_fin(p: &Partida) -> String {
+    let mut s = format!(
+        "Fin del tramo\nSe acabaron las {} semanas de «{}».\n",
+        p.guion.semanas, p.guion.titulo
+    );
+    if let Some(objetivo) = p.objetivo() {
+        s += &format!("\n{objetivo}\n");
+    }
+    let total = p.guion.fichas.len();
+    let tiene = p
+        .guion
+        .fichas
+        .iter()
+        .filter(|f| p.mundo.fichas.contains(&f.id))
+        .count();
+    s += &format!(
+        "\nEn el cuaderno: {tiene} de {total} fichas, {} nudos",
+        p.mundo.ataduras.len()
+    );
+    match p
+        .mundo
+        .a_lapiz
+        .iter()
+        .filter(|f| p.mundo.fichas.contains(*f))
+        .count()
+    {
+        0 => s += ".",
+        1 => s += ", 1 ficha todavía a lápiz.",
+        n => s += &format!(", {n} fichas todavía a lápiz."),
+    }
+    let sin_ti: Vec<_> = p.notas.iter().filter(|n| !n.texto.is_empty()).collect();
+    s += &format!(
+        "\nNudos del cordel de Ari: {}.",
+        p.mundo.claves.get("nudos_ari").copied().unwrap_or(0)
+    );
+    let mut vinculos: Vec<_> = p.mundo.vinculos.iter().filter(|(_, v)| **v != 0).collect();
+    vinculos.sort();
+    if !vinculos.is_empty() {
+        s += "\nCon los tuyos: ";
+        s += &vinculos
+            .iter()
+            .map(|(q, v)| format!("{} {v:+}", nombre(q)))
+            .collect::<Vec<_>>()
+            .join(", ");
+        s += ".";
+    }
+    if !sin_ti.is_empty() {
+        s += &format!(
+            "\n\nPasaron sin ti {} cosas. Las que más pesan:",
+            sin_ti.len()
+        );
+        let mut pesadas = sin_ti.clone();
+        pesadas.sort_by_key(|n| std::cmp::Reverse(peso(&n.quien)));
+        for n in pesadas.iter().take(3) {
+            s += &format!("\n· {}", texto_nota(n));
+        }
+    }
+    s += "\n\nEnter  otro ciclo: el Valle vuelve al lunes. Lo vivido se deshace; el cuaderno se queda contigo.";
+    s
 }
 
 /// Cuántas fichas enteras caben a la vez en el cuaderno.
@@ -2248,6 +2322,9 @@ fn pintar_interfaz(
         } else if !paneles.balances.is_empty() {
             *v = ver(true);
             t.0 = texto_regreso(&paneles.balances);
+        } else if p.terminada() {
+            *v = ver(true);
+            t.0 = texto_fin(p);
         } else if paneles.cuaderno {
             *v = ver(true);
             t.0 = texto_cuaderno(p, &paneles, &bitacora);
@@ -2934,6 +3011,22 @@ mod tests {
         let pista = pista_de_relectura(&p, &mapa, "algo_muy_largo");
         assert!(pista.contains(mapa.nombre_de_zona("mirador")), "{pista}");
         assert!(!pista.contains("Emil"), "{pista}");
+    }
+
+    #[test]
+    fn al_agotarse_las_semanas_hay_fin_de_tramo_y_otro_ciclo() {
+        let mut p = partida();
+        p.mover_a(Some("mirador"));
+        p.avanzar(50.0 * 7.0 * 86_400.0);
+        assert!(p.terminada());
+        let t = texto_fin(&p);
+        assert!(t.starts_with("Fin del tramo"), "{t}");
+        assert!(t.contains("otro ciclo"), "{t}");
+        assert!(t.contains("Pasaron sin ti"), "{t}");
+        let fichas = p.mundo.fichas.clone();
+        let q = p.otro_ciclo(7);
+        assert!(!q.terminada());
+        assert_eq!(q.mundo.fichas, fichas);
     }
 
     #[test]
