@@ -50,7 +50,7 @@ const POSES: usize = 3;
 const PASO: f32 = 60.0;
 /// El pulso de día y noche nunca va más deprisa que esto (ciclos por
 /// segundo): es luz que respira, no un destello.
-const PULSO_MAXIMO: f32 = 0.35;
+const PULSO_MAXIMO: f32 = 0.33;
 
 /// Quién tiene estela de arte y en qué fila empieza (círculo 1, círculo 2,
 /// quieto) y dónde las tres del vínculo.
@@ -131,6 +131,8 @@ fn crear(
         Camera {
             // Encima del mapa y de la sala; no borra lo que ya está pintado.
             order: 3,
+            // Apagada hasta que se mira.
+            is_active: false,
             clear_color: ClearColorConfig::None,
             ..default()
         },
@@ -312,12 +314,12 @@ fn primer_plano(
         ),
     >,
     mut dibujo: Query<&mut Sprite, (With<DibujoNarrador>, Without<Marco>)>,
-    mut camara: Query<&mut Transform, (With<CamaraPrimerPlano>, Without<Marco>)>,
+    mut camara: Query<(&mut Transform, &mut Camera), (With<CamaraPrimerPlano>, Without<Marco>)>,
     mut marco: Query<(&mut Transform, &mut Sprite), With<Marco>>,
     mut salida: Local<Vec2>,
     mut llegado: Local<f32>,
 ) {
-    let (Ok(n), Ok(mapa), Ok(mut dibujo), Ok(mut c), Ok((mut m, mut sprite))) = (
+    let (Ok(n), Ok(mapa), Ok(mut dibujo), Ok((mut c, mut lente)), Ok((mut m, mut sprite))) = (
         narrador.single(),
         camara_mapa.single(),
         dibujo.single_mut(),
@@ -326,6 +328,12 @@ fn primer_plano(
     ) else {
         return;
     };
+    // A ras de mapa el primer plano no pinta nada: la cámara se apaga para
+    // no gastar un pase entero en balde (#63).
+    let mirando = altura.s > 0.0;
+    if lente.is_active != mirando {
+        lente.is_active = mirando;
+    }
     let vista = tamano_de_vista(&ventana);
     let pies = n.translation.truncate();
     if altura.s <= 0.0 {
@@ -817,6 +825,6 @@ mod tests {
     fn el_pulso_de_luz_respira_despacio() {
         assert!(noche(0.0) < 1e-6 && (noche(0.5) - 1.0).abs() < 1e-6);
         // Ni al factor pleno pasa de un ciclo cada tres segundos.
-        const { assert!(PULSO_MAXIMO <= 0.35) };
+        const { assert!(PULSO_MAXIMO <= 1.0 / 3.0) };
     }
 }
