@@ -134,24 +134,27 @@ fn factor_legible(f: f64) -> String {
 
 /// El texto grande de lo que cuesta mirar.
 fn texto_coste(nudos: u64, sabados: u64, baliza: Option<&str>, visor: Option<&str>) -> String {
+    // «El viajero no cambia»: el coste nunca es un contador sobre el
+    // narrador. Se ve en los otros: el cordel de Ari, nudo a nudo, y las
+    // voces que trae la baliza. Sin cifras.
     let mut s = String::new();
     if let Some(visor) = visor {
         s += visor;
         s += "\n";
     }
     if nudos > 0 {
-        // Un nudo por semana; a partir de cierto punto ya no caben.
+        // El cordel, dibujado; a partir de cierto punto ya no cabe.
         let visibles = nudos.min(40) as usize;
-        s += &vec!["•"; visibles].join(" ");
+        s += &vec!["•"; visibles].join("–");
         if nudos > 40 {
-            s += " …";
+            s += "– …";
         }
         s += "\n";
     }
-    s += &match sabados {
-        0 => "Abajo todavía es la misma semana".to_owned(),
-        1 => "Ha pasado un sábado sin ti".to_owned(),
-        n => format!("Han pasado {n} sábados sin ti"),
+    s += match sabados {
+        0 => "Abajo todavía es la misma semana",
+        1 => "Abajo ya fue sábado",
+        _ => "Abajo siguen pasando los sábados",
     };
     if let Some(mensaje) = baliza {
         s += &format!("\nLa baliza trae un mensaje. {mensaje}");
@@ -269,19 +272,10 @@ fn actualizar_hud(
         };
         texto.0 = format!(
             "{taller}En el Valle: {}{pausa}\n\
-             {}: {}\n\
-             Nudos del cordel de Ari: {}",
+             {}: {}",
             r.texto_valle(),
             ellos,
             r.texto_humano(),
-            juego
-                .partida
-                .mundo
-                .claves
-                .get("nudos_ari")
-                .copied()
-                .unwrap_or(0)
-                .max(0) as u64,
         );
     }
 }
@@ -297,7 +291,12 @@ mod tests {
             "Abajo todavía es la misma semana"
         );
         let t = texto_coste(3, 2, Some("Clara: «Te guardé el plato.»"), None);
-        assert!(t.starts_with("• • •\nHan pasado 2 sábados sin ti"), "{t}");
+        assert!(
+            t.starts_with("•–•–•\nAbajo siguen pasando los sábados"),
+            "{t}"
+        );
+        // El coste se enseña en los otros, sin cifras sobre el narrador.
+        assert!(!t.chars().any(|c| c.is_ascii_digit()), "{t}");
         assert!(t.ends_with("La baliza trae un mensaje. Clara: «Te guardé el plato.»"));
         // Lo que enseña el visor va primero.
         assert!(
@@ -309,7 +308,8 @@ mod tests {
                 .lines()
                 .next()
                 .unwrap()
-                .len()
+                .chars()
+                .count()
                 < 200
         );
     }
