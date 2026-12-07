@@ -263,6 +263,53 @@ pub struct Mundo {
     pub promesas_cumplidas: HashSet<String>,
     /// Círculo más alto abierto.
     pub circulo_abierto: u8,
+    /// Pares de fichas que el jugador ató en el cuaderno (cada par, ordenado).
+    pub ataduras: BTreeSet<(String, String)>,
+}
+
+impl Mundo {
+    /// El par, siempre en el mismo orden, para que (a, b) y (b, a) sean uno.
+    pub fn par(a: &str, b: &str) -> (String, String) {
+        if a <= b {
+            (a.to_owned(), b.to_owned())
+        } else {
+            (b.to_owned(), a.to_owned())
+        }
+    }
+
+    pub fn estan_atadas(&self, a: &str, b: &str) -> bool {
+        self.ataduras.contains(&Mundo::par(a, b))
+    }
+
+    /// ¿La ficha forma parte de alguna hipótesis?
+    pub fn atada(&self, ficha: &str) -> bool {
+        self.ataduras.iter().any(|(a, b)| a == ficha || b == ficha)
+    }
+
+    /// Las fichas a las que está atada una dada.
+    pub fn atadas_a<'a>(&'a self, ficha: &'a str) -> impl Iterator<Item = &'a str> {
+        self.ataduras.iter().filter_map(move |(a, b)| {
+            if a == ficha {
+                Some(b.as_str())
+            } else if b == ficha {
+                Some(a.as_str())
+            } else {
+                None
+            }
+        })
+    }
+}
+
+impl Guion {
+    /// ¿Encajan dos fichas? Basta con que una nombre a la otra en `une_con`.
+    pub fn se_pueden_atar(&self, a: &str, b: &str) -> bool {
+        let nombra = |x: &str, y: &str| {
+            self.fichas
+                .iter()
+                .any(|f| f.id == x && f.une_con.iter().any(|u| u == y))
+        };
+        a != b && (nombra(a, b) || nombra(b, a))
+    }
 }
 
 fn en_ventana(hora: Hora, desde: Hora, hasta: Hora) -> bool {
@@ -300,11 +347,14 @@ impl Cond {
 
 impl Llave {
     /// Subir de círculo exige todas las pistas del Valle y todas las de la sala.
+    /// La llave no se recibe: se arma. Hace falta tener todas sus fichas y
+    /// haber atado cada una a otra en el cuaderno. Primero los datos; después
+    /// las ideas.
     pub fn lista(&self, mundo: &Mundo) -> bool {
         self.fichas_valle
             .iter()
             .chain(&self.fichas_sala)
-            .all(|f| mundo.fichas.contains(f))
+            .all(|f| mundo.fichas.contains(f) && mundo.atada(f))
     }
 }
 
@@ -584,6 +634,10 @@ mod tests {
         assert!(!g.llave.lista(&m));
         Efecto::DarFicha("a".into()).aplicar(&mut m);
         Efecto::DarFicha("b".into()).aplicar(&mut m);
+        // Con las fichas en la mano todavía no: falta atarlas.
+        assert!(!g.llave.lista(&m));
+        m.ataduras.insert(Mundo::par("b", "a"));
+        assert!(m.estan_atadas("a", "b") && m.atada("a") && m.atada("b"));
         assert!(g.llave.lista(&m));
         Efecto::AbrirCirculo(1).aplicar(&mut m);
         assert_eq!(m.circulo_abierto, 1);

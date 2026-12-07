@@ -293,6 +293,12 @@ struct Dialogo {
 #[derive(Resource, Default)]
 struct Paneles {
     cuaderno: bool,
+    /// Ficha sobre la que está el cursor del cuaderno (posición en la lista).
+    cursor: usize,
+    /// El cabo en la mano: la ficha que se va a atar con la siguiente.
+    cabo: Option<String>,
+    /// Lo último que pasó al atar, para leerlo en el propio cuaderno.
+    aviso: String,
     /// Semanas cerradas que faltan por leer. Solo se muestran en el Valle:
     /// lo que pasó mientras mirabas te espera a la vuelta.
     balances: Vec<Balance>,
@@ -655,7 +661,8 @@ fn caminar(
     mut dialogo: ResMut<Dialogo>,
     mut narrador: Query<(&mut Transform, &mut Figura), With<Narrador>>,
 ) {
-    if *vista != Vista::Valle || leyendo_balance(&vista, &paneles) {
+    // Con el cuaderno abierto, las teclas de andar recorren las fichas.
+    if *vista != Vista::Valle || leyendo_balance(&vista, &paneles) || paneles.cuaderno {
         return;
     }
     let mapa = &mapa.0;
@@ -826,6 +833,7 @@ fn explorar(
 ) {
     if *vista != Vista::Valle
         || leyendo_balance(&vista, &paneles)
+        || paneles.cuaderno
         || !teclado.just_pressed(KeyCode::KeyE)
     {
         return;
@@ -1092,7 +1100,11 @@ fn anotar_sucesos(partida: &Partida, mapa: &Mapa, sucesos: &[Suceso], bitacora: 
             Suceso::LlaveLista => {
                 bitacora.anotar("Las piezas encajan: algo se puede abrir.".into());
             }
-            Suceso::Escena { .. } | Suceso::Descubrimiento { .. } | Suceso::SemanaCerrada(_) => {}
+            Suceso::Atadas { .. }
+            | Suceso::NoEncajan { .. }
+            | Suceso::Escena { .. }
+            | Suceso::Descubrimiento { .. }
+            | Suceso::SemanaCerrada(_) => {}
         }
     }
     // Las fichas se anuncian de una en una: solo la última; el resto espera
@@ -1135,6 +1147,7 @@ fn pasar_dialogo(
     time: Res<Time>,
     teclado: Res<ButtonInput<KeyCode>>,
     vista: Res<Vista>,
+    paneles: Res<Paneles>,
     mut dialogo: ResMut<Dialogo>,
 ) {
     // Acoplado no se ven globos: lo que se dijo espera a la vuelta.
@@ -1146,15 +1159,29 @@ fn pasar_dialogo(
         return;
     }
     dialogo.restante -= time.delta_secs();
-    if dialogo.restante <= 0.0 || teclado.just_pressed(KeyCode::Enter) {
+    // En el cuaderno, Enter ata fichas: no salta líneas.
+    if dialogo.restante <= 0.0 || (teclado.just_pressed(KeyCode::Enter) && !paneles.cuaderno) {
         dialogo.cola.remove(0);
         dialogo.restante = SEGUNDOS_POR_LINEA;
     }
 }
 
+/// Las fichas que ya están en el cuaderno, en el orden del guion.
+fn fichas_del_cuaderno(p: &Partida) -> Vec<&guion::Ficha> {
+    p.guion
+        .fichas
+        .iter()
+        .filter(|f| p.mundo.fichas.contains(&f.id))
+        .collect()
+}
+
 fn teclas_de_paneles(
     teclado: Res<ButtonInput<KeyCode>>,
     vista: Res<Vista>,
+    mapa: Res<MapaDelValle>,
+    mut juego: ResMut<Juego>,
+    mut bitacora: ResMut<Bitacora>,
+    mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
 ) {
     if *vista != Vista::Valle {
@@ -1169,7 +1196,124 @@ fn teclas_de_paneles(
     }
     if teclado.just_pressed(KeyCode::Tab) {
         paneles.cuaderno = !paneles.cuaderno;
+        paneles.cabo = None;
+        paneles.aviso.clear();
     }
+    if !paneles.cuaderno {
+        return;
+    }
+    // Con el cuaderno abierto, las teclas de andar recorren las fichas.
+    let cuantas = fichas_del_cuaderno(&juego.partida).len();
+    if cuantas == 0 {
+        return;
+    }
+    paneles.cursor = paneles.cursor.min(cuantas - 1);
+    if teclado.any_just_pressed([KeyCode::ArrowDown, KeyCode::KeyS]) {
+        paneles.cursor = (paneles.cursor + 1) % cuantas;
+    }
+    if teclado.any_just_pressed([KeyCode::ArrowUp, KeyCode::KeyW]) {
+        paneles.cursor = (paneles.cursor + cuantas - 1) % cuantas;
+    }
+    if !teclado.any_just_pressed([KeyCode::Enter, KeyCode::KeyE]) {
+        return;
+    }
+    let elegida = fichas_del_cuaderno(&juego.partida)[paneles.cursor]
+        .id
+        .clone();
+    let Some(cabo) = paneles.cabo.take() else {
+        // Primer cabo: se toma la ficha y se busca con cuál atarla.
+        paneles.cabo = Some(elegida);
+        paneles.aviso.clear();
+        return;
+    };
+    if cabo == elegida {
+        // Soltar el cabo.
+        paneles.aviso.clear();
+        return;
+    }
+    let sucesos = juego.partida.atar(&cabo, &elegida);
+    paneles.aviso = aviso_de_atar(&sucesos);
+    contar(
+        &juego.partida,
+        &mapa.0,
+        sucesos,
+        &mut bitacora,
+        &mut dialogo,
+        None,
+    );
+}
+
+/// Lo que dice el cuaderno después de intentar atar dos fichas.
+fn aviso_de_atar(sucesos: &[Suceso]) -> String {
+    let atadas = sucesos.iter().any(|s| matches!(s, Suceso::Atadas { .. }));
+    let llave = sucesos.iter().any(|s| matches!(s, Suceso::LlaveLista));
+    match (atadas, llave) {
+        (true, true) => "Atadas. Y con este nudo, las piezas encajan: algo se puede abrir.",
+        (true, false) => "Atadas. Una idea más, sostenida por dos datos.",
+        _ => "No encajan. Primero los datos; después las ideas.",
+    }
+    .to_owned()
+}
+
+/// El cuaderno abierto: una ventana de fichas alrededor del cursor, la
+/// elegida con su texto entero, y los nudos que ya tiene cada una.
+fn texto_cuaderno(p: &Partida, paneles: &Paneles) -> String {
+    let fichas = fichas_del_cuaderno(p);
+    let mut s = String::from("El cuaderno\n");
+    if fichas.is_empty() {
+        return s + "\nTodavía está en blanco. Las fichas llegan al explorar.";
+    }
+    s += "W S  elegir     Enter  tomar un cabo y atarlo a otra ficha     Tab  cerrar\n";
+    let cursor = paneles.cursor.min(fichas.len() - 1);
+    // Siete fichas a la vista, con la elegida lo más centrada que se pueda.
+    let desde = cursor.saturating_sub(3).min(fichas.len().saturating_sub(7));
+    let texto_de = |id: &str| {
+        p.guion
+            .fichas
+            .iter()
+            .find(|f| f.id == id)
+            .map(|f| recortar(&f.texto, 60))
+            .unwrap_or_default()
+    };
+    for (i, f) in fichas.iter().enumerate().skip(desde).take(7) {
+        let cabo = paneles.cabo.as_deref() == Some(f.id.as_str());
+        let marca = match (i == cursor, cabo) {
+            (true, _) => "→",
+            (false, true) => "∞",
+            _ => "·",
+        };
+        let anio = f.anio.map(|a| format!(", año {a}")).unwrap_or_default();
+        let dudosa = if f.marca == guion::Marca::Literatura {
+            " · literatura, por revisar"
+        } else {
+            ""
+        };
+        if i == cursor {
+            s += &format!("\n{marca} {} ({}{anio}{dudosa})", f.texto, f.observador);
+        } else {
+            s += &format!("\n{marca} {} ({})", recortar(&f.texto, 84), f.observador);
+        }
+        for otra in p.mundo.atadas_a(&f.id) {
+            s += &format!("\n      atada con «{}»", texto_de(otra));
+        }
+    }
+    if fichas.len() > 7 {
+        s += &format!("\n\nFicha {} de {}", cursor + 1, fichas.len());
+    }
+    if let Some(cabo) = &paneles.cabo {
+        s += &format!("\n\nCabo en la mano: «{}»", texto_de(cabo));
+    }
+    if !paneles.aviso.is_empty() {
+        s += &format!("\n\n{}", paneles.aviso);
+    }
+    let sin_ti: Vec<_> = p.notas.iter().filter(|n| !n.texto.is_empty()).collect();
+    if !sin_ti.is_empty() && paneles.cabo.is_none() {
+        s += "\n\nLo que pasó sin ti";
+        for n in sin_ti.iter().rev().take(4).rev() {
+            s += &format!("\n· {}", texto_nota(n));
+        }
+    }
+    s
 }
 
 fn seguir_al_narrador(
@@ -1709,26 +1853,7 @@ fn pintar_interfaz(
             t.0 = texto_regreso(&paneles.balances);
         } else if paneles.cuaderno {
             *v = ver(true);
-            let mut s = String::from("El cuaderno\n");
-            for f in p
-                .guion
-                .fichas
-                .iter()
-                .filter(|f| p.mundo.fichas.contains(&f.id))
-            {
-                s += &format!("\n· {} ({})", recortar(&f.texto, 110), f.observador);
-            }
-            if p.mundo.fichas.is_empty() {
-                s += "\nTodavía está en blanco. Las fichas llegan al explorar.";
-            }
-            let sin_ti: Vec<_> = p.notas.iter().filter(|n| !n.texto.is_empty()).collect();
-            if !sin_ti.is_empty() {
-                s += "\n\nLo que pasó sin ti\n";
-                for n in sin_ti.iter().rev().take(6).rev() {
-                    s += &format!("\n· {}", texto_nota(n));
-                }
-            }
-            t.0 = s;
+            t.0 = texto_cuaderno(p, &paneles);
         } else {
             *v = ver(false);
         }
@@ -2281,6 +2406,72 @@ mod tests {
         assert!(dar_la_mirada(&mut p).is_some());
         assert!(p.mundo.hechos.contains("segunda_mirada"));
         assert!(dar_la_mirada(&mut p).is_none());
+    }
+
+    /// La deducción la hace el jugador: con las fichas de la llave en el
+    /// cuaderno no pasa nada hasta que las ata, y entonces se abre el círculo.
+    #[test]
+    fn atar_las_fichas_de_la_llave_abre_el_circulo() {
+        let mut p = partida();
+        let llave: Vec<String> = p
+            .guion
+            .llave
+            .fichas_valle
+            .iter()
+            .chain(&p.guion.llave.fichas_sala)
+            .cloned()
+            .collect();
+        // Todas las fichas del guion en la mano, como tras explorarlo todo.
+        let todas: Vec<String> = p.guion.fichas.iter().map(|f| f.id.clone()).collect();
+        p.mundo.fichas.extend(todas.iter().cloned());
+        p.mover_a(Some("casa_narrador"));
+        assert_eq!(p.mundo.circulo_abierto, 0);
+        assert_eq!(
+            aviso_de_atar(&p.atar(&llave[0], &llave[0])),
+            aviso_de_atar(&[])
+        );
+        let mut ultimo = String::new();
+        for f in &llave {
+            if p.mundo.atada(f) {
+                continue;
+            }
+            let pareja = todas
+                .iter()
+                .find(|o| p.guion.se_pueden_atar(f, o))
+                .expect("cada ficha de la llave tiene pareja");
+            ultimo = aviso_de_atar(&p.atar(f, pareja));
+            assert!(ultimo.starts_with("Atadas."), "{ultimo}");
+        }
+        assert!(ultimo.contains("algo se puede abrir"), "{ultimo}");
+        assert_eq!(p.mundo.circulo_abierto, 1);
+    }
+
+    #[test]
+    fn el_cuaderno_ensena_el_cabo_y_los_nudos() {
+        let mut p = partida();
+        let (a, b) = p
+            .guion
+            .fichas
+            .iter()
+            .find_map(|f| f.une_con.first().map(|o| (f.id.clone(), o.clone())))
+            .unwrap();
+        p.mundo.fichas.extend([a.clone(), b.clone()]);
+        let mut paneles = Paneles {
+            cuaderno: true,
+            cabo: Some(a.clone()),
+            ..Default::default()
+        };
+        let t = texto_cuaderno(&p, &paneles);
+        assert!(t.contains("Cabo en la mano: «"), "{t}");
+        assert!(!t.contains("atada con"), "{t}");
+        paneles.aviso = aviso_de_atar(&p.atar(&a, &b));
+        paneles.cabo = None;
+        let t = texto_cuaderno(&p, &paneles);
+        assert_eq!(t.matches("atada con «").count(), 2, "{t}");
+        assert!(t.contains("Atadas."), "{t}");
+        // Un cursor fuera de la lista no rompe nada.
+        paneles.cursor = 99;
+        assert!(texto_cuaderno(&p, &paneles).contains("→ "));
     }
 
     #[test]

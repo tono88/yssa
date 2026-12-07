@@ -50,6 +50,16 @@ pub enum Suceso {
     },
     /// Tiene las fichas que abren el siguiente círculo.
     LlaveLista,
+    /// El jugador ató dos fichas que encajan.
+    Atadas {
+        a: String,
+        b: String,
+    },
+    /// Lo intentó con dos que no encajan (o que ya estaban atadas).
+    NoEncajan {
+        a: String,
+        b: String,
+    },
     SemanaCerrada(Balance),
 }
 
@@ -220,6 +230,27 @@ impl Partida {
             self.dar_ficha(&f, &mut sucesos);
         }
         self.aplicar(&efectos, &mut sucesos);
+        self.reaccionar(&mut sucesos);
+        sucesos
+    }
+
+    /// El jugador ata dos fichas del cuaderno. Solo encajan las que el guion
+    /// enlaza con `une_con`; atar las de la llave es lo que la deja lista.
+    pub fn atar(&mut self, a: &str, b: &str) -> Vec<Suceso> {
+        let mut sucesos = Vec::new();
+        let las_tiene = self.mundo.fichas.contains(a) && self.mundo.fichas.contains(b);
+        if !las_tiene || !self.guion.se_pueden_atar(a, b) || self.mundo.estan_atadas(a, b) {
+            sucesos.push(Suceso::NoEncajan {
+                a: a.to_owned(),
+                b: b.to_owned(),
+            });
+            return sucesos;
+        }
+        self.mundo.ataduras.insert(Mundo::par(a, b));
+        sucesos.push(Suceso::Atadas {
+            a: a.to_owned(),
+            b: b.to_owned(),
+        });
         self.reaccionar(&mut sucesos);
         sucesos
     }
@@ -609,6 +640,18 @@ mod tests {
         p.mover_a(Some("mirador")); // ficha a
         p.avanzar(9.0 * HORA + 60.0);
         let s = p.mover_a(Some("escuela")); // ficha b
+        // Tener las fichas no basta: la llave se arma atándolas.
+        assert!(!hay(&s, &Suceso::LlaveLista));
+        assert_eq!(p.mundo.circulo_abierto, 0);
+        let s = p.atar("b", "a");
+        assert!(hay(
+            &s,
+            &Suceso::Atadas {
+                a: "b".into(),
+                b: "a".into()
+            }
+        ));
+        assert!(p.mundo.estan_atadas("a", "b"));
         assert!(hay(&s, &Suceso::LlaveLista));
         assert!(hay(
             &s,
@@ -784,5 +827,44 @@ mod tests {
         // Y ya no pasa nada más.
         assert!(p.avanzar(86_400.0).is_empty());
         assert_eq!(p.instante_visible().semana, semanas - 1);
+    }
+
+    #[test]
+    fn solo_se_atan_fichas_que_se_tienen_y_que_encajan() {
+        let mut p = partida();
+        let no = |s: &[Suceso]| matches!(s, [Suceso::NoEncajan { .. }]);
+        // Sin tenerlas, nada.
+        assert!(no(&p.atar("a", "b")));
+        p.mover_a(Some("mirador")); // ficha a
+        assert!(no(&p.atar("a", "b")));
+        assert!(no(&p.atar("a", "a")));
+        p.mundo.fichas.insert("b".into());
+        assert!(!no(&p.atar("a", "b")));
+        // Dos veces no: ya están atadas.
+        assert!(no(&p.atar("b", "a")));
+        assert_eq!(p.mundo.ataduras.len(), 1);
+        assert_eq!(p.mundo.atadas_a("a").collect::<Vec<_>>(), ["b"]);
+    }
+
+    /// La llave de cada círculo se puede armar: cada una de sus fichas tiene
+    /// al menos otra con la que encaja.
+    #[test]
+    fn la_llave_de_cada_guion_se_puede_armar() {
+        let carpeta = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/guion");
+        for archivo in std::fs::read_dir(carpeta).unwrap() {
+            let ruta = archivo.unwrap().path();
+            if ruta.extension().is_none_or(|e| e != "ron") {
+                continue;
+            }
+            let g = leer(&std::fs::read_to_string(&ruta).unwrap()).unwrap();
+            for f in g.llave.fichas_valle.iter().chain(&g.llave.fichas_sala) {
+                let pareja = g.fichas.iter().any(|o| g.se_pueden_atar(f, &o.id));
+                assert!(
+                    pareja,
+                    "{}: la ficha {f} de la llave no encaja con ninguna",
+                    ruta.display()
+                );
+            }
+        }
     }
 }
