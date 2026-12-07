@@ -42,6 +42,7 @@ impl Plugin for VallePlugin {
                 animar_narrador,
                 correr_el_reloj,
                 explorar,
+                poblar_el_mapa,
                 pasar_dialogo,
                 teclas_de_paneles,
                 seguir_al_narrador,
@@ -256,6 +257,86 @@ impl Figura {
 #[derive(Component)]
 struct DibujoNarrador;
 
+/// Quiénes tienen dibujo en la hoja de arte y en qué cuadro empieza su
+/// reposo. El gesto de cada uno va en la fila siguiente (cuatro cuadros más).
+const ELENCO: &[(&str, usize)] = &[
+    ("clara", 36),
+    ("ari", 44),
+    ("edda", 52),
+    ("ilse", 60),
+    ("emil", 68),
+    ("mara", 76),
+    ("joel", 84),
+    ("bruno", 92),
+];
+
+fn cuadro_de(quien: &str) -> Option<usize> {
+    ELENCO.iter().find(|(q, _)| *q == quien).map(|(_, c)| *c)
+}
+
+/// Alguien del guion, de pie en el mapa: espera donde citó al narrador o se
+/// acerca a decirle algo.
+#[derive(Component)]
+struct Personaje {
+    quien: String,
+    reloj: f32,
+    /// Segundos que se queda después de que ya nadie lo necesite.
+    sobra: f32,
+}
+
+/// La hoja de sprites, para ir poniendo personajes sobre la marcha.
+#[derive(Resource)]
+struct HojaPersonajes {
+    imagen: Handle<Image>,
+    rejilla: Handle<TextureAtlasLayout>,
+}
+
+/// A quién hay que ver en el mapa ahora mismo y dónde (en px del mapa):
+/// quien dio un aviso espera en el lugar de la cita; quien habla, junto al
+/// narrador. El primero que pide a alguien decide dónde está.
+fn elenco_en_escena(
+    partida: &Partida,
+    mapa: &Mapa,
+    hablan: &[String],
+    narrador: (f32, f32),
+) -> Vec<(String, (f32, f32))> {
+    let mut escena: Vec<(String, (f32, f32))> = Vec::new();
+    for (e, _) in partida.eventos_abiertos() {
+        let Some(quien) = e.aviso.as_ref().map(|l| l.quien.as_str()) else {
+            continue;
+        };
+        if cuadro_de(quien).is_none() || escena.iter().any(|(q, _)| q == quien) {
+            continue;
+        }
+        let Some((cx, cy)) = mapa
+            .datos
+            .zonas
+            .iter()
+            .find(|z| z.id == e.lugar)
+            .and_then(|z| z.forma.centro())
+        else {
+            continue;
+        };
+        // Cada cual en su sitio: los que esperan juntos no se pisan.
+        let hueco = escena.len() as f32 * 44.0;
+        escena.push((quien.to_owned(), mapa.caminable_cerca(cx + hueco, cy)));
+    }
+    for quien in hablan {
+        if cuadro_de(quien).is_none() || escena.iter().any(|(q, _)| q == quien) {
+            continue;
+        }
+        let lado = 56.0 + 44.0 * escena.len() as f32;
+        escena.push((
+            quien.clone(),
+            mapa.caminable_cerca(narrador.0 + lado, narrador.1),
+        ));
+    }
+    escena
+}
+
+/// Distancia, en px, a la que alguien cuenta como «cerca» para el guion.
+const CERCA_PX: f32 = 170.0;
+
 /// Hoja de personajes de arte (assets/arte/sprites/personajes_64.ron).
 const CUADRO_PX: u32 = 64;
 const FILAS_HOJA: u32 = 25;
@@ -397,6 +478,10 @@ fn crear_mapa(
         None,
         None,
     ));
+    commands.insert_resource(HojaPersonajes {
+        imagen: assets.load("arte/sprites/personajes_64.png"),
+        rejilla: rejilla.clone(),
+    });
     commands
         .spawn((
             Transform::from_translation(a_mundo(mapa, salida(mapa)).extend(2.0)),
@@ -688,6 +773,90 @@ fn explorar(
         &mut dialogo,
         Some(&mut paneles),
     );
+}
+
+/// Pone y quita a los personajes del guion en el mapa, los anima y le dice
+/// a la partida quién está cerca del narrador.
+fn poblar_el_mapa(
+    mut commands: Commands,
+    time: Res<Time>,
+    hoja: Res<HojaPersonajes>,
+    mapa: Res<MapaDelValle>,
+    dialogo: Res<Dialogo>,
+    mut juego: ResMut<Juego>,
+    narrador: Query<&Transform, (With<Narrador>, Without<Personaje>)>,
+    mut gente: Query<(Entity, &mut Personaje, &Transform, &mut Sprite)>,
+) {
+    let mapa = &mapa.0;
+    let Ok(n) = narrador.single() else {
+        return;
+    };
+    let aqui = a_px(mapa, n.translation.truncate());
+    let hablan: Vec<String> = dialogo
+        .cola
+        .iter()
+        .map(|(quien, _)| quien.to_lowercase())
+        .collect();
+    let habla_ahora = hablan.first().cloned().unwrap_or_default();
+    let escena = elenco_en_escena(&juego.partida, mapa, &hablan, aqui);
+
+    let mut presentes: Vec<String> = Vec::new();
+    let mut cerca = std::collections::HashSet::new();
+    for (entidad, mut p, tr, mut sprite) in &mut gente {
+        if escena.iter().any(|(q, _)| *q == p.quien) {
+            p.sobra = 2.5;
+        } else {
+            p.sobra -= time.delta_secs();
+            if p.sobra <= 0.0 {
+                commands.entity(entidad).despawn();
+                continue;
+            }
+        }
+        presentes.push(p.quien.clone());
+        p.reloj += time.delta_secs();
+        if let (Some(base), Some(atlas)) = (cuadro_de(&p.quien), &mut sprite.texture_atlas) {
+            // Quien tiene la palabra hace su gesto; los demás, reposo.
+            let (fila, fps) = if p.quien == habla_ahora {
+                (base + 4, 3.0)
+            } else {
+                (base, 2.0)
+            };
+            atlas.index = fila + (p.reloj * fps) as usize % 2;
+        }
+        if tr.translation.truncate().distance(n.translation.truncate()) <= CERCA_PX {
+            cerca.insert(p.quien.clone());
+        }
+    }
+    for (quien, donde) in &escena {
+        if presentes.contains(quien) {
+            continue;
+        }
+        let Some(base) = cuadro_de(quien) else {
+            continue;
+        };
+        let pies = a_mundo(mapa, *donde);
+        commands.spawn((
+            Sprite::from_atlas_image(
+                hoja.imagen.clone(),
+                TextureAtlas {
+                    layout: hoja.rejilla.clone(),
+                    index: base,
+                },
+            ),
+            // Como el narrador: los pies del dibujo en el punto que pisa.
+            Transform::from_xyz(pies.x, pies.y + CUADRO_PX as f32 / 2.0 - 2.0, 1.9),
+            Personaje {
+                quien: quien.clone(),
+                reloj: 0.0,
+                sobra: 2.5,
+            },
+            DelMapa,
+        ));
+    }
+    // El guion puede pedir que alguien esté cerca (Cerca("ari")).
+    if juego.partida.mundo.cerca != cerca {
+        juego.partida.mundo.cerca = cerca;
+    }
 }
 
 /// Convierte sucesos en notas al margen y en diálogo ambiental.
@@ -1165,6 +1334,30 @@ fn texto_balance(b: &Balance, partida: &Partida, mapa: &Mapa) -> String {
     t + "\nEnter para seguir"
 }
 
+const ANCHO_GLOBO: f32 = 440.0;
+
+/// Dónde va el globo: sobre la cabeza de quien habla (los pies, en px de
+/// pantalla desde arriba a la izquierda) o, si no hay a quién anclarlo,
+/// centrado al pie de la pantalla.
+fn lugar_del_globo(pies: Option<Vec2>, pantalla: Vec2) -> (Val, Val, Val, Val) {
+    match pies {
+        Some(p) => {
+            let x =
+                (p.x - ANCHO_GLOBO / 2.0).clamp(16.0, (pantalla.x - ANCHO_GLOBO - 16.0).max(16.0));
+            // Por encima de la cabeza, sin salirse por arriba.
+            let abajo =
+                (pantalla.y - p.y + CUADRO_PX as f32 + 10.0).clamp(60.0, pantalla.y - 120.0);
+            (Val::Px(x), Val::Auto, Val::Px(ANCHO_GLOBO), Val::Px(abajo))
+        }
+        None => (
+            Val::Percent(18.0),
+            Val::Percent(18.0),
+            Val::Auto,
+            Val::Px(84.0),
+        ),
+    }
+}
+
 fn texto_nota(n: &yssa_core::partida::Nota) -> String {
     let cuando = format!(
         "{} de la semana {}",
@@ -1222,10 +1415,13 @@ fn pintar_interfaz(
     dialogo: Res<Dialogo>,
     paneles: Res<Paneles>,
     narrador: Query<&Transform, With<Narrador>>,
+    gente: Query<(&Personaje, &Transform)>,
+    camara: Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
+    ventana: Query<&Window>,
     mut textos: ParamSet<(
         Query<&mut Text, With<TextoReloj>>,
         Query<(&mut Text, &mut Visibility), With<TextoMargen>>,
-        Query<(&mut Text, &mut Visibility), With<TextoDialogo>>,
+        Query<(&mut Text, &mut Visibility, &mut Node), With<TextoDialogo>>,
         Query<&mut Text, With<TextoAyuda>>,
         Query<(&mut Text, &mut Visibility), With<PanelCentral>>,
     )>,
@@ -1282,9 +1478,34 @@ fn pintar_interfaz(
             notas.join("\n\n")
         };
     }
-    if let Ok((mut t, mut v)) = textos.p2().single_mut() {
+    // El globo va sobre la cabeza de quien habla, si está en el mapa.
+    let ancla = dialogo.cola.first().and_then(|(quien, _)| {
+        let quien = quien.to_lowercase();
+        let pies = if quien == "narrador" {
+            narrador.single().ok().map(|t| t.translation)
+        } else {
+            gente
+                .iter()
+                .find(|(p, _)| p.quien == quien)
+                .map(|(_, t)| t.translation - Vec3::Y * (CUADRO_PX as f32 / 2.0 - 2.0))
+        }?;
+        let (c, gt) = camara.single().ok()?;
+        c.world_to_viewport(gt, pies).ok()
+    });
+    let pantalla = ventana
+        .single()
+        .map(|v| Vec2::new(v.width(), v.height()))
+        .unwrap_or(Vec2::new(1280.0, 800.0));
+    if let Ok((mut t, mut v, mut nodo)) = textos.p2().single_mut() {
         // Los globos no se montan sobre el balance.
         *v = ver(!dialogo.cola.is_empty() && paneles.balances.is_empty());
+        let (izquierda, derecha, ancho, abajo) = lugar_del_globo(ancla, pantalla);
+        if nodo.left != izquierda || nodo.bottom != abajo {
+            nodo.left = izquierda;
+            nodo.right = derecha;
+            nodo.width = ancho;
+            nodo.bottom = abajo;
+        }
         if let Some((quien, texto)) = dialogo.cola.first() {
             t.0 = if quien.is_empty() {
                 texto.clone()
@@ -1704,6 +1925,75 @@ mod tests {
         b.anotar_ficha(format!("{AVISO_DE_FICHA}: «dos»"));
         assert_eq!(b.0.len(), 2);
         assert!(b.0[0].contains("dos"));
+    }
+
+    #[test]
+    fn quien_te_cita_te_espera_en_el_mapa() {
+        let mut p = partida();
+        let mapa = cargar_mapa();
+        // Deja correr la semana hasta que alguien con dibujo dé un aviso.
+        let mut visto = None;
+        for _ in 0..(7 * 24 * 12) {
+            p.avanzar(300.0);
+            let escena = elenco_en_escena(&p, &mapa, &[], (430.0, 1150.0));
+            if let Some(alguien) = escena.first() {
+                visto = Some(alguien.clone());
+                break;
+            }
+        }
+        let (quien, (x, y)) = visto.expect("nadie con dibujo citó al narrador en una semana");
+        assert!(cuadro_de(&quien).is_some());
+        assert!(
+            mapa.caminable(x, y),
+            "{quien} espera en un sitio que no se pisa"
+        );
+        let evento = p
+            .eventos_abiertos()
+            .find(|(e, _)| e.aviso.as_ref().is_some_and(|l| l.quien == quien))
+            .map(|(e, _)| e.lugar.clone())
+            .unwrap();
+        // Espera en el lugar de la cita o pegado a él.
+        let centro = mapa
+            .datos
+            .zonas
+            .iter()
+            .find(|z| z.id == evento)
+            .and_then(|z| z.forma.centro())
+            .unwrap();
+        assert!((centro.0 - x).hypot(centro.1 - y) < 400.0);
+    }
+
+    #[test]
+    fn quien_habla_se_acerca_y_no_se_duplica() {
+        let p = partida();
+        let mapa = cargar_mapa();
+        let casa = salida(&mapa);
+        let hablan = [
+            "narrador".to_owned(),
+            "ari".to_owned(),
+            "ari".to_owned(),
+            "clara".to_owned(),
+        ];
+        let escena = elenco_en_escena(&p, &mapa, &hablan, casa);
+        let nombres: Vec<&str> = escena.iter().map(|(q, _)| q.as_str()).collect();
+        assert_eq!(nombres, ["ari", "clara"]);
+        for (_, (x, y)) in &escena {
+            assert!((x - casa.0).hypot(y - casa.1) < CERCA_PX + 60.0);
+        }
+    }
+
+    #[test]
+    fn el_globo_va_sobre_quien_habla_y_no_se_sale() {
+        let pantalla = Vec2::new(1280.0, 800.0);
+        let (x, _, ancho, abajo) = lugar_del_globo(Some(Vec2::new(640.0, 400.0)), pantalla);
+        assert_eq!(x, Val::Px(640.0 - ANCHO_GLOBO / 2.0));
+        assert_eq!(ancho, Val::Px(ANCHO_GLOBO));
+        assert_eq!(abajo, Val::Px(400.0 + 64.0 + 10.0));
+        // Pegado al borde derecho y arriba del todo, sigue dentro.
+        let (x, _, _, abajo) = lugar_del_globo(Some(Vec2::new(1275.0, 5.0)), pantalla);
+        assert_eq!(x, Val::Px(1280.0 - ANCHO_GLOBO - 16.0));
+        assert_eq!(abajo, Val::Px(800.0 - 120.0));
+        assert_eq!(lugar_del_globo(None, pantalla).0, Val::Percent(18.0));
     }
 
     #[test]

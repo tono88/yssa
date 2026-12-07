@@ -79,8 +79,8 @@ fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,
-            left: Val::Percent(20.0),
-            right: Val::Percent(20.0),
+            left: Val::Percent(24.0),
+            right: Val::Percent(24.0),
             bottom: Val::Px(70.0),
             padding: UiRect::axes(Val::Px(18.0), Val::Px(10.0)),
             border_radius: BorderRadius::all(Val::Px(8.0)),
