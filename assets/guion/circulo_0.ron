@@ -405,7 +405,7 @@ Guion(
             vuelve_a: None,
         ),
         Escena(
-            id: "camioneta_verdad", lugar: "camino_grieta_norte", actividad: Vivir,
+            id: "camioneta_verdad", lugar: "grietas_norte", actividad: Vivir,
             cuando: Todas([Hizo("bomba_grieta"), Hizo("llego_a_la_camioneta_antes_que_arno"), NoHizo("camioneta_mentira")]),
             lineas: [
                 Linea(quien: "joel", texto: "Papá me llamó la semana pasada. Empezó tres veces y no pudo. ¿Tú sabes qué?", fuente: Libro),
@@ -535,7 +535,7 @@ Guion(
         Descubrimiento(id: "cargo_a_noa", zona: "casa_orla", que: "Noa llora en la cuna. Levantarla.", requiere: Siempre, da_ficha: None, efectos: [Marcar("cargo_a_noa")], fuente: Nuevo),
         Descubrimiento(id: "superpuso_imagenes", zona: "casa_narrador", que: "Poner la placa vieja de Emil sobre la de hoy, contra la lámpara de la mesa de trabajo.", requiere: Hizo("mirador_ciento_trece"), da_ficha: None, efectos: [Marcar("superpuso_imagenes")], fuente: Nuevo),
         Descubrimiento(id: "subio_las_terrazas", zona: "grietas_norte", que: "Subir las terrazas con Joel hasta el sitio donde el plano pone la bomba.", requiere: Siempre, da_ficha: None, efectos: [Marcar("subio_las_terrazas")], fuente: Nuevo),
-        Descubrimiento(id: "llego_a_la_camioneta_antes_que_arno", zona: "camino_grieta_norte", que: "La camioneta de Joel, con la puerta abierta. Arno todavía está cargando arriba. Subir primero y esperar a Joel a solas.", requiere: Todas([Hizo("bomba_grieta"), NoHizo("camioneta_mentira")]), da_ficha: None, efectos: [Marcar("llego_a_la_camioneta_antes_que_arno")], fuente: Nuevo),
+        Descubrimiento(id: "llego_a_la_camioneta_antes_que_arno", zona: "grietas_norte", que: "La camioneta de Joel, con la puerta abierta. Arno todavía está cargando arriba. Subir primero y esperar a Joel a solas.", requiere: Todas([Hizo("bomba_grieta"), NoHizo("camioneta_mentira")]), da_ficha: None, efectos: [Marcar("llego_a_la_camioneta_antes_que_arno")], fuente: Nuevo),
         Descubrimiento(id: "durmio_en_el_sillon", zona: "casa_orla", que: "El sillón de la sala de Orla. Quedarse a dormir aquí esta noche.", requiere: Hizo("abrazala"), da_ficha: None, efectos: [Marcar("durmio_en_el_sillon"), Marcar("pasar_el_tiempo")], fuente: Nuevo),
         Descubrimiento(id: "dibujo_bandas_antes", zona: "lindero", que: "Desde el lindero se ven enteras las bandas del gran árbol del terreno. Dibujarlas en el cuaderno, con su altura.", requiere: Siempre, da_ficha: None, efectos: [Marcar("dibujo_bandas_antes")], fuente: Nuevo),
         Descubrimiento(id: "alcanzo_herramientas_a_kai", zona: "casa_orla", que: "Kai, de rodillas frente a la caja de fusibles. Alcanzarle la herramienta antes de que la pida.", requiere: Siempre, da_ficha: None, efectos: [Marcar("alcanzo_herramientas_a_kai")], fuente: Nuevo),
