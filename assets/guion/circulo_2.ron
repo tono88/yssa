@@ -683,6 +683,9 @@ Guion(
         Linea(quien: "narrador", texto: "Cuatro nudos. Volví a tiempo. Es lo que prometí.", fuente: Nuevo),
     ],
 
+
+
+
     // Parejas que encajan y lo que el narrador deduce al atarlas. Pueden citar fichas de círculos anteriores.
     enlaces: [
         Enlace(a: "once_dias", b: "dos_noches", deduce: "Once días nuestros para una unidad suya. Mil trescientos años para doce horas. Con dos medidas ya se puede sacar la proporción."),
