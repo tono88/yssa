@@ -180,6 +180,21 @@ Salió del playtest de la deducción (2/5: «se siente como probar combinaciones
 3. Nadie es villano. Tampoco los árboles.
 4. Las escenas con `lugar: "sala"` son la vista de Irene; su acotación lleva la hora de la sala.
 5. Hay un hueco reservado (`estante_vacio`, círculo 0) para un objeto o ritual que elegirá la autora.
+6. El viajero no cambia (regla de la autora). Quien sube de círculo es el jugador, y para sí mismo sigue
+   igual: mismo dibujo, mismo tamaño, mismo paso, misma voz, mismo reloj. No se encoge ni se agranda: cambia
+   su percepción. Al atrasarse él, los de arriba se vuelven personas y la gente del Valle se vuelve otra
+   cosa, de existencia mucho más acelerada. Decisión de la autora: **fantasmas cerca, insectos lejos**.
+   - Cercanos: se ven como fantasmas. La misma persona en varias poses a la vez, cada una más aguada,
+     hasta quedar en una estela cálida. Son la casa (Clara, Ari, Noa), siempre, y cualquier personaje con
+     nombre cuyo vínculo esté en «presente» o más (3 o más). En la casa, el vínculo no decide si son
+     fantasmas sino cuánto dura la estela y qué tan cálida es.
+   - Lejanos: extraños, multitudes y personajes con nombre cuyo vínculo cayó por debajo de 3. Se ven
+     como un enjambre de insectos, sin cara, y no se les distingue dentro de él.
+   - Vale desde la cápsula (final del círculo 2) hasta el círculo 5. En el regreso todos vuelven a ser personas.
+   - Los humanos nunca ven fantasmas: para ellos el Valle es polvo que brilla o, con lupa, insectos.
+   Las acotaciones dicen «cercano» o «enjambre»; el motor decide con el vínculo. No hay campo nuevo.
+   Ninguna línea ni acotación describe un cambio en el narrador; todas describen lo que le pasó a lo que
+   mira. El coste se muestra en los otros (nudos de otra mano, una letra que ya no conoce), nunca sobre él.
 
 ## Traducción
 
