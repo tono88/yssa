@@ -22,9 +22,10 @@ use bevy::camera::visibility::RenderLayers;
 use bevy::prelude::*;
 use yssa_core::percepcion::{self, Clase, Enjambre, Fantasma};
 
-use crate::camara::{Altura, Transicion};
+use crate::camara::{Altura, CamaraNarrador, Transicion};
 use crate::valle::{
-    CamaraValle, DibujoNarrador, Juego, MapaDelValle, Narrador, a_px, cuadro_de, gente_del_valle,
+    CamaraValle, DibujoNarrador, Juego, MapaDelValle, Narrador, a_mundo, a_px, a_sala, cuadro_de,
+    gente_del_valle,
 };
 
 pub struct ViajeroPlugin;
@@ -41,8 +42,8 @@ const SUELO: f32 = -0.21;
 /// Veces su tamaño de mapa con que se le ve mientras mira: está más cerca
 /// de quien juega que todo lo demás.
 const MARCO: f32 = 3.0;
-/// Cuadro de la hoja en que el narrador está quieto y de espaldas.
-const DE_ESPALDAS: usize = 8;
+/// Veces que se amplía lo que sale del Valle para que se lea desde la sala.
+const AMPLIACION: f32 = 6.0;
 /// Poses de más que lleva quien no tiene estela de arte.
 const POSES: usize = 3;
 /// Paso normal de la gente del Valle, en px del mapa por segundo.
@@ -54,6 +55,10 @@ const PULSO_MAXIMO: f32 = 0.35;
 /// Quién tiene estela de arte y en qué fila empieza (círculo 1, círculo 2,
 /// quieto) y dónde las tres del vínculo.
 const ESTELAS: [(&str, usize, usize); 2] = [("clara", 0, 9), ("ari", 3, 13)];
+/// Clara lleva a Noa en brazos: su estela es la de las dos, en hoja aparte
+/// (filas: círculo 1, círculo 2, quieta).
+const CON_NOA: &str = "clara";
+const FILAS_CON_NOA: [usize; 3] = [1, 2, 3];
 /// Los extraños: por qué camino van y vienen, cuántos son (0 un vecino,
 /// 1 un grupo, 2 una multitud) y con qué desfase.
 const TROPELES: [(&str, usize, f32); 7] = [
@@ -73,7 +78,7 @@ impl Plugin for ViajeroPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, crear).add_systems(
             Update,
-            (primer_plano, de_espaldas, percibir, pulso)
+            (primer_plano, percibir, pulso)
                 .chain()
                 .after(crate::valle::seguir_al_narrador)
                 .after(crate::valle::animar_narrador),
@@ -83,6 +88,10 @@ impl Plugin for ViajeroPlugin {
 
 #[derive(Component)]
 struct CamaraPrimerPlano;
+
+/// El narrador mientras mira: su mismo dibujo, de cerca y de espaldas.
+#[derive(Component)]
+struct Marco;
 
 /// Alguien o algo del Valle visto por el narrador mientras mira.
 #[derive(Component)]
@@ -159,6 +168,38 @@ fn crear(
         9,
         &mut atlas,
     );
+    // El marco es el narrador de espaldas pintado en grande por arte: de
+    // cerca se le ve nítido.
+    let grande = (
+        assets.load::<Image>("arte/percepcion/narrador_espaldas_256.png"),
+        atlas.add(TextureAtlasLayout::from_grid(
+            UVec2::splat(256),
+            2,
+            1,
+            None,
+            None,
+        )),
+    );
+    let mut marco = Sprite::from_atlas_image(
+        grande.0,
+        TextureAtlas {
+            layout: grande.1,
+            index: 0,
+        },
+    );
+    marco.color = Color::srgba(1.0, 1.0, 1.0, 0.0);
+    commands.spawn((
+        marco,
+        Transform::from_xyz(0.0, 0.0, 3.0),
+        RenderLayers::layer(PRIMER_PLANO),
+        Marco,
+    ));
+    let con_noa = hoja(
+        "arte/percepcion/noa_estelas_128.png",
+        UVec2::new(192, 128),
+        4,
+        &mut atlas,
+    );
     let pieza = |(imagen, rejilla): &(Handle<Image>, Handle<TextureAtlasLayout>), index| {
         let mut s = Sprite::from_atlas_image(
             imagen.clone(),
@@ -198,7 +239,7 @@ fn crear(
                 if let Some(cuadro) = cuadro_de(quien) {
                     if ESTELAS.iter().any(|(q, ..)| *q == quien) {
                         v.spawn((
-                            pieza(&estelas, 0),
+                            pieza(if quien == CON_NOA { &con_noa } else { &estelas }, 0),
                             Transform::from_xyz(-24.0, 30.0, 0.0)
                                 .with_scale(Vec3::new(0.5, 0.5, 1.0)),
                             Parte::Estela,
@@ -245,21 +286,43 @@ fn tamano_de_vista(ventana: &Query<&Window>) -> Vec2 {
         .unwrap_or(Vec2::new(1280.0, 800.0))
 }
 
+/// Cuánto se ve del narrador de primer plano: al subir, entero desde el
+/// primer instante; al volver, se funde con el del mapa solo al final.
+fn fundido(s: f32, subiendo: bool) -> f32 {
+    if s <= 0.0 {
+        0.0
+    } else if subiendo {
+        1.0
+    } else {
+        (s / 0.3).clamp(0.0, 1.0)
+    }
+}
+
 fn primer_plano(
-    mut commands: Commands,
+    time: Res<Time>,
     altura: Res<Altura>,
     ventana: Query<&Window>,
-    narrador: Query<&Transform, (With<Narrador>, Without<CamaraPrimerPlano>)>,
-    camara_mapa: Query<&Transform, (With<CamaraValle>, Without<CamaraPrimerPlano>)>,
-    dibujo: Query<(Entity, Has<RenderLayers>), With<DibujoNarrador>>,
-    mut camara: Query<&mut Transform, With<CamaraPrimerPlano>>,
+    narrador: Query<&Transform, (With<Narrador>, Without<CamaraPrimerPlano>, Without<Marco>)>,
+    camara_mapa: Query<
+        &Transform,
+        (
+            With<CamaraValle>,
+            Without<CamaraPrimerPlano>,
+            Without<Marco>,
+        ),
+    >,
+    mut dibujo: Query<&mut Sprite, (With<DibujoNarrador>, Without<Marco>)>,
+    mut camara: Query<&mut Transform, (With<CamaraPrimerPlano>, Without<Marco>)>,
+    mut marco: Query<(&mut Transform, &mut Sprite), With<Marco>>,
     mut salida: Local<Vec2>,
+    mut llegado: Local<f32>,
 ) {
-    let (Ok(n), Ok(mapa), Ok((dibujo, en_primer_plano)), Ok(mut c)) = (
+    let (Ok(n), Ok(mapa), Ok(mut dibujo), Ok(mut c), Ok((mut m, mut sprite))) = (
         narrador.single(),
         camara_mapa.single(),
-        dibujo.single(),
+        dibujo.single_mut(),
         camara.single_mut(),
+        marco.single_mut(),
     ) else {
         return;
     };
@@ -268,60 +331,40 @@ fn primer_plano(
     if altura.s <= 0.0 {
         // A ras de mapa el narrador es uno más del dibujo: camina bajo las copas.
         *salida = pies - mapa.translation.truncate();
-        if en_primer_plano {
-            commands.entity(dibujo).remove::<RenderLayers>();
-        }
-    } else if !en_primer_plano {
-        commands
-            .entity(dibujo)
-            .insert(RenderLayers::layer(PRIMER_PLANO));
+        *llegado = 0.0;
+    } else {
+        // Lo que ha crecido no lo pierde: al volver no encoge.
+        *llegado = llegado.max(altura.s);
     }
     // La cámara del primer plano no cambia de escala nunca: se coloca para
     // que el narrador caiga en su sitio de la pantalla.
-    let sitio = sitio_en_pantalla(*salida, vista, altura.s);
+    let sitio = sitio_en_pantalla(*salida, vista, *llegado);
     c.translation.x = pies.x - sitio.x;
     c.translation.y = pies.y - sitio.y;
-}
 
-/// Mientras mira, el narrador se ve de espaldas y de cerca: es el marco de
-/// la mirada. El dibujo es el mismo de siempre.
-fn de_espaldas(
-    time: Res<Time>,
-    altura: Res<Altura>,
-    mut dibujo: Query<(&mut Sprite, &mut Transform), With<DibujoNarrador>>,
-) {
-    let Ok((mut sprite, mut tr)) = dibujo.single_mut() else {
-        return;
-    };
-    let e = 1.0 + (MARCO - 1.0) * suave(altura.s);
-    tr.scale = Vec3::new(e, e, 1.0);
-    tr.translation.y = 30.0 * e;
-    if altura.s > 0.0
-        && let Some(atlas) = &mut sprite.texture_atlas
-    {
-        atlas.index = DE_ESPALDAS + (time.elapsed_secs() * 2.0) as usize % 2;
+    // Mientras mira se le ve de espaldas y de cerca: es el marco de la
+    // mirada. El dibujo es el mismo de siempre, de la hoja grande.
+    let e = 1.0 + (MARCO - 1.0) * suave(*llegado);
+    let alfa = fundido(altura.s, altura.subiendo);
+    m.translation.x = pies.x;
+    // La hoja del marco va a cuatro veces el tamaño del dibujo del mapa.
+    m.translation.y = pies.y + 29.5 * e;
+    m.scale = Vec3::new(e / 4.0, e / 4.0, 1.0);
+    sprite.color.set_alpha(alfa);
+    dibujo.color.set_alpha(1.0 - alfa);
+    if let Some(atlas) = &mut sprite.texture_atlas {
+        // Respira.
+        atlas.index = (time.elapsed_secs() * 2.0) as usize % 2;
     }
 }
 
-/// Dónde cae en pantalla algo que está a `d` px del narrador en el mapa
-/// (x al este, y al sur), y cómo de lejos queda (0 a su lado, 1 perdido).
-/// El narrador está en su esquina y lo que mira se abre ante él: lo cercano
-/// a su lado, lo lejano hacia el fondo, sin perder a nadie de vista.
-fn ver(d: Vec2, vista: Vec2) -> (Vec2, f32) {
-    let r = d.length();
-    let lejos = r / (r + 1500.0);
-    // El este queda a su derecha y el oeste hacia arriba; norte y sur se
-    // pliegan: es una impresión del Valle, no un plano.
-    let rumbo = if r > 1.0 {
-        d.y.atan2(d.x).abs() / std::f32::consts::PI
-    } else {
-        0.2
-    };
-    let angulo = (4.0 + 40.0 * rumbo).to_radians();
-    let alcance = 0.17 * vista.x + lejos * 0.70 * vista.x;
-    let p = Vec2::new(SITIO.x, SUELO) * vista
-        + Vec2::new(angulo.cos() * alcance, angulo.sin() * alcance * 0.3);
-    (p, lejos)
+/// El hueco de cada uno de los suyos junto al narrador, en px de pantalla
+/// desde el centro: en fila a su lado, en su mismo plano.
+fn hueco(i: usize, vista: Vec2) -> Vec2 {
+    Vec2::new(
+        (SITIO.x + 0.15 + 0.118 * i as f32) * vista.x,
+        (SUELO - 0.035 * (i % 2) as f32) * vista.y,
+    )
 }
 
 /// El ir y venir de alguien en su sitio: desvío de -1 a 1, hacia dónde mira
@@ -384,10 +427,12 @@ fn percibir(
     ventana: Query<&Window>,
     narrador: Query<&Transform, (With<Narrador>, Without<Visto>, Without<Parte>)>,
     camara: Query<&Transform, (With<CamaraPrimerPlano>, Without<Visto>, Without<Parte>)>,
+    sala: Query<(&Camera, &GlobalTransform), With<CamaraNarrador>>,
     mut vistos: Query<(&Visto, &mut Transform, &mut Visibility, &Children), Without<Parte>>,
     mut partes: Query<(&Parte, &mut Transform, &mut Sprite), Without<Visto>>,
 ) {
-    let (Ok(c), Ok(n)) = (camara.single(), narrador.single()) else {
+    let (Ok(c), Ok(n), Ok((ojo, desde))) = (camara.single(), narrador.single(), sala.single())
+    else {
         return;
     };
     // Sin atraso no hay nada que ver de más: en el círculo 0, nadie.
@@ -406,6 +451,23 @@ fn percibir(
     let circulo = (t.actual.round() as usize).clamp(1, 3);
     let rapidez = percepcion::rapidez(t.actual);
     let enjambre = Enjambre::en_posicion(t.actual);
+    // Dónde cae en pantalla un punto de la hoja del mapa, que está sobre la
+    // mesa: ahí viven los extraños, anclados a su Valle.
+    let en_la_hoja = |px: Vec2| {
+        ojo.world_to_viewport(desde, a_sala(mapa, a_mundo(mapa, px.into())))
+            .ok()
+            .map(|v| Vec2::new(v.x - vista.x / 2.0, vista.y / 2.0 - v.y))
+    };
+    let (ancho, alto) = (mapa.datos.tamano.0 as f32, mapa.datos.tamano.1 as f32);
+    // El Valle es una mota sobre la mesa: lo que sale de él se ve ampliado,
+    // con su borde sur en el Valle mismo, para que no lo tapen las notas.
+    let valle = en_la_hoja(Vec2::new(ancho / 2.0, alto / 2.0));
+    let sur = en_la_hoja(Vec2::new(ancho / 2.0, alto));
+    let ampliado = |px: Vec2| {
+        let (valle, sur, p) = (valle?, sur?, en_la_hoja(px)?);
+        Some(valle + (p - sur) * AMPLIACION)
+    };
+    let mut fila = 0;
 
     for (visto, mut tr, mut visible, hijos) in &mut vistos {
         // Dónde está en el mapa, hacia dónde va y si se ha parado.
@@ -445,51 +507,55 @@ fn percibir(
             .copied()
             .unwrap_or(0);
         let cercano = percepcion::clase(visto.quien, vinculo) == Clase::Cercano;
-        // Los suyos le quedan cerca aunque estén lejos: fantasmas cerca.
-        let apego = if cercano { 0.4 } else { 1.0 };
-        // Cada cual un poco a su aire, para que no se pisen.
-        let aparte = Vec2::from_angle((visto.fase - 0.5) * 0.5);
-        let (mut sitio, lejos) = ver(aparte.rotate(donde - aqui) * apego, vista);
-        // Hacia dónde va en pantalla: lo dice el siguiente paso del camino.
-        let sentido = if visto.quien.is_empty() {
+        let con_nombre = !visto.quien.is_empty();
+        let (sitio, escala, sentido) = if cercano {
+            // Los suyos, en su plano: a su lado, a su escala, entre él y lo
+            // que mira. Fantasmas cerca.
+            let lejos = (donde - aqui).length() / ((donde - aqui).length() + 1500.0);
+            let escala = 2.7 - 0.5 * lejos;
+            let mut sitio = hueco(fila, vista);
+            fila += 1;
+            sitio.x += desvio * 16.0 * escala;
+            (sitio, escala, sentido_mapa)
+        } else {
+            // Quien tiene nombre y perdió el vínculo ya es uno más: en el
+            // círculo 1 no se le distingue entre los que pasan.
+            if con_nombre && circulo == 1 {
+                *visible = Visibility::Hidden;
+                continue;
+            }
+            let Some(sitio) = ampliado(donde) else {
+                *visible = Visibility::Hidden;
+                continue;
+            };
+            // Hacia dónde va en pantalla: lo dice el siguiente paso del camino.
             let rumbo = donde
                 + (en_ruta_adelante(mapa, visto.ruta, donde, sentido_mapa) - donde)
                     .normalize_or_zero()
-                    * 40.0;
-            if ver(rumbo - aqui, vista).0.x >= sitio.x {
-                1.0
-            } else {
-                -1.0
-            }
-        } else {
-            sentido_mapa
+                    * 60.0;
+            let sentido = match ampliado(rumbo) {
+                Some(r) if r.x < sitio.x => -1.0,
+                _ => 1.0,
+            };
+            (sitio, 1.0, sentido)
         };
-        let escala = 2.4 - 1.1 * lejos;
-        sitio.x += desvio * 42.0 * escala;
-        if !visto.quien.is_empty() {
-            // Cada cual en su hueco, para que no se tapen las caras.
-            sitio.x += (visto.fase - 0.5) * 0.22 * vista.x;
-            sitio.y += (visto.fase * 7.3).fract() * 0.05 * vista.y;
-        }
-
         let fantasma = Fantasma::en_posicion(t.actual, vinculo);
         // Los lejanos tiemblan: no paran quietos ni un instante.
         let nervios = if cercano { 0.0 } else { enjambre.nervios };
         let tiembla = Vec2::new(
             (ahora * 31.0 + visto.fase * 50.0).sin(),
             (ahora * 27.0 + visto.fase * 80.0).cos(),
-        ) * 1.5
+        ) * 0.8
             * nervios;
         tr.translation.x = c.translation.x + sitio.x + tiembla.x;
         tr.translation.y = c.translation.y + sitio.y + tiembla.y;
         // Lo de más abajo en pantalla tapa a lo de más arriba; el narrador a todos.
-        tr.translation.z = 1.5 - sitio.y / vista.y.max(1.0) * 0.5;
+        tr.translation.z = 1.5 - sitio.y / vista.y.max(1.0) * 0.5 + if cercano { 0.6 } else { 0.0 };
         tr.scale = Vec3::new(escala, escala, 1.0);
 
         // La estela es cálida: más cuanto más vínculo.
         let calor = fantasma.calidez * (0.35 + 0.65 * fantasma.estela);
         let calido = Color::srgb(1.0, 1.0 - 0.14 * calor, 1.0 - 0.34 * calor);
-        let con_nombre = !visto.quien.is_empty();
         for hijo in hijos.iter() {
             let Ok((parte, mut tp, mut sp)) = partes.get_mut(hijo) else {
                 continue;
@@ -503,14 +569,25 @@ fn percibir(
                         .map(|(_, b, v)| (*b, *v))
                         .unwrap_or((0, 9));
                     let grado = (vinculo.clamp(1, 3) - 1) as usize;
+                    let (base, c2) = if visto.quien == CON_NOA {
+                        (FILAS_CON_NOA[0], FILAS_CON_NOA[1])
+                    } else {
+                        (base, del_vinculo + grado)
+                    };
+                    let quieta = if visto.quien == CON_NOA {
+                        FILAS_CON_NOA[2]
+                    } else {
+                        base + 2
+                    };
                     // La pose de ahora va en el ancla; la estela, por detrás.
                     tp.translation.x = -24.0 * sentido;
                     let (fila, cuadros, fps, alfa, estira) = match circulo {
-                        1 => (base, 4, 8.0, 1.0, 1.0),
-                        2 => (del_vinculo + grado, 4, 8.0, 1.0, 1.0),
+                        // En el círculo 1, apenas aguada: una pose de más.
+                        1 => (base, 4, 8.0, 0.82, 1.0),
+                        2 => (c2, 4, 8.0, 1.0, 1.0),
                         // En la estela plena solo deja silueta quien se queda quieto.
-                        _ if quieto => (base + 2, 2, 2.0, 1.0, 1.0),
-                        _ => (del_vinculo + grado, 4, 8.0, 0.38, 1.7),
+                        _ if quieto => (quieta, 2, 2.0, 1.0, 1.0),
+                        _ => (c2, 4, 8.0, 0.38, 1.7),
                     };
                     let cuadro = if quieto && circulo < 3 {
                         0
@@ -573,16 +650,25 @@ fn percibir(
                         atlas.index =
                             (visto.caso + 3 * (circulo - 1)) * 4 + (ahora * fps) as usize % 4;
                     }
-                    // Masa: un tropel ocupa sitio, no es polvo.
+                    // De vez en cuando, dentro de la nube, el destello de
+                    // una silueta: es gente que vive deprisa.
+                    let destello = circulo == 3 && (ahora * 0.45 + visto.fase * 5.0).fract() < 0.07;
+                    if destello && let Some(atlas) = &mut sp.texture_atlas {
+                        atlas.index = visto.caso * 4 + (ahora * 10.0) as usize % 4;
+                    }
+                    // Van sobre la hoja del mapa: personas pequeñas en el
+                    // círculo 1, luces y nube con cuerpo después.
                     let masa = match (con_nombre, circulo) {
-                        // En el círculo 1 todavía son personas, a su tamaño.
-                        (_, 1) => 1.0,
-                        (true, _) => 1.2,
-                        (false, _) => 2.4,
+                        _ if destello => 1.2,
+                        (_, 1) => 0.9,
+                        (true, _) => 1.6,
+                        (false, 2) => 3.0,
+                        (false, _) => 3.4,
                     };
                     // La hoja de enjambres va al doble de tamaño que las demás.
                     tp.scale = Vec3::new(masa / 2.0, masa / 2.0, 1.0);
                     tp.translation.y = 18.0 * masa;
+                    let alfa = if destello { 0.45 * alfa } else { alfa };
                     sp.color = Color::WHITE.with_alpha(alfa * presencia);
                 }
             }
@@ -665,28 +751,23 @@ mod tests {
     }
 
     #[test]
-    fn todo_lo_que_ve_cae_en_pantalla_ante_el() {
+    fn los_suyos_van_en_fila_a_su_lado_y_sobre_las_notas() {
         let yo = SITIO * VISTA;
-        for (x, y) in [
-            (0.0, 0.0),
-            (60.0, 0.0),
-            (-900.0, 300.0),
-            (2500.0, -800.0),
-            (0.0, -1500.0),
-            (-4000.0, 2500.0),
-        ] {
-            let (p, lejos) = ver(Vec2::new(x, y), VISTA);
-            assert!(
-                p.x > yo.x + 150.0 && p.y >= SUELO * VISTA.y,
-                "({x}, {y}) cae en {p}"
-            );
-            assert!(p.x.abs() < VISTA.x / 2.0 && p.y.abs() < VISTA.y / 2.0);
-            assert!((0.0..1.0).contains(&lejos));
+        let mut anterior = yo.x;
+        for i in 0..5 {
+            let h = hueco(i, VISTA);
+            assert!(h.x > anterior + 100.0, "hueco {i} pisa al anterior");
+            assert!(h.x < VISTA.x / 2.0 && h.y > yo.y);
+            anterior = h.x;
         }
-        // Lo cercano, a su lado; lo lejano, al fondo.
-        let cerca = ver(Vec2::new(80.0, 0.0), VISTA).0.distance(yo);
-        let lejos = ver(Vec2::new(3000.0, 0.0), VISTA).0.distance(yo);
-        assert!(cerca < lejos * 0.5);
+    }
+
+    #[test]
+    fn al_volver_el_narrador_no_encoge_y_se_funde_al_final() {
+        assert_eq!(fundido(0.0, true), 0.0);
+        assert_eq!(fundido(0.01, true), 1.0);
+        assert_eq!(fundido(0.6, false), 1.0);
+        assert!(fundido(0.15, false) < 0.6);
     }
 
     #[test]

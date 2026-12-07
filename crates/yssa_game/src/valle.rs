@@ -277,7 +277,7 @@ pub fn circulo_maximo(juego: &Juego, depurar: &Depurar) -> f32 {
 }
 
 /// De px de las capas (origen arriba a la izquierda) a mundo de Bevy.
-fn a_mundo(mapa: &Mapa, (x, y): (f32, f32)) -> Vec2 {
+pub fn a_mundo(mapa: &Mapa, (x, y): (f32, f32)) -> Vec2 {
     let (w, h) = mapa.datos.tamano;
     Vec2::new(x - w as f32 / 2.0, h as f32 / 2.0 - y)
 }
@@ -290,7 +290,7 @@ pub fn a_px(mapa: &Mapa, p: Vec2) -> (f32, f32) {
 /// El mapa está pintado sobre la mesa de la sala: de mundo 2D (px, norte
 /// arriba) a metros de la sala. Visto a plomo desde el lado de la mesa, la
 /// derecha de la pantalla es -X y arriba es +Z, hacia el público.
-fn a_sala(mapa: &Mapa, p: Vec2) -> Vec3 {
+pub fn a_sala(mapa: &Mapa, p: Vec2) -> Vec3 {
     let m = mapa.datos.mm_por_px / 1000.0;
     Vec3::new(
         MESA_CENTRO.x - p.x * m,
