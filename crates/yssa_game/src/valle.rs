@@ -5,12 +5,15 @@
 //! escenas pasan a su alrededor y, al cerrar la semana, el balance cuenta lo
 //! que ocurrió sin él.
 
+use bevy::image::{ImageAddressMode, ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor};
+use bevy::math::Affine2;
 use bevy::prelude::*;
 use yssa_core::guion::{self, Dia};
 use yssa_core::mapa::{self, Mapa};
 use yssa_core::partida::{Balance, Mundo, Partida, Suceso};
 
-use crate::camara::{POSICION_MAXIMA, Transicion};
+use crate::auditorio::{MESA_CENTRO, MESA_TAMANO};
+use crate::camara::{Altura, POSICION_MAXIMA, Transicion};
 use crate::reloj::Reloj;
 
 pub struct VallePlugin;
@@ -33,6 +36,7 @@ impl Plugin for VallePlugin {
             Update,
             (
                 cambiar_de_vista,
+                crate::camara::mover_altura,
                 caminar,
                 animar_narrador,
                 correr_el_reloj,
@@ -42,6 +46,8 @@ impl Plugin for VallePlugin {
                 seguir_al_narrador,
                 correr_la_franja_de_luz,
                 asomar_bajo_las_copas,
+                desvanecer_al_subir,
+                disolver_la_llanura,
                 pintar_interfaz,
                 mostrar_segun_vista,
             )
@@ -105,6 +111,23 @@ fn a_mundo(mapa: &Mapa, (x, y): (f32, f32)) -> Vec2 {
 fn a_px(mapa: &Mapa, p: Vec2) -> (f32, f32) {
     let (w, h) = mapa.datos.tamano;
     (p.x + w as f32 / 2.0, h as f32 / 2.0 - p.y)
+}
+
+/// El mapa está pintado sobre la mesa de la sala: de mundo 2D (px, norte
+/// arriba) a metros de la sala. Visto a plomo desde el lado de la mesa, la
+/// derecha de la pantalla es -X y arriba es +Z, hacia el público.
+fn a_sala(mapa: &Mapa, p: Vec2) -> Vec3 {
+    let m = mapa.datos.mm_por_px / 1000.0;
+    Vec3::new(
+        MESA_CENTRO.x - p.x * m,
+        MESA_CENTRO.y + MESA_TAMANO.y / 2.0 + 0.004,
+        MESA_CENTRO.z + p.y * m,
+    )
+}
+
+fn de_sala(mapa: &Mapa, p: Vec3) -> Vec2 {
+    let m = mapa.datos.mm_por_px / 1000.0;
+    Vec2::new((MESA_CENTRO.x - p.x) / m, (p.z - MESA_CENTRO.z) / m)
 }
 
 /// Donde empieza el narrador: la puerta de su casa.
@@ -195,6 +218,23 @@ struct DibujoNarrador;
 const CUADRO_PX: u32 = 64;
 const FILAS_HOJA: u32 = 25;
 
+/// La mesa vista como la ve el Valle: una llanura sin borde.
+#[derive(Component)]
+struct Llanura;
+const LLANURA_METROS: f32 = 60.0;
+
+/// Cuánto tapa la llanura según lo que el Valle ignora (1 = no sabe nada).
+/// Entera en los círculos 0 y 1; se abre de camino al 2.
+fn opacidad_llanura(abstraccion: f32) -> f32 {
+    let k = ((abstraccion - 0.15) / 0.45).clamp(0.0, 1.0);
+    k * k * (3.0 - 2.0 * k)
+}
+
+/// Lo que solo se lee de cerca (rótulos, la franja de luz) y se va
+/// desvaneciendo al subir. Guarda su opacidad a ras de mapa.
+#[derive(Component)]
+struct SeDesvanece(f32);
+
 /// La capa de copas, que se aclara cuando el narrador camina debajo.
 #[derive(Component)]
 struct Copas;
@@ -206,6 +246,8 @@ struct DelMapa;
 fn crear_mapa(
     mut commands: Commands,
     mut atlas: ResMut<Assets<TextureAtlasLayout>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materiales: ResMut<Assets<StandardMaterial>>,
     assets: Res<AssetServer>,
     mapa: Res<MapaDelValle>,
 ) {
@@ -239,7 +281,58 @@ fn crear_mapa(
     commands.spawn((
         capa("etiquetas"),
         Transform::from_xyz(0.0, 0.0, 4.0),
+        SeDesvanece(1.0),
         DelMapa,
+    ));
+
+    // El mismo mapa, en la sala: una hoja de 82 × 51 cm pintada sobre la mesa.
+    // Es lo que queda a la vista cuando la mirada termina de subir.
+    let m = mapa.datos.mm_por_px / 1000.0;
+    let hoja = meshes.add(Plane3d::new(Vec3::Y, tamano * m / 2.0));
+    for (archivo, alto, mezcla) in [
+        ("fondo", 0.0, AlphaMode::Opaque),
+        ("copas", 0.001, AlphaMode::Blend),
+    ] {
+        commands.spawn((
+            Mesh3d(hoja.clone()),
+            MeshMaterial3d(materiales.add(StandardMaterial {
+                base_color_texture: Some(assets.load(format!("mapas/valle_c0/{archivo}.png"))),
+                unlit: true,
+                alpha_mode: mezcla,
+                ..default()
+            })),
+            // Media vuelta: el norte del mapa mira al público.
+            Transform::from_translation(a_sala(mapa, Vec2::ZERO) + Vec3::Y * alto)
+                .with_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
+        ));
+    }
+
+    // La llanura de vetas: mientras el Valle no sabe qué es la mesa, el
+    // tablero no tiene borde. Es una llanura que sigue hasta el pie de los
+    // grandes árboles y tapa el suelo de la sala; se disuelve con la
+    // incertidumbre, entre el círculo 1 y el 2.
+    let vetas: Handle<Image> = assets
+        .load_builder()
+        .with_settings(|a: &mut ImageLoaderSettings| {
+            a.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+                address_mode_u: ImageAddressMode::Repeat,
+                address_mode_v: ImageAddressMode::Repeat,
+                ..ImageSamplerDescriptor::linear()
+            });
+        })
+        .load("arte/texturas/madera_mesa_1024.png");
+    commands.spawn((
+        Mesh3d(meshes.add(Plane3d::new(Vec3::Y, Vec2::splat(LLANURA_METROS / 2.0)))),
+        MeshMaterial3d(materiales.add(StandardMaterial {
+            base_color_texture: Some(vetas),
+            // Un tablón de textura cada 1,2 m.
+            uv_transform: Affine2::from_scale(Vec2::splat(LLANURA_METROS / 1.2)),
+            perceptual_roughness: 1.0,
+            alpha_mode: AlphaMode::Blend,
+            ..default()
+        })),
+        Transform::from_translation(a_sala(mapa, Vec2::ZERO) - Vec3::Y * 0.002),
+        Llanura,
     ));
 
     // La luz que se corre: una franja dorada que cruza el Valle con el día.
@@ -250,6 +343,7 @@ fn crear_mapa(
         ),
         Transform::from_xyz(0.0, 0.0, 1.5).with_rotation(Quat::from_rotation_z(-0.35)),
         FranjaDeLuz,
+        SeDesvanece(0.16),
         DelMapa,
     ));
 
@@ -299,6 +393,7 @@ fn cambiar_de_vista(
     mut depurar: ResMut<Depurar>,
     mut vista: ResMut<Vista>,
     mut t: ResMut<Transicion>,
+    mut altura: ResMut<Altura>,
     mut bitacora: ResMut<Bitacora>,
     mut paneles: ResMut<Paneles>,
 ) {
@@ -314,20 +409,27 @@ fn cambiar_de_vista(
             if juego.partida.mundo.zona.as_deref() == Some("mirador") || depurar.0 {
                 *vista = Vista::Acoplado;
                 paneles.cuaderno = false;
+                // La mirada sube sin corte: el mapa se encoge hasta ser una hoja
+                // sobre la mesa y solo entonces la cámara se inclina, hasta
+                // donde la deducción ya abrió.
                 t.actual = 0.0;
-                // La mirada se levanta hasta donde la deducción ya abrió.
-                t.objetivo = circulo_maximo(&juego, &depurar).min(2.0);
+                t.objetivo = 0.0;
+                altura.s = 0.0;
+                altura.subiendo = true;
+                altura.meta = circulo_maximo(&juego, &depurar).min(2.0);
                 bitacora.anotar("Te asomas. Abajo, el Valle sigue corriendo.".into());
             } else {
                 bitacora.anotar("Para mirar a los árboles hay que subir al mirador.".into());
             }
         }
         Vista::Acoplado
-            if teclado.just_pressed(KeyCode::KeyQ) || teclado.just_pressed(KeyCode::Escape) =>
+            if altura.subiendo
+                && (teclado.just_pressed(KeyCode::KeyQ)
+                    || teclado.just_pressed(KeyCode::Escape)) =>
         {
-            *vista = Vista::Valle;
-            t.objetivo = 0.0;
-            t.actual = 0.0;
+            // La vuelta también es continua: la cámara se endereza y baja.
+            // Se está otra vez en el Valle cuando toca el mapa.
+            altura.subiendo = false;
             bitacora.anotar("Vuelves. La cámara cae a plomo sobre el mapa.".into());
         }
         _ => {}
@@ -660,21 +762,42 @@ fn teclas_de_paneles(
 fn seguir_al_narrador(
     mapa: Res<MapaDelValle>,
     ventana: Query<&Window>,
+    t: Res<Transicion>,
+    mut altura: ResMut<Altura>,
     narrador: Query<&Transform, (With<Narrador>, Without<CamaraValle>)>,
-    mut camara: Query<&mut Transform, With<CamaraValle>>,
+    mut camara: Query<(&mut Transform, &mut Projection), With<CamaraValle>>,
 ) {
-    let (Ok(n), Ok(mut c)) = (narrador.single(), camara.single_mut()) else {
+    let (Ok(n), Ok((mut c, mut proyeccion))) = (narrador.single(), camara.single_mut()) else {
         return;
     };
-    // La cámara no enseña más allá del borde del papel.
+    let mapa = &mapa.0;
     let vista = ventana
         .single()
         .map(|v| Vec2::new(v.width(), v.height()))
         .unwrap_or(Vec2::new(1280.0, 800.0));
-    let (w, h) = mapa.0.datos.tamano;
-    let margen = (Vec2::new(w as f32, h as f32) - vista).max(Vec2::ZERO) / 2.0;
-    c.translation.x = n.translation.x.clamp(-margen.x, margen.x);
-    c.translation.y = n.translation.y.clamp(-margen.y, margen.y);
+    let metros_por_px = mapa.datos.mm_por_px / 1000.0;
+    let escala = if altura.s <= 0.0 {
+        // A ras de mapa la cámara sigue al narrador, sin enseñar más allá
+        // del borde del papel, y deja dicho a la de la sala dónde está.
+        let (w, h) = mapa.datos.tamano;
+        let margen = (Vec2::new(w as f32, h as f32) - vista).max(Vec2::ZERO) / 2.0;
+        c.translation.x = n.translation.x.clamp(-margen.x, margen.x);
+        c.translation.y = n.translation.y.clamp(-margen.y, margen.y);
+        altura.ancla = a_sala(mapa, c.translation.truncate());
+        altura.encuadre_mapa = vista.y * metros_por_px;
+        1.0
+    } else {
+        // Subiendo, las dos cámaras enseñan lo mismo: la del mapa copia el
+        // encuadre de la de la sala para que el dibujo no se despegue de la mesa.
+        let (mira, alto) = crate::camara::encuadre(&altura, &t.parametros());
+        let centro = de_sala(mapa, mira);
+        c.translation.x = centro.x;
+        c.translation.y = centro.y;
+        alto / (vista.y * metros_por_px)
+    };
+    if let Projection::Orthographic(o) = proyeccion.as_mut() {
+        o.scale = escala;
+    }
 }
 
 fn correr_la_franja_de_luz(
@@ -719,6 +842,37 @@ fn asomar_bajo_las_copas(
     let alfa = copa.color.alpha();
     let k = (4.0 * time.delta_secs()).min(1.0);
     copa.color.set_alpha(alfa + (meta - alfa) * k);
+}
+
+fn disolver_la_llanura(
+    t: Res<Transicion>,
+    llanura: Query<(&MeshMaterial3d<StandardMaterial>, &mut Visibility), With<Llanura>>,
+    mut materiales: ResMut<Assets<StandardMaterial>>,
+) {
+    let alfa = opacidad_llanura(t.parametros().abstraccion);
+    for (m, mut v) in llanura {
+        let quiero = if alfa > 0.0 {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        if *v != quiero {
+            *v = quiero;
+        }
+        if let Some(mat) = materiales.get(&m.0)
+            && (mat.base_color.alpha() - alfa).abs() > 1e-3
+            && let Some(mut mat) = materiales.get_mut(&m.0)
+        {
+            mat.base_color.set_alpha(alfa);
+        }
+    }
+}
+
+fn desvanecer_al_subir(altura: Res<Altura>, mut cosas: Query<(&mut Sprite, &SeDesvanece)>) {
+    let cerca = (1.0 - altura.s * 4.0).clamp(0.0, 1.0);
+    for (mut sprite, base) in &mut cosas {
+        sprite.color.set_alpha(base.0 * cerca);
+    }
 }
 
 // --- interfaz --------------------------------------------------------------
@@ -1056,25 +1210,45 @@ fn pintar_interfaz(
 fn mostrar_segun_vista(
     mut commands: Commands,
     vista: Res<Vista>,
+    altura: Res<Altura>,
     mut camara_valle: Query<
-        (Entity, &mut Camera),
+        (Entity, &mut Camera, Has<IsDefaultUiCamera>),
         (With<CamaraValle>, Without<crate::camara::CamaraNarrador>),
     >,
     mut camara_3d: Query<(Entity, &mut Camera), With<crate::camara::CamaraNarrador>>,
     mut solo_valle: Query<&mut Node, (With<SoloValle>, Without<SoloAcoplado>)>,
     mut solo_acoplado: Query<&mut Node, (With<SoloAcoplado>, Without<SoloValle>)>,
 ) {
-    let en_valle = *vista == Vista::Valle;
-    let (Ok((valle, mut c2)), Ok((sala, mut c3))) =
+    let (Ok((valle, mut c2, interfaz_en_valle)), Ok((sala, mut c3))) =
         (camara_valle.single_mut(), camara_3d.single_mut())
     else {
         return;
     };
-    if c2.is_active != en_valle || c3.is_active == en_valle {
-        c2.is_active = en_valle;
-        c3.is_active = !en_valle;
-        // La interfaz se dibuja sobre la cámara que esté activa.
-        let (activa, otra) = if en_valle {
+    // A ras de mapa solo pinta la cámara del mapa; arriba del todo, solo la de
+    // la sala. Entre medias pintan las dos: la sala debajo y el mapa encima,
+    // sin borrar, encogiéndose sobre la mesa.
+    let (mapa_activo, sala_activa) = (altura.s < 1.0, altura.s > 0.0);
+    if c2.is_active != mapa_activo {
+        c2.is_active = mapa_activo;
+    }
+    if c3.is_active != sala_activa {
+        c3.is_active = sala_activa;
+    }
+    let fondo = if sala_activa {
+        ClearColorConfig::None
+    } else {
+        ClearColorConfig::Custom(PAPEL_MAPA)
+    };
+    if !matches!(
+        (&c2.clear_color, &fondo),
+        (ClearColorConfig::None, ClearColorConfig::None)
+            | (ClearColorConfig::Custom(_), ClearColorConfig::Custom(_))
+    ) {
+        c2.clear_color = fondo;
+    }
+    // La interfaz se dibuja sobre la cámara que pinta encima.
+    if interfaz_en_valle != mapa_activo {
+        let (activa, otra) = if mapa_activo {
             (valle, sala)
         } else {
             (sala, valle)
@@ -1082,6 +1256,7 @@ fn mostrar_segun_vista(
         commands.entity(activa).insert(IsDefaultUiCamera);
         commands.entity(otra).remove::<IsDefaultUiCamera>();
     }
+    let en_valle = *vista == Vista::Valle;
     let mostrar = |si: bool| if si { Display::Flex } else { Display::None };
     for mut n in &mut solo_valle {
         n.display = mostrar(en_valle);
@@ -1180,6 +1355,42 @@ mod tests {
             }
         }
         assert!(lejos.is_empty(), "rincones inalcanzables: {lejos:?}");
+    }
+
+    #[test]
+    fn el_mapa_cabe_en_la_mesa_y_va_y_vuelve() {
+        let mapa = cargar_mapa();
+        let esquina = Vec2::new(
+            mapa.datos.tamano.0 as f32 / 2.0,
+            mapa.datos.tamano.1 as f32 / 2.0,
+        );
+        for p in [esquina, -esquina, Vec2::new(esquina.x, -esquina.y)] {
+            let sala = a_sala(&mapa, p);
+            assert!((sala.x - MESA_CENTRO.x).abs() < MESA_TAMANO.x / 2.0);
+            assert!((sala.z - MESA_CENTRO.z).abs() < MESA_TAMANO.z / 2.0);
+            assert!(de_sala(&mapa, sala).distance(p) < 0.5);
+        }
+        // El norte del mapa queda hacia el público (+Z).
+        assert!(a_sala(&mapa, Vec2::Y * 100.0).z > a_sala(&mapa, Vec2::ZERO).z);
+    }
+
+    /// En los círculos 0 y 1 la mesa no tiene borde: la llanura la tapa
+    /// entera. En el 2, cuando ya son personas, ha desaparecido.
+    #[test]
+    fn la_llanura_tapa_la_mesa_hasta_el_circulo_1() {
+        use yssa_core::Circulo;
+        assert_eq!(
+            opacidad_llanura(Circulo::Valle.parametros().abstraccion),
+            1.0
+        );
+        assert_eq!(
+            opacidad_llanura(Circulo::Relojes.parametros().abstraccion),
+            1.0
+        );
+        assert_eq!(
+            opacidad_llanura(Circulo::Aplauso.parametros().abstraccion),
+            0.0
+        );
     }
 
     #[test]

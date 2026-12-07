@@ -23,6 +23,7 @@ pub struct CamaraPlugin;
 impl Plugin for CamaraPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Transicion>()
+            .init_resource::<Altura>()
             .add_systems(Startup, crear_camara)
             .add_systems(Update, (teclas, avanzar_transicion, colocar_camara).chain());
     }
@@ -56,6 +57,86 @@ impl Transicion {
     }
 }
 
+/// Lo que tarda la mirada en levantarse del mapa hasta ver la mesa entera.
+pub const SEGUNDOS_DE_SUBIDA: f32 = 3.2;
+
+/// La altura de la mirada sobre el mapa del Valle: 0 es caminar por él y 1 es
+/// verlo entero, diminuto, sobre la mesa. Es el mismo mundo y la misma cámara:
+/// al subir no hay corte, solo cambia la escala; al llegar arriba la cámara
+/// empieza a inclinarse hacia el círculo abierto.
+#[derive(Resource, Debug)]
+pub struct Altura {
+    pub s: f32,
+    pub subiendo: bool,
+    /// Círculo al que se inclina la cámara cuando termina de subir.
+    pub meta: f32,
+    /// Punto de la mesa que queda bajo la cámara del mapa, en metros de la sala.
+    pub ancla: Vec3,
+    /// Alto, en metros de la sala, de lo que enseña la cámara del mapa.
+    pub encuadre_mapa: f32,
+}
+
+impl Default for Altura {
+    fn default() -> Self {
+        Self {
+            s: 0.0,
+            subiendo: false,
+            meta: 0.0,
+            ancla: crate::auditorio::MESA_CENTRO,
+            encuadre_mapa: 0.16,
+        }
+    }
+}
+
+/// Punto de mira y alto del encuadre a esta altura. El encuadre crece de forma
+/// exponencial (cada instante se aleja la misma proporción) y el punto de mira
+/// se desliza al ritmo del encuadre, para que el mapa se encoja hacia su sitio
+/// en la mesa sin bailar por la pantalla.
+pub fn encuadre(altura: &Altura, p: &Parametros) -> (Vec3, f32) {
+    let k = altura.s.clamp(0.0, 1.0);
+    let k = k * k * (3.0 - 2.0 * k);
+    let (e0, e1) = (altura.encuadre_mapa, p.encuadre_metros);
+    let e = (e0.ln() + (e1.ln() - e0.ln()) * k).exp();
+    let avance = if (e1 - e0).abs() < 1e-6 {
+        k
+    } else {
+        (e - e0) / (e1 - e0)
+    };
+    (altura.ancla.lerp(objetivo(p), avance), e)
+}
+
+/// Sube o baja la mirada. Al terminar de subir, inclina la cámara hacia el
+/// círculo abierto; al bajar, primero la endereza y luego desciende al mapa.
+pub fn mover_altura(
+    time: Res<Time>,
+    mut altura: ResMut<Altura>,
+    mut t: ResMut<Transicion>,
+    mut vista: ResMut<crate::valle::Vista>,
+) {
+    if *vista != crate::valle::Vista::Acoplado {
+        altura.s = 0.0;
+        return;
+    }
+    let paso = time.delta_secs().min(0.05) / SEGUNDOS_DE_SUBIDA;
+    if altura.subiendo {
+        if altura.s < 1.0 {
+            altura.s = (altura.s + paso).min(1.0);
+            if altura.s >= 1.0 {
+                t.objetivo = altura.meta;
+            }
+        }
+    } else {
+        t.objetivo = 0.0;
+        if t.actual < 0.01 {
+            t.actual = 0.0;
+            altura.s = (altura.s - paso).max(0.0);
+            if altura.s <= 0.0 {
+                *vista = crate::valle::Vista::Valle;
+            }
+        }
+    }
+}
+
 #[derive(Component)]
 pub struct CamaraNarrador;
 
@@ -80,10 +161,12 @@ pub fn teclas(
     time: Res<Time>,
     vista: Res<crate::valle::Vista>,
     depurar: Res<crate::valle::Depurar>,
+    altura: Res<Altura>,
     mut t: ResMut<Transicion>,
 ) {
-    // En el mapa, las flechas son para caminar.
-    if *vista != crate::valle::Vista::Acoplado || !depurar.0 {
+    // En el mapa, las flechas son para caminar; y hasta no estar arriba del
+    // todo no se cambia de círculo.
+    if *vista != crate::valle::Vista::Acoplado || !depurar.0 || altura.s < 1.0 || !altura.subiendo {
         return;
     }
     let saltos = [
@@ -126,28 +209,36 @@ pub fn objetivo(p: &Parametros) -> Vec3 {
 }
 
 /// Pose de cámara (posición, hacia arriba y campo de visión) para unos parámetros.
+#[cfg(test)]
 pub fn pose(p: &Parametros) -> (Vec3, Vec3, f32) {
+    pose_en(p, objetivo(p), p.encuadre_metros)
+}
+
+/// La misma pose, mirando a otro punto y con otro alto de encuadre.
+pub fn pose_en(p: &Parametros, objetivo: Vec3, encuadre_metros: f32) -> (Vec3, Vec3, f32) {
     let theta = p.inclinacion_grados.to_radians();
     // Mezcla en escala logarítmica para que la perspectiva aparezca de forma pareja.
     let fov = (FOV_MIN.ln() + (FOV_MAX.ln() - FOV_MIN.ln()) * p.perspectiva).exp();
-    let distancia = p.encuadre_metros * 0.5 / (fov * 0.5).tan();
+    let distancia = encuadre_metros * 0.5 / (fov * 0.5).tan();
     // La cámara se levanta desde el lado de la mesa (-Z) y mira hacia el público
     // (+Z): es la mirada del Valle hacia sus árboles, y así se les ve la cara.
     let direccion = Vec3::new(0.0, theta.cos(), -theta.sin());
     let arriba = Vec3::new(0.0, theta.sin(), theta.cos());
-    (objetivo(p) + direccion * distancia, arriba, fov)
+    (objetivo + direccion * distancia, arriba, fov)
 }
 
 pub fn colocar_camara(
     t: Res<Transicion>,
+    altura: Res<Altura>,
     mut camara: Query<(&mut Transform, &mut Projection), With<CamaraNarrador>>,
 ) {
     let Ok((mut transform, mut projection)) = camara.single_mut() else {
         return;
     };
     let p = t.parametros();
-    let (posicion, arriba, fov) = pose(&p);
-    *transform = Transform::from_translation(posicion).looking_at(objetivo(&p), arriba);
+    let (mira, alto) = encuadre(&altura, &p);
+    let (posicion, arriba, fov) = pose_en(&p, mira, alto);
+    *transform = Transform::from_translation(posicion).looking_at(mira, arriba);
     if let Projection::Perspective(persp) = projection.as_mut() {
         persp.fov = fov;
     }
@@ -165,6 +256,64 @@ mod tests {
         assert!(mirada.dot(Vec3::NEG_Y) > 0.999);
         // El público queda arriba en la pantalla y la mesa abajo.
         assert!(arriba.dot(Vec3::Z) > 0.999);
+    }
+
+    #[test]
+    fn la_subida_va_del_mapa_a_la_mesa_sin_saltos() {
+        let p = Circulo::Valle.parametros();
+        let mut a = Altura {
+            ancla: Vec3::new(0.3, 0.81, -3.3),
+            ..Default::default()
+        };
+        // Abajo, la cámara enseña justo lo que la del mapa; arriba, el círculo.
+        let (mira, alto) = encuadre(&a, &p);
+        assert!(mira.distance(a.ancla) < 1e-5 && (alto - a.encuadre_mapa).abs() < 1e-5);
+        a.s = 1.0;
+        let (mira, alto) = encuadre(&a, &p);
+        assert!(mira.distance(objetivo(&p)) < 1e-4);
+        assert!((alto - p.encuadre_metros).abs() < 1e-3);
+        // Entre medias el encuadre solo crece, y nunca más de un 4 % por paso.
+        let mut anterior = a.encuadre_mapa;
+        for i in 0..=200 {
+            a.s = i as f32 / 200.0;
+            let (mira, alto) = encuadre(&a, &p);
+            assert!(mira.is_finite());
+            assert!(
+                alto >= anterior - 1e-6 && alto / anterior < 1.04,
+                "paso {i}"
+            );
+            anterior = alto;
+        }
+    }
+
+    /// Al alejarse, el punto del mapa que está bajo el punto de mira final no
+    /// se mueve en pantalla: el mapa se encoge hacia su sitio, sin bailar.
+    #[test]
+    fn el_mapa_se_encoge_hacia_su_sitio() {
+        let p = Circulo::Valle.parametros();
+        let mut a = Altura {
+            ancla: Vec3::new(0.3, 0.81, -3.3),
+            ..Default::default()
+        };
+        a.s = 0.0;
+        let (e0, e1) = (a.encuadre_mapa, p.encuadre_metros);
+        let o = objetivo(&p);
+        // El centro del zoom está en la recta ancla-objetivo, fuera del tramo.
+        let centro = a.ancla + (o - a.ancla) * (-e0 / (e1 - e0));
+        let relativo = |a: &Altura| {
+            let (mira, alto) = encuadre(a, &p);
+            ((mira.x - centro.x) / alto, (mira.z - centro.z) / alto)
+        };
+        let r0 = relativo(&a);
+        for i in 1..=10 {
+            a.s = i as f32 / 10.0;
+            let r = relativo(&a);
+            assert!(
+                (r.0 - r0.0).abs() < 1e-3 && (r.1 - r0.1).abs() < 1e-3,
+                "s={}",
+                a.s
+            );
+        }
     }
 
     #[test]
