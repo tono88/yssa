@@ -47,6 +47,9 @@ pub struct Guion {
     /// El objetivo visible del cuaderno, según cuántos cabos faltan.
     #[serde(default)]
     pub objetivos: Vec<Objetivo>,
+    /// Lo que se lee si se agotan las semanas sin abrir el círculo siguiente.
+    #[serde(default)]
+    pub fin_de_tramo: Vec<Linea>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -89,6 +92,10 @@ pub struct Relectura {
     pub id: String,
     pub ficha: String,
     pub con: String,
+    /// Lo que el narrador anota al pie de la ficha a lápiz: sugiere a quién
+    /// llevarla sin decir el nombre del todo.
+    #[serde(default)]
+    pub pista: String,
     pub cuando: Cond,
     pub lineas: Vec<Linea>,
     pub anotacion: String,
@@ -370,6 +377,16 @@ impl Mundo {
 }
 
 impl Cond {
+    /// Todo lo que esta condición pide que se haya hecho (o no): los `Hizo` y `NoHizo`.
+    pub fn hechos_pedidos<'a>(&'a self, a: &mut Vec<&'a str>) {
+        match self {
+            Cond::Hizo(id) | Cond::NoHizo(id) => a.push(id),
+            Cond::Cuando(c) => c.hechos_pedidos(a),
+            Cond::Todas(v) => v.iter().for_each(|c| c.hechos_pedidos(a)),
+            _ => {}
+        }
+    }
+
     /// La zona que pide esta condición, si pide alguna (la primera que nombre).
     pub fn zona_pedida(&self) -> Option<&str> {
         match self {
@@ -645,6 +662,51 @@ pub fn validar(guiones: &[Guion]) -> Vec<String> {
             );
         }
     }
+    // Todo `Hizo(x)` tiene que poder ocurrir: x es una escena, un evento, un
+    // descubrimiento o una relectura, o lo marca algún efecto. Si no, lo que
+    // dependa de x es inalcanzable jugando.
+    let mut ocurre: HashSet<&str> = ids.clone();
+    for g in guiones {
+        ocurre.extend(g.relecturas.iter().map(|r| r.id.as_str()));
+        let efectos = g
+            .escenas
+            .iter()
+            .flat_map(|e| &e.efectos)
+            .chain(g.eventos.iter().flat_map(|e| &e.si_no_atiendes))
+            .chain(g.descubrimientos.iter().flat_map(|d| &d.efectos))
+            .chain(g.relecturas.iter().flat_map(|r| &r.efectos));
+        for e in efectos {
+            if let Efecto::Marcar(x) = e {
+                ocurre.insert(x);
+            }
+        }
+    }
+    for g in guiones {
+        let conds = g
+            .escenas
+            .iter()
+            .map(|e| (e.id.as_str(), &e.cuando))
+            .chain(g.eventos.iter().map(|e| (e.id.as_str(), &e.disparador)))
+            .chain(
+                g.descubrimientos
+                    .iter()
+                    .map(|d| (d.id.as_str(), &d.requiere)),
+            )
+            .chain(g.ramas.iter().map(|r| (r.id.as_str(), &r.disparador)))
+            .chain(g.relecturas.iter().map(|r| (r.id.as_str(), &r.cuando)));
+        for (donde, cond) in conds {
+            let mut pedidos = Vec::new();
+            cond.hechos_pedidos(&mut pedidos);
+            for x in pedidos {
+                if !ocurre.contains(x) {
+                    problemas.push(format!(
+                        "círculo {}: {donde} pide «{x}», que nada en el juego puede hacer",
+                        g.circulo
+                    ));
+                }
+            }
+        }
+    }
     for g in guiones {
         for f in &g.fichas {
             if !entregadas.contains(f.id.as_str()) {
@@ -708,7 +770,7 @@ mod tests {
                 efectos: [Marcar("vio_la_mano"), Fijar("secreto_erik", 0)], fuente: Libro),
         ],
         ramas: [
-            Rama(id: "rama", disparador: Todas([TieneFicha("b"), NoHizo("x"), Cerca("vera"), LlaveLista]),
+            Rama(id: "rama", disparador: Todas([TieneFicha("b"), NoHizo("vio_la_mano"), Cerca("vera"), LlaveLista]),
                 cambia: "Algo.", precio: "Algo.", vuelve_a: "prologo"),
         ],
         llave: Llave(fichas_valle: ["a"], fichas_sala: ["b"], nota: "Nota.", abre: 1),

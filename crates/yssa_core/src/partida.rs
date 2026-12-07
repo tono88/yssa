@@ -508,20 +508,18 @@ impl Partida {
         sucesos
     }
 
-    /// Otro ciclo: el Valle vuelve al lunes de la primera semana y todo lo
-    /// vivido se deshace, menos el cuaderno. Las fichas, sus nudos y lo que
-    /// otros releyeron se quedan con el narrador.
-    pub fn otro_ciclo(&self, hora_inicial: u8) -> Partida {
-        let mundo = Mundo {
-            fichas: self.mundo.fichas.clone(),
-            ataduras: self.mundo.ataduras.clone(),
-            releidas: self.mundo.releidas.clone(),
-            circulo_abierto: self.mundo.circulo_abierto,
-            ..Mundo::default()
-        };
-        let mut p = Partida::nueva(self.guion.clone(), mundo, hora_inicial);
-        p.orden_fichas = self.orden_fichas.clone();
-        p
+    /// El tramo se acabó sin abrir el círculo siguiente y la temporada
+    /// sigue: una semana más, con las citas de cada semana y todo lo ya
+    /// anotado. No hay derrota, pero cada semana extra desgasta los vínculos.
+    pub fn seguir_otra_semana(&mut self) {
+        if !self.terminada() {
+            return;
+        }
+        self.guion.semanas += 1;
+        for v in self.mundo.vinculos.values_mut() {
+            *v -= 1;
+        }
+        *self.mundo.claves.entry("semanas_extra".into()).or_insert(0) += 1;
     }
 
     /// El objetivo visible del cuaderno, en voz del narrador.
@@ -1174,20 +1172,22 @@ mod tests {
     }
 
     #[test]
-    fn en_otro_ciclo_solo_queda_el_cuaderno() {
+    fn tras_el_tramo_la_temporada_sigue_y_cuesta_vinculos() {
         let mut p = partida();
-        p.mover_a(Some("mirador")); // ficha a
-        p.avanzar(9.0 * HORA + 60.0);
-        p.mover_a(Some("escuela")); // ficha b
-        p.atar("a", "b");
+        p.mundo.vinculos.insert("clara".into(), 2);
+        p.seguir_otra_semana(); // antes de tiempo no hace nada
+        assert_eq!(p.mundo.vinculos["clara"], 2);
+        p.mover_a(Some("mirador"));
         p.avanzar(60.0 * 24.0 * HORA);
-        let antes = p.fichas_por_recientes().len();
-        let q = p.otro_ciclo(8);
-        assert!(!q.terminada());
-        assert_eq!(q.instante().semana, 0);
-        assert!(q.mundo.estan_atadas("a", "b"));
-        assert_eq!(q.fichas_por_recientes().len(), antes);
-        assert!(q.notas.is_empty());
-        assert!(!q.mundo.hechos.contains("mirador"));
+        assert!(p.terminada());
+        let (semanas, fichas) = (p.guion.semanas, p.mundo.fichas.clone());
+        let clara = p.mundo.vinculos["clara"];
+        p.seguir_otra_semana();
+        assert!(!p.terminada());
+        assert_eq!(p.guion.semanas, semanas + 1);
+        assert_eq!(p.mundo.vinculos["clara"], clara - 1);
+        assert_eq!(p.mundo.fichas, fichas);
+        p.avanzar(8.0 * 24.0 * HORA);
+        assert!(p.terminada());
     }
 }

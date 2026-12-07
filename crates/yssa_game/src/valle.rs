@@ -506,6 +506,14 @@ fn elenco_en_escena(
         let hueco = escena.len() as f32 * 44.0;
         escena.push((quien.to_owned(), mapa.caminable_cerca(cx + hueco, cy)));
     }
+    // Emil sube al mirador todas las tardes: de 12 a 24 se le encuentra ahí.
+    let hora = partida.instante_visible().hora.0;
+    if hora >= 12
+        && !escena.iter().any(|(q, _)| q == "emil")
+        && let Some((cx, cy)) = centro_de(mapa, "mirador")
+    {
+        escena.push(("emil".into(), mapa.caminable_cerca(cx + 52.0, cy)));
+    }
     // Quien puede releer la ficha que el narrador lleva a la vista espera
     // en el sitio que pide su relectura.
     if let Some(ficha) = &partida.mundo.en_la_mano {
@@ -517,7 +525,9 @@ fn elenco_en_escena(
             {
                 continue;
             }
-            let Some((cx, cy)) = r.cuando.zona_pedida().and_then(|z| centro_de(mapa, z)) else {
+            // Si la relectura no pide sitio, la persona está donde suele.
+            let zona = r.cuando.zona_pedida().or_else(|| donde_suele_estar(&r.con));
+            let Some((cx, cy)) = zona.and_then(|z| centro_de(mapa, z)) else {
                 continue;
             };
             let hueco = escena.len() as f32 * 44.0;
@@ -525,6 +535,21 @@ fn elenco_en_escena(
         }
     }
     escena
+}
+
+/// Dónde se encuentra a cada cual cuando el guion no dice otra cosa.
+fn donde_suele_estar(quien: &str) -> Option<&'static str> {
+    Some(match quien {
+        "emil" => "mirador",
+        "ilse" => "archivo",
+        "edda" => "casa_edda",
+        "ari" => "terreno",
+        "clara" => "casa_narrador",
+        "joel" => "grieta_bomba",
+        "mara" => "escuela",
+        "bruno" => "taller",
+        _ => return None,
+    })
 }
 
 /// Distancia, en px, a la que alguien cuenta como «cerca» para el guion.
@@ -1448,13 +1473,11 @@ fn teclas_de_paneles(
         return;
     }
     if juego.partida.terminada() {
-        // Fin del tramo: lo único que queda es empezar otro ciclo.
+        // Fin del tramo: no hay derrota. La temporada sigue, y cuesta.
         if pulsadas.una(KeyCode::Enter) {
-            juego.partida = juego.partida.otro_ciclo(7);
-            *paneles = Paneles::default();
-            bitacora.0.clear();
-            dialogo.cola.clear();
-            bitacora.anotar("Lunes otra vez. Nadie recuerda nada. El cuaderno sí.".into());
+            juego.partida.seguir_otra_semana();
+            paneles.cuaderno = false;
+            bitacora.anotar("La temporada sigue. Cada semana de más se nota en casa.".into());
         }
         return;
     }
@@ -1580,7 +1603,13 @@ fn pista_de_relectura(p: &Partida, mapa: &Mapa, ficha: &str) -> String {
         .relecturas
         .iter()
         .find(|r| r.ficha == ficha && !p.mundo.hechos.contains(&r.id));
-    match pendiente.map(|r| r.cuando.zona_pedida()) {
+    if let Some(pista) = pendiente
+        .map(|r| r.pista.as_str())
+        .filter(|p| !p.is_empty())
+    {
+        return format!("La llevas a la vista. {pista}");
+    }
+    match pendiente.map(|r| r.cuando.zona_pedida().or_else(|| donde_suele_estar(&r.con))) {
         Some(Some(zona)) => format!(
             "La llevas a la vista. Hay quien sabría leerla: pregunta en {}.",
             mapa.nombre_de_zona(zona)
@@ -1602,7 +1631,16 @@ fn texto_fin(p: &Partida) -> String {
         "Fin del tramo\nSe acabaron las {} semanas de «{}».\n",
         p.guion.semanas, p.guion.titulo
     );
-    if let Some(objetivo) = p.objetivo() {
+    // Si el círculo siguiente no se abrió, el guion cierra la temporada.
+    if p.mundo.circulo_abierto <= p.guion.circulo {
+        for l in &p.guion.fin_de_tramo {
+            s += &match l.quien.as_str() {
+                "narrador" => format!("\n{}", l.texto),
+                quien => format!("\n{}: «{}»", nombre(quien), l.texto),
+            };
+        }
+        s += "\n";
+    } else if let Some(objetivo) = p.objetivo() {
         s += &format!("\n{objetivo}\n");
     }
     let total = p.guion.fichas.len();
@@ -1654,7 +1692,7 @@ fn texto_fin(p: &Partida) -> String {
             s += &format!("\n· {}", texto_nota(n));
         }
     }
-    s += "\n\nEnter  otro ciclo: el Valle vuelve al lunes. Lo vivido se deshace; el cuaderno se queda contigo.";
+    s += "\n\nEnter  seguir otra semana. Las citas de cada semana vuelven; lo anotado se queda. Cada semana de más desgasta los vínculos.";
     s
 }
 
@@ -1667,6 +1705,16 @@ fn ficha_entera(p: &Partida, f: &guion::Ficha) -> String {
     let mut s = format!("{} ({}{anio})", f.texto, f.observador);
     if p.mundo.a_lapiz.contains(&f.id) {
         s += "\n      a lápiz: es un decir, falta que alguien la relea (L para llevarla)";
+        let pista = p
+            .guion
+            .relecturas
+            .iter()
+            .find(|r| r.ficha == f.id && !p.mundo.hechos.contains(&r.id))
+            .map(|r| r.pista.as_str())
+            .filter(|p| !p.is_empty());
+        if let Some(pista) = pista {
+            s += &format!("\n      al pie, a lápiz: {pista}");
+        }
     }
     if let Some(nota) = p.mundo.releidas.get(&f.id) {
         s += &format!("\n      al pie, con otra letra: «{nota}»");
@@ -2796,7 +2844,12 @@ mod tests {
         for _ in 0..(7 * 24 * 12) {
             p.avanzar(300.0);
             let escena = elenco_en_escena(&p, &mapa, &[], (430.0, 1150.0));
-            if let Some(alguien) = escena.first() {
+            // Emil sube solo por las tardes; aquí se busca a quien dio un aviso.
+            let cita = escena.iter().find(|(q, _)| {
+                p.eventos_abiertos()
+                    .any(|(e, _)| e.aviso.as_ref().is_some_and(|l| l.quien == *q))
+            });
+            if let Some(alguien) = cita {
                 visto = Some(alguien.clone());
                 break;
             }
@@ -2991,9 +3044,9 @@ mod tests {
         let mapa = cargar_mapa();
         let mut p = partida();
         p.mundo.fichas.insert("algo_muy_largo".into());
-        // A cualquier hora del día: no depende de un aviso abierto.
-        p.avanzar(7.5 * 3600.0);
+        p.avanzar(1800.0);
         let lejos = centro_de(&mapa, "casa_narrador").unwrap();
+        // Por la mañana Emil no está; por la tarde sube al mirador.
         assert!(
             !elenco_en_escena(&p, &mapa, &[], lejos)
                 .iter()
@@ -3009,8 +3062,16 @@ mod tests {
             mapa.zona_en(donde.0, donde.1).map(|z| z.id.as_str())
         ));
         let pista = pista_de_relectura(&p, &mapa, "algo_muy_largo");
-        assert!(pista.contains(mapa.nombre_de_zona("mirador")), "{pista}");
+        assert!(pista.len() > "La llevas a la vista. ".len(), "{pista}");
         assert!(!pista.contains("Emil"), "{pista}");
+        p.llevar(None);
+        p.avanzar(6.0 * 3600.0);
+        assert!(
+            elenco_en_escena(&p, &mapa, &[], lejos)
+                .iter()
+                .any(|(q, _)| q == "emil"),
+            "de 12 a 24 Emil está en el mirador"
+        );
     }
 
     #[test]
@@ -3021,12 +3082,10 @@ mod tests {
         assert!(p.terminada());
         let t = texto_fin(&p);
         assert!(t.starts_with("Fin del tramo"), "{t}");
-        assert!(t.contains("otro ciclo"), "{t}");
+        assert!(t.contains("seguir otra semana"), "{t}");
         assert!(t.contains("Pasaron sin ti"), "{t}");
-        let fichas = p.mundo.fichas.clone();
-        let q = p.otro_ciclo(7);
-        assert!(!q.terminada());
-        assert_eq!(q.mundo.fichas, fichas);
+        // El guion cierra la temporada con sus propias líneas.
+        assert!(t.contains(&p.guion.fin_de_tramo[0].texto), "{t}");
     }
 
     #[test]
