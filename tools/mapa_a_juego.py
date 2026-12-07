@@ -74,8 +74,49 @@ def main(origen: Path, destino: Path) -> None:
             # que por sus pasos (#60). Un test del juego comprueba que la casa,
             # el mirador, el puente azul y el norte de la grieta siguen unidos.
             rejilla[f, c, 1] = 1 if libre.all() else 0
+    abrir_puertas(rejilla, ron)
     (destino / "rejilla.bin").write_bytes(rejilla.tobytes())
     print(f"{columnas}x{filas} celdas, {len(colores)} zonas")
+
+
+def abrir_puertas(rejilla: np.ndarray, ron: str) -> None:
+    """Abre una puerta a las zonas a las que no se puede llegar.
+
+    Con la colisión estricta, un cuarto pintado dentro de un edificio (la sala
+    de la carpintería) queda sin una sola celda pisable desde la que el juego
+    lo reconozca, y lo que el guion pone allí no se podría atender. A esas
+    zonas se les abre un pasillo de tres celdas desde su centro hasta el suelo
+    pisable más cercano.
+    """
+    ids = [m.group(1) for m in re.finditer(r"Zona\(id: \"([^\"]+)\"", ron)]
+    salon = ids.index("salon") + 1 if "salon" in ids else -1
+    margen = 2  # celdas: algo menos que el radio generoso del juego (28 px)
+    # Como en el juego: una zona se reconoce pisando una celda suya o, desde
+    # el fondo (ninguna zona o el salón), a menos del radio generoso.
+    fondo_pisable = (rejilla[:, :, 1] != 0) & np.isin(rejilla[:, :, 0], [0, salon])
+    for i, nombre in enumerate(ids):
+        suya = rejilla[:, :, 0] == i + 1
+        fs, cs = np.nonzero(suya)
+        if len(fs) == 0 or nombre == "salon":
+            continue
+        if (suya & (rejilla[:, :, 1] != 0)).any():
+            continue
+        cerca = np.zeros_like(suya)
+        for df in range(-margen, margen + 1):
+            for dc in range(-margen, margen + 1):
+                cerca |= np.roll(np.roll(suya, df, axis=0), dc, axis=1)
+        if (cerca & fondo_pisable).any():
+            continue
+        fc, cc = int(round(fs.mean())), int(round(cs.mean()))
+        libres_f, libres_c = np.nonzero(rejilla[:, :, 1])
+        k = ((libres_f - fc) ** 2 + (libres_c - cc) ** 2).argmin()
+        ff, cf = int(libres_f[k]), int(libres_c[k])
+        pasos = max(abs(ff - fc), abs(cf - cc), 1)
+        for t in range(pasos + 1):
+            f = round(fc + (ff - fc) * t / pasos)
+            c = round(cc + (cf - cc) * t / pasos)
+            rejilla[max(f - 1, 0):f + 2, max(c - 1, 0):c + 2, 1] = 1
+        print(f"puerta abierta a {nombre}: {pasos} celdas")
 
 
 if __name__ == "__main__":

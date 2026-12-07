@@ -76,6 +76,8 @@ const FRENO_CON_DIALOGO: f64 = 0.15;
 /// En px del mapa por segundo.
 const VELOCIDAD_NARRADOR: f32 = 230.0;
 const SEGUNDOS_POR_LINEA: f32 = 4.5;
+/// Lo más que puede durar un paso del narrador, por lento que vaya el render.
+const PASO_MAXIMO_S: f32 = 0.5;
 
 const PAPEL_MAPA: Color = Color::srgb(0.96, 0.94, 0.90);
 const TINTA: Color = Color::srgb(0.22, 0.16, 0.12);
@@ -181,16 +183,72 @@ fn de_sala(mapa: &Mapa, p: Vec3) -> Vec2 {
     Vec2::new((MESA_CENTRO.x - p.x) / m, (p.z - MESA_CENTRO.z) / m)
 }
 
-/// Donde empieza el narrador: la puerta de su casa.
-fn salida(mapa: &Mapa) -> (f32, f32) {
-    let casa = mapa
-        .datos
+/// Un sitio cómodo para aparecer cerca de un punto: suelo pisable con
+/// sitio alrededor para echar a andar en cualquier dirección, y unido al
+/// resto del mapa (no un hueco entre dos casas).
+fn sitio_despejado(mapa: &Mapa, (x, y): (f32, f32), unido_a: Option<(f32, f32)>) -> (f32, f32) {
+    let holgura = 3.0 * CELDA_PX as f32;
+    let despejado = |px: f32, py: f32| {
+        (0..8).all(|k| {
+            let a = k as f32 * std::f32::consts::FRAC_PI_4;
+            mapa.caminable(px + a.cos() * holgura, py + a.sin() * holgura)
+        }) && mapa.caminable(px, py)
+            && unido_a.is_none_or(|u| mapa.conectados(u, (px, py)))
+    };
+    for radio in 0..80 {
+        let r = radio as f32 * CELDA_PX as f32;
+        let puntos = (8 * radio).max(1);
+        for k in 0..puntos {
+            let a = k as f32 / puntos as f32 * std::f32::consts::TAU;
+            let (px, py) = (x + a.cos() * r, y + a.sin() * r);
+            if despejado(px, py) {
+                return (px, py);
+            }
+        }
+    }
+    mapa.caminable_cerca(x, y)
+}
+
+fn centro_de(mapa: &Mapa, zona: &str) -> Option<(f32, f32)> {
+    mapa.datos
         .zonas
         .iter()
-        .find(|z| z.id == "casa_narrador")
+        .find(|z| z.id == zona)
         .and_then(|z| z.forma.centro())
-        .unwrap_or((430.0, 1150.0));
-    mapa.caminable_cerca(casa.0, casa.1)
+}
+
+/// Donde empieza el narrador: delante de su casa, con sitio para echar a
+/// andar y unido al mirador.
+fn salida(mapa: &Mapa) -> (f32, f32) {
+    let casa = centro_de(mapa, "casa_narrador").unwrap_or((430.0, 1150.0));
+    let mirador = centro_de(mapa, "mirador").map(|(x, y)| mapa.caminable_cerca(x, y));
+    sitio_despejado(mapa, casa, mirador)
+}
+
+/// Para pruebas: empezar en otra zona. En la web, `?inicio=mirador`; en el
+/// escritorio, la variable `YSSA_INICIO=mirador`.
+fn inicio_pedido() -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let consulta = web_sys::window()?.location().search().ok()?;
+        consulta
+            .trim_start_matches('?')
+            .split('&')
+            .find_map(|par| par.strip_prefix("inicio="))
+            .map(str::to_owned)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::env::var("YSSA_INICIO").ok()
+    }
+}
+
+/// El punto de aparición: el pedido para pruebas, si existe, o la casa.
+fn aparicion(mapa: &Mapa, pedido: Option<&str>) -> (f32, f32) {
+    match pedido.and_then(|z| centro_de(mapa, z)) {
+        Some(centro) => sitio_despejado(mapa, centro, Some(salida(mapa))),
+        None => salida(mapa),
+    }
 }
 
 /// Qué se está mirando: el mapa del Valle o, acoplado, el salón de los árboles.
@@ -500,7 +558,9 @@ fn crear_mapa(
     });
     commands
         .spawn((
-            Transform::from_translation(a_mundo(mapa, salida(mapa)).extend(2.0)),
+            Transform::from_translation(
+                a_mundo(mapa, aparicion(mapa, inicio_pedido().as_deref())).extend(2.0),
+            ),
             Visibility::default(),
             Narrador,
             Figura::default(),
@@ -631,7 +691,10 @@ fn caminar(
         };
         // Un eje cada vez, para resbalar a lo largo de los muros en vez de
         // quedarse pegado a ellos.
-        let paso = d.normalize() * VELOCIDAD_NARRADOR * time.delta_secs().min(0.05);
+        // El paso depende del tiempo, no de los cuadros: con render lento el
+        // narrador anda igual de rápido, y `andar` lo trocea para no
+        // atravesar nada. El tope solo evita un salto tras una pausa larga.
+        let paso = d.normalize() * VELOCIDAD_NARRADOR * time.delta_secs().min(PASO_MAXIMO_S);
         let destino = andar(mapa, tr.translation.truncate(), paso);
         tr.translation.x = destino.x;
         tr.translation.y = destino.y;
@@ -1905,6 +1968,104 @@ mod tests {
         }
         // Hay pasos (el puente azul, la junta de cabeza), pero son pocos.
         assert!(cruces <= 6, "se cruza por {cruces} de 50 puntos");
+    }
+
+    /// Desde donde aparece, el narrador puede echar a andar en las cuatro
+    /// direcciones: tiene holgura alrededor.
+    #[test]
+    fn el_narrador_no_aparece_encajonado() {
+        let mapa = cargar_mapa();
+        let desde = a_mundo(&mapa, salida(&mapa));
+        for d in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
+            let p = andar(&mapa, desde, d * 22.0);
+            assert!(p.distance(desde) > 21.0, "hacia {d:?} no puede dar un paso");
+        }
+    }
+
+    /// El narrador anda igual de rápido a 60 cuadros por segundo que a 3:
+    /// el paso depende del tiempo y se trocea para no atravesar nada.
+    #[test]
+    fn andar_no_depende_de_los_cuadros_por_segundo() {
+        let mapa = cargar_mapa();
+        let desde = a_mundo(&mapa, salida(&mapa));
+        for d in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
+            let tras_un_segundo = |cuadros: usize| {
+                let dt = (1.0 / cuadros as f32).min(PASO_MAXIMO_S);
+                (0..cuadros).fold(desde, |p, _| andar(&mapa, p, d * VELOCIDAD_NARRADOR * dt))
+            };
+            let (rapido, lento) = (tras_un_segundo(60), tras_un_segundo(3));
+            assert!(
+                rapido.distance(lento) < CELDA_PX as f32 * 1.5,
+                "hacia {d:?}: {rapido:?} a 60 cps y {lento:?} a 3 cps"
+            );
+        }
+        // Sin nada delante, un segundo son los px de su velocidad.
+        let libre = [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y]
+            .into_iter()
+            .map(|d| andar(&mapa, desde, d * VELOCIDAD_NARRADOR).distance(desde))
+            .fold(0.0, f32::max);
+        assert!(libre > VELOCIDAD_NARRADOR * 0.25);
+    }
+
+    /// Desde la aparición se llega andando al camino, al mirador y a toda
+    /// zona en la que el guion cita o enseña algo.
+    #[test]
+    fn desde_la_aparicion_se_llega_a_todo_lo_del_guion() {
+        let g = guion::leer(GUION_CIRCULO_0).unwrap();
+        let mapa = cargar_mapa();
+        let casa = salida(&mapa);
+        let camino = mapa
+            .datos
+            .rutas
+            .iter()
+            .find(|r| r.id == "camino_del_lindero")
+            .map(|r| r.puntos[2])
+            .unwrap();
+        assert!(mapa.conectados(casa, mapa.caminable_cerca(camino.0, camino.1)));
+        let mut zonas: Vec<&str> = g
+            .eventos
+            .iter()
+            .map(|e| e.lugar.as_str())
+            .chain(g.descubrimientos.iter().map(|d| d.zona.as_str()))
+            .chain(g.escenas.iter().map(|e| e.lugar.as_str()))
+            .chain(["mirador"])
+            .collect();
+        zonas.sort_unstable();
+        zonas.dedup();
+        let mut aisladas = Vec::new();
+        for zona in zonas {
+            let Some((cx, cy)) = centro_de(&mapa, zona) else {
+                continue;
+            };
+            // Algún punto pisable, unido a la casa, desde el que el juego
+            // reconoce la zona (dentro o a su radio generoso).
+            let llega = (0..1200).any(|k| {
+                let a = k as f32 * 0.37;
+                let r = (k / 20) as f32 * 6.0;
+                let (px, py) = (cx + a.cos() * r, cy + a.sin() * r);
+                mapa.caminable(px, py)
+                    && mapa.zona_en(px, py).map(|z| z.id.as_str()) == Some(zona)
+                    && mapa.conectados(casa, (px, py))
+            });
+            if !llega {
+                aisladas.push(zona);
+            }
+        }
+        assert!(
+            aisladas.is_empty(),
+            "zonas a las que no se llega: {aisladas:?}"
+        );
+    }
+
+    #[test]
+    fn se_puede_empezar_en_otra_zona_para_pruebas() {
+        let mapa = cargar_mapa();
+        let (x, y) = aparicion(&mapa, Some("mirador"));
+        assert_eq!(mapa.zona_en(x, y).unwrap().id, "mirador");
+        assert!(mapa.conectados(salida(&mapa), (x, y)));
+        // Una zona que no existe no rompe nada: se empieza en casa.
+        assert_eq!(aparicion(&mapa, Some("no_existe")), salida(&mapa));
+        assert_eq!(aparicion(&mapa, None), salida(&mapa));
     }
 
     #[test]

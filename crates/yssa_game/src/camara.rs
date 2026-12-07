@@ -117,7 +117,9 @@ pub fn mover_altura(
         altura.s = 0.0;
         return;
     }
-    let paso = time.delta_secs().min(0.05) / SEGUNDOS_DE_SUBIDA;
+    // A tiempo real, como el reloj del Valle: con render lento la subida
+    // dura lo mismo. El tope solo evita un salto tras una pausa larga.
+    let paso = time.delta_secs().min(0.25) / SEGUNDOS_DE_SUBIDA;
     if altura.subiendo {
         if altura.s < 1.0 {
             altura.s = (altura.s + paso).min(1.0);
