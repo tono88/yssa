@@ -1,0 +1,43 @@
+// Zonas del mapa del Valle, circulo 0. Coordenadas en px de las capas (origen arriba a la izquierda, y hacia abajo).
+// En Bevy: x_mundo = x - 2048, y_mundo = 1280 - y (si el mapa se centra en el origen). 1 px = 0.2 mm del salon.
+// Los ids coinciden con assets/guion/circulo_0.ron (EnZona). color = valor RGB de la zona en zonas.png.
+MapaValle(
+    tamano: (4096, 2560),
+    mm_por_px: 0.2,
+    zonas: [
+        Zona(id: "galerias_viejas", nombre: "Galerías viejas", forma: Rect(x0: 130, y0: 100, x1: 920, y1: 700), color: (113, 157, 211), nota: ""),
+        Zona(id: "barrio_luz", nombre: "Barrio de la luz", forma: Elipse(cx: 1010, cy: 520, rx: 260, ry: 190), color: (241, 169, 167), nota: ""),
+        Zona(id: "casa_narrador", nombre: "Casa del narrador", forma: Elipse(cx: 430, cy: 1150, rx: 110, ry: 85), color: (179, 181, 123), nota: ""),
+        Zona(id: "comedor_viejo_camino", nombre: "Comedor del viejo camino", forma: Elipse(cx: 620, cy: 975, rx: 90, ry: 65), color: (64, 96, 118), nota: ""),
+        Zona(id: "casa_edda", nombre: "Casa de Edda", forma: Elipse(cx: 990, cy: 1340, rx: 100, ry: 70), color: (148, 92, 196), nota: ""),
+        Zona(id: "casa_edda_fondo", nombre: "Casa de Edda · fondo", forma: Elipse(cx: 900, cy: 1245, rx: 55, ry: 40), color: (117, 193, 79), nota: ""),
+        Zona(id: "casa_edda_corredor", nombre: "Casa de Edda · corredor", forma: Rect(x0: 1060, y0: 1330, x1: 1270, y1: 1420), color: (157, 173, 89), nota: ""),
+        Zona(id: "lindero", nombre: "Lindero", forma: Elipse(cx: 1430, cy: 1500, rx: 230, ry: 260), color: (135, 165, 245), nota: ""),
+        Zona(id: "mirador", nombre: "Mirador (piedra del lindero)", forma: Elipse(cx: 1440, cy: 1490, rx: 90, ry: 70), color: (201, 189, 157), nota: "se sube por el lado sur de la piedra"),
+        Zona(id: "escuela", nombre: "Escuela", forma: Rect(x0: 180, y0: 1690, x1: 400, y1: 1940), color: (188, 72, 206), nota: ""),
+        Zona(id: "archivo", nombre: "Archivo", forma: Elipse(cx: 820, cy: 1690, rx: 120, ry: 85), color: (126, 84, 162), nota: ""),
+        Zona(id: "archivo_tercer_sotano", nombre: "Archivo · tercer sótano", forma: Elipse(cx: 900, cy: 1800, rx: 40, ry: 36), color: (223, 197, 191), nota: ""),
+        Zona(id: "instituto_estacionamiento", nombre: "Instituto · estacionamiento", forma: Rect(x0: 570, y0: 2010, x1: 760, y1: 2200), color: (104, 76, 128), nota: ""),
+        Zona(id: "carpinteria", nombre: "Carpintería", forma: Elipse(cx: 1070, cy: 2160, rx: 110, ry: 75), color: (232, 88, 84), nota: ""),
+        Zona(id: "carpinteria_sala", nombre: "Carpintería · sala", forma: Elipse(cx: 1100, cy: 2150, rx: 45, ry: 35), color: (170, 100, 230), nota: ""),
+        Zona(id: "casa_orla", nombre: "Casa de Orla", forma: Elipse(cx: 260, cy: 2340, rx: 100, ry: 75), color: (95, 185, 235), nota: ""),
+        Zona(id: "estacion_bombeo", nombre: "Estación de bombeo", forma: Elipse(cx: 1730, cy: 2150, rx: 130, ry: 80), color: (73, 177, 201), nota: ""),
+        Zona(id: "grieta_bomba", nombre: "Grieta de la bomba (terrazas)", forma: Rect(x0: 2360, y0: 2010, x1: 2680, y1: 2210), color: (82, 68, 94), nota: ""),
+        Zona(id: "grietas_norte", nombre: "Grietas del norte", forma: Rect(x0: 1400, y0: 570, x1: 4096, y1: 730), color: (166, 64, 172), nota: ""),
+        Zona(id: "terreno", nombre: "Terreno", forma: Rect(x0: 2250, y0: 1120, x1: 2700, y1: 1640), color: (219, 161, 133), nota: ""),
+        Zona(id: "terreno_base_arbol", nombre: "Terreno · base del gran árbol", forma: Elipse(cx: 2800, cy: 1500, rx: 110, ry: 140), color: (210, 80, 240), nota: ""),
+        Zona(id: "salon", nombre: "Salón", forma: Fondo, color: (40, 40, 40), nota: "todo el piso de vetas que no es otra zona"),
+    ],
+    rutas: [
+        Ruta(id: "viejo_camino", nombre: "El viejo camino", puntos: [(230, 2420), (257, 2303), (300, 2150), (355, 2001), (420, 1850), (492, 1705), (560, 1560), (613, 1405), (640, 1250), (607, 1101), (560, 960), (532, 829), (520, 700), (537, 543), (560, 420)], nota: "une la casa de Orla con las galerías"),
+        Ruta(id: "camino_del_lindero", nombre: "Camino del lindero", puntos: [(640, 1250), (732, 1288), (850, 1330), (950, 1346), (1050, 1360), (1154, 1383), (1250, 1420), (1313, 1491), (1380, 1560), (1479, 1593), (1600, 1600), (1741, 1568), (1900, 1520), (2075, 1467), (2250, 1420), (2421, 1393), (2550, 1380)], nota: "de la casa del narrador al terreno, pasando por el lindero"),
+        Ruta(id: "ramal_sur", nombre: "Ramal sur", puntos: [(560, 1560), (667, 1625), (800, 1720), (905, 1832), (1000, 1950), (1065, 2066), (1150, 2150), (1323, 2144), (1500, 2110), (1611, 2092), (1680, 2080)], nota: "del archivo a la carpintería y la estación de bombeo"),
+        Ruta(id: "camino_grieta_norte", nombre: "Por la grieta del norte", puntos: [(1300, 760), (1375, 704), (1500, 651), (1687, 654), (1900, 669), (2107, 670), (2300, 664), (2445, 649), (2580, 635), (2726, 633), (2900, 636), (3138, 643), (3400, 651), (3681, 652), (3900, 651)], nota: "va por el fondo de la grieta"),
+        Ruta(id: "camino_grieta_sur", nombre: "Por la grieta sur", puntos: [(1500, 2149), (1625, 2154), (1800, 2160), (1987, 2160), (2200, 2158), (2437, 2148), (2700, 2141), (3031, 2147), (3300, 2156)], nota: "va por el fondo de la grieta"),
+        Ruta(id: "tunel_galerias", nombre: "Túnel de las galerías (secreto)", puntos: [(700, 520), (820, 760), (900, 1000), (960, 1260)], nota: "bajo la piedra: no hay colisión de superficie"),
+        Ruta(id: "rastro_migas", nombre: "Rastro de migas (secreto)", puntos: [(2650, 1380), (2500, 1650), (2400, 1900), (2380, 2090)], nota: "lleva a las terrazas"),
+        Ruta(id: "paso_pelusa", nombre: "Paso de la pelusa (secreto)", puntos: [(3900, 1900), (3800, 2050), (3650, 2120)], nota: "bajada oculta a la grieta sur"),
+        Ruta(id: "cruce_grieta_norte", nombre: "Puente de hilo", puntos: [(2200, 548), (2215, 659), (2235, 770)], nota: "único cruce de la grieta norte al este de la junta de cabeza"),
+    ],
+    capas: ["00_papel.png", "01_suelo.png", "02_grietas.png", "03_cultivos.png", "04_caminos.png", "05_sombras.png", "06_rincones.png", "07_edificios.png", "08_soportes.png", "09_gran_arbol.png", "10_tinta.png", "11_luz.png", "12_copas.png", "13_salpicaduras.png", "14_etiquetas.png"],
+)
