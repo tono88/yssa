@@ -82,5 +82,5 @@ El inglés irá en archivos paralelos con las mismas claves, sin tocar estos.
 ## Validar
 
 Los archivos deben cargar con `ron` + `serde` en las estructuras de `yssa_core`, y cumplir:
-ids únicos, toda ficha citada existe, toda ficha tiene quién la entregue, y todo
+ids únicos entre todos los círculos (el estado `Hizo` y `TieneFicha` es global), toda ficha citada existe en algún círculo, toda ficha tiene quién la entregue, y todo
 `vuelve_a` / `si_atiendes` apunta a una escena existente en algún círculo.
