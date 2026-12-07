@@ -589,7 +589,7 @@ Guion(
             efectos: [Vinculo("ari", 1), Sumar("sesgo_vigilancia", -1)],
         ),
         Relectura(
-            id: "rel_algo_muy_largo", ficha: "algo_muy_largo", con: "emil", pista: "Esto lo entendería alguien que mira hacia arriba todas las tardes y lleva la cuenta.", cuando: Cerca("emil"),
+            id: "rel_algo_muy_largo", ficha: "algo_muy_largo", con: "emil", pista: "Esto lo entendería alguien que mira hacia arriba todas las tardes y lleva la cuenta.", cuando: Todas([Cerca("emil"), EnZona("mirador")]),
             lineas: [
                 Linea(quien: "emil", texto: "Subidas y bajadas de presión. Duración de una subida: entre cuatro y once jornadas. Si fuera un sonido, sería el más lento jamás registrado.", acotacion: Some("Busca una hoja suelta entre las tazas."), fuente: Libro),
                 Linea(quien: "emil", texto: "Tu hijo lo oyó con las manos. Yo necesité un captador.", fuente: Nuevo),
