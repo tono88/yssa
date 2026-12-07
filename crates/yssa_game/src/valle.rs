@@ -21,42 +21,44 @@ pub struct VallePlugin;
 impl Plugin for VallePlugin {
     fn build(&self, app: &mut App) {
         let guion = guion::leer(GUION_CIRCULO_0).expect("assets/guion/circulo_0.ron debe cargar");
-        app.insert_resource(Juego {
-            // El círculo empieza un lunes a las siete, en casa.
-            partida: Partida::nueva(guion, Mundo::default(), 7),
-        })
-        .insert_resource(MapaDelValle(cargar_mapa()))
-        .init_resource::<Vista>()
-        .init_resource::<Depurar>()
-        .init_resource::<Mirada>()
-        .init_resource::<Bitacora>()
-        .init_resource::<Dialogo>()
-        .init_resource::<Paneles>()
-        .add_systems(Startup, (crear_mapa, crear_interfaz))
-        .add_systems(
-            Update,
-            (
-                cambiar_de_vista,
-                crate::camara::mover_altura,
-                caminar,
-                animar_narrador,
-                correr_el_reloj,
-                explorar,
-                poblar_el_mapa,
-                recompensa_de_mirar,
-                pasar_dialogo,
-                teclas_de_paneles,
-                seguir_al_narrador,
-                correr_la_franja_de_luz,
-                asomar_bajo_las_copas,
-                desvanecer_al_subir,
-                disolver_la_llanura,
-                pintar_interfaz,
-                mostrar_segun_vista,
-            )
-                .chain()
-                .before(crate::camara::teclas),
-        );
+        // El círculo empieza un lunes a las siete, en casa.
+        let mut partida = Partida::nueva(guion, Mundo::default(), 7);
+        // Quien prueba puede pedir otro día: lo de antes pasa sin él.
+        partida.avanzar(segundos_hasta_el_dia(parametro("dia").as_deref()));
+        app.insert_resource(Juego { partida })
+            .insert_resource(MapaDelValle(cargar_mapa()))
+            .init_resource::<Vista>()
+            .init_resource::<Depurar>()
+            .init_resource::<Mirada>()
+            .init_resource::<Bitacora>()
+            .init_resource::<Dialogo>()
+            .init_resource::<Paneles>()
+            .add_systems(Startup, (crear_mapa, crear_interfaz))
+            .add_systems(
+                Update,
+                (
+                    cambiar_de_vista,
+                    crate::camara::mover_altura,
+                    caminar,
+                    animar_narrador,
+                    correr_el_reloj,
+                    explorar,
+                    poblar_el_mapa,
+                    recompensa_de_mirar,
+                    pasar_dialogo,
+                    teclas_de_paneles,
+                    seguir_al_narrador,
+                    correr_la_franja_de_luz,
+                    asomar_bajo_las_copas,
+                    desvanecer_al_subir,
+                    disolver_la_llanura,
+                    pintar_interfaz,
+                    mostrar_segun_vista,
+                    publicar_estado,
+                )
+                    .chain()
+                    .before(crate::camara::teclas),
+            );
     }
 }
 
@@ -103,14 +105,84 @@ pub struct Depurar(pub bool);
 fn pruebas_permitidas() -> bool {
     #[cfg(target_arch = "wasm32")]
     {
-        web_sys::window()
-            .and_then(|w| w.location().search().ok())
-            .is_some_and(|q| q.contains("depurar=1"))
+        parametro("depurar").as_deref() == Some("1")
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
         true
     }
+}
+
+/// Un parámetro de arranque: `?nombre=valor` en la web, `YSSA_NOMBRE` en
+/// escritorio. Sirven a quien prueba: `inicio` (zona), `dia` (día del
+/// círculo, desde 1) y `depurar`.
+fn parametro(nombre: &str) -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let consulta = web_sys::window()?.location().search().ok()?;
+        consulta
+            .trim_start_matches('?')
+            .split('&')
+            .find_map(|par| par.strip_prefix(nombre)?.strip_prefix('='))
+            .map(str::to_owned)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::env::var(format!("YSSA_{}", nombre.to_uppercase())).ok()
+    }
+}
+
+/// Segundos del Valle que hay que dejar correr para empezar el día pedido
+/// (1 es el lunes de la semana 1) a las siete de la mañana.
+fn segundos_hasta_el_dia(pedido: Option<&str>) -> f64 {
+    let dia = pedido.and_then(|d| d.parse::<u32>().ok()).unwrap_or(1);
+    (dia.clamp(1, 400) - 1) as f64 * 86_400.0
+}
+
+/// Lo que ve quien prueba desde fuera: en la web, `window.yssa_estado`
+/// (JSON con posición en px del mapa, zona, semana, día, hora, fichas y
+/// círculo abierto).
+fn texto_estado(p: &Partida, (x, y): (f32, f32), vista: Vista) -> String {
+    let i = p.instante_visible();
+    format!(
+        r#"{{"x":{:.0},"y":{:.0},"zona":"{}","semana":{},"dia":"{}","hora":"{:02}:{:02}","fichas":{},"faltan":{},"circulo_abierto":{},"vista":"{:?}"}}"#,
+        x,
+        y,
+        p.mundo.zona.as_deref().unwrap_or(""),
+        i.semana + 1,
+        nombre_dia(i.dia),
+        i.hora.0,
+        i.hora.1,
+        p.mundo.fichas.len(),
+        p.cabos_que_faltan(),
+        p.mundo.circulo_abierto,
+        vista,
+    )
+}
+
+fn publicar_estado(
+    juego: Res<Juego>,
+    mapa: Res<MapaDelValle>,
+    vista: Res<Vista>,
+    narrador: Query<&Transform, With<Narrador>>,
+    mut ultimo: Local<String>,
+) {
+    let Ok(n) = narrador.single() else {
+        return;
+    };
+    let estado = texto_estado(
+        &juego.partida,
+        a_px(&mapa.0, n.translation.truncate()),
+        *vista,
+    );
+    if estado == *ultimo {
+        return;
+    }
+    #[cfg(target_arch = "wasm32")]
+    if let Some(w) = web_sys::window() {
+        let _ = js_sys::Reflect::set(&w, &"yssa_estado".into(), &estado.as_str().into());
+    }
+    *ultimo = estado;
 }
 
 /// Lo que cuesta mirar: desde cuándo se está mirando y el último mensaje
@@ -267,19 +339,7 @@ fn salida(mapa: &Mapa) -> (f32, f32) {
 /// Para pruebas: empezar en otra zona. En la web, `?inicio=mirador`; en el
 /// escritorio, la variable `YSSA_INICIO=mirador`.
 fn inicio_pedido() -> Option<String> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let consulta = web_sys::window()?.location().search().ok()?;
-        consulta
-            .trim_start_matches('?')
-            .split('&')
-            .find_map(|par| par.strip_prefix("inicio="))
-            .map(str::to_owned)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        std::env::var("YSSA_INICIO").ok()
-    }
+    parametro("inicio")
 }
 
 /// El punto de aparición: el pedido para pruebas, si existe, o la casa.
@@ -1928,8 +1988,8 @@ fn lugar_del_globo(pies: Option<Vec2>, pantalla: Vec2) -> (Val, Val, Val, Val) {
             let x =
                 (p.x - ANCHO_GLOBO / 2.0).clamp(16.0, (pantalla.x - ANCHO_GLOBO - 16.0).max(16.0));
             // Por encima de la cabeza, sin salirse por arriba.
-            let abajo =
-                (pantalla.y - p.y + CUADRO_PX as f32 + 10.0).clamp(60.0, pantalla.y - 120.0);
+            let abajo = (pantalla.y - p.y + CUADRO_PX as f32 + 10.0)
+                .clamp(60.0, (pantalla.y - 120.0).max(60.0));
             (Val::Px(x), Val::Auto, Val::Px(ANCHO_GLOBO), Val::Px(abajo))
         }
         None => (
