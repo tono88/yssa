@@ -212,6 +212,49 @@ impl Parametros {
     }
 }
 
+/// Cómo ve el narrador a la gente del Valle cuando mira desde un círculo.
+/// Él no cambia; al atrasarse, los suyos se vuelven «fantasmas»: van cada
+/// vez más deprisa, dejan estela y se transparentan hasta ser polvo de luz.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fantasmas {
+    /// Veces más deprisa que el paso normal del Valle.
+    pub rapidez: f32,
+    /// Opacidad de la figura, de 0 a 1.
+    pub alfa: f32,
+    /// Copias que deja detrás.
+    pub estela: f32,
+    /// Cuánto titila (0 nada, 1 se enciende y se apaga del todo).
+    pub titileo: f32,
+}
+
+impl Fantasmas {
+    /// Para una posición continua en la escala de círculos.
+    pub fn en_posicion(posicion: f32) -> Fantasmas {
+        // círculo: (rapidez, alfa, estela, titileo)
+        const ANCLAS: [(f32, f32, f32, f32); 4] = [
+            (1.0, 1.0, 0.0, 0.0),
+            (4.0, 0.75, 3.0, 0.0),
+            (10.0, 0.32, 5.0, 0.6),
+            (16.0, 0.12, 5.0, 1.0),
+        ];
+        let p = if posicion.is_finite() {
+            posicion.clamp(0.0, (ANCLAS.len() - 1) as f32)
+        } else {
+            0.0
+        };
+        let i = (p.floor() as usize).min(ANCLAS.len() - 2);
+        let t = p - i as f32;
+        let (a, b) = (ANCLAS[i], ANCLAS[i + 1]);
+        let l = |x: f32, y: f32| x + (y - x) * t;
+        Fantasmas {
+            rapidez: l(a.0, b.0),
+            alfa: l(a.1, b.1),
+            estela: l(a.2, b.2),
+            titileo: l(a.3, b.3),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -307,5 +350,20 @@ mod tests {
             Parametros::en_posicion(99.0),
             Circulo::ArbolesDeLosOtros.parametros()
         );
+    }
+
+    #[test]
+    fn la_gente_del_valle_se_vuelve_fantasma_al_subir() {
+        let f0 = Fantasmas::en_posicion(0.0);
+        assert_eq!((f0.rapidez, f0.alfa, f0.estela), (1.0, 1.0, 0.0));
+        let mut anterior = f0;
+        for i in 1..=30 {
+            let f = Fantasmas::en_posicion(i as f32 / 10.0);
+            assert!(f.rapidez >= anterior.rapidez && f.alfa <= anterior.alfa);
+            anterior = f;
+        }
+        assert!(Fantasmas::en_posicion(2.0).alfa < 0.5);
+        assert_eq!(Fantasmas::en_posicion(f32::NAN), f0);
+        assert_eq!(Fantasmas::en_posicion(99.0), Fantasmas::en_posicion(3.0));
     }
 }

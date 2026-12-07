@@ -17,6 +17,7 @@ mod persona;
 mod reloj;
 mod teclas;
 mod valle;
+mod viajero;
 
 use bevy::prelude::*;
 
@@ -53,6 +54,7 @@ fn main() {
             persona::PersonaPlugin,
             hud::HudPlugin,
             valle::VallePlugin,
+            viajero::ViajeroPlugin,
         ));
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(capturas::CapturasPlugin);

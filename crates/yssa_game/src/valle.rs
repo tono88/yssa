@@ -419,10 +419,10 @@ struct Paneles {
 // --- el mapa ---------------------------------------------------------------
 
 #[derive(Component)]
-struct CamaraValle;
+pub struct CamaraValle;
 
 #[derive(Component)]
-struct Narrador;
+pub struct Narrador;
 
 #[derive(Component)]
 struct FranjaDeLuz;
@@ -447,7 +447,7 @@ impl Figura {
 }
 
 #[derive(Component)]
-struct DibujoNarrador;
+pub struct DibujoNarrador;
 
 /// Quiénes tienen dibujo en la hoja de arte y en qué cuadro empieza su
 /// reposo. El gesto de cada uno va en la fila siguiente (cuatro cuadros más).
@@ -478,9 +478,9 @@ struct Personaje {
 
 /// La hoja de sprites, para ir poniendo personajes sobre la marcha.
 #[derive(Resource)]
-struct HojaPersonajes {
-    imagen: Handle<Image>,
-    rejilla: Handle<TextureAtlasLayout>,
+pub struct HojaPersonajes {
+    pub imagen: Handle<Image>,
+    pub rejilla: Handle<TextureAtlasLayout>,
 }
 
 /// A quién hay que ver en el mapa ahora mismo y dónde (en px del mapa):
@@ -1901,7 +1901,7 @@ fn texto_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> String
     s
 }
 
-fn seguir_al_narrador(
+pub fn seguir_al_narrador(
     mapa: Res<MapaDelValle>,
     ventana: Query<&Window>,
     t: Res<Transicion>,
