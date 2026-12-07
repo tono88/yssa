@@ -30,12 +30,15 @@ Guion(
     ramas: [Rama],                     // «qué pasaría si», con precio y regreso al canon
     relecturas: [Relectura],           // (opcional) literatura que alguien vuelve prueba
     no_es_para_mi: [Linea],            // (opcional) respuesta de quien no es la persona indicada
+    enlaces: [Enlace],                 // (opcional) parejas que encajan y lo que se deduce
+    fallos: [Fallo],                   // (opcional) respuestas cuando dos fichas no encajan
+    objetivos: [Objetivo],             // (opcional) objetivo visible del círculo
     llave: Llave,                      // fichas que abren el siguiente círculo
 )
 ```
 
 - **Ficha**: `id, texto, observador, lugar, anio: Option, marca: Prueba | Literatura, une_con: [id], fuente`.
-  `une_con` son las fichas con las que el jugador puede atarla en el cuaderno.
+  `une_con` son las fichas del mismo círculo con las que se puede atar. Se deriva de `enlaces`, que es la lista que manda.
 - **Escena**: `id, lugar, actividad, cuando: Cond, lineas: [Linea], efectos: [Efecto], vuelve_a: Option<id>`.
   `vuelve_a` nombra la escena del canon a la que regresa una variante; puede estar en el archivo del círculo siguiente.
 - **Linea**: `quien, texto, acotacion: Option (se puede omitir), fuente`.
@@ -112,6 +115,29 @@ En el círculo 0, la ficha `algo_muy_largo` está en la llave: hay que llevárse
 | `mano_abierta` | Joel | terreno |
 | `todavia_no` | Ari | casa de Orla |
 
+## Deducir: enlaces, fallos y objetivo visible
+
+Salió del playtest de la deducción (2/5: «se siente como probar combinaciones»).
+
+- **Enlace**: `a, b, deduce`. Toda pareja que el guion puede defender encaja, sea o no de la llave.
+  `deduce` es lo que el narrador escribe en el cuaderno al atarlas: una frase suya, que dice qué se
+  entiende ahora y no nombra el mundo de arriba. Un enlace puede citar fichas de círculos anteriores
+  (las fichas viejas se releen con lo nuevo); por eso el motor debe buscar en los `enlaces` de todos los
+  círculos abiertos, no solo en `une_con`.
+- **Fallo**: `tipo, lineas: [Linea]`. El motor elige el primer tipo que se cumpla, en este orden, y rota las líneas:
+  1. `YaAtadas`: la pareja ya está atada.
+  2. `CaboComun`: no hay enlace entre las dos, pero ambas enlazan con una tercera ficha que el jugador ya tiene.
+  3. `FaltaPuente`: igual, pero la tercera ficha aún no está en el cuaderno.
+  4. `Literatura`: alguna de las dos es literatura sin releer.
+  5. `MismoObservador`: las dos tienen el mismo `observador`.
+  6. `MismoLugar`: las dos tienen el mismo `lugar`.
+  7. `OtroCirculo`: son de círculos distintos.
+  8. `SinRelacion`: lo demás.
+  El círculo 0 define todos los tipos. Un círculo posterior puede redefinir alguno con su voz; si no, vale el del círculo 0.
+  Las respuestas orientan (qué falta: un testigo, un cuándo, una hoja de en medio) y nunca dicen qué ficha es.
+- **Objetivo**: `faltan, texto`. `faltan` es cuántas fichas de la llave quedan por atar. El cuaderno
+  muestra arriba el texto que corresponda, en voz del narrador. Hay uno por cada valor, de todas a cero.
+
 ## Dos reglas de escritura que salieron del playtest
 
 1. **Las pistas sugieren, no nombran.** El texto de una ficha describe lo que se vio o se midió,
@@ -139,5 +165,5 @@ El inglés irá en archivos paralelos con las mismas claves, sin tocar estos.
 ## Validar
 
 Los archivos deben cargar con `ron` + `serde` en las estructuras de `yssa_core`, y cumplir:
-ids únicos entre todos los círculos (el estado `Hizo` y `TieneFicha` es global), toda ficha citada existe en algún círculo, toda ficha tiene quién la entregue, y todo
+ids únicos entre todos los círculos (el estado `Hizo` y `TieneFicha` es global), toda ficha citada existe en algún círculo, toda ficha tiene quién la entregue, todo `une_con` tiene su `Enlace`, hay un `Objetivo` por cada valor de `faltan`, y todo
 `vuelve_a` / `si_atiendes` apunta a una escena existente en algún círculo.
