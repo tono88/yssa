@@ -66,10 +66,19 @@ Los círculos 3 a 5 seguirán la tabla de la biblia narrativa: escarcha, ciudad 
 
 ![Detalle del círculo 2](img/circulo2_detalle.jpg)
 
+## Key art y cápsulas de Steam
+
+El key art usa la vista cenital del círculo 0. El narrador aparece de espaldas en la roca del lindero, mirando hacia las copas, y una franja de sol cruza en diagonal. La gente del Valle se ve como luz. No hay caras humanas, ni los 220 años, ni Elin.
+
+El título va en una capa aparte, con letra provisional, para cambiarlo por el logotipo final sin repintar. En la cápsula pequeña va sin halo ni goteos. Las cápsulas están en `marketing/steam/`.
+
+![Key art](img/keyart.jpg)
+
 ## Archivos y herramientas
 
 - `tools/arte/estilo.py` es el motor de estilo, compartido por todo el arte: aguada, contorno, halo, salpicaduras, goteos, papel y exportación a `.ora`.
 - `tools/arte/acuarela.py` genera los bocetos de los círculos. Se usa con `python3 tools/arte/acuarela.py 2 salida/` y acepta `detalle` como tercer argumento.
 - `tools/arte/hojas.py` genera las hojas de personaje: `python3 tools/arte/hojas.py salida/`.
+- `tools/arte/keyart.py` genera el key art y las cinco cápsulas de Steam: `python3 tools/arte/keyart.py salida/`.
 - Las fuentes editables son `.ora` por capas (halos, cuerpos, rostros, tinta, salpicaduras, etc.) y van por Git LFS a `assets/`. Mientras tanto viven en los archivos del proyecto, en `arte/`.
 - Requisitos: Python 3, `numpy` y `Pillow`.
