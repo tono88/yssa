@@ -122,8 +122,9 @@ y se ajustan con el estado semanal.
   mostrar caras, ni los 220 años, ni a Elin.
 - Más de 2.000 wishlists al Next Fest; unas 100.000 al salir a la venta.
 - Demo: que entre el 16 y el 20 % de quienes la juegan agreguen el juego.
-- Precio de 15 a 20 USD; Steam y Steam Deck primero.
-- Etiquetas: Story Rich, Time Manipulation, Investigation, Hand-drawn, Emotional.
+- Duración objetivo de 15 a 25 horas y precio de 20 USD; Steam y Steam Deck primero.
+- Etiquetas: Exploration, Life Sim, Time Manipulation, Story Rich, Hand-drawn.
+- Borradores de página, key art y devlog: [kit de Steam](https://claude.ai/artifact/SnWT4GWL5gnPFA3TuzZfki).
 
 ## Dependencias críticas
 
