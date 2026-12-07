@@ -15,6 +15,7 @@ mod capturas;
 mod hud;
 mod persona;
 mod reloj;
+mod teclas;
 mod valle;
 
 use bevy::prelude::*;
@@ -47,6 +48,7 @@ fn main() {
         .add_plugins((
             camara::CamaraPlugin,
             reloj::RelojPlugin,
+            teclas::TeclasPlugin,
             auditorio::AuditorioPlugin,
             persona::PersonaPlugin,
             hud::HudPlugin,

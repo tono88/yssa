@@ -31,6 +31,68 @@ pub struct Guion {
     pub ramas: Vec<Rama>,
     /// Fichas que abren el siguiente círculo.
     pub llave: Llave,
+    /// Fichas de literatura que otra persona puede releer y volver prueba.
+    #[serde(default)]
+    pub relecturas: Vec<Relectura>,
+    /// Lo que contesta cada cual cuando la ficha que le enseñan no es para él.
+    #[serde(default)]
+    pub no_es_para_mi: Vec<Linea>,
+    /// Toda pareja de fichas que el guion puede defender, con lo que el
+    /// narrador deduce al atarlas. Es la lista que manda.
+    #[serde(default)]
+    pub enlaces: Vec<Enlace>,
+    /// Lo que se contesta cuando dos fichas no encajan, según por qué.
+    #[serde(default)]
+    pub fallos: Vec<Fallo>,
+    /// El objetivo visible del cuaderno, según cuántos cabos faltan.
+    #[serde(default)]
+    pub objetivos: Vec<Objetivo>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Enlace {
+    pub a: String,
+    pub b: String,
+    pub deduce: String,
+}
+
+/// Por qué no encajan dos fichas, en orden de prioridad.
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq, Hash)]
+pub enum TipoFallo {
+    YaAtadas,
+    CaboComun,
+    FaltaPuente,
+    Literatura,
+    MismoObservador,
+    MismoLugar,
+    OtroCirculo,
+    SinRelacion,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Fallo {
+    pub tipo: TipoFallo,
+    pub lineas: Vec<Linea>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Objetivo {
+    pub faltan: u32,
+    pub texto: String,
+}
+
+/// «Releer con otros»: el jugador lleva una ficha de literatura a la vista
+/// hasta una persona; si es la indicada, la relee con sus palabras y la
+/// ficha pasa a ser prueba, con su anotación al pie.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Relectura {
+    pub id: String,
+    pub ficha: String,
+    pub con: String,
+    pub cuando: Cond,
+    pub lineas: Vec<Linea>,
+    pub anotacion: String,
+    pub efectos: Vec<Efecto>,
 }
 
 /// De dónde sale un texto: de los tomos, tal cual, o es ampliación.
@@ -265,6 +327,13 @@ pub struct Mundo {
     pub circulo_abierto: u8,
     /// Pares de fichas que el jugador ató en el cuaderno (cada par, ordenado).
     pub ataduras: BTreeSet<(String, String)>,
+    /// Fichas de literatura que nadie ha releído todavía: siguen a lápiz y
+    /// no cuentan para la llave.
+    pub a_lapiz: HashSet<String>,
+    /// Fichas releídas, con la anotación que les dejó quien las releyó.
+    pub releidas: HashMap<String, String>,
+    /// La ficha que el narrador lleva a la vista, para enseñársela a alguien.
+    pub en_la_mano: Option<String>,
 }
 
 impl Mundo {
@@ -300,15 +369,101 @@ impl Mundo {
     }
 }
 
+impl Cond {
+    /// La zona que pide esta condición, si pide alguna (la primera que nombre).
+    pub fn zona_pedida(&self) -> Option<&str> {
+        match self {
+            Cond::EnZona(z) => Some(z),
+            Cond::Todas(v) => v.iter().find_map(Cond::zona_pedida),
+            Cond::Cuando(c) => c.zona_pedida(),
+            _ => None,
+        }
+    }
+}
+
 impl Guion {
-    /// ¿Encajan dos fichas? Basta con que una nombre a la otra en `une_con`.
+    /// Las fichas que entran al cuaderno a lápiz: las de literatura.
+    pub fn de_literatura(&self) -> impl Iterator<Item = &str> {
+        self.fichas
+            .iter()
+            .filter(|f| f.marca == Marca::Literatura)
+            .map(|f| f.id.as_str())
+    }
+
+    /// El enlace escrito entre dos fichas, en cualquier orden.
+    pub fn enlace(&self, a: &str, b: &str) -> Option<&Enlace> {
+        self.enlaces
+            .iter()
+            .find(|e| (e.a == a && e.b == b) || (e.a == b && e.b == a))
+    }
+
+    /// ¿Encajan dos fichas? Mandan los `enlaces`; `une_con` vale también
+    /// (basta con que una nombre a la otra).
     pub fn se_pueden_atar(&self, a: &str, b: &str) -> bool {
         let nombra = |x: &str, y: &str| {
             self.fichas
                 .iter()
                 .any(|f| f.id == x && f.une_con.iter().any(|u| u == y))
         };
-        a != b && (nombra(a, b) || nombra(b, a))
+        a != b && (self.enlace(a, b).is_some() || nombra(a, b) || nombra(b, a))
+    }
+
+    /// Todas las fichas con las que encaja una dada.
+    pub fn encaja_con(&self, ficha: &str) -> HashSet<&str> {
+        let mut otras: HashSet<&str> = HashSet::new();
+        for e in &self.enlaces {
+            if e.a == ficha {
+                otras.insert(&e.b);
+            } else if e.b == ficha {
+                otras.insert(&e.a);
+            }
+        }
+        for f in &self.fichas {
+            if f.id == ficha {
+                otras.extend(f.une_con.iter().map(String::as_str));
+            } else if f.une_con.iter().any(|u| u == ficha) {
+                otras.insert(&f.id);
+            }
+        }
+        otras
+    }
+
+    /// Por qué no encajan dos fichas que el jugador quiso atar.
+    pub fn por_que_no(&self, a: &str, b: &str, mundo: &Mundo) -> TipoFallo {
+        if mundo.estan_atadas(a, b) {
+            return TipoFallo::YaAtadas;
+        }
+        let de_a = self.encaja_con(a);
+        let comunes: Vec<&str> = self
+            .encaja_con(b)
+            .into_iter()
+            .filter(|x| de_a.contains(x))
+            .collect();
+        if comunes.iter().any(|x| mundo.fichas.contains(*x)) {
+            return TipoFallo::CaboComun;
+        }
+        if !comunes.is_empty() {
+            return TipoFallo::FaltaPuente;
+        }
+        if mundo.a_lapiz.contains(a) || mundo.a_lapiz.contains(b) {
+            return TipoFallo::Literatura;
+        }
+        let ficha = |id: &str| self.fichas.iter().find(|f| f.id == id);
+        match (ficha(a), ficha(b)) {
+            (Some(x), Some(y)) if x.observador == y.observador => TipoFallo::MismoObservador,
+            (Some(x), Some(y)) if x.lugar == y.lugar => TipoFallo::MismoLugar,
+            (Some(_), Some(_)) => TipoFallo::SinRelacion,
+            _ => TipoFallo::OtroCirculo,
+        }
+    }
+
+    /// El texto del objetivo para los cabos que faltan (el más cercano por arriba).
+    pub fn objetivo(&self, faltan: usize) -> Option<&str> {
+        self.objetivos
+            .iter()
+            .filter(|o| o.faltan as usize <= faltan)
+            .max_by_key(|o| o.faltan)
+            .map(|o| o.texto.as_str())
     }
 }
 
@@ -347,14 +502,15 @@ impl Cond {
 
 impl Llave {
     /// Subir de círculo exige todas las pistas del Valle y todas las de la sala.
-    /// La llave no se recibe: se arma. Hace falta tener todas sus fichas y
-    /// haber atado cada una a otra en el cuaderno. Primero los datos; después
+    /// La llave no se recibe: se arma. Hace falta tener todas sus fichas,
+    /// haber atado cada una a otra en el cuaderno y que ninguna siga a lápiz
+    /// (la literatura no cuenta hasta que otra persona la relee). Primero los datos; después
     /// las ideas.
     pub fn lista(&self, mundo: &Mundo) -> bool {
         self.fichas_valle
             .iter()
             .chain(&self.fichas_sala)
-            .all(|f| mundo.fichas.contains(f) && mundo.atada(f))
+            .all(|f| mundo.fichas.contains(f) && mundo.atada(f) && !mundo.a_lapiz.contains(f))
     }
 }
 

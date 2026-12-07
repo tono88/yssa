@@ -5,9 +5,9 @@
 //! ventana, los atiende; si no, pasan sin él y dejan una nota. Nada se elige en
 //! un menú: todo depende de dónde está, a qué hora y qué hizo.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
-use crate::guion::{Cond, Efecto, Evento, Guion, Instante};
+use crate::guion::{Cond, Efecto, Evento, Guion, Instante, Linea, TipoFallo};
 
 pub use crate::guion::Mundo;
 
@@ -54,11 +54,24 @@ pub enum Suceso {
     Atadas {
         a: String,
         b: String,
+        /// Lo que el narrador escribe al atarlas, si el guion lo trae.
+        deduce: Option<String>,
     },
     /// Lo intentó con dos que no encajan (o que ya estaban atadas).
     NoEncajan {
         a: String,
         b: String,
+        tipo: TipoFallo,
+        /// La respuesta que orienta, sin decir qué ficha es.
+        linea: Option<Linea>,
+    },
+    /// Alguien releyó la ficha que el narrador llevaba a la vista: ya es prueba.
+    Releida {
+        relectura: String,
+    },
+    /// Se la enseñó a quien no era: contesta su línea y no cambia nada.
+    NoEsParaMi {
+        quien: String,
     },
     SemanaCerrada(Balance),
 }
@@ -110,6 +123,12 @@ pub struct Partida {
     /// Última semana en que se disparó cada evento semanal.
     ultima_semana: HashMap<usize, u32>,
     llave_avisada: bool,
+    /// A quién se le enseñó ya una ficha que no era para él, y qué día.
+    negativas: HashSet<(String, u64)>,
+    /// Las fichas en el orden en que entraron al cuaderno.
+    orden_fichas: Vec<String>,
+    /// Cuántas veces se ha fallado de cada manera, para rotar las respuestas.
+    fallos_dados: HashMap<TipoFallo, usize>,
     // Acumulado de la semana en curso, para el balance.
     semana: Balance,
     claves_al_abrir: HashMap<String, i32>,
@@ -131,8 +150,19 @@ impl Partida {
             abiertos: Vec::new(),
             ultima_semana: HashMap::new(),
             llave_avisada: false,
+            negativas: HashSet::new(),
+            orden_fichas: Vec::new(),
+            fallos_dados: HashMap::new(),
             semana: Balance::default(),
         };
+        // La literatura entra a lápiz, salvo la que ya se releyó antes.
+        let a_lapiz: Vec<String> = p
+            .guion
+            .de_literatura()
+            .filter(|f| !p.mundo.releidas.contains_key(*f))
+            .map(str::to_owned)
+            .collect();
+        p.mundo.a_lapiz.extend(a_lapiz);
         p.mundo.instante = Some(p.instante());
         p
     }
@@ -240,9 +270,21 @@ impl Partida {
         let mut sucesos = Vec::new();
         let las_tiene = self.mundo.fichas.contains(a) && self.mundo.fichas.contains(b);
         if !las_tiene || !self.guion.se_pueden_atar(a, b) || self.mundo.estan_atadas(a, b) {
+            let tipo = self.guion.por_que_no(a, b, &self.mundo);
+            let veces = self.fallos_dados.entry(tipo).or_insert(0);
+            let linea = self
+                .guion
+                .fallos
+                .iter()
+                .find(|f| f.tipo == tipo)
+                .filter(|f| !f.lineas.is_empty())
+                .map(|f| f.lineas[*veces % f.lineas.len()].clone());
+            *veces += 1;
             sucesos.push(Suceso::NoEncajan {
                 a: a.to_owned(),
                 b: b.to_owned(),
+                tipo,
+                linea,
             });
             return sucesos;
         }
@@ -250,6 +292,7 @@ impl Partida {
         sucesos.push(Suceso::Atadas {
             a: a.to_owned(),
             b: b.to_owned(),
+            deduce: self.guion.enlace(a, b).map(|e| e.deduce.clone()),
         });
         self.reaccionar(&mut sucesos);
         sucesos
@@ -370,6 +413,10 @@ impl Partida {
                 cambio = true;
             }
 
+            if self.releer(sucesos) {
+                cambio = true;
+            }
+
             if !self.llave_avisada && self.guion.llave.lista(&self.mundo) {
                 self.llave_avisada = true;
                 sucesos.push(Suceso::LlaveLista);
@@ -379,6 +426,106 @@ impl Partida {
                 break;
             }
         }
+    }
+
+    /// «Releer con otros»: si el narrador lleva una ficha a la vista y tiene
+    /// cerca a la persona indicada (y se cumple lo que pida la relectura),
+    /// ocurre sola. Si quien está cerca no es el indicado, contesta su línea,
+    /// una vez por día.
+    fn releer(&mut self, sucesos: &mut Vec<Suceso>) -> bool {
+        let Some(ficha) = self.mundo.en_la_mano.clone() else {
+            return false;
+        };
+        let toca = self
+            .guion
+            .relecturas
+            .iter()
+            .find(|r| {
+                r.ficha == ficha
+                    && !self.mundo.hechos.contains(&r.id)
+                    && self.mundo.cerca.contains(&r.con)
+                    && r.cuando.se_cumple(&self.mundo, &self.guion.llave)
+            })
+            .cloned();
+        if let Some(r) = toca {
+            self.mundo.hechos.insert(r.id.clone());
+            self.mundo.a_lapiz.remove(&r.ficha);
+            self.mundo
+                .releidas
+                .insert(r.ficha.clone(), r.anotacion.clone());
+            self.mundo.en_la_mano = None;
+            sucesos.push(Suceso::Releida { relectura: r.id });
+            self.aplicar(&r.efectos, sucesos);
+            return true;
+        }
+        // Nadie la puede releer aquí: los que están cerca dicen lo suyo.
+        let dia = self.minuto / (24 * 60);
+        let mut cerca: Vec<String> = self.mundo.cerca.iter().cloned().collect();
+        cerca.sort();
+        for quien in cerca {
+            let indicado =
+                self.guion.relecturas.iter().any(|r| {
+                    r.ficha == ficha && r.con == quien && !self.mundo.hechos.contains(&r.id)
+                });
+            let tiene_linea = self.guion.no_es_para_mi.iter().any(|l| l.quien == quien);
+            if !indicado && tiene_linea && self.negativas.insert((quien.clone(), dia)) {
+                sucesos.push(Suceso::NoEsParaMi { quien });
+            }
+        }
+        false
+    }
+
+    /// Las fichas del cuaderno, de la más reciente a la más antigua. Las que
+    /// ya venían en el mundo al empezar van al final, en el orden del guion.
+    pub fn fichas_por_recientes(&self) -> Vec<&crate::guion::Ficha> {
+        let mut ids: Vec<&str> = self.orden_fichas.iter().rev().map(String::as_str).collect();
+        for f in &self.guion.fichas {
+            if self.mundo.fichas.contains(&f.id) && !ids.contains(&f.id.as_str()) {
+                ids.push(&f.id);
+            }
+        }
+        ids.iter()
+            .filter_map(|id| self.guion.fichas.iter().find(|f| f.id == *id))
+            .collect()
+    }
+
+    /// El narrador saca una ficha del cuaderno y la lleva a la vista (o la
+    /// guarda, con `None`). Solo una a la vez.
+    pub fn llevar(&mut self, ficha: Option<&str>) -> Vec<Suceso> {
+        let mut sucesos = Vec::new();
+        self.mundo.en_la_mano = ficha
+            .filter(|f| self.mundo.fichas.contains(*f))
+            .map(str::to_owned);
+        self.reaccionar(&mut sucesos);
+        sucesos
+    }
+
+    /// Cambió quién está cerca del narrador.
+    pub fn acercarse(&mut self, cerca: HashSet<String>) -> Vec<Suceso> {
+        let mut sucesos = Vec::new();
+        self.mundo.cerca = cerca;
+        self.reaccionar(&mut sucesos);
+        sucesos
+    }
+
+    /// El objetivo visible del cuaderno, en voz del narrador.
+    pub fn objetivo(&self) -> Option<&str> {
+        self.guion.objetivo(self.cabos_que_faltan())
+    }
+
+    /// Cuántas fichas de la llave faltan por dejar listas (atadas y, si son
+    /// de literatura, releídas). Las que aún no se tienen también cuentan.
+    pub fn cabos_que_faltan(&self) -> usize {
+        let l = &self.guion.llave;
+        l.fichas_valle
+            .iter()
+            .chain(&l.fichas_sala)
+            .filter(|f| {
+                !(self.mundo.fichas.contains(*f)
+                    && self.mundo.atada(f)
+                    && !self.mundo.a_lapiz.contains(*f))
+            })
+            .count()
     }
 
     /// Una escena ocurre: queda vista y se aplican sus efectos.
@@ -398,6 +545,7 @@ impl Partida {
 
     fn dar_ficha(&mut self, ficha: &str, sucesos: &mut Vec<Suceso>) {
         if self.mundo.fichas.insert(ficha.to_owned()) {
+            self.orden_fichas.push(ficha.to_owned());
             self.semana.fichas_nuevas.push(ficha.to_owned());
             sucesos.push(Suceso::FichaNueva {
                 ficha: ficha.to_owned(),
@@ -648,7 +796,8 @@ mod tests {
             &s,
             &Suceso::Atadas {
                 a: "b".into(),
-                b: "a".into()
+                b: "a".into(),
+                deduce: None,
             }
         ));
         assert!(p.mundo.estan_atadas("a", "b"));
@@ -866,5 +1015,145 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn la_literatura_no_cuenta_hasta_que_alguien_la_relee() {
+        let g = leer(include_str!("../../../assets/guion/circulo_0.ron")).unwrap();
+        let mut p = Partida::nueva(g, Mundo::default(), 7);
+        assert!(p.mundo.a_lapiz.contains("algo_muy_largo"));
+        // Con todas las fichas y la llave atada, falta releer la de literatura.
+        let todas: Vec<String> = p.guion.fichas.iter().map(|f| f.id.clone()).collect();
+        p.mundo.fichas.extend(todas.iter().cloned());
+        let llave: Vec<String> = p
+            .guion
+            .llave
+            .fichas_valle
+            .iter()
+            .chain(&p.guion.llave.fichas_sala)
+            .cloned()
+            .collect();
+        for f in &llave {
+            if !p.mundo.atada(f) {
+                let pareja = todas.iter().find(|o| p.guion.se_pueden_atar(f, o)).unwrap();
+                p.atar(f, pareja);
+            }
+        }
+        assert_eq!(p.cabos_que_faltan(), 1);
+        assert_eq!(p.mundo.circulo_abierto, 0);
+
+        // Enseñársela a quien no es: contesta su línea, una vez por día.
+        p.mover_a(Some("casa_narrador"));
+        p.llevar(Some("algo_muy_largo"));
+        let clara = || HashSet::from(["clara".to_owned()]);
+        let s = p.acercarse(clara());
+        assert!(hay(
+            &s,
+            &Suceso::NoEsParaMi {
+                quien: "clara".into()
+            }
+        ));
+        assert!(p.acercarse(clara()).is_empty());
+        assert_eq!(p.mundo.en_la_mano.as_deref(), Some("algo_muy_largo"));
+
+        // A Emil, pero fuera del mirador: tampoco.
+        let s = p.acercarse(HashSet::from(["emil".to_owned()]));
+        assert!(!s.iter().any(|x| matches!(x, Suceso::Releida { .. })));
+
+        // A Emil en el mirador: la relee y ya es prueba.
+        let s = p.mover_a(Some("mirador"));
+        assert!(hay(
+            &s,
+            &Suceso::Releida {
+                relectura: "rel_algo_muy_largo".into()
+            }
+        ));
+        assert!(!p.mundo.a_lapiz.contains("algo_muy_largo"));
+        assert!(p.mundo.releidas.contains_key("algo_muy_largo"));
+        assert!(p.mundo.hechos.contains("rel_algo_muy_largo"));
+        assert_eq!(p.mundo.en_la_mano, None);
+        assert_eq!(p.cabos_que_faltan(), 0);
+        assert!(hay(&s, &Suceso::LlaveLista));
+        assert_eq!(p.mundo.circulo_abierto, 1);
+    }
+
+    #[test]
+    fn la_ficha_mas_nueva_va_arriba_en_el_cuaderno() {
+        let mut p = partida();
+        p.mover_a(Some("mirador")); // ficha a
+        p.mundo.fichas.insert("b".into()); // llegó por otra vía
+        let ids: Vec<&str> = p
+            .fichas_por_recientes()
+            .iter()
+            .map(|f| f.id.as_str())
+            .collect();
+        assert_eq!(ids, ["a", "b"]);
+        assert_eq!(p.cabos_que_faltan(), 2);
+    }
+
+    /// Toda relectura apunta a una ficha de literatura que existe y nombra
+    /// una zona, para que la persona indicada pueda esperar allí.
+    #[test]
+    fn las_relecturas_de_cada_guion_tienen_ficha_y_sitio() {
+        let carpeta = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/guion");
+        for archivo in std::fs::read_dir(carpeta).unwrap() {
+            let ruta = archivo.unwrap().path();
+            if ruta.extension().is_none_or(|e| e != "ron") {
+                continue;
+            }
+            let g = leer(&std::fs::read_to_string(&ruta).unwrap()).unwrap();
+            for r in &g.relecturas {
+                let f = g.fichas.iter().find(|f| f.id == r.ficha);
+                assert!(
+                    f.is_some_and(|f| f.marca == crate::guion::Marca::Literatura),
+                    "{}: {} relee una ficha que no es de literatura",
+                    ruta.display(),
+                    r.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn el_guion_real_dice_que_se_deduce_y_por_que_no_encaja() {
+        let texto = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/guion/circulo_0.ron"
+        ))
+        .unwrap();
+        let guion = crate::guion::leer(&texto).unwrap();
+        let e = guion.enlaces[0].clone();
+        let mut mundo = Mundo::default();
+        mundo
+            .fichas
+            .extend(guion.fichas.iter().map(|f| f.id.clone()));
+        let mut p = Partida::nueva(guion, mundo, 8);
+        assert!(p.objetivo().is_some());
+        let s = p.atar(&e.a, &e.b);
+        assert!(
+            matches!(&s[0], Suceso::Atadas { deduce: Some(d), .. } if *d == e.deduce),
+            "{s:?}"
+        );
+        let s = p.atar(&e.b, &e.a);
+        assert!(
+            matches!(
+                &s[0],
+                Suceso::NoEncajan {
+                    tipo: TipoFallo::YaAtadas,
+                    linea: Some(_),
+                    ..
+                }
+            ),
+            "{s:?}"
+        );
+        // Las respuestas rotan.
+        let Suceso::NoEncajan { linea: primera, .. } = &s[0] else {
+            unreachable!()
+        };
+        let s2 = p.atar(&e.a, &e.b);
+        let Suceso::NoEncajan { linea: segunda, .. } = &s2[0] else {
+            unreachable!()
+        };
+        assert_ne!(primera, segunda);
     }
 }

@@ -81,7 +81,7 @@ const PASO_MAXIMO_S: f32 = 0.5;
 
 const PAPEL_MAPA: Color = Color::srgb(0.96, 0.94, 0.90);
 const TINTA: Color = Color::srgb(0.22, 0.16, 0.12);
-const FONDO: Color = Color::srgba(0.96, 0.91, 0.81, 0.90);
+const FONDO: Color = Color::srgba(0.96, 0.91, 0.81, 0.95);
 
 fn cargar_mapa() -> Mapa {
     let datos = mapa::leer_zonas(ZONAS_RON).expect("zonas.ron debe cargar");
@@ -446,6 +446,24 @@ fn elenco_en_escena(
         let hueco = escena.len() as f32 * 44.0;
         escena.push((quien.to_owned(), mapa.caminable_cerca(cx + hueco, cy)));
     }
+    // Quien puede releer la ficha que el narrador lleva a la vista espera
+    // en el sitio que pide su relectura.
+    if let Some(ficha) = &partida.mundo.en_la_mano {
+        for r in &partida.guion.relecturas {
+            if &r.ficha != ficha
+                || partida.mundo.hechos.contains(&r.id)
+                || cuadro_de(&r.con).is_none()
+                || escena.iter().any(|(q, _)| *q == r.con)
+            {
+                continue;
+            }
+            let Some((cx, cy)) = r.cuando.zona_pedida().and_then(|z| centro_de(mapa, z)) else {
+                continue;
+            };
+            let hueco = escena.len() as f32 * 44.0;
+            escena.push((r.con.clone(), mapa.caminable_cerca(cx + hueco, cy)));
+        }
+    }
     escena
 }
 
@@ -677,7 +695,7 @@ fn leyendo_balance(vista: &Vista, paneles: &Paneles) -> bool {
 }
 
 fn cambiar_de_vista(
-    teclado: Res<ButtonInput<KeyCode>>,
+    pulsadas: Res<crate::teclas::Pulsadas>,
     mut juego: ResMut<Juego>,
     mut depurar: ResMut<Depurar>,
     mut vista: ResMut<Vista>,
@@ -690,14 +708,14 @@ fn cambiar_de_vista(
     mapa: Res<MapaDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
 ) {
-    if teclado.just_pressed(KeyCode::F1) && pruebas_permitidas() {
+    if pulsadas.una(KeyCode::F1) && pruebas_permitidas() {
         depurar.0 = !depurar.0;
     }
     if leyendo_balance(&vista, &paneles) {
         return;
     }
     match *vista {
-        Vista::Valle if teclado.just_pressed(KeyCode::KeyQ) => {
+        Vista::Valle if pulsadas.una(KeyCode::KeyQ) => {
             // Solo se mira a los árboles desde donde hay instrumentos.
             if en_el_mirador(juego.partida.mundo.zona.as_deref()) || depurar.0 {
                 // Subirse a la piedra es estar en el mirador: lo que el
@@ -747,8 +765,7 @@ fn cambiar_de_vista(
         }
         Vista::Acoplado
             if altura.subiendo
-                && (teclado.just_pressed(KeyCode::KeyQ)
-                    || teclado.just_pressed(KeyCode::Escape)) =>
+                && (pulsadas.una(KeyCode::KeyQ) || pulsadas.una(KeyCode::Escape)) =>
         {
             // La vuelta también es continua: la cámara se endereza y baja.
             // Se está otra vez en el Valle cuando toca el mapa.
@@ -931,7 +948,7 @@ fn a_mano<'a>(partida: &'a Partida, mapa: &Mapa, (x, y): (f32, f32)) -> Option<&
 }
 
 fn explorar(
-    teclado: Res<ButtonInput<KeyCode>>,
+    pulsadas: Res<crate::teclas::Pulsadas>,
     vista: Res<Vista>,
     mapa: Res<MapaDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
@@ -943,7 +960,7 @@ fn explorar(
     if *vista != Vista::Valle
         || leyendo_balance(&vista, &paneles)
         || paneles.cuaderno
-        || !teclado.just_pressed(KeyCode::KeyE)
+        || !pulsadas.una(KeyCode::KeyE)
     {
         return;
     }
@@ -1083,7 +1100,8 @@ fn poblar_el_mapa(
     time: Res<Time>,
     hoja: Res<HojaPersonajes>,
     mapa: Res<MapaDelValle>,
-    dialogo: Res<Dialogo>,
+    mut dialogo: ResMut<Dialogo>,
+    mut bitacora: ResMut<Bitacora>,
     mut juego: ResMut<Juego>,
     narrador: Query<&Transform, (With<Narrador>, Without<Personaje>)>,
     mut gente: Query<(Entity, &mut Personaje, &mut Transform, &mut Sprite), Without<Narrador>>,
@@ -1162,8 +1180,19 @@ fn poblar_el_mapa(
         ));
     }
     // El guion puede pedir que alguien esté cerca (Cerca("ari")).
+    // Acercarse con una ficha a la vista es enseñársela a quien esté.
     if juego.partida.mundo.cerca != cerca {
-        juego.partida.mundo.cerca = cerca;
+        let sucesos = juego.partida.acercarse(cerca);
+        if !sucesos.is_empty() {
+            contar(
+                &juego.partida,
+                mapa,
+                sucesos,
+                &mut bitacora,
+                &mut dialogo,
+                None,
+            );
+        }
     }
 }
 
@@ -1237,7 +1266,17 @@ fn anotar_sucesos(partida: &Partida, mapa: &Mapa, sucesos: &[Suceso], bitacora: 
             Suceso::LlaveLista => {
                 bitacora.anotar("Las piezas encajan: algo se puede abrir.".into());
             }
-            Suceso::Atadas { .. }
+            Suceso::Releida { relectura } => {
+                if let Some(r) = partida.guion.relecturas.iter().find(|r| r.id == *relectura) {
+                    bitacora.anotar(format!(
+                        "{} la releyó. Ya no está a lápiz: es prueba.\nAl pie, con su letra: «{}»",
+                        nombre(&r.con),
+                        r.anotacion
+                    ));
+                }
+            }
+            Suceso::NoEsParaMi { .. }
+            | Suceso::Atadas { .. }
             | Suceso::NoEncajan { .. }
             | Suceso::Escena { .. }
             | Suceso::Descubrimiento { .. }
@@ -1261,17 +1300,34 @@ fn anotar_sucesos(partida: &Partida, mapa: &Mapa, sucesos: &[Suceso], bitacora: 
 }
 
 fn encolar_dialogos(partida: &Partida, sucesos: &[Suceso], dialogo: &mut Dialogo) {
+    let g = &partida.guion;
     for s in sucesos {
-        let escena = match s {
-            Suceso::Escena { escena } => Some(escena),
-            Suceso::Atendido { escena, .. } => escena.as_ref(),
-            _ => None,
+        let lineas: &[guion::Linea] = match s {
+            Suceso::Escena { escena }
+            | Suceso::Atendido {
+                escena: Some(escena),
+                ..
+            } => g
+                .escenas
+                .iter()
+                .find(|e| e.id == *escena)
+                .map(|e| e.lineas.as_slice())
+                .unwrap_or_default(),
+            Suceso::Releida { relectura } => g
+                .relecturas
+                .iter()
+                .find(|r| r.id == *relectura)
+                .map(|r| r.lineas.as_slice())
+                .unwrap_or_default(),
+            Suceso::NoEsParaMi { quien } => g
+                .no_es_para_mi
+                .iter()
+                .find(|l| l.quien == *quien)
+                .map(std::slice::from_ref)
+                .unwrap_or_default(),
+            _ => &[],
         };
-        let Some(e) = escena.and_then(|id| partida.guion.escenas.iter().find(|e| &e.id == id))
-        else {
-            continue;
-        };
-        for l in &e.lineas {
+        for l in lineas {
             if let Some(a) = &l.acotacion {
                 dialogo.cola.push((String::new(), a.clone()));
             }
@@ -1282,7 +1338,7 @@ fn encolar_dialogos(partida: &Partida, sucesos: &[Suceso], dialogo: &mut Dialogo
 
 fn pasar_dialogo(
     time: Res<Time>,
-    teclado: Res<ButtonInput<KeyCode>>,
+    pulsadas: Res<crate::teclas::Pulsadas>,
     vista: Res<Vista>,
     paneles: Res<Paneles>,
     mut dialogo: ResMut<Dialogo>,
@@ -1297,23 +1353,22 @@ fn pasar_dialogo(
     }
     dialogo.restante -= time.delta_secs();
     // En el cuaderno, Enter ata fichas: no salta líneas.
-    if dialogo.restante <= 0.0 || (teclado.just_pressed(KeyCode::Enter) && !paneles.cuaderno) {
+    if dialogo.restante <= 0.0 || (pulsadas.una(KeyCode::Enter) && !paneles.cuaderno) {
         dialogo.cola.remove(0);
         dialogo.restante = SEGUNDOS_POR_LINEA;
     }
 }
 
-/// Las fichas que ya están en el cuaderno, en el orden del guion.
+/// Las fichas del cuaderno: la más nueva arriba.
 fn fichas_del_cuaderno(p: &Partida) -> Vec<&guion::Ficha> {
-    p.guion
-        .fichas
-        .iter()
-        .filter(|f| p.mundo.fichas.contains(&f.id))
-        .collect()
+    p.fichas_por_recientes()
 }
 
+/// Cada intento de atar es un rato de mesa: cuesta una hora del Valle.
+const SEGUNDOS_POR_ATAR: f64 = 3600.0;
+
 fn teclas_de_paneles(
-    teclado: Res<ButtonInput<KeyCode>>,
+    pulsadas: Res<crate::teclas::Pulsadas>,
     vista: Res<Vista>,
     mapa: Res<MapaDelValle>,
     mut juego: ResMut<Juego>,
@@ -1325,16 +1380,18 @@ fn teclas_de_paneles(
         return;
     }
     if !paneles.balances.is_empty() {
-        if teclado.just_pressed(KeyCode::Enter) {
+        if pulsadas.una(KeyCode::Enter) {
             // Si volviste tras varias semanas, se leen todas de una vez.
             paneles.balances.clear();
         }
         return;
     }
-    if teclado.just_pressed(KeyCode::Tab) {
+    if pulsadas.una(KeyCode::Tab) {
         paneles.cuaderno = !paneles.cuaderno;
         paneles.cabo = None;
         paneles.aviso.clear();
+        // Se abre por la ficha más nueva.
+        paneles.cursor = 0;
     }
     if !paneles.cuaderno {
         return;
@@ -1345,18 +1402,37 @@ fn teclas_de_paneles(
         return;
     }
     paneles.cursor = paneles.cursor.min(cuantas - 1);
-    if teclado.any_just_pressed([KeyCode::ArrowDown, KeyCode::KeyS]) {
+    if pulsadas.alguna(&[KeyCode::ArrowDown, KeyCode::KeyS]) {
         paneles.cursor = (paneles.cursor + 1) % cuantas;
     }
-    if teclado.any_just_pressed([KeyCode::ArrowUp, KeyCode::KeyW]) {
+    if pulsadas.alguna(&[KeyCode::ArrowUp, KeyCode::KeyW]) {
         paneles.cursor = (paneles.cursor + cuantas - 1) % cuantas;
-    }
-    if !teclado.any_just_pressed([KeyCode::Enter, KeyCode::KeyE]) {
-        return;
     }
     let elegida = fichas_del_cuaderno(&juego.partida)[paneles.cursor]
         .id
         .clone();
+    if pulsadas.una(KeyCode::KeyL) {
+        // Sacar la ficha del cuaderno para enseñársela a alguien (o guardarla).
+        let ya = juego.partida.mundo.en_la_mano.as_deref() == Some(elegida.as_str());
+        let sucesos = juego.partida.llevar((!ya).then_some(elegida.as_str()));
+        paneles.aviso = if ya {
+            "La guardas otra vez en el cuaderno.".into()
+        } else {
+            "La llevas a la vista. Camina hasta alguien que pueda releerla.".into()
+        };
+        contar(
+            &juego.partida,
+            &mapa.0,
+            sucesos,
+            &mut bitacora,
+            &mut dialogo,
+            None,
+        );
+        return;
+    }
+    if !pulsadas.alguna(&[KeyCode::Enter, KeyCode::KeyE]) {
+        return;
+    }
     let Some(cabo) = paneles.cabo.take() else {
         // Primer cabo: se toma la ficha y se busca con cuál atarla.
         paneles.cabo = Some(elegida);
@@ -1368,92 +1444,146 @@ fn teclas_de_paneles(
         paneles.aviso.clear();
         return;
     }
-    let sucesos = juego.partida.atar(&cabo, &elegida);
-    paneles.aviso = aviso_de_atar(&sucesos);
+    // Pensar cuesta: el Valle sigue mientras el narrador prueba un nudo.
+    let mut sucesos = juego.partida.avanzar(SEGUNDOS_POR_ATAR);
+    let del_nudo = juego.partida.atar(&cabo, &elegida);
+    paneles.aviso = aviso_de_atar(&del_nudo);
+    sucesos.extend(del_nudo);
     contar(
         &juego.partida,
         &mapa.0,
         sucesos,
         &mut bitacora,
         &mut dialogo,
-        None,
+        Some(&mut paneles),
     );
 }
 
-/// Lo que dice el cuaderno después de intentar atar dos fichas.
+/// Lo que dice el cuaderno después de intentar atar dos fichas: la frase
+/// del narrador si encajan, o una respuesta que orienta si no.
 fn aviso_de_atar(sucesos: &[Suceso]) -> String {
-    let atadas = sucesos.iter().any(|s| matches!(s, Suceso::Atadas { .. }));
     let llave = sucesos.iter().any(|s| matches!(s, Suceso::LlaveLista));
-    match (atadas, llave) {
-        (true, true) => "Atadas. Y con este nudo, las piezas encajan: algo se puede abrir.",
-        (true, false) => "Atadas. Una idea más, sostenida por dos datos.",
-        _ => "No encajan. Primero los datos; después las ideas.",
+    let mut aviso = String::new();
+    for s in sucesos {
+        match s {
+            Suceso::Atadas { deduce, .. } => {
+                aviso = format!(
+                    "Atadas. {}",
+                    deduce
+                        .as_deref()
+                        .unwrap_or("Una idea más, sostenida por dos datos.")
+                );
+            }
+            Suceso::NoEncajan { linea, .. } => {
+                aviso = match linea {
+                    Some(l) if l.quien == "narrador" => l.texto.clone(),
+                    Some(l) => format!("{}: «{}»", nombre(&l.quien), l.texto),
+                    None => "No encajan. Primero los datos; después las ideas.".into(),
+                };
+            }
+            _ => {}
+        }
     }
-    .to_owned()
+    if llave {
+        aviso += "\nCon este nudo, las piezas encajan: algo se puede abrir.";
+    }
+    if !aviso.is_empty() {
+        aviso += "\n(Pasó una hora.)";
+    }
+    aviso
 }
 
-/// El cuaderno abierto: una ventana de fichas alrededor del cursor, la
-/// elegida con su texto entero, y los nudos que ya tiene cada una.
+/// Cuántas fichas enteras caben a la vez en el cuaderno.
+const FICHAS_A_LA_VISTA: usize = 4;
+
+/// Una ficha con todo su texto, quién la dio y en qué estado está.
+fn ficha_entera(p: &Partida, f: &guion::Ficha) -> String {
+    let anio = f.anio.map(|a| format!(", año {a}")).unwrap_or_default();
+    let mut s = format!("{} ({}{anio})", f.texto, f.observador);
+    if p.mundo.a_lapiz.contains(&f.id) {
+        s += "\n      a lápiz: es un decir, falta que alguien la relea (L para llevarla)";
+    }
+    if let Some(nota) = p.mundo.releidas.get(&f.id) {
+        s += &format!("\n      al pie, con otra letra: «{nota}»");
+    }
+    if p.mundo.en_la_mano.as_deref() == Some(f.id.as_str()) {
+        s += "\n      la llevas a la vista";
+    }
+    s
+}
+
+/// El cuaderno abierto: el objetivo arriba, el cabo que se tiene en la mano
+/// siempre a la vista, y una ventana de fichas enteras alrededor del cursor.
 fn texto_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> String {
     let fichas = fichas_del_cuaderno(p);
     let mut s = String::from("El cuaderno\n");
     if fichas.is_empty() {
         return s + "\nTodavía está en blanco. Las fichas llegan al explorar.";
     }
-    s += "W S  elegir     Enter  tomar un cabo y atarlo a otra ficha     Tab  cerrar\n";
+    if let Some(objetivo) = p.objetivo() {
+        s += &format!("{objetivo}\n");
+    } else {
+        match p.cabos_que_faltan() {
+            0 => {}
+            1 => s += "Falta un cabo.\n",
+            n => s += &format!("Faltan {n} cabos.\n"),
+        }
+    }
+    s += "W S  elegir     Enter  tomar un cabo y atarlo     L  llevar a la vista     Tab  cerrar\n";
+    let ficha = |id: &str| p.guion.fichas.iter().find(|f| f.id == id);
+    if let Some(cabo) = paneles.cabo.as_deref().and_then(ficha) {
+        s += &format!(
+            "\nCabo en la mano (Enter sobre otra ficha para atarlas; una hora cada intento):\n∞ {}\n",
+            ficha_entera(p, cabo)
+        );
+    }
     let cursor = paneles.cursor.min(fichas.len() - 1);
-    // Siete fichas a la vista, con la elegida lo más centrada que se pueda.
-    let desde = cursor.saturating_sub(3).min(fichas.len().saturating_sub(7));
-    let texto_de = |id: &str| {
-        p.guion
-            .fichas
-            .iter()
-            .find(|f| f.id == id)
-            .map(|f| recortar(&f.texto, 60))
-            .unwrap_or_default()
-    };
-    for (i, f) in fichas.iter().enumerate().skip(desde).take(7) {
+    let desde = cursor
+        .saturating_sub(1)
+        .min(fichas.len().saturating_sub(FICHAS_A_LA_VISTA));
+    for (i, f) in fichas
+        .iter()
+        .enumerate()
+        .skip(desde)
+        .take(FICHAS_A_LA_VISTA)
+    {
         let cabo = paneles.cabo.as_deref() == Some(f.id.as_str());
         let marca = match (i == cursor, cabo) {
             (true, _) => "→",
             (false, true) => "∞",
             _ => "·",
         };
-        let anio = f.anio.map(|a| format!(", año {a}")).unwrap_or_default();
-        let dudosa = if f.marca == guion::Marca::Literatura {
-            " · literatura, por revisar"
-        } else {
-            ""
-        };
-        if i == cursor {
-            s += &format!("\n{marca} {} ({}{anio}{dudosa})", f.texto, f.observador);
-        } else {
-            s += &format!("\n{marca} {} ({})", recortar(&f.texto, 84), f.observador);
+        if cabo {
+            // Ya está entera arriba: aquí basta con señalarla.
+            s += &format!("\n{marca} (el cabo que tienes en la mano; Enter para soltarlo)");
+            continue;
         }
+        s += &format!("\n{marca} {}", ficha_entera(p, f));
         for otra in p.mundo.atadas_a(&f.id) {
-            s += &format!("\n      atada con «{}»", texto_de(otra));
+            if let Some(o) = ficha(otra) {
+                s += &format!("\n      atada con «{}»", recortar(&o.texto, 70));
+            }
         }
     }
-    if fichas.len() > 7 {
-        s += &format!("\n\nFicha {} de {}", cursor + 1, fichas.len());
-    }
-    if let Some(cabo) = &paneles.cabo {
-        s += &format!("\n\nCabo en la mano: «{}»", texto_de(cabo));
-    }
+    s += &format!("\n\nFicha {} de {}", cursor + 1, fichas.len());
     if !paneles.aviso.is_empty() {
         s += &format!("\n\n{}", paneles.aviso);
+        return s;
+    }
+    if paneles.cabo.is_some() {
+        return s;
     }
     let sin_ti: Vec<_> = p.notas.iter().filter(|n| !n.texto.is_empty()).collect();
-    if !sin_ti.is_empty() && paneles.cabo.is_none() {
+    if !sin_ti.is_empty() {
         s += "\n\nLo que pasó sin ti";
-        for n in sin_ti.iter().rev().take(4).rev() {
+        for n in sin_ti.iter().rev().take(3).rev() {
             s += &format!("\n· {}", texto_nota(n));
         }
     }
     // Las notas al margen que ya no están a la vista.
-    if bitacora.0.len() > 1 && paneles.cabo.is_none() {
+    if bitacora.0.len() > 1 {
         s += "\n\nNotas anteriores";
-        for n in bitacora.0.iter().skip(1).take(4) {
+        for n in bitacora.0.iter().skip(1).take(3) {
             s += &format!("\n· {}", recortar(&n.replace('\n', " "), 110));
         }
     }
@@ -1659,12 +1789,14 @@ fn crear_interfaz(mut commands: Commands, assets: Res<AssetServer>) {
     ));
     commands.spawn((
         caja(Node {
-            left: Val::Percent(22.0),
-            right: Val::Percent(22.0),
-            top: Val::Percent(12.0),
+            left: Val::Percent(16.0),
+            right: Val::Percent(16.0),
+            top: Val::Percent(6.0),
             ..default()
         }),
-        fuente(&normal, 18.0),
+        fuente(&normal, 17.0),
+        // El cuaderno y el balance van encima de todo lo demás.
+        GlobalZIndex(10),
         PanelCentral,
     ));
 }
@@ -1930,6 +2062,14 @@ fn pintar_interfaz(
         } else {
             notas.join("\n\n")
         };
+        if let Some(f) = p
+            .mundo
+            .en_la_mano
+            .as_ref()
+            .and_then(|id| p.guion.fichas.iter().find(|f| f.id == *id))
+        {
+            t.0 += &format!("\n\nLlevas a la vista: «{}»", recortar(&f.texto, 90));
+        }
     }
     // El globo va sobre la cabeza de quien habla, si está en el mapa.
     let ancla = dialogo.cola.first().and_then(|(quien, _)| {
@@ -2560,6 +2700,10 @@ mod tests {
         assert!(a_mano(&p, &mapa, centro).is_none_or(|id| !MIRADAS.contains(&id)));
         let antes = p.mundo.fichas.len();
         let (id, sucesos) = dar_la_mirada(&mut p).expect("la primera mirada siempre da algo");
+        assert!(
+            p.mundo.fichas.contains("uno_enfrente"),
+            "la ficha de mirar entra al cuaderno"
+        );
         assert_eq!(id, "primera_mirada");
         // El visor dice una línea corta y señala la segunda hilera.
         let (linea, sitio) = lo_que_ensena_el_visor(id);
@@ -2597,10 +2741,26 @@ mod tests {
         p.mundo.fichas.extend(todas.iter().cloned());
         p.mover_a(Some("casa_narrador"));
         assert_eq!(p.mundo.circulo_abierto, 0);
-        assert_eq!(
-            aviso_de_atar(&p.atar(&llave[0], &llave[0])),
-            aviso_de_atar(&[])
+        let consigo = aviso_de_atar(&p.atar(&llave[0], &llave[0]));
+        assert!(!consigo.starts_with("Atadas."), "{consigo}");
+        // La literatura de la llave no cuenta hasta que Emil la relee en el mirador.
+        let a_lapiz: Vec<String> = llave
+            .iter()
+            .filter(|f| p.mundo.a_lapiz.contains(*f))
+            .cloned()
+            .collect();
+        assert_eq!(a_lapiz, ["algo_muy_largo"]);
+        p.llevar(Some("algo_muy_largo"));
+        p.mover_a(Some("mirador"));
+        let s = p.acercarse(["emil".to_owned()].into());
+        assert!(
+            s.iter().any(|s| matches!(s, Suceso::Releida { .. })),
+            "{s:?}"
         );
+        let mut dialogo = Dialogo::default();
+        encolar_dialogos(&p, &s, &mut dialogo);
+        assert!(dialogo.cola.iter().any(|(q, _)| q == "Emil"));
+        assert!(p.mundo.a_lapiz.is_empty() || !p.mundo.a_lapiz.contains("algo_muy_largo"));
         let mut ultimo = String::new();
         for f in &llave {
             if p.mundo.atada(f) {
@@ -2633,12 +2793,18 @@ mod tests {
             ..Default::default()
         };
         let t = texto_cuaderno(&p, &paneles, &Bitacora::default());
-        assert!(t.contains("Cabo en la mano: «"), "{t}");
+        assert!(t.contains("Cabo en la mano"), "{t}");
+        assert!(!t.contains('…'), "las fichas se leen enteras: {t}");
         assert!(!t.contains("atada con"), "{t}");
         paneles.aviso = aviso_de_atar(&p.atar(&a, &b));
         paneles.cabo = None;
+        paneles.cursor = fichas_del_cuaderno(&p)
+            .iter()
+            .position(|f| f.id == a)
+            .unwrap();
         let t = texto_cuaderno(&p, &paneles, &Bitacora::default());
-        assert_eq!(t.matches("atada con «").count(), 2, "{t}");
+        assert!(t.matches("atada con «").count() >= 1, "{t}");
+        assert!(t.contains("(Pasó una hora.)"), "{t}");
         assert!(t.contains("Atadas."), "{t}");
         // Un cursor fuera de la lista no rompe nada.
         paneles.cursor = 99;

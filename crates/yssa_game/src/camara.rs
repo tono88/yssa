@@ -160,6 +160,7 @@ fn crear_camara(mut commands: Commands) {
 /// juego, la mirada sube hasta el círculo que la deducción ya abrió.
 pub fn teclas(
     teclado: Res<ButtonInput<KeyCode>>,
+    pulsadas: Res<crate::teclas::Pulsadas>,
     time: Res<Time>,
     vista: Res<crate::valle::Vista>,
     depurar: Res<crate::valle::Depurar>,
@@ -184,7 +185,7 @@ pub fn teclas(
         (KeyCode::Numpad3, 3.0),
     ];
     for (tecla, destino) in saltos {
-        if teclado.just_pressed(tecla) {
+        if pulsadas.una(tecla) {
             if arriba {
                 t.objetivo = destino;
             } else {

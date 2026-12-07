@@ -20,8 +20,8 @@ pub struct Reloj {
     pub en_pausa: bool,
 }
 
-fn pausa(teclado: Res<ButtonInput<KeyCode>>, mut reloj: ResMut<Reloj>) {
-    if teclado.just_pressed(KeyCode::Space) {
+fn pausa(pulsadas: Res<crate::teclas::Pulsadas>, mut reloj: ResMut<Reloj>) {
+    if pulsadas.una(KeyCode::Space) {
         reloj.en_pausa = !reloj.en_pausa;
     }
 }
