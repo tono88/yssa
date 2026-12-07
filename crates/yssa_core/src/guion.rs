@@ -136,6 +136,10 @@ pub struct Evento {
     pub si_no_atiendes: Vec<Efecto>,
     /// Corta cualquier otra actividad (solo la alarma de desprendimiento).
     pub interrumpe: bool,
+    /// Lo que el jugador lee cuando lo dejó pasar, en voz de un personaje. Si el
+    /// evento se repite, cada vez se usa la variante siguiente; la última se queda.
+    #[serde(default)]
+    pub sin_ti: Vec<Linea>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]

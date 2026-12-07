@@ -25,6 +25,9 @@ struct Rotulo;
 #[derive(Component)]
 struct Relojes;
 
+#[derive(Component)]
+struct Ayuda;
+
 fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
     let cursiva: Handle<Font> = assets.load("fuentes/LiberationSerif-Italic.ttf");
     let normal: Handle<Font> = assets.load("fuentes/LiberationSerif-Regular.ttf");
@@ -79,15 +82,14 @@ fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
             ..default()
         },
         BackgroundColor(FONDO),
-        Text::new(
-            "0 · 1 · 2  cambiar de círculo     3  vista previa del rostro     ← →  ajuste fino     espacio  pausa     Q  volver al Valle",
-        ),
+        Text::new(""),
         TextFont {
             font: cursiva.into(),
             font_size: FontSize::Px(16.0),
             ..default()
         },
         TextColor(TINTA),
+        Ayuda,
         crate::valle::SoloAcoplado,
     ));
 }
@@ -105,9 +107,19 @@ fn factor_legible(f: f64) -> String {
 fn actualizar_hud(
     t: Res<Transicion>,
     reloj: Res<Reloj>,
-    mut rotulo: Query<&mut Text, (With<Rotulo>, Without<Relojes>)>,
-    mut relojes: Query<&mut Text, (With<Relojes>, Without<Rotulo>)>,
+    depurar: Res<crate::valle::Depurar>,
+    mut rotulo: Query<&mut Text, (With<Rotulo>, Without<Relojes>, Without<Ayuda>)>,
+    mut relojes: Query<&mut Text, (With<Relojes>, Without<Rotulo>, Without<Ayuda>)>,
+    mut ayuda: Query<&mut Text, (With<Ayuda>, Without<Rotulo>, Without<Relojes>)>,
 ) {
+    if let Ok(mut texto) = ayuda.single_mut() {
+        texto.0 = if depurar.0 {
+            "Pruebas (F1)    0 · 1 · 2  círculo     3  vista previa del rostro     ← →  ajuste fino     espacio  pausa     Q  volver al Valle"
+        } else {
+            "espacio  pausa     Q  volver al Valle"
+        }
+        .into();
+    }
     let c = t.circulo();
     let p = t.parametros();
     if let Ok(mut texto) = rotulo.single_mut() {
@@ -133,14 +145,20 @@ fn actualizar_hud(
         } else {
             "En el auditorio"
         };
+        // Los números de la cámara son de taller: solo en modo de pruebas.
+        let taller = if depurar.0 {
+            format!(
+                "Acoplamiento {}   ·   cámara {:.0}°\n",
+                factor_legible(p.factor_acoplamiento),
+                p.elevacion_grados()
+            )
+        } else {
+            String::new()
+        };
         texto.0 = format!(
-            "Acoplamiento {}   ·   cámara {:.0}°{}\n\
-             En el Valle: {}\n\
+            "{taller}En el Valle: {}{pausa}\n\
              {}: {}\n\
              Nudos del cordel de Ari: {}",
-            factor_legible(p.factor_acoplamiento),
-            p.elevacion_grados(),
-            pausa,
             r.texto_valle(),
             ellos,
             r.texto_humano(),

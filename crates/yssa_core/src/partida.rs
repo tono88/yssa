@@ -58,6 +58,8 @@ pub enum Suceso {
 pub struct Nota {
     pub cuando: Instante,
     pub evento: String,
+    /// Quién lo cuenta; vacío si el guion no trae nota para este evento.
+    pub quien: String,
     pub texto: String,
 }
 
@@ -257,15 +259,18 @@ impl Partida {
         for a in vencidos {
             let e = &self.guion.eventos[a.indice];
             let (id, efectos) = (e.id.clone(), e.si_no_atiendes.clone());
-            let texto = e
-                .aviso
-                .as_ref()
-                .map(|l| l.texto.clone())
-                .unwrap_or_default();
+            // La nota es la voz de un personaje: la variante que toca según las
+            // veces que ya se perdió; la última se queda fija.
+            let veces = self.notas.iter().filter(|n| n.evento == id).count();
+            let linea = e
+                .sin_ti
+                .get(veces.min(e.sin_ti.len().saturating_sub(1)))
+                .or(e.aviso.as_ref());
             let nota = Nota {
                 cuando: ahora,
                 evento: id.clone(),
-                texto,
+                quien: linea.map(|l| l.quien.clone()).unwrap_or_default(),
+                texto: linea.map(|l| l.texto.clone()).unwrap_or_default(),
             };
             self.notas.push(nota.clone());
             self.semana.notas.push(nota);
@@ -467,7 +472,11 @@ mod tests {
                 si_no_atiendes: [Sumar("tardanzas", 1)], interrumpe: false),
             Evento(id: "ev_sabado", disparador: CadaSemana(dia: Sabado, desde: (8, 0), hasta: (12, 0)),
                 actividad: Vivir, aviso: None, lugar: "terreno", ventana_min: 240,
-                si_atiendes: Some("medir"), si_no_atiendes: [Sumar("nudos_chuecos", 1)], interrumpe: false),
+                si_atiendes: Some("medir"), si_no_atiendes: [Sumar("nudos_chuecos", 1)], interrumpe: false,
+                sin_ti: [
+                    Linea(quien: "clara", texto: "Midió solo. El nudo le quedó chueco.", fuente: Nuevo),
+                    Linea(quien: "clara", texto: "Segundo nudo sin ti. Ari ya no preguntó.", fuente: Nuevo),
+                ]),
         ],
         descubrimientos: [
             Descubrimiento(id: "silla", zona: "casa", que: "La silla de más.", requiere: Siempre,
@@ -682,6 +691,27 @@ mod tests {
         assert_eq!(b2.semana, 1);
         assert_eq!(b2.perdidos, ["ev_sabado"]);
         assert_eq!(b2.cambios, [("nudos_chuecos".to_string(), 1)]);
+
+        // La nota la cuenta un personaje, y cambia cada vez que se repite.
+        let sabados: Vec<String> = p
+            .notas
+            .iter()
+            .filter(|n| n.evento == "ev_sabado")
+            .map(|n| n.texto.clone())
+            .collect();
+        assert_eq!(
+            sabados,
+            [
+                "Midió solo. El nudo le quedó chueco.",
+                "Segundo nudo sin ti. Ari ya no preguntó."
+            ]
+        );
+        p.avanzar(7.0 * DIA);
+        let ultima = p.notas.last().unwrap();
+        assert_eq!(
+            (ultima.quien.as_str(), ultima.texto.as_str()),
+            ("clara", sabados[1].as_str())
+        );
     }
 
     #[test]

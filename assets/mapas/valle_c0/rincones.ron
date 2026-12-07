@@ -1,13 +1,14 @@
 // Rincones que se descubren explorando (#45). pos en px de las capas. ruta: id de una ruta de zonas.ron, si abre una.
+// El nombre visible nunca nombra el objeto humano. que vacio: el texto lo da el guion (descubrimiento con el mismo id).
 [
-    Rincon(id: "nudo", nombre: "El nudo", pos: (3330, 380), zona: "salon", que: "Un remolino de vetas que baja hacia un ojo oscuro. Desde el borde se oye el agua de las grietas.", ruta: None),
-    Rincon(id: "clavo", nombre: "La cabeza de clavo", pos: (2120, 980), zona: "salon", que: "Una cúpula de metal frío en mitad del salón. Al mediodía quema; de noche guarda calor.", ruta: None),
-    Rincon(id: "boton", nombre: "El botón", pos: (3520, 2380), zona: "salon", que: "Una cúpula rosa con cuatro agujeros. Alguien vive dentro y no quiere visitas.", ruta: None),
-    Rincon(id: "hilo", nombre: "El puente de hilo", pos: (2215, 659), zona: "grietas_norte", que: "Una fibra azul cruza la grieta. Los niños la usan de puente; los viejos, no.", ruta: Some("cruce_grieta_norte")),
-    Rincon(id: "pelusa", nombre: "La pelusa", pos: (3920, 1880), zona: "salon", que: "Un matorral gris y suave por donde se baja a la grieta sur sin que nadie te vea.", ruta: Some("paso_pelusa")),
-    Rincon(id: "migas", nombre: "Las migas", pos: (2500, 1800), zona: "salon", que: "Un rastro de piedras doradas que alguien dejó caer. Lleva a las terrazas.", ruta: Some("rastro_migas")),
+    Rincon(id: "nudo", nombre: "El remolino", pos: (3330, 380), zona: "salon", que: "Un remolino de vetas que baja hacia un ojo oscuro. Desde el borde se oye el agua de las grietas.", ruta: None),
+    Rincon(id: "clavo", nombre: "La cúpula fría", pos: (2120, 980), zona: "salon", que: "Una cúpula de metal frío en mitad del salón. Cuando la franja de luz le pasa por encima, quema; después guarda el calor durante semanas.", ruta: None),
+    Rincon(id: "boton", nombre: "La cúpula rosa", pos: (3520, 2380), zona: "salon", que: "Una cúpula rosa con cuatro agujeros. Alguien vive dentro y no quiere visitas.", ruta: None),
+    Rincon(id: "hilo", nombre: "El puente azul", pos: (2215, 659), zona: "grietas_norte", que: "Una fibra azul cruza la grieta. Los niños la usan de puente; los viejos, no.", ruta: Some("cruce_grieta_norte")),
+    Rincon(id: "pelusa", nombre: "El matorral gris", pos: (3920, 1880), zona: "salon", que: "Un matorral gris y suave por donde se baja a la grieta sur sin que nadie te vea.", ruta: Some("paso_pelusa")),
+    Rincon(id: "migas", nombre: "Las piedras doradas", pos: (2500, 1800), zona: "salon", que: "Un rastro de piedras doradas y blandas que nadie recuerda haber traído. Huelen a algo que da hambre. Lleva a las terrazas.", ruta: Some("rastro_migas")),
     Rincon(id: "cabello", nombre: "El tronco negro", pos: (1150, 330), zona: "barrio_luz", que: "Un tronco larguísimo, negro y flexible, caído entre las casas. Nadie recuerda de qué árbol cayó.", ruta: None),
-    Rincon(id: "mural", nombre: "La pared pintada", pos: (2010, 611), zona: "grietas_norte", que: "En la pared de la grieta hay un dibujo de puntos y una línea roja. «Eso no está en ningún registro.»", ruta: None),
+    Rincon(id: "mural", nombre: "La pared pintada", pos: (2010, 611), zona: "grietas_norte", que: "En la pared de la grieta hay una hilera de puntos y una línea roja a la altura del pecho. Los niños dicen que por debajo de la línea no se guarda nada.", ruta: None),
     Rincon(id: "tunel_galerias", nombre: "El túnel viejo", pos: (820, 760), zona: "galerias_viejas", que: "Un poro que sigue y sigue por debajo de la piedra hasta el fondo de la casa de Edda.", ruta: Some("tunel_galerias")),
-    Rincon(id: "mano_ocre", nombre: "La mano ocre", pos: (420, 380), zona: "galerias_viejas", que: "Una mano pintada con pigmento ocre, restaurada tantas veces que ya es más pintura nueva que vieja.", ruta: None),
+    Rincon(id: "mano_ocre", nombre: "La mano ocre", pos: (420, 380), zona: "galerias_viejas", que: "", ruta: None),
 ]

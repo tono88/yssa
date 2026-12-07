@@ -7,9 +7,10 @@
 
 use bevy::prelude::*;
 use yssa_core::guion::{self, Dia};
+use yssa_core::mapa::{self, Mapa};
 use yssa_core::partida::{Balance, Mundo, Partida, Suceso};
 
-use crate::camara::Transicion;
+use crate::camara::{POSICION_MAXIMA, Transicion};
 use crate::reloj::Reloj;
 
 pub struct VallePlugin;
@@ -21,7 +22,9 @@ impl Plugin for VallePlugin {
             // El círculo empieza un lunes a las siete, en casa.
             partida: Partida::nueva(guion, Mundo::default(), 7),
         })
+        .insert_resource(MapaDelValle(cargar_mapa()))
         .init_resource::<Vista>()
+        .init_resource::<Depurar>()
         .init_resource::<Bitacora>()
         .init_resource::<Dialogo>()
         .init_resource::<Paneles>()
@@ -37,31 +40,83 @@ impl Plugin for VallePlugin {
                 teclas_de_paneles,
                 seguir_al_narrador,
                 correr_la_franja_de_luz,
+                asomar_bajo_las_copas,
                 pintar_interfaz,
                 mostrar_segun_vista,
             )
                 .chain()
-                .before(crate::camara::colocar_camara),
+                .before(crate::camara::teclas),
         );
     }
 }
 
-/// El guion va dentro del ejecutable para que la versión web no dependa de
-/// leer archivos.
+/// El guion y el mapa van dentro del ejecutable para que la versión web no
+/// dependa de leer archivos. Las capas pintadas sí se cargan como imágenes.
 const GUION_CIRCULO_0: &str = include_str!("../../../assets/guion/circulo_0.ron");
+const ZONAS_RON: &str = include_str!("../../../assets/mapas/valle_c0/zonas.ron");
+const RINCONES_RON: &str = include_str!("../../../assets/mapas/valle_c0/rincones.ron");
+/// Rejilla de zonas y colisión que genera tools/mapa_a_juego.py.
+const REJILLA: &[u8] = include_bytes!("../../../assets/mapas/valle_c0/rejilla.bin");
+const CELDA_PX: u32 = 8;
 
 /// Minutos del Valle que pasan por cada segundo de juego en el mapa.
 const MINUTOS_POR_SEGUNDO: f64 = 4.0;
 /// Con un globo de diálogo abierto el reloj se frena para dejar leer.
 const FRENO_CON_DIALOGO: f64 = 0.15;
-const VELOCIDAD_NARRADOR: f32 = 300.0;
-/// Margen alrededor de una zona en el que ya cuenta como estar en ella.
-const RADIO_GENEROSO: f32 = 26.0;
+/// En px del mapa por segundo.
+const VELOCIDAD_NARRADOR: f32 = 230.0;
 const SEGUNDOS_POR_LINEA: f32 = 4.5;
 
-const PAPEL_MAPA: Color = Color::srgb(0.90, 0.83, 0.70);
+const PAPEL_MAPA: Color = Color::srgb(0.96, 0.94, 0.90);
 const TINTA: Color = Color::srgb(0.22, 0.16, 0.12);
 const FONDO: Color = Color::srgba(0.96, 0.91, 0.81, 0.90);
+
+fn cargar_mapa() -> Mapa {
+    let datos = mapa::leer_zonas(ZONAS_RON).expect("zonas.ron debe cargar");
+    let rincones = mapa::leer_rincones(RINCONES_RON).expect("rincones.ron debe cargar");
+    Mapa::nuevo(datos, rincones, CELDA_PX, REJILLA.to_vec()).expect("rejilla.bin debe encajar")
+}
+
+#[derive(Resource)]
+pub struct MapaDelValle(pub Mapa);
+
+/// Modo de pruebas (F1): deja saltar de círculo con las teclas y muestra los
+/// números de la cámara. Un jugador nunca lo ve.
+#[derive(Resource, Default)]
+pub struct Depurar(pub bool);
+
+/// Hasta qué círculo puede levantarse la mirada: solo los que la deducción
+/// ya abrió. En modo de pruebas, todos.
+pub fn circulo_maximo(juego: &Juego, depurar: &Depurar) -> f32 {
+    if depurar.0 {
+        POSICION_MAXIMA
+    } else {
+        (juego.partida.mundo.circulo_abierto as f32).min(POSICION_MAXIMA)
+    }
+}
+
+/// De px de las capas (origen arriba a la izquierda) a mundo de Bevy.
+fn a_mundo(mapa: &Mapa, (x, y): (f32, f32)) -> Vec2 {
+    let (w, h) = mapa.datos.tamano;
+    Vec2::new(x - w as f32 / 2.0, h as f32 / 2.0 - y)
+}
+
+fn a_px(mapa: &Mapa, p: Vec2) -> (f32, f32) {
+    let (w, h) = mapa.datos.tamano;
+    (p.x + w as f32 / 2.0, h as f32 / 2.0 - p.y)
+}
+
+/// Donde empieza el narrador: la puerta de su casa.
+fn salida(mapa: &Mapa) -> (f32, f32) {
+    let casa = mapa
+        .datos
+        .zonas
+        .iter()
+        .find(|z| z.id == "casa_narrador")
+        .and_then(|z| z.forma.centro())
+        .unwrap_or((430.0, 1150.0));
+    mapa.caminable_cerca(casa.0, casa.1)
+}
 
 /// Qué se está mirando: el mapa del Valle o, acoplado, el salón de los árboles.
 #[derive(Resource, Default, Clone, Copy, PartialEq, Eq, Debug)]
@@ -97,263 +152,12 @@ struct Dialogo {
 #[derive(Resource, Default)]
 struct Paneles {
     cuaderno: bool,
-    balance: Option<Balance>,
+    /// Semanas cerradas que faltan por leer. Solo se muestran en el Valle:
+    /// lo que pasó mientras mirabas te espera a la vuelta.
+    balances: Vec<Balance>,
 }
 
 // --- el mapa ---------------------------------------------------------------
-
-#[derive(Clone, Copy)]
-enum Tipo {
-    Casa,
-    Oficio,
-    Instituto,
-    Campo,
-    Grieta,
-    Barrio,
-}
-
-impl Tipo {
-    fn color(self) -> Color {
-        match self {
-            Tipo::Casa => Color::srgb(0.78, 0.52, 0.38),
-            Tipo::Oficio => Color::srgb(0.80, 0.66, 0.40),
-            Tipo::Instituto => Color::srgb(0.62, 0.66, 0.66),
-            Tipo::Campo => Color::srgb(0.60, 0.66, 0.42),
-            Tipo::Grieta => Color::srgb(0.52, 0.40, 0.30),
-            Tipo::Barrio => Color::srgb(0.86, 0.74, 0.50),
-        }
-    }
-}
-
-struct Zona {
-    id: &'static str,
-    nombre: &'static str,
-    centro: Vec2,
-    tamano: Vec2,
-    tipo: Tipo,
-}
-
-const fn zona(
-    id: &'static str,
-    nombre: &'static str,
-    (x, y): (f32, f32),
-    (w, h): (f32, f32),
-    tipo: Tipo,
-) -> Zona {
-    Zona {
-        id,
-        nombre,
-        centro: Vec2::new(x, y),
-        tamano: Vec2::new(w, h),
-        tipo,
-    }
-}
-
-/// El Valle visto desde arriba. Norte arriba: las grietas; poniente a la
-/// izquierda: el lindero y el terreno, al pie de los grandes árboles.
-const ZONAS: &[Zona] = &[
-    // Norte: las juntas del suelo.
-    zona(
-        "grietas_norte",
-        "Grietas del norte",
-        (-150.0, 760.0),
-        (520.0, 150.0),
-        Tipo::Grieta,
-    ),
-    zona(
-        "grieta_bomba",
-        "La bomba vieja",
-        (250.0, 760.0),
-        (200.0, 150.0),
-        Tipo::Grieta,
-    ),
-    zona(
-        "estacion_bombeo",
-        "Estación de bombeo",
-        (520.0, 740.0),
-        (240.0, 150.0),
-        Tipo::Oficio,
-    ),
-    // Centro: el pueblo.
-    zona(
-        "casa_narrador",
-        "Casa",
-        (0.0, 0.0),
-        (220.0, 160.0),
-        Tipo::Casa,
-    ),
-    zona(
-        "escuela",
-        "Escuela",
-        (330.0, 60.0),
-        (220.0, 150.0),
-        Tipo::Barrio,
-    ),
-    zona(
-        "taller",
-        "Taller",
-        (-320.0, 40.0),
-        (220.0, 150.0),
-        Tipo::Oficio,
-    ),
-    zona(
-        "barrio_luz",
-        "Barrio de la Luz",
-        (40.0, 300.0),
-        (360.0, 170.0),
-        Tipo::Barrio,
-    ),
-    zona(
-        "galerias_viejas",
-        "Galerías viejas",
-        (-380.0, 330.0),
-        (300.0, 190.0),
-        Tipo::Barrio,
-    ),
-    zona(
-        "carpinteria",
-        "Carpintería de Aron",
-        (420.0, 330.0),
-        (220.0, 150.0),
-        Tipo::Oficio,
-    ),
-    zona(
-        "carpinteria_sala",
-        "Sala de Aron",
-        (620.0, 330.0),
-        (150.0, 150.0),
-        Tipo::Oficio,
-    ),
-    // Oriente: el Instituto.
-    zona(
-        "salon",
-        "El salón",
-        (860.0, -40.0),
-        (300.0, 200.0),
-        Tipo::Instituto,
-    ),
-    zona(
-        "mirador",
-        "Mirador",
-        (860.0, 190.0),
-        (200.0, 130.0),
-        Tipo::Instituto,
-    ),
-    zona(
-        "archivo",
-        "Archivo",
-        (860.0, -280.0),
-        (220.0, 140.0),
-        Tipo::Instituto,
-    ),
-    zona(
-        "archivo_tercer_sotano",
-        "Tercer sótano",
-        (860.0, -440.0),
-        (220.0, 120.0),
-        Tipo::Instituto,
-    ),
-    zona(
-        "instituto_estacionamiento",
-        "Estacionamiento",
-        (600.0, -280.0),
-        (200.0, 140.0),
-        Tipo::Instituto,
-    ),
-    // Sur: la familia.
-    zona(
-        "casa_edda",
-        "Casa de Edda",
-        (-60.0, -380.0),
-        (260.0, 170.0),
-        Tipo::Casa,
-    ),
-    zona(
-        "casa_edda_corredor",
-        "Corredor",
-        (-60.0, -530.0),
-        (260.0, 90.0),
-        Tipo::Casa,
-    ),
-    zona(
-        "casa_edda_fondo",
-        "Cuarto del fondo",
-        (-60.0, -650.0),
-        (260.0, 110.0),
-        Tipo::Casa,
-    ),
-    zona(
-        "casa_orla",
-        "Casa de Orla",
-        (310.0, -500.0),
-        (230.0, 160.0),
-        Tipo::Casa,
-    ),
-    zona(
-        "comedor_viejo_camino",
-        "Comedor del camino viejo",
-        (-470.0, -520.0),
-        (280.0, 150.0),
-        Tipo::Oficio,
-    ),
-    // Poniente: el campo, al pie de los árboles.
-    zona(
-        "terreno",
-        "El terreno",
-        (-800.0, -40.0),
-        (320.0, 260.0),
-        Tipo::Campo,
-    ),
-    zona(
-        "terreno_base_arbol",
-        "Al pie del árbol",
-        (-1010.0, -40.0),
-        (140.0, 180.0),
-        Tipo::Campo,
-    ),
-    zona(
-        "lindero",
-        "El lindero",
-        (-800.0, 330.0),
-        (320.0, 200.0),
-        Tipo::Campo,
-    ),
-];
-
-/// Los grandes árboles: copas enormes que asoman en el borde del mapa.
-const ARBOLES: &[(f32, f32, f32)] = &[
-    (-1230.0, -60.0, 190.0),
-    (-1180.0, 430.0, 170.0),
-    (1230.0, -120.0, 200.0),
-    (1260.0, 330.0, 180.0),
-    (1180.0, -560.0, 170.0),
-    (-1200.0, -560.0, 180.0),
-    (700.0, 1010.0, 190.0),
-    (-600.0, 1030.0, 200.0),
-];
-
-fn zona_en(p: Vec2) -> Option<&'static Zona> {
-    ZONAS
-        .iter()
-        .filter(|z| {
-            let d = (p - z.centro).abs() - z.tamano / 2.0;
-            d.x <= RADIO_GENEROSO && d.y <= RADIO_GENEROSO
-        })
-        // Si hay varias, gana la más pequeña: un cuarto dentro de una casa.
-        .min_by(|a, b| {
-            (a.tamano.x * a.tamano.y)
-                .partial_cmp(&(b.tamano.x * b.tamano.y))
-                .unwrap()
-        })
-}
-
-fn nombre_de_zona(id: &str) -> &str {
-    ZONAS
-        .iter()
-        .find(|z| z.id == id)
-        .map(|z| z.nombre)
-        .unwrap_or(id)
-}
 
 #[derive(Component)]
 struct CamaraValle;
@@ -364,6 +168,10 @@ struct Narrador;
 #[derive(Component)]
 struct FranjaDeLuz;
 
+/// La capa de copas, que se aclara cuando el narrador camina debajo.
+#[derive(Component)]
+struct Copas;
+
 /// Todo lo que pertenece al mapa 2D, para ocultarlo al acoplarse.
 #[derive(Component)]
 struct DelMapa;
@@ -373,9 +181,9 @@ fn crear_mapa(
     mut meshes: ResMut<Assets<Mesh>>,
     mut colores: ResMut<Assets<ColorMaterial>>,
     assets: Res<AssetServer>,
+    mapa: Res<MapaDelValle>,
 ) {
-    let cursiva: Handle<Font> = assets.load("fuentes/LiberationSerif-Italic.ttf");
-
+    let mapa = &mapa.0;
     commands.spawn((
         Camera2d,
         Camera {
@@ -386,124 +194,104 @@ fn crear_mapa(
         CamaraValle,
     ));
 
-    // El suelo: la «llanura de vetas paralelas».
-    for i in -40..=40 {
-        commands.spawn((
-            Sprite::from_color(Color::srgba(0.55, 0.42, 0.28, 0.16), Vec2::new(3200.0, 2.0)),
-            Transform::from_xyz(0.0, i as f32 * 34.0, -5.0),
-            DelMapa,
-        ));
-    }
-
-    for z in ZONAS {
-        // Borde de tinta y lavado de color.
-        commands.spawn((
-            Sprite::from_color(TINTA.with_alpha(0.55), z.tamano + Vec2::splat(4.0)),
-            Transform::from_translation(z.centro.extend(0.0)),
-            DelMapa,
-        ));
-        commands.spawn((
-            Sprite::from_color(z.tipo.color(), z.tamano),
-            Transform::from_translation(z.centro.extend(0.1)),
-            DelMapa,
-        ));
-        commands.spawn((
-            Text2d::new(z.nombre),
-            TextFont {
-                font: cursiva.clone().into(),
-                font_size: FontSize::Px(19.0),
-                ..default()
-            },
-            TextColor(TINTA),
-            Transform::from_translation(
-                (z.centro + Vec2::new(0.0, z.tamano.y / 2.0 - 16.0)).extend(0.3),
-            ),
-            DelMapa,
-        ));
-    }
-
-    // Los grandes árboles: copas oscuras, inmóviles, símbolos de mapa.
-    let copa = meshes.add(Circle::new(1.0));
-    let verdes = [
-        colores.add(Color::srgb(0.27, 0.36, 0.24)),
-        colores.add(Color::srgb(0.33, 0.41, 0.25)),
-        colores.add(Color::srgb(0.24, 0.32, 0.25)),
-    ];
-    let sombra = colores.add(Color::srgba(0.20, 0.15, 0.10, 0.18));
-    for (i, (x, y, r)) in ARBOLES.iter().enumerate() {
-        commands.spawn((
-            Mesh2d(copa.clone()),
-            MeshMaterial2d(sombra.clone()),
-            Transform::from_xyz(x + 60.0, y - 50.0, 0.5).with_scale(Vec3::splat(*r)),
-            DelMapa,
-        ));
-        commands.spawn((
-            Mesh2d(copa.clone()),
-            MeshMaterial2d(verdes[i % verdes.len()].clone()),
-            Transform::from_xyz(*x, *y, 0.6).with_scale(Vec3::splat(*r)),
-            DelMapa,
-        ));
-    }
+    // Las capas pintadas por arte, a media resolución y estiradas al tamaño
+    // del mapa. El narrador camina entre la luz y las copas.
+    let tamano = Vec2::new(mapa.datos.tamano.0 as f32, mapa.datos.tamano.1 as f32);
+    let capa = |archivo: &str| Sprite {
+        image: assets.load(format!("mapas/valle_c0/{archivo}.png")),
+        custom_size: Some(tamano),
+        ..default()
+    };
+    commands.spawn((capa("fondo"), Transform::from_xyz(0.0, 0.0, 0.0), DelMapa));
+    commands.spawn((capa("luz"), Transform::from_xyz(0.0, 0.0, 1.0), DelMapa));
+    commands.spawn((
+        capa("copas"),
+        Transform::from_xyz(0.0, 0.0, 3.0),
+        Copas,
+        DelMapa,
+    ));
+    commands.spawn((
+        capa("etiquetas"),
+        Transform::from_xyz(0.0, 0.0, 4.0),
+        DelMapa,
+    ));
 
     // La luz que se corre: una franja dorada que cruza el Valle con el día.
     commands.spawn((
         Sprite::from_color(
-            Color::srgba(1.0, 0.86, 0.45, 0.20),
-            Vec2::new(520.0, 4200.0),
+            Color::srgba(1.0, 0.86, 0.45, 0.16),
+            Vec2::new(620.0, 5200.0),
         ),
-        Transform::from_xyz(0.0, 0.0, 0.8).with_rotation(Quat::from_rotation_z(-0.35)),
+        Transform::from_xyz(0.0, 0.0, 1.5).with_rotation(Quat::from_rotation_z(-0.35)),
         FranjaDeLuz,
         DelMapa,
     ));
 
-    // El narrador.
+    // El narrador (provisional, hasta que lleguen los sprites de arte).
+    let disco = meshes.add(Circle::new(1.0));
     let tinta = colores.add(TINTA);
     let saco = colores.add(Color::srgb(0.30, 0.42, 0.52));
+    let piel = colores.add(Color::srgb(0.93, 0.76, 0.62));
     commands
         .spawn((
-            Transform::from_xyz(0.0, 0.0, 2.0),
+            Transform::from_translation(a_mundo(mapa, salida(mapa)).extend(2.0)),
             Visibility::default(),
             Narrador,
             DelMapa,
         ))
         .with_children(|n| {
             n.spawn((
-                Mesh2d(copa.clone()),
+                Mesh2d(disco.clone()),
                 MeshMaterial2d(tinta),
-                Transform::from_scale(Vec3::splat(13.0)),
+                Transform::from_scale(Vec3::splat(12.0)),
             ));
             n.spawn((
-                Mesh2d(copa.clone()),
+                Mesh2d(disco.clone()),
                 MeshMaterial2d(saco),
                 Transform::from_xyz(0.0, 0.0, 0.1).with_scale(Vec3::splat(10.0)),
+            ));
+            n.spawn((
+                Mesh2d(disco.clone()),
+                MeshMaterial2d(piel),
+                Transform::from_xyz(0.0, 0.0, 0.2).with_scale(Vec3::splat(5.5)),
             ));
         });
 }
 
 // --- sistemas --------------------------------------------------------------
 
+/// ¿Hay un balance de semana a la vista? Solo en el Valle.
+fn leyendo_balance(vista: &Vista, paneles: &Paneles) -> bool {
+    *vista == Vista::Valle && !paneles.balances.is_empty()
+}
+
 fn cambiar_de_vista(
     teclado: Res<ButtonInput<KeyCode>>,
     juego: Res<Juego>,
+    mut depurar: ResMut<Depurar>,
     mut vista: ResMut<Vista>,
     mut t: ResMut<Transicion>,
     mut bitacora: ResMut<Bitacora>,
-    paneles: Res<Paneles>,
+    mut paneles: ResMut<Paneles>,
 ) {
-    if paneles.balance.is_some() {
+    if teclado.just_pressed(KeyCode::F1) {
+        depurar.0 = !depurar.0;
+    }
+    if leyendo_balance(&vista, &paneles) {
         return;
     }
     match *vista {
         Vista::Valle if teclado.just_pressed(KeyCode::KeyQ) => {
             // Solo se mira a los árboles desde donde hay instrumentos.
-            let zona = juego.partida.mundo.zona.as_deref();
-            if matches!(zona, Some("mirador" | "salon")) {
+            if juego.partida.mundo.zona.as_deref() == Some("mirador") || depurar.0 {
                 *vista = Vista::Acoplado;
+                paneles.cuaderno = false;
                 t.actual = 0.0;
-                t.objetivo = 1.0;
+                // La mirada se levanta hasta donde la deducción ya abrió.
+                t.objetivo = circulo_maximo(&juego, &depurar).min(2.0);
                 bitacora.anotar("Te asomas. Abajo, el Valle sigue corriendo.".into());
             } else {
-                bitacora.anotar("Para acoplarte hay que estar en el mirador o en el salón.".into());
+                bitacora.anotar("Para mirar a los árboles hay que subir al mirador.".into());
             }
         }
         Vista::Acoplado
@@ -523,14 +311,16 @@ fn caminar(
     time: Res<Time>,
     vista: Res<Vista>,
     paneles: Res<Paneles>,
+    mapa: Res<MapaDelValle>,
     mut juego: ResMut<Juego>,
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
     mut narrador: Query<&mut Transform, With<Narrador>>,
 ) {
-    if *vista != Vista::Valle || paneles.balance.is_some() {
+    if *vista != Vista::Valle || leyendo_balance(&vista, &paneles) {
         return;
     }
+    let mapa = &mapa.0;
     let Ok(mut tr) = narrador.single_mut() else {
         return;
     };
@@ -549,9 +339,22 @@ fn caminar(
     }
     let quieto = d == Vec2::ZERO;
     if !quieto {
-        let paso = d.normalize() * VELOCIDAD_NARRADOR * time.delta_secs();
-        tr.translation.x = (tr.translation.x + paso.x).clamp(-1150.0, 1150.0);
-        tr.translation.y = (tr.translation.y + paso.y).clamp(-760.0, 880.0);
+        // Un eje cada vez, para resbalar a lo largo de los muros en vez de
+        // quedarse pegado a ellos.
+        let paso = d.normalize() * VELOCIDAD_NARRADOR * time.delta_secs().min(0.05);
+        let libre = |p: Vec2| {
+            let (x, y) = a_px(mapa, p);
+            mapa.caminable(x, y)
+        };
+        let aqui = tr.translation.truncate();
+        let en_x = aqui + Vec2::new(paso.x, 0.0);
+        if libre(en_x) {
+            tr.translation.x = en_x.x;
+        }
+        let en_y = tr.translation.truncate() + Vec2::new(0.0, paso.y);
+        if libre(en_y) {
+            tr.translation.y = en_y.y;
+        }
     }
     // Esperar también es actuar: el guion puede pedir quedarse quieto.
     let mundo = &mut juego.partida.mundo;
@@ -561,10 +364,18 @@ fn caminar(
         0.0
     };
 
-    let zona = zona_en(tr.translation.truncate()).map(|z| z.id);
+    let (x, y) = a_px(mapa, tr.translation.truncate());
+    let zona = mapa.zona_en(x, y).map(|z| z.id.as_str());
     if zona != juego.partida.mundo.zona.as_deref() {
         let sucesos = juego.partida.mover_a(zona);
-        contar(&juego.partida, sucesos, &mut bitacora, &mut dialogo, None);
+        contar(
+            &juego.partida,
+            mapa,
+            sucesos,
+            &mut bitacora,
+            &mut dialogo,
+            None,
+        );
     }
 }
 
@@ -573,13 +384,14 @@ fn correr_el_reloj(
     vista: Res<Vista>,
     t: Res<Transicion>,
     reloj: Res<Reloj>,
+    mapa: Res<MapaDelValle>,
     mut juego: ResMut<Juego>,
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
 ) {
     // El balance detiene el mundo hasta que el jugador lo lee.
-    if reloj.en_pausa || paneles.balance.is_some() || juego.partida.terminada() {
+    if reloj.en_pausa || leyendo_balance(&vista, &paneles) || juego.partida.terminada() {
         return;
     }
     let ritmo = MINUTOS_POR_SEGUNDO * 60.0;
@@ -596,6 +408,7 @@ fn correr_el_reloj(
     }
     contar(
         &juego.partida,
+        &mapa.0,
         sucesos,
         &mut bitacora,
         &mut dialogo,
@@ -603,18 +416,36 @@ fn correr_el_reloj(
     );
 }
 
+/// Lo que el narrador puede mirar ahora mismo. Un rincón del mapa pide,
+/// además de estar en su zona, acercarse a él.
+fn a_mano<'a>(partida: &'a Partida, mapa: &Mapa, (x, y): (f32, f32)) -> Option<&'a str> {
+    partida
+        .al_alcance()
+        .into_iter()
+        .find(|id| mapa.rincon(id).is_none() || mapa.alcanza_rincon(id, x, y))
+}
+
 fn explorar(
     teclado: Res<ButtonInput<KeyCode>>,
     vista: Res<Vista>,
+    mapa: Res<MapaDelValle>,
+    narrador: Query<&Transform, With<Narrador>>,
     mut juego: ResMut<Juego>,
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
 ) {
-    if *vista != Vista::Valle || paneles.balance.is_some() || !teclado.just_pressed(KeyCode::KeyE) {
+    if *vista != Vista::Valle
+        || leyendo_balance(&vista, &paneles)
+        || !teclado.just_pressed(KeyCode::KeyE)
+    {
         return;
     }
-    let Some(id) = juego.partida.al_alcance().first().map(|s| s.to_string()) else {
+    let Ok(tr) = narrador.single() else {
+        return;
+    };
+    let aqui = a_px(&mapa.0, tr.translation.truncate());
+    let Some(id) = a_mano(&juego.partida, &mapa.0, aqui).map(str::to_owned) else {
         return;
     };
     let que = juego
@@ -629,6 +460,7 @@ fn explorar(
     dialogo.cola.push((String::new(), que));
     contar(
         &juego.partida,
+        &mapa.0,
         sucesos,
         &mut bitacora,
         &mut dialogo,
@@ -639,17 +471,18 @@ fn explorar(
 /// Convierte sucesos en notas al margen y en diálogo ambiental.
 fn contar(
     partida: &Partida,
+    mapa: &Mapa,
     sucesos: Vec<Suceso>,
     bitacora: &mut Bitacora,
     dialogo: &mut Dialogo,
     paneles: Option<&mut Paneles>,
 ) {
-    anotar_sucesos(partida, &sucesos, bitacora);
+    anotar_sucesos(partida, mapa, &sucesos, bitacora);
     encolar_dialogos(partida, &sucesos, dialogo);
     if let Some(paneles) = paneles {
         for s in sucesos {
             if let Suceso::SemanaCerrada(b) = s {
-                paneles.balance = Some(b);
+                paneles.balances.push(b);
             }
         }
     }
@@ -663,13 +496,14 @@ fn nombre(quien: &str) -> String {
     }
 }
 
-fn anotar_sucesos(partida: &Partida, sucesos: &[Suceso], bitacora: &mut Bitacora) {
+fn anotar_sucesos(partida: &Partida, mapa: &Mapa, sucesos: &[Suceso], bitacora: &mut Bitacora) {
     let evento = |id: &str| partida.guion.eventos.iter().find(|e| e.id == id);
+    let mut fichas: Vec<&str> = Vec::new();
     for s in sucesos {
         match s {
             Suceso::Aviso { evento: id } => {
                 if let Some(e) = evento(id) {
-                    let lugar = nombre_de_zona(&e.lugar);
+                    let lugar = mapa.nombre_de_zona(&e.lugar);
                     let plazo = texto_plazo(e.ventana_min);
                     match &e.aviso {
                         Some(l) => bitacora.anotar(format!(
@@ -683,22 +517,18 @@ fn anotar_sucesos(partida: &Partida, sucesos: &[Suceso], bitacora: &mut Bitacora
             }
             Suceso::Atendido { evento: id, .. } => {
                 if let Some(e) = evento(id) {
-                    bitacora.anotar(format!("Llegaste a tiempo: {}.", nombre_de_zona(&e.lugar)));
+                    bitacora.anotar(format!(
+                        "Llegaste a tiempo: {}.",
+                        mapa.nombre_de_zona(&e.lugar)
+                    ));
                 }
             }
             Suceso::Perdido { evento: id } => {
                 if let Some(e) = evento(id) {
-                    bitacora.anotar(format!("Pasó sin ti: {}.", nombre_de_zona(&e.lugar)));
+                    bitacora.anotar(format!("Pasó sin ti: {}.", mapa.nombre_de_zona(&e.lugar)));
                 }
             }
-            Suceso::FichaNueva { ficha } => {
-                if let Some(f) = partida.guion.fichas.iter().find(|f| &f.id == ficha) {
-                    bitacora.anotar(format!(
-                        "Ficha para el cuaderno: «{}»",
-                        recortar(&f.texto, 90)
-                    ));
-                }
-            }
+            Suceso::FichaNueva { ficha } => fichas.push(ficha),
             Suceso::TiempoPasado { minutos } => {
                 bitacora.anotar(format!(
                     "Te sentaste. Pasaron {}.",
@@ -710,6 +540,20 @@ fn anotar_sucesos(partida: &Partida, sucesos: &[Suceso], bitacora: &mut Bitacora
             }
             Suceso::Escena { .. } | Suceso::Descubrimiento { .. } | Suceso::SemanaCerrada(_) => {}
         }
+    }
+    // Las fichas se anuncian de una en una: solo la última; el resto espera
+    // en el cuaderno.
+    if let Some(f) = fichas
+        .last()
+        .and_then(|id| partida.guion.fichas.iter().find(|f| f.id == *id))
+    {
+        let mut nota = format!("Ficha para el cuaderno: «{}»", recortar(&f.texto, 90));
+        match fichas.len() - 1 {
+            0 => {}
+            1 => nota += "\nY otra más en el cuaderno.",
+            n => nota += &format!("\nY otras {n} en el cuaderno."),
+        }
+        bitacora.anotar(nota);
     }
 }
 
@@ -736,8 +580,13 @@ fn encolar_dialogos(partida: &Partida, sucesos: &[Suceso], dialogo: &mut Dialogo
 fn pasar_dialogo(
     time: Res<Time>,
     teclado: Res<ButtonInput<KeyCode>>,
+    vista: Res<Vista>,
     mut dialogo: ResMut<Dialogo>,
 ) {
+    // Acoplado no se ven globos: lo que se dijo espera a la vuelta.
+    if *vista != Vista::Valle {
+        return;
+    }
     if dialogo.cola.is_empty() {
         dialogo.restante = SEGUNDOS_POR_LINEA;
         return;
@@ -749,10 +598,17 @@ fn pasar_dialogo(
     }
 }
 
-fn teclas_de_paneles(teclado: Res<ButtonInput<KeyCode>>, mut paneles: ResMut<Paneles>) {
-    if paneles.balance.is_some() {
+fn teclas_de_paneles(
+    teclado: Res<ButtonInput<KeyCode>>,
+    vista: Res<Vista>,
+    mut paneles: ResMut<Paneles>,
+) {
+    if *vista != Vista::Valle {
+        return;
+    }
+    if !paneles.balances.is_empty() {
         if teclado.just_pressed(KeyCode::Enter) {
-            paneles.balance = None;
+            paneles.balances.remove(0);
         }
         return;
     }
@@ -762,18 +618,28 @@ fn teclas_de_paneles(teclado: Res<ButtonInput<KeyCode>>, mut paneles: ResMut<Pan
 }
 
 fn seguir_al_narrador(
+    mapa: Res<MapaDelValle>,
+    ventana: Query<&Window>,
     narrador: Query<&Transform, (With<Narrador>, Without<CamaraValle>)>,
     mut camara: Query<&mut Transform, With<CamaraValle>>,
 ) {
     let (Ok(n), Ok(mut c)) = (narrador.single(), camara.single_mut()) else {
         return;
     };
-    c.translation.x = n.translation.x;
-    c.translation.y = n.translation.y;
+    // La cámara no enseña más allá del borde del papel.
+    let vista = ventana
+        .single()
+        .map(|v| Vec2::new(v.width(), v.height()))
+        .unwrap_or(Vec2::new(1280.0, 800.0));
+    let (w, h) = mapa.0.datos.tamano;
+    let margen = (Vec2::new(w as f32, h as f32) - vista).max(Vec2::ZERO) / 2.0;
+    c.translation.x = n.translation.x.clamp(-margen.x, margen.x);
+    c.translation.y = n.translation.y.clamp(-margen.y, margen.y);
 }
 
 fn correr_la_franja_de_luz(
     juego: Res<Juego>,
+    mapa: Res<MapaDelValle>,
     mut franja: Query<&mut Transform, With<FranjaDeLuz>>,
 ) {
     let Ok(mut tr) = franja.single_mut() else {
@@ -783,7 +649,24 @@ fn correr_la_franja_de_luz(
     let (h, m) = juego.partida.instante().hora;
     let hora = h as f32 + m as f32 / 60.0;
     let avance = ((hora - 6.0) / 14.0).clamp(-0.2, 1.2);
-    tr.translation.x = 1500.0 - avance * 3000.0;
+    let ancho = mapa.0.datos.tamano.0 as f32 + 1400.0;
+    tr.translation.x = ancho / 2.0 - avance * ancho;
+}
+
+/// Al pie del gran árbol la copa se aclara para no perder de vista al narrador.
+fn asomar_bajo_las_copas(
+    time: Res<Time>,
+    juego: Res<Juego>,
+    mut copas: Query<&mut Sprite, With<Copas>>,
+) {
+    let Ok(mut copa) = copas.single_mut() else {
+        return;
+    };
+    let debajo = juego.partida.mundo.zona.as_deref() == Some("terreno_base_arbol");
+    let meta = if debajo { 0.3 } else { 1.0 };
+    let alfa = copa.color.alpha();
+    let k = (4.0 * time.delta_secs()).min(1.0);
+    copa.color.set_alpha(alfa + (meta - alfa) * k);
 }
 
 // --- interfaz --------------------------------------------------------------
@@ -801,7 +684,7 @@ struct PanelCentral;
 /// Interfaz que solo se ve en el mapa.
 #[derive(Component)]
 struct SoloValle;
-/// Interfaz que solo se ve acoplado (los rótulos del prototipo de cámara).
+/// Interfaz que solo se ve acoplado.
 #[derive(Component)]
 pub struct SoloAcoplado;
 
@@ -819,6 +702,8 @@ fn crear_interfaz(mut commands: Commands, assets: Res<AssetServer>) {
             BackgroundColor(FONDO),
             Text::new(""),
             TextColor(TINTA),
+            // Acoplado no hay paneles: toda esta interfaz es del Valle.
+            SoloValle,
         )
     };
     let fuente = |f: &Handle<Font>, px: f32| TextFont {
@@ -835,7 +720,6 @@ fn crear_interfaz(mut commands: Commands, assets: Res<AssetServer>) {
         }),
         fuente(&normal, 18.0),
         TextoReloj,
-        SoloValle,
     ));
     commands.spawn((
         caja(Node {
@@ -851,7 +735,7 @@ fn crear_interfaz(mut commands: Commands, assets: Res<AssetServer>) {
         caja(Node {
             left: Val::Percent(18.0),
             right: Val::Percent(18.0),
-            bottom: Val::Px(64.0),
+            bottom: Val::Px(84.0),
             ..default()
         }),
         fuente(&normal, 21.0),
@@ -865,7 +749,6 @@ fn crear_interfaz(mut commands: Commands, assets: Res<AssetServer>) {
         }),
         fuente(&cursiva, 16.0),
         TextoAyuda,
-        SoloValle,
     ));
     commands.spawn((
         caja(Node {
@@ -907,82 +790,122 @@ fn nombre_dia(d: Dia) -> &'static str {
     }
 }
 
-fn texto_balance(b: &Balance, partida: &Partida) -> String {
+/// Hacia dónde queda una zona desde donde está el narrador, en palabras del
+/// Valle. Norte arriba; el poniente es por donde se va la luz.
+fn rumbo(mapa: &Mapa, desde: (f32, f32), zona: &str) -> Option<&'static str> {
+    let (x, y) = mapa
+        .datos
+        .zonas
+        .iter()
+        .find(|z| z.id == zona)?
+        .forma
+        .centro()?;
+    let (dx, dy) = (x - desde.0, y - desde.1);
+    Some(if dx.hypot(dy) < 220.0 {
+        "aquí cerca"
+    } else if dx.abs() > dy.abs() {
+        if dx > 0.0 {
+            "al oriente"
+        } else {
+            "al poniente"
+        }
+    } else if dy < 0.0 {
+        "al norte"
+    } else {
+        "al sur"
+    })
+}
+
+/// El cierre de la semana, contado como lo contaría alguien de la casa: sin
+/// contadores ni nombres de variables.
+fn texto_balance(b: &Balance, partida: &Partida, mapa: &Mapa) -> String {
     let lugar = |id: &String| {
         partida
             .guion
             .eventos
             .iter()
             .find(|e| &e.id == id)
-            .map(|e| nombre_de_zona(&e.lugar).to_owned())
-            .unwrap_or_else(|| id.clone())
+            .map(|e| mapa.nombre_de_zona(&e.lugar).to_owned())
     };
-    let lista = |v: &[String]| {
-        if v.is_empty() {
-            "nada".to_owned()
-        } else {
-            v.iter().map(lugar).collect::<Vec<_>>().join(", ")
+    let mut t = format!("Se cierra la semana {}.\n", b.semana + 1);
+    let mut estuviste: Vec<String> = b.atendidos.iter().filter_map(lugar).collect();
+    estuviste.dedup();
+    if !estuviste.is_empty() {
+        t += &format!("\nEstuviste en: {}.\n", estuviste.join(", "));
+    }
+    if !b.perdidos.is_empty() {
+        t += "\nLo que pasó sin ti:\n";
+        for id in &b.perdidos {
+            match b
+                .notas
+                .iter()
+                .find(|n| &n.evento == id && !n.texto.is_empty())
+            {
+                Some(n) if n.quien.is_empty() => t += &format!("«{}»\n", n.texto),
+                Some(n) => t += &format!("{}: «{}»\n", nombre(&n.quien), n.texto),
+                None => {
+                    if let Some(l) = lugar(id) {
+                        t += &format!("Te esperaron en {l}.\n");
+                    }
+                }
+            }
         }
-    };
-    let mut t = format!("Se cierra la semana {}\n\n", b.semana + 1);
-    t += &format!("Llegaste a: {}\n", lista(&b.atendidos));
-    t += &format!("Pasó sin ti: {}\n", lista(&b.perdidos));
-    for n in &b.notas {
-        if !n.texto.is_empty() {
-            t += &format!(
-                "   {} {:02}:{:02} · «{}»\n",
-                nombre_dia(n.cuando.dia),
-                n.cuando.hora.0,
-                n.cuando.hora.1,
-                recortar(&n.texto, 70)
-            );
+    }
+    if estuviste.is_empty() && b.perdidos.is_empty() {
+        t += "\nFue una semana quieta.\n";
+    }
+    let mut cierre = Vec::new();
+    match b.fichas_nuevas.len() {
+        0 => {}
+        1 => cierre.push("Hay una ficha nueva en el cuaderno.".to_owned()),
+        _ => cierre.push("Hay fichas nuevas en el cuaderno.".to_owned()),
+    }
+    for (quien, v) in &b.vinculos {
+        if *v > 0 {
+            cierre.push(format!("Estás más cerca de {}.", nombre(quien)));
+        } else if *v < 0 {
+            cierre.push(format!("{} quedó un poco más lejos.", nombre(quien)));
         }
     }
-    t += &format!("Fichas nuevas: {}\n", b.fichas_nuevas.len());
-    if !b.cambios.is_empty() {
-        let c: Vec<String> = b
-            .cambios
-            .iter()
-            .map(|(k, v)| format!("{} {v:+}", k.replace('_', " ")))
-            .collect();
-        t += &format!("Lo que cambió: {}\n", c.join(", "));
+    match b.promesas_pendientes.len() {
+        0 => {}
+        1 => cierre.push("Dejaste una promesa sin cumplir.".to_owned()),
+        _ => cierre.push("Dejaste promesas sin cumplir.".to_owned()),
     }
-    if !b.vinculos.is_empty() {
-        let c: Vec<String> = b
-            .vinculos
-            .iter()
-            .map(|(k, v)| format!("{} {v:+}", nombre(k)))
-            .collect();
-        t += &format!("Vínculos: {}\n", c.join(", "));
-    }
-    if !b.promesas_pendientes.is_empty() {
-        t += &format!("Promesas sin cumplir: {}\n", b.promesas_pendientes.len());
+    if !cierre.is_empty() {
+        t += &format!("\n{}\n", cierre.join("\n"));
     }
     t + "\nEnter para seguir"
 }
 
 fn pintar_interfaz(
     juego: Res<Juego>,
+    mapa: Res<MapaDelValle>,
     bitacora: Res<Bitacora>,
     dialogo: Res<Dialogo>,
     paneles: Res<Paneles>,
-    vista: Res<Vista>,
+    narrador: Query<&Transform, With<Narrador>>,
     mut textos: ParamSet<(
         Query<&mut Text, With<TextoReloj>>,
         Query<&mut Text, With<TextoMargen>>,
-        Query<(&mut Text, &mut Node), With<TextoDialogo>>,
+        Query<(&mut Text, &mut Visibility), With<TextoDialogo>>,
         Query<&mut Text, With<TextoAyuda>>,
-        Query<(&mut Text, &mut Node), With<PanelCentral>>,
+        Query<(&mut Text, &mut Visibility), With<PanelCentral>>,
     )>,
 ) {
     let p = &juego.partida;
+    let mapa = &mapa.0;
+    let aqui = narrador
+        .single()
+        .map(|t| a_px(mapa, t.translation.truncate()))
+        .unwrap_or_default();
     let i = p.instante();
     if let Ok(mut t) = textos.p0().single_mut() {
         let zona = p
             .mundo
             .zona
             .as_deref()
-            .map(nombre_de_zona)
+            .map(|z| mapa.nombre_de_zona(z))
             .unwrap_or("En el camino");
         let nudos = p.mundo.claves.get("nudos_ari").copied().unwrap_or(0);
         let mut s = format!(
@@ -994,9 +917,12 @@ fn pintar_interfaz(
             i.hora.1,
         );
         for (e, quedan) in p.eventos_abiertos() {
+            let hacia = rumbo(mapa, aqui, &e.lugar)
+                .map(|r| format!(", {r}"))
+                .unwrap_or_default();
             s += &format!(
-                "\n→ {} ({})",
-                nombre_de_zona(&e.lugar),
+                "\nTe esperan: {}{hacia} ({})",
+                mapa.nombre_de_zona(&e.lugar),
                 texto_plazo(quedan as u32)
             );
         }
@@ -1010,53 +936,67 @@ fn pintar_interfaz(
             notas.join("\n\n")
         };
     }
-    if let Ok((mut t, mut nodo)) = textos.p2().single_mut() {
-        match dialogo.cola.first() {
-            Some((quien, texto)) => {
-                nodo.display = Display::Flex;
-                t.0 = if quien.is_empty() {
-                    texto.clone()
-                } else {
-                    format!("{quien}: {texto}")
-                };
-            }
-            None => nodo.display = Display::None,
+    let ver = |si: bool| {
+        if si {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        }
+    };
+    if let Ok((mut t, mut v)) = textos.p2().single_mut() {
+        *v = ver(!dialogo.cola.is_empty());
+        if let Some((quien, texto)) = dialogo.cola.first() {
+            t.0 = if quien.is_empty() {
+                texto.clone()
+            } else {
+                format!("{quien}: {texto}")
+            };
         }
     }
     if let Ok(mut t) = textos.p3().single_mut() {
-        let mut s = String::from(
-            "WASD o flechas  caminar     Tab  cuaderno     Q  acoplarse (mirador o salón)",
-        );
-        if let Some(d) = p
-            .al_alcance()
-            .first()
-            .and_then(|id| p.guion.descubrimientos.iter().find(|d| d.id == *id))
-        {
-            s = format!("E  {}\n{s}", recortar(&d.que, 80));
+        let mut s =
+            String::from("WASD o flechas  caminar     E  mirar de cerca     Tab  cuaderno     ");
+        s += if p.mundo.zona.as_deref() == Some("mirador") {
+            "Q  mirar a los árboles"
+        } else {
+            "Q  mirar a los árboles (desde el mirador)"
+        };
+        if let Some(id) = a_mano(p, mapa, aqui) {
+            let que = match mapa.rincon(id) {
+                Some(r) => r.nombre.clone(),
+                None => p
+                    .guion
+                    .descubrimientos
+                    .iter()
+                    .find(|d| d.id == id)
+                    .map(|d| recortar(&d.que, 80))
+                    .unwrap_or_default(),
+            };
+            s = format!("E  {que}\n{s}");
         }
         t.0 = s;
     }
-    if let Ok((mut t, mut nodo)) = textos.p4().single_mut() {
-        if let Some(b) = &paneles.balance {
-            nodo.display = Display::Flex;
-            t.0 = texto_balance(b, p);
-        } else if paneles.cuaderno && *vista == Vista::Valle {
-            nodo.display = Display::Flex;
-            let mut s = format!("El cuaderno · {} fichas\n", p.mundo.fichas.len());
+    if let Ok((mut t, mut v)) = textos.p4().single_mut() {
+        if let Some(b) = paneles.balances.first() {
+            *v = ver(true);
+            t.0 = texto_balance(b, p, mapa);
+        } else if paneles.cuaderno {
+            *v = ver(true);
+            let mut s = String::from("El cuaderno\n");
             for f in p
                 .guion
                 .fichas
                 .iter()
                 .filter(|f| p.mundo.fichas.contains(&f.id))
             {
-                s += &format!("\n· {} — {}", recortar(&f.texto, 110), f.observador);
+                s += &format!("\n· {} ({})", recortar(&f.texto, 110), f.observador);
             }
             if p.mundo.fichas.is_empty() {
                 s += "\nTodavía está en blanco. Las fichas llegan al explorar.";
             }
             t.0 = s;
         } else {
-            nodo.display = Display::None;
+            *v = ver(false);
         }
     }
 }
@@ -1102,11 +1042,10 @@ fn mostrar_segun_vista(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use yssa_core::partida::Nota;
 
-    #[test]
-    fn el_guion_del_circulo_0_carga() {
-        let g = guion::leer(GUION_CIRCULO_0).unwrap();
-        assert_eq!(g.circulo, 0);
+    fn partida() -> Partida {
+        Partida::nueva(guion::leer(GUION_CIRCULO_0).unwrap(), Mundo::default(), 7)
     }
 
     /// Toda zona que nombra el guion tiene que existir en el mapa, o el jugador
@@ -1114,7 +1053,8 @@ mod tests {
     #[test]
     fn el_mapa_tiene_todas_las_zonas_del_guion() {
         let g = guion::leer(GUION_CIRCULO_0).unwrap();
-        let en_mapa = |z: &str| ZONAS.iter().any(|m| m.id == z);
+        let mapa = cargar_mapa();
+        let en_mapa = |z: &str| mapa.datos.zonas.iter().any(|m| m.id == z);
         let libres = ["mapa", "cualquiera", "sala"];
         let mut faltan = Vec::new();
         for e in &g.escenas {
@@ -1137,23 +1077,151 @@ mod tests {
         assert!(faltan.is_empty(), "zonas sin sitio en el mapa: {faltan:?}");
     }
 
+    /// A toda zona con forma se puede llegar andando: hay suelo pisable desde
+    /// el que el juego reconoce la zona.
     #[test]
-    fn un_cuarto_gana_a_la_casa_que_lo_rodea() {
-        // Justo en el borde entre la casa de Edda y su corredor.
-        let z = zona_en(Vec2::new(-60.0, -500.0)).unwrap();
-        assert_eq!(z.id, "casa_edda_corredor");
-        assert!(zona_en(Vec2::new(-60.0, -170.0)).is_none());
-        assert_eq!(zona_en(Vec2::ZERO).unwrap().id, "casa_narrador");
+    fn se_puede_pisar_cada_zona() {
+        let mapa = cargar_mapa();
+        let mut sin_suelo = Vec::new();
+        for z in &mapa.datos.zonas {
+            let Some((cx, cy)) = z.forma.centro() else {
+                continue;
+            };
+            let (x, y) = mapa.caminable_cerca(cx, cy);
+            if mapa.zona_en(x, y).map(|m| m.id.as_str()) != Some(z.id.as_str())
+                // Un cuarto dentro de otra zona puede ganarle al centro.
+                && !(0..400).any(|k| {
+                    let a = k as f32 * 0.37;
+                    let r = (k / 20) as f32 * 8.0;
+                    let (px, py) = (cx + a.cos() * r, cy + a.sin() * r);
+                    mapa.caminable(px, py)
+                        && mapa.zona_en(px, py).map(|m| m.id.as_str()) == Some(z.id.as_str())
+                })
+            {
+                sin_suelo.push(z.id.clone());
+            }
+        }
+        assert!(sin_suelo.is_empty(), "zonas sin suelo: {sin_suelo:?}");
+    }
+
+    /// Cada rincón con descubrimiento en el guion se alcanza de verdad: hay
+    /// suelo pisable, en la zona que pide el guion, a distancia de mirarlo.
+    #[test]
+    fn los_rincones_del_guion_se_alcanzan() {
+        let p = partida();
+        let mapa = cargar_mapa();
+        let mut lejos = Vec::new();
+        for r in &mapa.rincones {
+            let Some(d) = p.guion.descubrimientos.iter().find(|d| d.id == r.id) else {
+                continue;
+            };
+            let hay = (0..600).any(|k| {
+                let a = k as f32 * 0.37;
+                let radio = (k / 20) as f32 * 3.5;
+                let (x, y) = (r.pos.0 + a.cos() * radio, r.pos.1 + a.sin() * radio);
+                mapa.caminable(x, y)
+                    && mapa.alcanza_rincon(&r.id, x, y)
+                    && mapa.zona_en(x, y).map(|z| z.id.as_str()) == Some(d.zona.as_str())
+            });
+            if !hay {
+                lejos.push(r.id.clone());
+            }
+        }
+        assert!(lejos.is_empty(), "rincones inalcanzables: {lejos:?}");
     }
 
     #[test]
-    fn el_radio_de_interaccion_es_generoso() {
-        // Un poco fuera del borde de la escuela todavía cuenta.
-        let borde = 330.0 - 110.0;
-        assert_eq!(
-            zona_en(Vec2::new(borde - 20.0, 60.0)).unwrap().id,
-            "escuela"
-        );
-        assert!(zona_en(Vec2::new(borde - 40.0, 60.0)).is_none());
+    fn el_narrador_empieza_en_la_puerta_de_su_casa() {
+        let mapa = cargar_mapa();
+        let (x, y) = salida(&mapa);
+        assert!(mapa.caminable(x, y));
+        assert_eq!(mapa.zona_en(x, y).unwrap().id, "casa_narrador");
+        // Ida y vuelta entre px del mapa y mundo de Bevy.
+        let (x2, y2) = a_px(&mapa, a_mundo(&mapa, (x, y)));
+        assert!((x - x2).abs() < 1e-3 && (y - y2).abs() < 1e-3);
+    }
+
+    #[test]
+    fn un_rincon_pide_acercarse() {
+        let mut p = partida();
+        let mapa = cargar_mapa();
+        p.mover_a(Some("salon"));
+        let clavo = mapa.rincon("clavo").unwrap().pos;
+        assert!(p.al_alcance().contains(&"clavo"));
+        // Desde la otra punta del salón no se ofrece ningún rincón.
+        let lejos = a_mano(&p, &mapa, (clavo.0 + 900.0, clavo.1));
+        assert!(lejos.is_none_or(|id| mapa.rincon(id).is_none()));
+        // Al lado, sí.
+        let cerca = (clavo.0 + 40.0, clavo.1);
+        assert!(mapa.alcanza_rincon("clavo", cerca.0, cerca.1));
+    }
+
+    #[test]
+    fn el_balance_habla_con_voz_humana() {
+        let mut p = partida();
+        let mapa = cargar_mapa();
+        // Una semana entera sin moverse de casa.
+        let mut balances = Vec::new();
+        for _ in 0..(7 * 24) {
+            for s in p.avanzar(3600.0) {
+                if let Suceso::SemanaCerrada(b) = s {
+                    balances.push(b);
+                }
+            }
+        }
+        let b = balances.first().expect("la semana se cierra");
+        let t = texto_balance(b, &p, &mapa);
+        assert!(t.contains('«'), "{t}");
+        assert!(!t.contains('+') && !t.contains('_'), "{t}");
+        assert!(!t.contains("Fichas nuevas:"), "{t}");
+    }
+
+    #[test]
+    fn el_balance_usa_la_nota_de_quien_espero() {
+        let p = partida();
+        let mapa = cargar_mapa();
+        let e = &p.guion.eventos[0];
+        let b = Balance {
+            perdidos: vec![e.id.clone()],
+            notas: vec![Nota {
+                cuando: p.instante(),
+                evento: e.id.clone(),
+                quien: "clara".into(),
+                texto: "Te guardé el plato.".into(),
+            }],
+            ..Default::default()
+        };
+        let t = texto_balance(&b, &p, &mapa);
+        assert!(t.contains("Clara: «Te guardé el plato.»"), "{t}");
+    }
+
+    #[test]
+    fn solo_se_sube_hasta_donde_abrio_la_deduccion() {
+        let mut juego = Juego { partida: partida() };
+        assert_eq!(circulo_maximo(&juego, &Depurar(false)), 0.0);
+        juego.partida.mundo.circulo_abierto = 1;
+        assert_eq!(circulo_maximo(&juego, &Depurar(false)), 1.0);
+        assert_eq!(circulo_maximo(&juego, &Depurar(true)), POSICION_MAXIMA);
+    }
+
+    #[test]
+    fn las_fichas_se_anuncian_de_una_en_una() {
+        let p = partida();
+        let mapa = cargar_mapa();
+        let ids: Vec<String> = p
+            .guion
+            .fichas
+            .iter()
+            .take(3)
+            .map(|f| f.id.clone())
+            .collect();
+        let sucesos: Vec<Suceso> = ids
+            .iter()
+            .map(|f| Suceso::FichaNueva { ficha: f.clone() })
+            .collect();
+        let mut b = Bitacora::default();
+        anotar_sucesos(&p, &mapa, &sucesos, &mut b);
+        assert_eq!(b.0.len(), 1);
+        assert!(b.0[0].contains("Y otras 2 en el cuaderno."), "{}", b.0[0]);
     }
 }

@@ -5,6 +5,7 @@
 
 pub mod circulo;
 pub mod guion;
+pub mod mapa;
 pub mod partida;
 pub mod reloj;
 

@@ -73,14 +73,17 @@ fn crear_camara(mut commands: Commands) {
     ));
 }
 
-fn teclas(
+/// Saltos de círculo con el teclado. Solo en modo de pruebas (F1): en el
+/// juego, la mirada sube hasta el círculo que la deducción ya abrió.
+pub fn teclas(
     teclado: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
     vista: Res<crate::valle::Vista>,
+    depurar: Res<crate::valle::Depurar>,
     mut t: ResMut<Transicion>,
 ) {
     // En el mapa, las flechas son para caminar.
-    if *vista != crate::valle::Vista::Acoplado {
+    if *vista != crate::valle::Vista::Acoplado || !depurar.0 {
         return;
     }
     let saltos = [
