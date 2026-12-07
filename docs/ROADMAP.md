@@ -11,13 +11,16 @@ Documento vivo del PM. El backlog detallado está en los
    entra.
 2. **La comercialización es parte del diseño, no un paso final.** Gancho, página
    de tienda y comunidad empiezan en preproducción, no al terminar.
-3. **Una experiencia humana y orgánica.** Personajes con rostro y empatía,
+3. **Exploración, no elegir diálogos.** El jugador recorre el Valle y el
+   auditorio y decide con lo que hace; las ramas nacen de acciones (#45).
+   Los personajes se ven siempre como acuarela (#46).
+4. **Una experiencia humana y orgánica.** Personajes con rostro y empatía,
    ritmos que premian esperar y escuchar, nada de combate. Cada playtest mide
    si la gente siente, no solo si entiende.
-4. **Publicación en Steam.** Todo el plan apunta a una página de Steam
+5. **Publicación en Steam.** Todo el plan apunta a una página de Steam
    temprana para acumular wishlists y a una demo en el Next Fest de junio de
    2027.
-5. **El giro se gana.** Los «árboles» se revelan como personas círculo a
+6. **El giro se gana.** Los «árboles» se revelan como personas círculo a
    círculo; ni el arte ni el marketing lo destapan antes de tiempo (#34, #18).
 
 ## Alcance
@@ -80,6 +83,7 @@ los árboles son alguien antes de que el juego lo diga.
 - Valle 2D (#4, #27) y cuaderno de Ilse (#5)
 - Shader de acuarela, versión básica (#7)
 - Textos fuera del código (#24)
+- Exploración del Valle (#45), personajes en acuarela (#46) y balance de consecuencias (#44)
 - Una actividad cotidiana por oficio (#42) y vínculos básicos (#39)
 
 ### Fase 2 · Página de Steam y demo para el Next Fest (febrero a junio 2027)
