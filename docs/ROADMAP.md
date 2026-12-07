@@ -70,7 +70,7 @@ Hito «Preproducción · Mundo, guion, estilo y mercado».
 - Plan de pruebas y protocolo de playtest (#21), playtest de la demo ramificada (#22)
 - Base del proyecto y CI (#1), builds para testers (#23)
 
-### Fase 1 · Vertical slice: círculos 0 a 2 jugables (enero y febrero 2027)
+### Fase 1 · Vertical slice: círculos 0 y 1 pulidos (hasta fines de enero 2027)
 Todo lo etiquetado `vertical-slice`. Criterio de salida: una persona que no
 conoce el libro juega 20 minutos, siente el precio del tiempo y sospecha que
 los árboles son alguien antes de que el juego lo diga.
@@ -82,20 +82,25 @@ los árboles son alguien antes de que el juego lo diga.
 - Textos fuera del código (#24)
 - Una actividad cotidiana por oficio (#42) y vínculos básicos (#39)
 
-### Fase 2 · Página de Steam y demo para el Next Fest (marzo a junio 2027)
+### Fase 2 · Página de Steam y demo para el Next Fest (febrero a junio 2027)
 Hito «Lanzamiento · Demo pública, tienda y comunidad».
 
-- Página «Próximamente» en Steam y wishlists (#28), cuanto antes: idealmente
-  en cuanto haya capturas del slice
+- Página «Próximamente» pública en **febrero de 2027** (#28), para llegar al
+  Next Fest con más de 2.000 wishlists. Antes: derechos confirmados por
+  escrito (#19)
 - Key art y cápsulas (#29), tráiler (#31), devlog y comunidad (#30)
 - Build de Steam con SteamPipe, Windows, Linux y Steam Deck (#36)
 - Accesibilidad (#33)
+- Demo pública a mediados de mayo, en página aparte; termina en el primer
+  parpadeo
 - Demo en el **Steam Next Fest del 14 al 21 de junio de 2027**; inscripción
   hasta el **25 de abril de 2027** (#32). El de febrero de 2027 se canceló.
 
-### Fase 3 · Vida en el Valle y acceso anticipado (segundo semestre 2027 y 2028)
+### Fase 3 · Vida en el Valle y salida a la venta (octubre o noviembre 2027, y después)
 - Vínculos, taller, calendario y festividades, oficios y progresión (#39 a #43)
-- Acceso anticipado en Steam cuando la vida del Valle aguante decenas de horas
+- Salida a la venta en octubre o noviembre de 2027 (página viva unos 8 a 9
+  meses). Propuesta: como acceso anticipado, porque la profundidad de un juego
+  de vida de decenas de horas no cabe en 2027
 
 ### Fase 4 · Producción completa y 1.0
 - Irene en 3D lento (#6), Protocolo de Espera (#8)
@@ -103,7 +108,18 @@ Hito «Lanzamiento · Demo pública, tienda y comunidad».
 - Integración de Steamworks: Steam Cloud, logros (#37)
 - Fecha de lanzamiento en Steam según wishlists y resultados de la demo
 
-Las fechas son una propuesta inicial; se ajustan con el estado semanal.
+Las fechas vienen de la [investigación de mercado](https://claude.ai/artifact/JzcK851F8BxgU8JKwhBfi2)
+y se ajustan con el estado semanal.
+
+## Metas comerciales
+
+- Gancho: vender la pregunta «¿Y si fuéramos árboles?» y la cámara que se
+  inclina de 2D a 3D; copas inmóviles que empiezan a parecer algo más, sin
+  mostrar caras, ni los 220 años, ni a Elin.
+- Más de 2.000 wishlists al Next Fest; unas 100.000 al salir a la venta.
+- Demo: que entre el 16 y el 20 % de quienes la juegan agreguen el juego.
+- Precio de 15 a 20 USD; Steam y Steam Deck primero.
+- Etiquetas: Story Rich, Time Manipulation, Investigation, Hand-drawn, Emotional.
 
 ## Dependencias críticas
 
