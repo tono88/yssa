@@ -39,8 +39,9 @@ fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,
+            // Arriba, para no pisar el panel de lo que cuesta mirar.
             right: Val::Px(28.0),
-            bottom: Val::Px(52.0),
+            top: Val::Px(16.0),
             padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
             border_radius: BorderRadius::all(Val::Px(6.0)),
             ..default()

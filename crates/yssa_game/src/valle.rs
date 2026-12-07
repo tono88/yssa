@@ -619,7 +619,8 @@ fn crear_mapa(
                 ..default()
             },
             TextColor(TINTA),
-            Transform::from_xyz(sitio.x, sitio.y + 58.0, 4.1),
+            // Por encima del rótulo pintado de la piedra, sin pisarlo.
+            Transform::from_xyz(sitio.x, sitio.y + 104.0, 4.1),
             DelMapa,
         ));
         commands.spawn((
@@ -1478,7 +1479,7 @@ fn teclas_de_paneles(
         paneles.aviso = if ya {
             "La guardas otra vez en el cuaderno.".into()
         } else {
-            "La llevas a la vista. Camina hasta alguien que pueda releerla.".into()
+            pista_de_relectura(&juego.partida, &mapa.0, &elegida)
         };
         contar(
             &juego.partida,
@@ -1553,6 +1554,36 @@ fn aviso_de_atar(sucesos: &[Suceso]) -> String {
     aviso
 }
 
+fn plural_fichas(n: usize) -> String {
+    match n {
+        1 => "1 ficha".into(),
+        n => format!("{n} fichas"),
+    }
+}
+
+/// A dónde llevar una ficha para que alguien la relea: el sitio, no el
+/// nombre. Si nadie puede releerla todavía, lo dice.
+fn pista_de_relectura(p: &Partida, mapa: &Mapa, ficha: &str) -> String {
+    let pendiente = p
+        .guion
+        .relecturas
+        .iter()
+        .find(|r| r.ficha == ficha && !p.mundo.hechos.contains(&r.id));
+    match pendiente.map(|r| r.cuando.zona_pedida()) {
+        Some(Some(zona)) => format!(
+            "La llevas a la vista. Hay quien sabría leerla: pregunta en {}.",
+            mapa.nombre_de_zona(zona)
+        ),
+        Some(None) => {
+            "La llevas a la vista. Hay quien sabría leerla; habrá que dar con esa persona.".into()
+        }
+        None if p.mundo.a_lapiz.contains(ficha) => {
+            "La llevas a la vista. Todavía no conoces a nadie que pueda releerla.".into()
+        }
+        None => "La llevas a la vista. Ya es prueba: nadie tiene que releerla.".into(),
+    }
+}
+
 /// Cuántas fichas enteras caben a la vez en el cuaderno.
 const FICHAS_A_LA_VISTA: usize = 4;
 
@@ -1601,6 +1632,9 @@ fn texto_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> String
     let desde = cursor
         .saturating_sub(1)
         .min(fichas.len().saturating_sub(FICHAS_A_LA_VISTA));
+    if desde > 0 {
+        s += &format!("\n      ↑ {} más arriba", plural_fichas(desde));
+    }
     for (i, f) in fichas
         .iter()
         .enumerate()
@@ -1624,6 +1658,10 @@ fn texto_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> String
                 s += &format!("\n      atada con «{}»", recortar(&o.texto, 70));
             }
         }
+    }
+    let debajo = fichas.len().saturating_sub(desde + FICHAS_A_LA_VISTA);
+    if debajo > 0 {
+        s += &format!("\n      ↓ {} más abajo", plural_fichas(debajo));
     }
     s += &format!("\n\nFicha {} de {}", cursor + 1, fichas.len());
     if !paneles.aviso.is_empty() {
@@ -2869,6 +2907,33 @@ mod tests {
         // Un cursor fuera de la lista no rompe nada.
         paneles.cursor = 99;
         assert!(texto_cuaderno(&p, &paneles, &Bitacora::default()).contains("→ "));
+    }
+
+    #[test]
+    fn quien_puede_releer_espera_mientras_llevas_la_ficha() {
+        let mapa = cargar_mapa();
+        let mut p = partida();
+        p.mundo.fichas.insert("algo_muy_largo".into());
+        // A cualquier hora del día: no depende de un aviso abierto.
+        p.avanzar(7.5 * 3600.0);
+        let lejos = centro_de(&mapa, "casa_narrador").unwrap();
+        assert!(
+            !elenco_en_escena(&p, &mapa, &[], lejos)
+                .iter()
+                .any(|(q, _)| q == "emil")
+        );
+        p.llevar(Some("algo_muy_largo"));
+        let escena = elenco_en_escena(&p, &mapa, &[], lejos);
+        let (_, donde) = escena
+            .iter()
+            .find(|(q, _)| q == "emil")
+            .expect("Emil espera en el mirador");
+        assert!(en_el_mirador(
+            mapa.zona_en(donde.0, donde.1).map(|z| z.id.as_str())
+        ));
+        let pista = pista_de_relectura(&p, &mapa, "algo_muy_largo");
+        assert!(pista.contains(mapa.nombre_de_zona("mirador")), "{pista}");
+        assert!(!pista.contains("Emil"), "{pista}");
     }
 
     #[test]
