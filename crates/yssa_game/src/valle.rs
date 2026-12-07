@@ -282,7 +282,7 @@ fn a_mundo(mapa: &Mapa, (x, y): (f32, f32)) -> Vec2 {
     Vec2::new(x - w as f32 / 2.0, h as f32 / 2.0 - y)
 }
 
-fn a_px(mapa: &Mapa, p: Vec2) -> (f32, f32) {
+pub fn a_px(mapa: &Mapa, p: Vec2) -> (f32, f32) {
     let (w, h) = mapa.datos.tamano;
     (p.x + w as f32 / 2.0, h as f32 / 2.0 - p.y)
 }
@@ -429,7 +429,7 @@ struct FranjaDeLuz;
 
 /// Hacia dónde mira el narrador y si camina: elige la fila de su hoja de sprites.
 #[derive(Component, Default)]
-struct Figura {
+pub struct Figura {
     /// 0 abajo, 1 arriba, 2 izquierda, 3 derecha (el orden de la hoja).
     direccion: usize,
     andando: bool,
@@ -548,6 +548,28 @@ fn elenco_en_escena(
         }
     }
     escena
+}
+
+/// Dónde está ahora mismo cada cual de los que tienen dibujo, en px del
+/// mapa: donde lo pone el guion o, si no lo pide nadie, donde suele estar.
+/// Es la gente que el narrador ve, transformada, cuando mira.
+pub fn gente_del_valle(
+    partida: &Partida,
+    mapa: &Mapa,
+    narrador: (f32, f32),
+) -> Vec<(&'static str, (f32, f32))> {
+    let escena = elenco_en_escena(partida, mapa, &[], narrador);
+    ELENCO
+        .iter()
+        .filter_map(|(quien, _)| {
+            escena
+                .iter()
+                .find(|(q, _)| q == quien)
+                .map(|(_, donde)| *donde)
+                .or_else(|| donde_suele_estar(quien).and_then(|z| centro_de(mapa, z)))
+                .map(|donde| (*quien, donde))
+        })
+        .collect()
 }
 
 /// Dónde se encuentra a cada cual cuando el guion no dice otra cosa.
@@ -1958,7 +1980,7 @@ fn correr_la_franja_de_luz(
     tr.translation.x = ancho / 2.0 - avance * ancho;
 }
 
-fn animar_narrador(
+pub fn animar_narrador(
     narrador: Query<&Figura, With<Narrador>>,
     mut dibujo: Query<&mut Sprite, With<DibujoNarrador>>,
 ) {

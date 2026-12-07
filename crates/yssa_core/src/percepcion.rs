@@ -31,6 +31,13 @@ pub fn clase(quien: &str, vinculo: i32) -> Clase {
     }
 }
 
+/// Cuánto se ve de todo esto: nada sin atraso. En el círculo 0 el narrador
+/// vive al paso del Valle y su gente es gente; fantasmas y enjambres solo
+/// aparecen al subir el acople.
+pub fn presencia(posicion: f32) -> f32 {
+    entre(posicion, [0.0, 1.0, 1.0, 1.0])
+}
+
 /// Veces más deprisa que el narrador vive el Valle visto desde un círculo
 /// (para el dibujo, no para el reloj: el reloj usa el factor de acoplamiento).
 pub fn rapidez(posicion: f32) -> f32 {
@@ -137,6 +144,9 @@ mod tests {
             (1.0, 0.0, 0.0, 0.0)
         );
         assert_eq!(rapidez(0.0), 1.0);
+        // Y no hay nada que ver de más: ni fantasmas ni enjambres.
+        assert_eq!(presencia(0.0), 0.0);
+        assert_eq!(presencia(1.0), 1.0);
     }
 
     #[test]
