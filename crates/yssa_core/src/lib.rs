@@ -1,0 +1,10 @@
+//! Lógica de «¿Y si fuéramos árboles?» sin dependencias del motor.
+//!
+//! Todo lo que se pueda decidir sin dibujar vive aquí, para probarlo con
+//! `cargo test` sin abrir una ventana.
+
+pub mod circulo;
+pub mod reloj;
+
+pub use circulo::{Circulo, Parametros};
+pub use reloj::RelojDoble;

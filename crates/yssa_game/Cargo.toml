@@ -1,0 +1,13 @@
+[package]
+name = "yssa_game"
+description = "El juego en Bevy."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "yssa"
+path = "src/main.rs"
+
+[dependencies]
+bevy.workspace = true

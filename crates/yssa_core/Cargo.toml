@@ -1,0 +1,8 @@
+[package]
+name = "yssa_core"
+description = "Lógica pura de «¿Y si fuéramos árboles?»: círculos, reloj doble. Sin motor."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

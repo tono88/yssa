@@ -1,0 +1,252 @@
+//! Los círculos temporales.
+//!
+//! Regla visual del juego: los «árboles» son personas desde el principio. Lo que
+//! cambia de un círculo a otro es la cámara y el tiempo, nunca el modelo. Por eso
+//! un solo valor, la posición en la escala de círculos, decide el ángulo de la
+//! cámara, cuánto de perspectiva tiene, cuánto detalle se revela y a qué
+//! velocidad se mueven los humanos.
+
+/// Los seis círculos del diseño. El prototipo implementa del 0 al 2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Circulo {
+    /// 0. El Valle: cenital puro, los árboles son copas inmóviles.
+    Valle,
+    /// 1. Los relojes: 2.5D, aparecen los apoyos y las bandas.
+    Relojes,
+    /// 2. El aplauso: 3D bajo, volúmenes, la mano se abre, parpadean.
+    Aplauso,
+    /// 3. Tres destellos.
+    TresDestellos,
+    /// 4. La mesa.
+    Mesa,
+    /// 5. Los árboles de los otros.
+    ArbolesDeLosOtros,
+}
+
+impl Circulo {
+    pub const TODOS: [Circulo; 6] = [
+        Circulo::Valle,
+        Circulo::Relojes,
+        Circulo::Aplauso,
+        Circulo::TresDestellos,
+        Circulo::Mesa,
+        Circulo::ArbolesDeLosOtros,
+    ];
+
+    /// Los círculos que el prototipo sabe dibujar.
+    pub const PROTOTIPO: [Circulo; 3] = [Circulo::Valle, Circulo::Relojes, Circulo::Aplauso];
+
+    pub fn indice(self) -> usize {
+        self as usize
+    }
+
+    pub fn desde_indice(i: usize) -> Option<Circulo> {
+        Self::TODOS.get(i).copied()
+    }
+
+    pub fn nombre(self) -> &'static str {
+        match self {
+            Circulo::Valle => "El Valle",
+            Circulo::Relojes => "Los relojes",
+            Circulo::Aplauso => "El aplauso",
+            Circulo::TresDestellos => "Tres destellos",
+            Circulo::Mesa => "La mesa",
+            Circulo::ArbolesDeLosOtros => "Los árboles de los otros",
+        }
+    }
+
+    /// La pregunta que el círculo deja abierta.
+    pub fn pregunta(self) -> &'static str {
+        match self {
+            Circulo::Valle => "¿Qué son?",
+            Circulo::Relojes => "¿Se mueven?",
+            Circulo::Aplauso => "¿Están vivos? ¿Nos ven?",
+            Circulo::TresDestellos => "¿Podemos hablar?",
+            Circulo::Mesa => "¿Qué les hicimos? ¿Qué nos hicieron?",
+            Circulo::ArbolesDeLosOtros => "¿Hay un círculo más grande?",
+        }
+    }
+
+    /// Parámetros fijos del círculo, tal como los pide el documento de diseño.
+    pub fn parametros(self) -> Parametros {
+        match self {
+            Circulo::Valle => Parametros {
+                inclinacion_grados: 0.0,
+                perspectiva: 0.0,
+                revelacion: 0.0,
+                factor_acoplamiento: 1.0,
+            },
+            Circulo::Relojes => Parametros {
+                inclinacion_grados: 20.0,
+                perspectiva: 0.35,
+                revelacion: 0.33,
+                factor_acoplamiento: 12.0,
+            },
+            Circulo::Aplauso => Parametros {
+                inclinacion_grados: 40.0,
+                perspectiva: 0.7,
+                revelacion: 0.6,
+                factor_acoplamiento: ACOPLAMIENTO_PLENO,
+            },
+            Circulo::TresDestellos => Parametros {
+                inclinacion_grados: 60.0,
+                perspectiva: 0.85,
+                revelacion: 0.8,
+                factor_acoplamiento: ACOPLAMIENTO_PLENO,
+            },
+            Circulo::Mesa => Parametros {
+                inclinacion_grados: 70.0,
+                perspectiva: 1.0,
+                revelacion: 1.0,
+                factor_acoplamiento: ACOPLAMIENTO_PLENO,
+            },
+            Circulo::ArbolesDeLosOtros => Parametros {
+                inclinacion_grados: 75.0,
+                perspectiva: 1.0,
+                revelacion: 1.0,
+                factor_acoplamiento: ACOPLAMIENTO_PLENO,
+            },
+        }
+    }
+}
+
+/// Cuántos segundos del Valle caben en un segundo humano: unos 11 días.
+pub const SEGUNDOS_VALLE_POR_SEGUNDO_HUMANO: f64 = 11.0 * 24.0 * 3600.0;
+
+/// El ×1.000.000 del aplauso: a partir de aquí el narrador ya vive al ritmo
+/// humano. Del círculo 3 en adelante lo que crece es cuánto tiempo se queda
+/// acoplado (12 s, 20 min, 2 h), no el factor.
+pub const ACOPLAMIENTO_PLENO: f64 = 1.0e6;
+
+/// Todo lo que el círculo controla. Valores normalizados para que la capa del
+/// motor los traduzca a cámara, mallas y animación.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Parametros {
+    /// Ángulo de la cámara respecto a la vertical. 0 = cenital.
+    pub inclinacion_grados: f32,
+    /// 0 = ortográfica pura, 1 = perspectiva completa.
+    pub perspectiva: f32,
+    /// Cuánto de la persona se deja ver: 0 = copa (silueta), 1 = cara completa.
+    pub revelacion: f32,
+    /// Factor de acoplamiento del libro: cuántas veces se ralentiza el Valle
+    /// respecto a su tiempo propio. 1 = tiempo del Valle.
+    pub factor_acoplamiento: f64,
+}
+
+impl Parametros {
+    /// Velocidad aparente de los humanos para el jugador acoplado:
+    /// segundos humanos que pasan por cada segundo vivido.
+    pub fn velocidad_humana(&self) -> f64 {
+        self.factor_acoplamiento / SEGUNDOS_VALLE_POR_SEGUNDO_HUMANO
+    }
+
+    /// Velocidad de animación que se ve en pantalla, de 0 (congelados) a 1.
+    ///
+    /// Sigue la escala logarítmica del factor para que cada círculo se note:
+    /// en el círculo 1 casi no se mueven (solo se inclinan) y en el 2 ya
+    /// aplauden y parpadean.
+    pub fn velocidad_animacion(&self) -> f32 {
+        let f = self.factor_acoplamiento.max(1.0).log10() as f32;
+        // log10(1) = 0 → congelados; log10(1e6) = 6 → velocidad casi normal.
+        (f / 6.0).clamp(0.0, 1.0).powf(1.5)
+    }
+
+    /// Interpolación lineal entre dos círculos. El factor se interpola en
+    /// escala logarítmica, porque crece por órdenes de magnitud.
+    pub fn mezclar(a: Parametros, b: Parametros, t: f32) -> Parametros {
+        let t = t.clamp(0.0, 1.0);
+        let lerp = |x: f32, y: f32| x + (y - x) * t;
+        let la = a.factor_acoplamiento.max(1.0).ln();
+        let lb = b.factor_acoplamiento.max(1.0).ln();
+        Parametros {
+            inclinacion_grados: lerp(a.inclinacion_grados, b.inclinacion_grados),
+            perspectiva: lerp(a.perspectiva, b.perspectiva),
+            revelacion: lerp(a.revelacion, b.revelacion),
+            factor_acoplamiento: (la + (lb - la) * t as f64).exp(),
+        }
+    }
+
+    /// Parámetros en una posición continua de la escala de círculos
+    /// (0.0 = Valle, 1.5 = a medio camino entre Relojes y Aplauso).
+    pub fn en_posicion(posicion: f32) -> Parametros {
+        let max = (Circulo::TODOS.len() - 1) as f32;
+        let p = posicion.clamp(0.0, max);
+        let i = p.floor() as usize;
+        let a = Circulo::TODOS[i].parametros();
+        match Circulo::desde_indice(i + 1) {
+            Some(siguiente) => Parametros::mezclar(a, siguiente.parametros(), p - i as f32),
+            None => a,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn el_valle_es_cenital_ortografico_y_congelado() {
+        let p = Circulo::Valle.parametros();
+        assert_eq!(p.inclinacion_grados, 0.0);
+        assert_eq!(p.perspectiva, 0.0);
+        assert_eq!(p.revelacion, 0.0);
+        assert_eq!(p.velocidad_animacion(), 0.0);
+    }
+
+    #[test]
+    fn cada_circulo_es_mas_3d_y_mas_humano() {
+        for par in Circulo::TODOS.windows(2) {
+            let (a, b) = (par[0].parametros(), par[1].parametros());
+            assert!(b.inclinacion_grados > a.inclinacion_grados, "{par:?}");
+            assert!(b.perspectiva >= a.perspectiva, "{par:?}");
+            assert!(b.revelacion >= a.revelacion, "{par:?}");
+            assert!(b.factor_acoplamiento >= a.factor_acoplamiento, "{par:?}");
+        }
+    }
+
+    #[test]
+    fn en_posicion_coincide_con_los_circulos_enteros() {
+        for c in Circulo::TODOS {
+            let p = Parametros::en_posicion(c.indice() as f32);
+            assert_eq!(p.inclinacion_grados, c.parametros().inclinacion_grados);
+            let rel = p.factor_acoplamiento / c.parametros().factor_acoplamiento;
+            assert!((rel - 1.0).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn la_mezcla_del_factor_es_logaritmica() {
+        // A medio camino entre ×12 y ×1.000.000 el factor es la media geométrica.
+        let p = Parametros::en_posicion(1.5);
+        let esperado = (12.0f64 * 1.0e6).sqrt();
+        assert!((p.factor_acoplamiento / esperado - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn en_el_aplauso_los_humanos_van_casi_a_velocidad_real() {
+        // ×1.000.000 ≈ un segundo humano cada segundo vivido.
+        let v = Circulo::Aplauso.parametros().velocidad_humana();
+        assert!(v > 0.9 && v < 1.2, "{v}");
+    }
+
+    #[test]
+    fn del_aplauso_en_adelante_el_factor_ya_no_sube() {
+        for c in &Circulo::TODOS[2..] {
+            assert_eq!(c.parametros().factor_acoplamiento, ACOPLAMIENTO_PLENO);
+        }
+        for par in Circulo::PROTOTIPO.windows(2) {
+            assert!(
+                par[1].parametros().factor_acoplamiento > par[0].parametros().factor_acoplamiento
+            );
+        }
+    }
+
+    #[test]
+    fn fuera_de_rango_se_recorta() {
+        assert_eq!(Parametros::en_posicion(-3.0), Circulo::Valle.parametros());
+        assert_eq!(
+            Parametros::en_posicion(99.0),
+            Circulo::ArbolesDeLosOtros.parametros()
+        );
+    }
+}
