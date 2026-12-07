@@ -1791,7 +1791,7 @@ fn crear_interfaz(mut commands: Commands, assets: Res<AssetServer>) {
         caja(Node {
             left: Val::Percent(16.0),
             right: Val::Percent(16.0),
-            top: Val::Percent(6.0),
+            top: Val::Px(128.0),
             ..default()
         }),
         fuente(&normal, 17.0),
