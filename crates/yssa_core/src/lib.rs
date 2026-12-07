@@ -5,6 +5,7 @@
 
 pub mod circulo;
 pub mod guion;
+pub mod partida;
 pub mod reloj;
 
 pub use circulo::{Circulo, Parametros};

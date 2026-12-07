@@ -1,0 +1,726 @@
+//! La partida de un círculo: el guion puesto a correr sobre el reloj del Valle.
+//!
+//! El reloj no se detiene nunca y las cinco actividades se cruzan. Los eventos
+//! se abren a su hora, con o sin el jugador; si llega al lugar dentro de la
+//! ventana, los atiende; si no, pasan sin él y dejan una nota. Nada se elige en
+//! un menú: todo depende de dónde está, a qué hora y qué hizo.
+
+use std::collections::{BTreeMap, HashMap};
+
+use crate::guion::{Cond, Efecto, Evento, Guion, Instante};
+
+pub use crate::guion::Mundo;
+
+const SEGUNDOS_POR_MINUTO: f64 = 60.0;
+const MINUTOS_POR_SEMANA: u64 = 7 * 24 * 60;
+/// La marca que deja un lugar donde sentarse a dejar pasar el tiempo.
+pub const PASAR_EL_TIEMPO: &str = "pasar_el_tiempo";
+/// Lugares de escena que no exigen estar en una zona concreta.
+const LUGARES_SIN_ZONA: [&str; 3] = ["mapa", "cualquiera", "sala"];
+
+/// Algo que acaba de ocurrir y que el juego debe mostrar.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Suceso {
+    /// Se abrió un evento: llega su aviso al margen del mapa.
+    Aviso {
+        evento: String,
+    },
+    /// El jugador llegó a tiempo.
+    Atendido {
+        evento: String,
+        escena: Option<String>,
+    },
+    /// El evento pasó sin el jugador.
+    Perdido {
+        evento: String,
+    },
+    /// Una escena ocurre alrededor del jugador.
+    Escena {
+        escena: String,
+    },
+    Descubrimiento {
+        id: String,
+    },
+    FichaNueva {
+        ficha: String,
+    },
+    /// El jugador se sentó y el reloj corrió hasta el siguiente evento.
+    TiempoPasado {
+        minutos: u64,
+    },
+    /// Tiene las fichas que abren el siguiente círculo.
+    LlaveLista,
+    SemanaCerrada(Balance),
+}
+
+/// Lo que pasó sin ti: se guarda para el balance y para el cuaderno.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Nota {
+    pub cuando: Instante,
+    pub evento: String,
+    pub texto: String,
+}
+
+/// Balance de consecuencias al cerrar la semana.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Balance {
+    /// Semana que se cierra, contada desde el inicio del círculo.
+    pub semana: u32,
+    pub atendidos: Vec<String>,
+    pub perdidos: Vec<String>,
+    pub fichas_nuevas: Vec<String>,
+    pub promesas_cumplidas: Vec<String>,
+    pub promesas_pendientes: Vec<String>,
+    /// Cuánto cambió cada clave de estado durante la semana.
+    pub cambios: Vec<(String, i32)>,
+    /// Cuánto cambió cada vínculo durante la semana.
+    pub vinculos: Vec<(String, i32)>,
+    pub notas: Vec<Nota>,
+}
+
+#[derive(Debug, Clone)]
+struct Abierto {
+    indice: usize,
+    /// Minuto del círculo en que se cierra la ventana.
+    vence: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct Partida {
+    pub guion: Guion,
+    pub mundo: Mundo,
+    /// Segundos del Valle transcurridos en este círculo.
+    pub segundos: f64,
+    /// Todas las notas de lo que pasó sin el jugador.
+    pub notas: Vec<Nota>,
+    minuto: u64,
+    abiertos: Vec<Abierto>,
+    /// Última semana en que se disparó cada evento semanal.
+    ultima_semana: HashMap<usize, u32>,
+    llave_avisada: bool,
+    // Acumulado de la semana en curso, para el balance.
+    semana: Balance,
+    claves_al_abrir: HashMap<String, i32>,
+    vinculos_al_abrir: HashMap<String, i32>,
+}
+
+impl Partida {
+    /// Empieza el círculo un lunes a la hora dada.
+    pub fn nueva(guion: Guion, mundo: Mundo, hora_inicial: u8) -> Partida {
+        let minuto = hora_inicial.min(23) as u64 * 60;
+        let mut p = Partida {
+            claves_al_abrir: mundo.claves.clone(),
+            vinculos_al_abrir: mundo.vinculos.clone(),
+            guion,
+            mundo,
+            segundos: minuto as f64 * SEGUNDOS_POR_MINUTO,
+            notas: Vec::new(),
+            minuto,
+            abiertos: Vec::new(),
+            ultima_semana: HashMap::new(),
+            llave_avisada: false,
+            semana: Balance::default(),
+        };
+        p.mundo.instante = Some(p.instante());
+        p
+    }
+
+    pub fn instante(&self) -> Instante {
+        Instante::desde_segundos(self.minuto as f64 * SEGUNDOS_POR_MINUTO)
+    }
+
+    /// El círculo dura las semanas que dice el guion.
+    pub fn terminada(&self) -> bool {
+        self.minuto >= self.guion.semanas as u64 * MINUTOS_POR_SEMANA
+    }
+
+    /// Eventos con la ventana abierta y los minutos que le quedan a cada uno.
+    pub fn eventos_abiertos(&self) -> impl Iterator<Item = (&Evento, u64)> {
+        self.abiertos.iter().map(|a| {
+            (
+                &self.guion.eventos[a.indice],
+                a.vence.saturating_sub(self.minuto),
+            )
+        })
+    }
+
+    /// Avanza el reloj del Valle. El tiempo nunca retrocede.
+    pub fn avanzar(&mut self, segundos_valle: f64) -> Vec<Suceso> {
+        let mut sucesos = Vec::new();
+        if !segundos_valle.is_finite() || segundos_valle <= 0.0 {
+            return sucesos;
+        }
+        self.segundos += segundos_valle;
+        let hasta = (self.segundos / SEGUNDOS_POR_MINUTO).floor() as u64;
+        while self.minuto < hasta {
+            self.tic(&mut sucesos);
+        }
+        sucesos
+    }
+
+    /// El jugador cambió de zona (o salió de todas, con `None`).
+    pub fn mover_a(&mut self, zona: Option<&str>) -> Vec<Suceso> {
+        let mut sucesos = Vec::new();
+        self.mundo.zona = zona.map(str::to_owned);
+        self.reaccionar(&mut sucesos);
+        sucesos
+    }
+
+    /// El jugador hizo algo en el mundo (`conto_sillas`, `subio_las_terrazas`…).
+    pub fn hacer(&mut self, accion: &str) -> Vec<Suceso> {
+        let mut sucesos = Vec::new();
+        self.mundo.hechos.insert(accion.to_owned());
+        self.reaccionar(&mut sucesos);
+        sucesos
+    }
+
+    /// Descubrimientos al alcance en la zona actual.
+    pub fn al_alcance(&self) -> Vec<&str> {
+        let Some(zona) = self.mundo.zona.as_deref() else {
+            return Vec::new();
+        };
+        self.guion
+            .descubrimientos
+            .iter()
+            .filter(|d| d.zona == zona)
+            .filter(|d| es_asiento(&d.efectos) || !self.mundo.hechos.contains(&d.id))
+            .filter(|d| d.requiere.se_cumple(&self.mundo, &self.guion.llave))
+            .map(|d| d.id.as_str())
+            .collect()
+    }
+
+    /// El jugador se acerca a mirar un descubrimiento que está a su alcance.
+    pub fn explorar(&mut self, id: &str) -> Vec<Suceso> {
+        let mut sucesos = Vec::new();
+        if !self.al_alcance().contains(&id) {
+            return sucesos;
+        }
+        let Some(d) = self.guion.descubrimientos.iter().find(|d| d.id == id) else {
+            return sucesos;
+        };
+        let (efectos, ficha) = (d.efectos.clone(), d.da_ficha.clone());
+        self.mundo.hechos.insert(id.to_owned());
+        sucesos.push(Suceso::Descubrimiento { id: id.to_owned() });
+        if let Some(f) = ficha {
+            self.dar_ficha(&f, &mut sucesos);
+        }
+        self.aplicar(&efectos, &mut sucesos);
+        self.reaccionar(&mut sucesos);
+        sucesos
+    }
+
+    // --- por dentro -------------------------------------------------------
+
+    /// Un minuto del Valle.
+    fn tic(&mut self, sucesos: &mut Vec<Suceso>) {
+        self.minuto += 1;
+        if self.segundos < self.minuto as f64 * SEGUNDOS_POR_MINUTO {
+            self.segundos = self.minuto as f64 * SEGUNDOS_POR_MINUTO;
+        }
+        let ahora = self.instante();
+        self.mundo.instante = Some(ahora);
+
+        if self.minuto.is_multiple_of(MINUTOS_POR_SEMANA) {
+            self.cerrar_semana(ahora.semana.saturating_sub(1), sucesos);
+        }
+        self.abrir_eventos(ahora, sucesos);
+        self.reaccionar(sucesos);
+        self.vencer_eventos(ahora, sucesos);
+    }
+
+    fn abrir_eventos(&mut self, ahora: Instante, sucesos: &mut Vec<Suceso>) {
+        for i in 0..self.guion.eventos.len() {
+            let e = &self.guion.eventos[i];
+            let semanal = matches!(e.disparador, Cond::CadaSemana { .. });
+            let ya = if semanal {
+                self.ultima_semana.get(&i) == Some(&ahora.semana)
+            } else {
+                self.mundo.hechos.contains(&e.id)
+            };
+            if ya || !e.disparador.se_cumple(&self.mundo, &self.guion.llave) {
+                continue;
+            }
+            let id = e.id.clone();
+            let vence = self.minuto + e.ventana_min as u64;
+            self.ultima_semana.insert(i, ahora.semana);
+            self.mundo.hechos.insert(id.clone());
+            self.abiertos.push(Abierto { indice: i, vence });
+            sucesos.push(Suceso::Aviso { evento: id });
+        }
+    }
+
+    fn vencer_eventos(&mut self, ahora: Instante, sucesos: &mut Vec<Suceso>) {
+        let minuto = self.minuto;
+        let (vencidos, siguen): (Vec<_>, Vec<_>) =
+            self.abiertos.drain(..).partition(|a| a.vence <= minuto);
+        self.abiertos = siguen;
+        for a in vencidos {
+            let e = &self.guion.eventos[a.indice];
+            let (id, efectos) = (e.id.clone(), e.si_no_atiendes.clone());
+            let texto = e
+                .aviso
+                .as_ref()
+                .map(|l| l.texto.clone())
+                .unwrap_or_default();
+            let nota = Nota {
+                cuando: ahora,
+                evento: id.clone(),
+                texto,
+            };
+            self.notas.push(nota.clone());
+            self.semana.notas.push(nota);
+            self.semana.perdidos.push(id.clone());
+            sucesos.push(Suceso::Perdido { evento: id });
+            self.aplicar(&efectos, sucesos);
+        }
+    }
+
+    /// Todo lo que se dispara por el estado del mundo, sin que pase el tiempo:
+    /// atender eventos abiertos, escenas que se cumplen y la llave del círculo.
+    fn reaccionar(&mut self, sucesos: &mut Vec<Suceso>) {
+        // Se repite mientras algo cambie: una escena puede cumplir otra.
+        for _ in 0..16 {
+            let mut cambio = false;
+
+            if let Some(zona) = self.mundo.zona.clone() {
+                let (aqui, siguen): (Vec<_>, Vec<_>) = self
+                    .abiertos
+                    .drain(..)
+                    .partition(|a| self.guion.eventos[a.indice].lugar == zona);
+                self.abiertos = siguen;
+                for a in aqui {
+                    let e = &self.guion.eventos[a.indice];
+                    let (id, escena) = (e.id.clone(), e.si_atiendes.clone());
+                    self.semana.atendidos.push(id.clone());
+                    sucesos.push(Suceso::Atendido {
+                        evento: id,
+                        escena: escena.clone(),
+                    });
+                    if let Some(escena) = escena {
+                        self.ocurrir(&escena, sucesos);
+                    }
+                    cambio = true;
+                }
+            }
+
+            let pendientes: Vec<String> = self
+                .guion
+                .escenas
+                .iter()
+                .filter(|e| !self.mundo.hechos.contains(&e.id))
+                .filter(|e| {
+                    LUGARES_SIN_ZONA.contains(&e.lugar.as_str())
+                        || self.mundo.zona.as_deref() == Some(e.lugar.as_str())
+                })
+                .filter(|e| e.cuando.se_cumple(&self.mundo, &self.guion.llave))
+                .map(|e| e.id.clone())
+                .collect();
+            for id in pendientes {
+                sucesos.push(Suceso::Escena { escena: id.clone() });
+                self.ocurrir(&id, sucesos);
+                cambio = true;
+            }
+
+            if !self.llave_avisada && self.guion.llave.lista(&self.mundo) {
+                self.llave_avisada = true;
+                sucesos.push(Suceso::LlaveLista);
+                cambio = true;
+            }
+            if !cambio {
+                break;
+            }
+        }
+    }
+
+    /// Una escena ocurre: queda vista y se aplican sus efectos.
+    fn ocurrir(&mut self, escena: &str, sucesos: &mut Vec<Suceso>) {
+        if !self.mundo.hechos.insert(escena.to_owned()) {
+            return;
+        }
+        let efectos = self
+            .guion
+            .escenas
+            .iter()
+            .find(|e| e.id == escena)
+            .map(|e| e.efectos.clone())
+            .unwrap_or_default();
+        self.aplicar(&efectos, sucesos);
+    }
+
+    fn dar_ficha(&mut self, ficha: &str, sucesos: &mut Vec<Suceso>) {
+        if self.mundo.fichas.insert(ficha.to_owned()) {
+            self.semana.fichas_nuevas.push(ficha.to_owned());
+            sucesos.push(Suceso::FichaNueva {
+                ficha: ficha.to_owned(),
+            });
+        }
+    }
+
+    fn aplicar(&mut self, efectos: &[Efecto], sucesos: &mut Vec<Suceso>) {
+        for efecto in efectos {
+            match efecto {
+                Efecto::DarFicha(f) => self.dar_ficha(f, sucesos),
+                Efecto::Cumplir(id) => {
+                    if !self.mundo.promesas_cumplidas.contains(id) {
+                        self.semana.promesas_cumplidas.push(id.clone());
+                    }
+                    efecto.aplicar(&mut self.mundo);
+                }
+                _ => efecto.aplicar(&mut self.mundo),
+            }
+        }
+        // Sentarse no deja huella: es una orden de dejar correr el reloj.
+        if self.mundo.hechos.remove(PASAR_EL_TIEMPO) {
+            self.pasar_el_tiempo(sucesos);
+        }
+    }
+
+    /// El reloj corre hasta que se abre el siguiente evento. Las ventanas que
+    /// ya estaban abiertas siguen corriendo y pueden perderse mientras tanto.
+    fn pasar_el_tiempo(&mut self, sucesos: &mut Vec<Suceso>) {
+        let inicio = self.minuto;
+        // Como mucho una semana: sentado también se acaba el domingo.
+        let tope = inicio + MINUTOS_POR_SEMANA;
+        let mut llego = false;
+        while self.minuto < tope && !self.terminada() && !llego {
+            let antes = sucesos.len();
+            self.tic(sucesos);
+            llego = sucesos[antes..]
+                .iter()
+                .any(|s| matches!(s, Suceso::Aviso { .. }));
+        }
+        sucesos.push(Suceso::TiempoPasado {
+            minutos: self.minuto - inicio,
+        });
+    }
+
+    fn cerrar_semana(&mut self, semana: u32, sucesos: &mut Vec<Suceso>) {
+        let mut balance = std::mem::take(&mut self.semana);
+        balance.semana = semana;
+        balance.cambios = diferencias(&self.claves_al_abrir, &self.mundo.claves);
+        balance.vinculos = diferencias(&self.vinculos_al_abrir, &self.mundo.vinculos);
+        balance.promesas_pendientes = {
+            let mut p: Vec<String> = self.mundo.promesas.keys().cloned().collect();
+            p.sort();
+            p
+        };
+        self.claves_al_abrir = self.mundo.claves.clone();
+        self.vinculos_al_abrir = self.mundo.vinculos.clone();
+        sucesos.push(Suceso::SemanaCerrada(balance));
+    }
+}
+
+fn es_asiento(efectos: &[Efecto]) -> bool {
+    efectos
+        .iter()
+        .any(|e| matches!(e, Efecto::Marcar(m) if m == PASAR_EL_TIEMPO))
+}
+
+/// Qué cambió entre dos estados, ordenado por nombre.
+fn diferencias(antes: &HashMap<String, i32>, ahora: &HashMap<String, i32>) -> Vec<(String, i32)> {
+    let mut d: BTreeMap<&str, i32> = BTreeMap::new();
+    for (k, v) in ahora {
+        d.insert(k, v - antes.get(k).copied().unwrap_or(0));
+    }
+    for (k, v) in antes {
+        d.entry(k).or_insert(-v);
+    }
+    d.into_iter()
+        .filter(|(_, v)| *v != 0)
+        .map(|(k, v)| (k.to_owned(), v))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::guion::{Dia, leer};
+
+    const HORA: f64 = 3600.0;
+    const DIA: f64 = 24.0 * HORA;
+
+    const MUESTRA: &str = r#"
+    Guion(
+        circulo: 0, titulo: "El Valle", pregunta: "¿Qué son?", semanas: 3,
+        fichas: [
+            Ficha(id: "a", texto: "A.", observador: "N", lugar: "terreno", anio: None, marca: Prueba, une_con: [], fuente: Libro),
+            Ficha(id: "b", texto: "B.", observador: "N", lugar: "escuela", anio: None, marca: Prueba, une_con: ["a"], fuente: Libro),
+        ],
+        escenas: [
+            Escena(id: "escuela_a_tiempo", lugar: "escuela", actividad: Vivir, cuando: Hizo("nunca_solo"),
+                lineas: [Linea(quien: "ari", texto: "Viniste.", fuente: Libro)],
+                efectos: [Marcar("llego_a_tiempo_escuela"), Vinculo("ari", 1), DarFicha("b")], vuelve_a: None),
+            Escena(id: "medir", lugar: "terreno", actividad: Vivir, cuando: Hizo("nunca_solo"),
+                lineas: [Linea(quien: "ari", texto: "Creció.", fuente: Libro)],
+                efectos: [Sumar("nudos_ari", 1), Cumplir("sabado")], vuelve_a: None),
+            Escena(id: "mirador", lugar: "mirador", actividad: Observar, cuando: EnZona("mirador"),
+                lineas: [Linea(quien: "emil", texto: "Ciento trece.", fuente: Libro)],
+                efectos: [DarFicha("a")], vuelve_a: None),
+            Escena(id: "reloj_viejo", lugar: "cualquiera", actividad: Deducir, cuando: LlaveLista,
+                lineas: [Linea(quien: "emil", texto: "Trae el reloj viejo.", fuente: Libro)],
+                efectos: [AbrirCirculo(1)], vuelve_a: None),
+        ],
+        eventos: [
+            Evento(id: "ev_foto", disparador: Momento(semana: 0, dia: Lunes, desde: (16, 0), hasta: (16, 0)),
+                actividad: Vivir, aviso: Some(Linea(quien: "clara", texto: "¿Vienes?", fuente: Libro)),
+                lugar: "escuela", ventana_min: 30, si_atiendes: Some("escuela_a_tiempo"),
+                si_no_atiendes: [Sumar("tardanzas", 1)], interrumpe: false),
+            Evento(id: "ev_sabado", disparador: CadaSemana(dia: Sabado, desde: (8, 0), hasta: (12, 0)),
+                actividad: Vivir, aviso: None, lugar: "terreno", ventana_min: 240,
+                si_atiendes: Some("medir"), si_no_atiendes: [Sumar("nudos_chuecos", 1)], interrumpe: false),
+        ],
+        descubrimientos: [
+            Descubrimiento(id: "silla", zona: "casa", que: "La silla de más.", requiere: Siempre,
+                da_ficha: None, efectos: [Marcar("pasar_el_tiempo")], fuente: Libro),
+            Descubrimiento(id: "porton", zona: "casa", que: "El portón rechina.", requiere: Siempre,
+                da_ficha: None, efectos: [Marcar("reparo_el_porton")], fuente: Libro),
+        ],
+        ramas: [],
+        llave: Llave(fichas_valle: ["a"], fichas_sala: ["b"], nota: "", abre: 1),
+    )"#;
+
+    fn partida() -> Partida {
+        // Lunes a las 7:00.
+        Partida::nueva(leer(MUESTRA).unwrap(), Mundo::default(), 7)
+    }
+
+    fn hay(sucesos: &[Suceso], s: &Suceso) -> bool {
+        sucesos.contains(s)
+    }
+
+    #[test]
+    fn el_evento_se_abre_a_su_hora_aunque_no_estes() {
+        let mut p = partida();
+        assert!(p.avanzar(8.0 * HORA).is_empty()); // 15:00
+        let s = p.avanzar(HORA); // 16:00
+        assert!(hay(
+            &s,
+            &Suceso::Aviso {
+                evento: "ev_foto".into()
+            }
+        ));
+        let (e, quedan) = p.eventos_abiertos().next().unwrap();
+        assert_eq!((e.id.as_str(), quedan), ("ev_foto", 30));
+    }
+
+    #[test]
+    fn si_no_llegas_pasa_sin_ti_y_deja_una_nota() {
+        let mut p = partida();
+        let s = p.avanzar(10.0 * HORA); // 17:00
+        assert!(hay(
+            &s,
+            &Suceso::Perdido {
+                evento: "ev_foto".into()
+            }
+        ));
+        assert_eq!(p.mundo.claves["tardanzas"], 1);
+        assert_eq!(p.notas.len(), 1);
+        assert_eq!(p.notas[0].texto, "¿Vienes?");
+        assert_eq!(p.notas[0].cuando.hora, (16, 30));
+        // Y ya no hay forma de ver esa escena.
+        assert!(p.mover_a(Some("escuela")).is_empty());
+    }
+
+    #[test]
+    fn llegar_a_tiempo_es_estar_ahi_no_elegir_una_opcion() {
+        let mut p = partida();
+        p.avanzar(9.0 * HORA + 600.0); // 16:10
+        let s = p.mover_a(Some("escuela"));
+        assert!(hay(
+            &s,
+            &Suceso::Atendido {
+                evento: "ev_foto".into(),
+                escena: Some("escuela_a_tiempo".into())
+            }
+        ));
+        assert!(hay(&s, &Suceso::FichaNueva { ficha: "b".into() }));
+        assert_eq!(p.mundo.vinculos["ari"], 1);
+        assert!(p.mundo.hechos.contains("llego_a_tiempo_escuela"));
+        // La ventana se cierra sin castigo.
+        let s = p.avanzar(2.0 * HORA);
+        assert!(!s.iter().any(|x| matches!(x, Suceso::Perdido { .. })));
+        assert!(!p.mundo.claves.contains_key("tardanzas"));
+    }
+
+    #[test]
+    fn esperar_en_el_lugar_tambien_cuenta() {
+        let mut p = partida();
+        p.mover_a(Some("escuela"));
+        let s = p.avanzar(9.0 * HORA); // llega el aviso con el jugador ya ahí
+        assert!(s.iter().any(|x| matches!(x, Suceso::Atendido { .. })));
+    }
+
+    #[test]
+    fn el_sabado_vuelve_cada_semana() {
+        let mut p = partida();
+        p.mover_a(Some("terreno"));
+        let s = p.avanzar(14.0 * DIA);
+        let medidas = s
+            .iter()
+            .filter(|x| matches!(x, Suceso::Atendido { evento, .. } if evento == "ev_sabado"))
+            .count();
+        assert_eq!(medidas, 2);
+        // La escena del canon solo se vive una vez; el nudo es de la primera.
+        assert_eq!(p.mundo.claves["nudos_ari"], 1);
+    }
+
+    #[test]
+    fn las_escenas_ocurren_donde_estas() {
+        let mut p = partida();
+        assert!(p.mover_a(Some("terreno")).is_empty());
+        let s = p.mover_a(Some("mirador"));
+        assert!(hay(
+            &s,
+            &Suceso::Escena {
+                escena: "mirador".into()
+            }
+        ));
+        assert!(hay(&s, &Suceso::FichaNueva { ficha: "a".into() }));
+        // No se repite.
+        p.mover_a(None);
+        assert!(p.mover_a(Some("mirador")).is_empty());
+    }
+
+    #[test]
+    fn con_la_llave_completa_se_abre_el_siguiente_circulo() {
+        let mut p = partida();
+        p.mover_a(Some("mirador")); // ficha a
+        p.avanzar(9.0 * HORA + 60.0);
+        let s = p.mover_a(Some("escuela")); // ficha b
+        assert!(hay(&s, &Suceso::LlaveLista));
+        assert!(hay(
+            &s,
+            &Suceso::Escena {
+                escena: "reloj_viejo".into()
+            }
+        ));
+        assert_eq!(p.mundo.circulo_abierto, 1);
+    }
+
+    #[test]
+    fn sentarse_deja_correr_el_reloj_hasta_el_siguiente_evento() {
+        let mut p = partida();
+        p.mover_a(Some("casa"));
+        assert_eq!(p.al_alcance(), ["silla", "porton"]);
+        let s = p.explorar("silla");
+        // De las 7:00 a las 16:00 del lunes.
+        assert!(hay(
+            &s,
+            &Suceso::Aviso {
+                evento: "ev_foto".into()
+            }
+        ));
+        assert!(hay(&s, &Suceso::TiempoPasado { minutos: 9 * 60 }));
+        assert_eq!(p.instante().hora, (16, 0));
+        // La marca no queda: se puede volver a sentar.
+        assert!(!p.mundo.hechos.contains(PASAR_EL_TIEMPO));
+        assert!(p.al_alcance().contains(&"silla"));
+
+        // Sentado otra vez, la ventana de la escuela se pierde mientras tanto.
+        let s = p.explorar("silla");
+        assert!(hay(
+            &s,
+            &Suceso::Perdido {
+                evento: "ev_foto".into()
+            }
+        ));
+        let i = p.instante();
+        assert_eq!((i.dia, i.hora), (Dia::Sabado, (8, 0)));
+    }
+
+    #[test]
+    fn un_descubrimiento_normal_solo_se_hace_una_vez() {
+        let mut p = partida();
+        p.mover_a(Some("casa"));
+        let s = p.explorar("porton");
+        assert!(hay(
+            &s,
+            &Suceso::Descubrimiento {
+                id: "porton".into()
+            }
+        ));
+        assert!(p.mundo.hechos.contains("reparo_el_porton"));
+        assert!(!p.al_alcance().contains(&"porton"));
+        assert!(p.explorar("porton").is_empty());
+        // Y nada se descubre desde lejos.
+        p.mover_a(Some("mirador"));
+        assert!(p.explorar("silla").is_empty());
+    }
+
+    #[test]
+    fn el_balance_de_la_semana_cuenta_lo_que_paso_sin_ti() {
+        let mut p = partida();
+        let s = p.avanzar(7.0 * DIA);
+        let balance = s
+            .iter()
+            .find_map(|x| match x {
+                Suceso::SemanaCerrada(b) => Some(b.clone()),
+                _ => None,
+            })
+            .expect("la semana debe cerrarse");
+        assert_eq!(balance.semana, 0);
+        assert_eq!(balance.perdidos, ["ev_foto", "ev_sabado"]);
+        assert!(balance.atendidos.is_empty());
+        assert_eq!(
+            balance.cambios,
+            [
+                ("nudos_chuecos".to_string(), 1),
+                ("tardanzas".to_string(), 1)
+            ]
+        );
+        assert_eq!(balance.notas.len(), 2);
+
+        // La semana siguiente empieza de cero.
+        let s = p.avanzar(7.0 * DIA);
+        let b2 = s
+            .iter()
+            .find_map(|x| match x {
+                Suceso::SemanaCerrada(b) => Some(b.clone()),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(b2.semana, 1);
+        assert_eq!(b2.perdidos, ["ev_sabado"]);
+        assert_eq!(b2.cambios, [("nudos_chuecos".to_string(), 1)]);
+    }
+
+    #[test]
+    fn el_reloj_de_la_partida_no_retrocede() {
+        let mut p = partida();
+        p.avanzar(HORA);
+        let antes = p.segundos;
+        assert!(p.avanzar(-HORA).is_empty());
+        assert!(p.avanzar(f64::NAN).is_empty());
+        assert_eq!(p.segundos, antes);
+        assert!(!p.terminada());
+        p.avanzar(21.0 * DIA);
+        assert!(p.terminada());
+    }
+
+    /// Los guiones reales del repositorio corren de principio a fin sin que el
+    /// jugador haga nada: el mundo sigue, y todo pasa sin él.
+    #[test]
+    fn los_guiones_del_repositorio_corren_solos() {
+        let carpeta = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/guion");
+        let Ok(entradas) = std::fs::read_dir(&carpeta) else {
+            return;
+        };
+        for entrada in entradas.flatten() {
+            let ruta = entrada.path();
+            if ruta.extension().is_none_or(|e| e != "ron") {
+                continue;
+            }
+            let guion = leer(&std::fs::read_to_string(&ruta).unwrap()).unwrap();
+            let semanas = guion.semanas;
+            let mut p = Partida::nueva(guion, Mundo::default(), 7);
+            let s = p.avanzar(semanas as f64 * 7.0 * DIA);
+            assert!(p.terminada(), "{}", ruta.display());
+            let cierres = s
+                .iter()
+                .filter(|x| matches!(x, Suceso::SemanaCerrada(_)))
+                .count();
+            assert_eq!(cierres as u32, semanas, "{}", ruta.display());
+            assert!(!p.notas.is_empty(), "{}", ruta.display());
+        }
+    }
+}
