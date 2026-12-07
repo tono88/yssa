@@ -31,6 +31,10 @@ Guion(
         Ficha(id: "esta_en_la_pared", texto: "Eso no está en ningún registro. —Está en la pared.", observador: "Joel", lugar: "grietas_norte", anio: None, marca: Prueba, une_con: [], fuente: Libro),
         Ficha(id: "dejarles_una_luz", texto: "Entonces hay que dejarles una luz.", observador: "Ari", lugar: "casa_orla", anio: None, marca: Literatura, une_con: ["semilla_496"], fuente: Libro),
         Ficha(id: "persona_lenta", texto: "Una persona que tardara toda tu vida en responder una sola pregunta. ¿En qué momento decidirías que estabas hablando solo?", observador: "Aron", lugar: "carpinteria", anio: None, marca: Literatura, une_con: ["algo_muy_largo"], fuente: Libro),
+        Ficha(id: "cupula_fria", texto: "Una cúpula de metal en mitad del salón, lisa, perfectamente redonda. Ningún herrero del Valle recuerda haberla hecho.", observador: "Narrador", lugar: "salon", anio: None, marca: Prueba, une_con: ["soportes_en_serie", "cuatro_agujeros"], fuente: Nuevo),
+        Ficha(id: "cuatro_agujeros", texto: "Una cúpula rosa con cuatro agujeros. Los cuatro son iguales y están a la misma distancia.", observador: "Narrador", lugar: "salon", anio: None, marca: Prueba, une_con: ["soportes_en_serie", "cupula_fria"], fuente: Nuevo),
+        Ficha(id: "tronco_negro", texto: "Un tronco larguísimo, negro y flexible, caído entre las casas. No tiene ramas ni raíz. Nadie recuerda de qué árbol cayó.", observador: "Vecinos del barrio de la luz", lugar: "barrio_luz", anio: None, marca: Literatura, une_con: ["llego_una_temporada"], fuente: Nuevo),
+        Ficha(id: "linea_roja", texto: "Una hilera de puntos y una línea roja a la altura del pecho. Por debajo de la línea no se guarda nada.", observador: "Niños de la grieta del norte", lugar: "grietas_norte", anio: None, marca: Prueba, une_con: ["esta_en_la_pared", "temporada_470"], fuente: Nuevo),
         Ficha(id: "tengo_una_hermana", texto: "Tengo una hermana.", observador: "Joel", lugar: "grietas_norte", anio: None, marca: Prueba, une_con: [], fuente: Nuevo),
     ],
 
@@ -481,6 +485,16 @@ Guion(
         Descubrimiento(id: "fusible_kai", zona: "casa_orla", que: "Kai cambia un fusible sin mirarte: «Las cosas que se rompen por dentro no hacen ruido».", requiere: Hizo("alcanzo_herramientas_a_kai"), da_ficha: None, efectos: [Vinculo("kai", 1)], fuente: Libro),
         Descubrimiento(id: "columna_de_la_luz", zona: "casa_narrador", que: "Agregar a la tabla de Ilse una columna que nadie pidió: dónde caía la luz cada año. Se corre siempre hacia el poniente.", requiere: Hizo("archivo_ilse"), da_ficha: Some("columna_luz"), efectos: [], fuente: Libro),
         Descubrimiento(id: "silla_junto_a_la_taza", zona: "barrio_luz", que: "Una silla libre junto a la señora de la taza. Sentarse deja pasar la mañana: hay que correr la silla con la franja de luz.", requiere: Siempre, da_ficha: None, efectos: [Marcar("pasar_el_tiempo"), Sumar("silencios", 1)], fuente: Nuevo),
+        // Rincones del mapa de arte (assets/mapas/valle_c0/rincones.ron): mismo id; el texto vive aquí.
+        Descubrimiento(id: "nudo", zona: "salon", que: "Un remolino de vetas que baja hacia un ojo oscuro. Desde el borde se oye el agua de las grietas.", requiere: Siempre, da_ficha: None, efectos: [], fuente: Nuevo),
+        Descubrimiento(id: "clavo", zona: "salon", que: "Una cúpula de metal frío en mitad del salón. Cuando la franja de luz le pasa por encima, quema; después guarda el calor durante semanas.", requiere: Siempre, da_ficha: Some("cupula_fria"), efectos: [], fuente: Nuevo),
+        Descubrimiento(id: "boton", zona: "salon", que: "Una cúpula rosa con cuatro agujeros. Alguien vive dentro y no quiere visitas.", requiere: Siempre, da_ficha: Some("cuatro_agujeros"), efectos: [], fuente: Nuevo),
+        Descubrimiento(id: "hilo", zona: "grietas_norte", que: "Una fibra azul cruza la grieta. Los niños la usan de puente; los viejos, no.", requiere: Siempre, da_ficha: None, efectos: [Marcar("cruzo_el_puente_azul")], fuente: Nuevo),
+        Descubrimiento(id: "pelusa", zona: "salon", que: "Un matorral gris y suave por donde se baja a la grieta sur sin que nadie te vea.", requiere: Siempre, da_ficha: None, efectos: [], fuente: Nuevo),
+        Descubrimiento(id: "migas", zona: "salon", que: "Un rastro de piedras doradas y blandas que nadie recuerda haber traído. Huelen a algo que da hambre. Lleva a las terrazas.", requiere: Siempre, da_ficha: None, efectos: [], fuente: Nuevo),
+        Descubrimiento(id: "cabello", zona: "barrio_luz", que: "Un tronco larguísimo, negro y flexible, caído entre las casas. Nadie recuerda de qué árbol cayó.", requiere: Siempre, da_ficha: Some("tronco_negro"), efectos: [], fuente: Nuevo),
+        Descubrimiento(id: "mural", zona: "grietas_norte", que: "En la pared de la grieta hay una hilera de puntos y una línea roja a la altura del pecho. Los niños dicen que por debajo de la línea no se guarda nada.", requiere: Siempre, da_ficha: Some("linea_roja"), efectos: [], fuente: Nuevo),
+        Descubrimiento(id: "tunel_galerias", zona: "galerias_viejas", que: "Un poro que sigue y sigue por debajo de la piedra hasta el fondo de la casa de Edda.", requiere: Siempre, da_ficha: None, efectos: [], fuente: Nuevo),
         Descubrimiento(id: "estante_vacio", zona: "casa_edda", que: "Un estante vacío junto a la ventana. (Hueco reservado: objeto o ritual que elija Ana.)", requiere: Siempre, da_ficha: None, efectos: [], fuente: Nuevo),
     ],
 
