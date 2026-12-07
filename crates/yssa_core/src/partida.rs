@@ -131,6 +131,13 @@ impl Partida {
         Instante::desde_segundos(self.minuto as f64 * SEGUNDOS_POR_MINUTO)
     }
 
+    /// El instante para enseñar: al acabar el tramo se queda en su último
+    /// minuto (domingo, 23:59 de la última semana) en vez de abrir otra.
+    pub fn instante_visible(&self) -> Instante {
+        let fin = (self.guion.semanas as u64 * MINUTOS_POR_SEMANA).saturating_sub(1);
+        Instante::desde_segundos(self.minuto.min(fin) as f64 * SEGUNDOS_POR_MINUTO)
+    }
+
     /// El círculo dura las semanas que dice el guion.
     pub fn terminada(&self) -> bool {
         self.minuto >= self.guion.semanas as u64 * MINUTOS_POR_SEMANA
@@ -152,7 +159,13 @@ impl Partida {
         if !segundos_valle.is_finite() || segundos_valle <= 0.0 {
             return sucesos;
         }
-        self.segundos += segundos_valle;
+        if self.terminada() {
+            return sucesos;
+        }
+        // El tramo acaba en su última semana: el tiempo que sobra no cuenta,
+        // para que el reloj no enseñe una «semana 7 de 6».
+        let fin = self.guion.semanas as u64 * MINUTOS_POR_SEMANA;
+        self.segundos = (self.segundos + segundos_valle).min(fin as f64 * SEGUNDOS_POR_MINUTO);
         let hasta = (self.segundos / SEGUNDOS_POR_MINUTO).floor() as u64;
         while self.minuto < hasta {
             self.tic(&mut sucesos);
@@ -752,5 +765,24 @@ mod tests {
             assert_eq!(cierres as u32, semanas, "{}", ruta.display());
             assert!(!p.notas.is_empty(), "{}", ruta.display());
         }
+    }
+
+    #[test]
+    fn el_tramo_se_cierra_en_su_final_sin_desbordar() {
+        let g = crate::guion::leer(include_str!("../../../assets/guion/circulo_0.ron")).unwrap();
+        let semanas = g.semanas;
+        let mut p = Partida::nueva(g, Mundo::default(), 7);
+        // Una mirada larguísima: mucho más tiempo del que dura el tramo.
+        let s = p.avanzar(400.0 * 86_400.0);
+        assert!(p.terminada());
+        let cierres = s
+            .iter()
+            .filter(|x| matches!(x, Suceso::SemanaCerrada(_)))
+            .count();
+        assert_eq!(cierres as u32, semanas);
+        assert_eq!(p.instante_visible().semana, semanas - 1);
+        // Y ya no pasa nada más.
+        assert!(p.avanzar(86_400.0).is_empty());
+        assert_eq!(p.instante_visible().semana, semanas - 1);
     }
 }

@@ -28,6 +28,7 @@ impl Plugin for VallePlugin {
         .insert_resource(MapaDelValle(cargar_mapa()))
         .init_resource::<Vista>()
         .init_resource::<Depurar>()
+        .init_resource::<Mirada>()
         .init_resource::<Bitacora>()
         .init_resource::<Dialogo>()
         .init_resource::<Paneles>()
@@ -92,6 +93,39 @@ pub struct MapaDelValle(pub Mapa);
 #[derive(Resource, Default)]
 pub struct Depurar(pub bool);
 
+/// ¿Se puede entrar al modo de pruebas? En el escritorio, siempre. En la web
+/// solo con `?depurar=1` en la dirección, para que nadie vea los rostros en
+/// la primera semana por tocar F1 sin querer.
+fn pruebas_permitidas() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        web_sys::window()
+            .and_then(|w| w.location().search().ok())
+            .is_some_and(|q| q.contains("depurar=1"))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        true
+    }
+}
+
+/// Lo que cuesta mirar: desde cuándo se está mirando y el último mensaje
+/// que trajo la baliza sobre algo que pasó abajo sin el narrador.
+#[derive(Resource, Default)]
+pub struct Mirada {
+    /// Segundos del Valle en el momento de subir.
+    pub desde: f64,
+    /// Mensaje y segundos que le quedan en pantalla.
+    pub baliza: Option<(String, f32)>,
+}
+
+/// Sábados que han empezado entre dos momentos del Valle (en segundos desde
+/// el lunes a medianoche de la primera semana).
+pub fn sabados_pasados(desde: f64, ahora: f64) -> u64 {
+    let hasta_el_sabado = |s: f64| ((s / 86_400.0 + 2.0) / 7.0).floor().max(0.0) as u64;
+    hasta_el_sabado(ahora).saturating_sub(hasta_el_sabado(desde))
+}
+
 /// Hasta qué círculo puede levantarse la mirada: solo los que la deducción
 /// ya abrió. En modo de pruebas, todos.
 pub fn circulo_maximo(juego: &Juego, depurar: &Depurar) -> f32 {
@@ -155,6 +189,8 @@ pub struct Juego {
     pub partida: Partida,
 }
 
+const AVISO_DE_FICHA: &str = "Ficha para el cuaderno";
+
 /// Las notas al margen del mapa, de la más nueva a la más vieja.
 #[derive(Resource, Default)]
 struct Bitacora(Vec<String>);
@@ -163,6 +199,12 @@ impl Bitacora {
     fn anotar(&mut self, texto: String) {
         self.0.insert(0, texto);
         self.0.truncate(40);
+    }
+
+    /// Las fichas no se apilan al margen: la nueva sustituye a la anterior.
+    fn anotar_ficha(&mut self, texto: String) {
+        self.0.retain(|n| !n.starts_with(AVISO_DE_FICHA));
+        self.anotar(texto);
     }
 }
 
@@ -394,10 +436,11 @@ fn cambiar_de_vista(
     mut vista: ResMut<Vista>,
     mut t: ResMut<Transicion>,
     mut altura: ResMut<Altura>,
+    mut mirada: ResMut<Mirada>,
     mut bitacora: ResMut<Bitacora>,
     mut paneles: ResMut<Paneles>,
 ) {
-    if teclado.just_pressed(KeyCode::F1) {
+    if teclado.just_pressed(KeyCode::F1) && pruebas_permitidas() {
         depurar.0 = !depurar.0;
     }
     if leyendo_balance(&vista, &paneles) {
@@ -417,6 +460,8 @@ fn cambiar_de_vista(
                 altura.s = 0.0;
                 altura.subiendo = true;
                 altura.meta = circulo_maximo(&juego, &depurar).min(2.0);
+                mirada.desde = juego.partida.segundos;
+                mirada.baliza = None;
                 bitacora.anotar("Te asomas. Abajo, el Valle sigue corriendo.".into());
             } else {
                 bitacora.anotar("Para mirar a los árboles hay que subir al mirador.".into());
@@ -484,19 +529,9 @@ fn caminar(
         // Un eje cada vez, para resbalar a lo largo de los muros en vez de
         // quedarse pegado a ellos.
         let paso = d.normalize() * VELOCIDAD_NARRADOR * time.delta_secs().min(0.05);
-        let libre = |p: Vec2| {
-            let (x, y) = a_px(mapa, p);
-            mapa.caminable(x, y)
-        };
-        let aqui = tr.translation.truncate();
-        let en_x = aqui + Vec2::new(paso.x, 0.0);
-        if libre(en_x) {
-            tr.translation.x = en_x.x;
-        }
-        let en_y = tr.translation.truncate() + Vec2::new(0.0, paso.y);
-        if libre(en_y) {
-            tr.translation.y = en_y.y;
-        }
+        let destino = andar(mapa, tr.translation.truncate(), paso);
+        tr.translation.x = destino.x;
+        tr.translation.y = destino.y;
     }
     // Esperar también es actuar: el guion puede pedir quedarse quieto.
     let mundo = &mut juego.partida.mundo;
@@ -528,6 +563,7 @@ fn correr_el_reloj(
     reloj: Res<Reloj>,
     mapa: Res<MapaDelValle>,
     mut juego: ResMut<Juego>,
+    mut mirada: ResMut<Mirada>,
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
@@ -545,6 +581,26 @@ fn correr_el_reloj(
         Vista::Acoplado => ritmo.max(t.parametros().factor_acoplamiento),
     };
     let sucesos = juego.partida.avanzar(time.delta_secs_f64() * por_segundo);
+    if *vista == Vista::Acoplado {
+        // Mirando no hay paneles, pero la baliza avisa de lo que se pierde.
+        let perdido = sucesos.iter().rev().find_map(|s| match s {
+            Suceso::Perdido { evento } => Some(evento),
+            _ => None,
+        });
+        if let Some(n) = perdido.and_then(|id| {
+            let notas = juego.partida.notas.iter().rev();
+            notas
+                .take(40)
+                .find(|n| &n.evento == id && !n.texto.is_empty())
+        }) {
+            let quien = if n.quien.is_empty() {
+                String::new()
+            } else {
+                format!("{}: ", nombre(&n.quien))
+            };
+            mirada.baliza = Some((format!("{quien}«{}»", n.texto), 7.0));
+        }
+    }
     if juego.partida.terminada() {
         bitacora.anotar("Se acabaron las semanas de este círculo.".into());
     }
@@ -556,6 +612,30 @@ fn correr_el_reloj(
         &mut dialogo,
         Some(&mut paneles),
     );
+}
+
+/// Da un paso por el mapa sin atravesar nada: avanza en tramos más cortos
+/// que media celda y, en cada uno, un eje cada vez, para resbalar a lo largo
+/// de los muros en vez de quedarse pegado a ellos.
+fn andar(mapa: &Mapa, desde: Vec2, paso: Vec2) -> Vec2 {
+    let libre = |p: Vec2| {
+        let (x, y) = a_px(mapa, p);
+        mapa.caminable(x, y)
+    };
+    let tramos = (paso.length() / (CELDA_PX as f32 / 2.0)).ceil().max(1.0) as usize;
+    let tramo = paso / tramos as f32;
+    let mut p = desde;
+    for _ in 0..tramos {
+        let en_x = p + Vec2::new(tramo.x, 0.0);
+        if libre(en_x) {
+            p = en_x;
+        }
+        let en_y = p + Vec2::new(0.0, tramo.y);
+        if libre(en_y) {
+            p = en_y;
+        }
+    }
+    p
 }
 
 /// Lo que el narrador puede mirar ahora mismo. Un rincón del mapa pide,
@@ -689,13 +769,13 @@ fn anotar_sucesos(partida: &Partida, mapa: &Mapa, sucesos: &[Suceso], bitacora: 
         .last()
         .and_then(|id| partida.guion.fichas.iter().find(|f| f.id == *id))
     {
-        let mut nota = format!("Ficha para el cuaderno: «{}»", recortar(&f.texto, 90));
+        let mut nota = format!("{AVISO_DE_FICHA}: «{}»", recortar(&f.texto, 90));
         match fichas.len() - 1 {
             0 => {}
             1 => nota += "\nY otra más en el cuaderno.",
             n => nota += &format!("\nY otras {n} en el cuaderno."),
         }
-        bitacora.anotar(nota);
+        bitacora.anotar_ficha(nota);
     }
 }
 
@@ -750,7 +830,8 @@ fn teclas_de_paneles(
     }
     if !paneles.balances.is_empty() {
         if teclado.just_pressed(KeyCode::Enter) {
-            paneles.balances.remove(0);
+            // Si volviste tras varias semanas, se leen todas de una vez.
+            paneles.balances.clear();
         }
         return;
     }
@@ -809,7 +890,7 @@ fn correr_la_franja_de_luz(
         return;
     };
     // De oriente a poniente entre las 6 y las 20; de noche, fuera del mapa.
-    let (h, m) = juego.partida.instante().hora;
+    let (h, m) = juego.partida.instante_visible().hora;
     let hora = h as f32 + m as f32 / 60.0;
     let avance = ((hora - 6.0) / 14.0).clamp(-0.2, 1.2);
     let ancho = mapa.0.datos.tamano.0 as f32 + 1400.0;
@@ -1084,6 +1165,56 @@ fn texto_balance(b: &Balance, partida: &Partida, mapa: &Mapa) -> String {
     t + "\nEnter para seguir"
 }
 
+fn texto_nota(n: &yssa_core::partida::Nota) -> String {
+    let cuando = format!(
+        "{} de la semana {}",
+        nombre_dia(n.cuando.dia),
+        n.cuando.semana + 1
+    );
+    if n.quien.is_empty() {
+        format!("{cuando}. «{}»", n.texto)
+    } else {
+        format!("{cuando}. {}: «{}»", nombre(&n.quien), n.texto)
+    }
+}
+
+/// Cuánto pesa una nota de lo que pasó sin ti: la casa primero.
+fn peso(quien: &str) -> u8 {
+    match quien {
+        "ari" | "noa" | "clara" => 3,
+        "edda" | "vera" | "orla" => 2,
+        _ => 1,
+    }
+}
+
+/// La vuelta tras mirar varias semanas: un solo cierre, con las tres notas
+/// que más duelen. Lo demás espera en el cuaderno.
+fn texto_regreso(balances: &[Balance]) -> String {
+    let mut notas: Vec<_> = balances
+        .iter()
+        .flat_map(|b| b.notas.iter())
+        .filter(|n| !n.texto.is_empty())
+        .collect();
+    let total = notas.len();
+    // Las que más pesan; a igual peso, las más antiguas. Luego, en su orden.
+    let mut orden: Vec<usize> = (0..total).collect();
+    orden.sort_by_key(|&i| std::cmp::Reverse(peso(&notas[i].quien)));
+    orden.truncate(3);
+    orden.sort_unstable();
+    notas = orden.into_iter().map(|i| notas[i]).collect();
+    let mut t = format!("Volviste {} semanas después.\n", balances.len());
+    if notas.is_empty() {
+        t += "\nNadie dejó dicho nada.\n";
+    }
+    for n in &notas {
+        t += &format!("\n{}\n", texto_nota(n));
+    }
+    if total > notas.len() {
+        t += "\nLo demás está en el cuaderno.\n";
+    }
+    t + "\nEnter para seguir"
+}
+
 fn pintar_interfaz(
     juego: Res<Juego>,
     mapa: Res<MapaDelValle>,
@@ -1093,7 +1224,7 @@ fn pintar_interfaz(
     narrador: Query<&Transform, With<Narrador>>,
     mut textos: ParamSet<(
         Query<&mut Text, With<TextoReloj>>,
-        Query<&mut Text, With<TextoMargen>>,
+        Query<(&mut Text, &mut Visibility), With<TextoMargen>>,
         Query<(&mut Text, &mut Visibility), With<TextoDialogo>>,
         Query<&mut Text, With<TextoAyuda>>,
         Query<(&mut Text, &mut Visibility), With<PanelCentral>>,
@@ -1105,7 +1236,7 @@ fn pintar_interfaz(
         .single()
         .map(|t| a_px(mapa, t.translation.truncate()))
         .unwrap_or_default();
-    let i = p.instante();
+    let i = p.instante_visible();
     if let Ok(mut t) = textos.p0().single_mut() {
         let zona = p
             .mundo
@@ -1134,14 +1265,6 @@ fn pintar_interfaz(
         }
         t.0 = s;
     }
-    if let Ok(mut t) = textos.p1().single_mut() {
-        let notas: Vec<&str> = bitacora.0.iter().take(6).map(String::as_str).collect();
-        t.0 = if notas.is_empty() {
-            "Notas al margen".into()
-        } else {
-            notas.join("\n\n")
-        };
-    }
     let ver = |si: bool| {
         if si {
             Visibility::Inherited
@@ -1149,8 +1272,19 @@ fn pintar_interfaz(
             Visibility::Hidden
         }
     };
+    if let Ok((mut t, mut v)) = textos.p1().single_mut() {
+        // Con el cuaderno o el balance abiertos, las notas al margen se apartan.
+        *v = ver(paneles.balances.is_empty() && !paneles.cuaderno);
+        let notas: Vec<&str> = bitacora.0.iter().take(6).map(String::as_str).collect();
+        t.0 = if notas.is_empty() {
+            "Notas al margen".into()
+        } else {
+            notas.join("\n\n")
+        };
+    }
     if let Ok((mut t, mut v)) = textos.p2().single_mut() {
-        *v = ver(!dialogo.cola.is_empty());
+        // Los globos no se montan sobre el balance.
+        *v = ver(!dialogo.cola.is_empty() && paneles.balances.is_empty());
         if let Some((quien, texto)) = dialogo.cola.first() {
             t.0 = if quien.is_empty() {
                 texto.clone()
@@ -1175,7 +1309,7 @@ fn pintar_interfaz(
                     .descubrimientos
                     .iter()
                     .find(|d| d.id == id)
-                    .map(|d| recortar(&d.que, 80))
+                    .map(|d| recortar(&d.que, 150))
                     .unwrap_or_default(),
             };
             s = format!("E  {que}\n{s}");
@@ -1183,9 +1317,12 @@ fn pintar_interfaz(
         t.0 = s;
     }
     if let Ok((mut t, mut v)) = textos.p4().single_mut() {
-        if let Some(b) = paneles.balances.first() {
+        if let [b] = paneles.balances.as_slice() {
             *v = ver(true);
             t.0 = texto_balance(b, p, mapa);
+        } else if !paneles.balances.is_empty() {
+            *v = ver(true);
+            t.0 = texto_regreso(&paneles.balances);
         } else if paneles.cuaderno {
             *v = ver(true);
             let mut s = String::from("El cuaderno\n");
@@ -1199,6 +1336,13 @@ fn pintar_interfaz(
             }
             if p.mundo.fichas.is_empty() {
                 s += "\nTodavía está en blanco. Las fichas llegan al explorar.";
+            }
+            let sin_ti: Vec<_> = p.notas.iter().filter(|n| !n.texto.is_empty()).collect();
+            if !sin_ti.is_empty() {
+                s += "\n\nLo que pasó sin ti\n";
+                for n in sin_ti.iter().rev().take(6).rev() {
+                    s += &format!("\n· {}", texto_nota(n));
+                }
             }
             t.0 = s;
         } else {
@@ -1393,6 +1537,55 @@ mod tests {
         );
     }
 
+    /// Con la colisión estricta (#60) lo esencial sigue unido andando: la
+    /// casa, el mirador, el puente azul y el norte de la grieta.
+    #[test]
+    fn lo_esencial_sigue_unido_andando() {
+        let mapa = cargar_mapa();
+        let casa = salida(&mapa);
+        let cerca = |x: f32, y: f32| mapa.caminable_cerca(x, y);
+        let mirador = mapa
+            .datos
+            .zonas
+            .iter()
+            .find(|z| z.id == "mirador")
+            .and_then(|z| z.forma.centro())
+            .unwrap();
+        let puente = mapa.rincon("hilo").unwrap().pos;
+        for (nombre, (x, y)) in [
+            ("mirador", mirador),
+            ("puente azul", puente),
+            ("norte de la grieta", (puente.0, puente.1 - 180.0)),
+            ("sur de la grieta", (puente.0, puente.1 + 160.0)),
+        ] {
+            assert!(mapa.conectados(casa, cerca(x, y)), "{nombre} quedó aislado");
+        }
+    }
+
+    /// Las grietas no se cruzan a pie por cualquier punto: de frente contra
+    /// la grieta del norte, lejos de sus pasos, el narrador no llega al otro lado.
+    #[test]
+    fn la_grieta_no_se_cruza_por_cualquier_punto() {
+        let mapa = cargar_mapa();
+        let mut cruces = 0;
+        for x in (1500..4000).step_by(50) {
+            let (sx, sy) = mapa.caminable_cerca(x as f32, 800.0);
+            if sy < 740.0 {
+                continue;
+            }
+            // Un segundo largo andando hacia el norte, a pasos de fotograma lento.
+            let mut p = a_mundo(&mapa, (sx, sy));
+            for _ in 0..40 {
+                p = andar(&mapa, p, Vec2::new(0.0, VELOCIDAD_NARRADOR * 0.05));
+            }
+            if a_px(&mapa, p).1 < 560.0 {
+                cruces += 1;
+            }
+        }
+        // Hay pasos (el puente azul, la junta de cabeza), pero son pocos.
+        assert!(cruces <= 6, "se cruza por {cruces} de 50 puntos");
+    }
+
     #[test]
     fn el_narrador_empieza_en_la_puerta_de_su_casa() {
         let mapa = cargar_mapa();
@@ -1472,6 +1665,45 @@ mod tests {
         };
         let t = texto_balance(&b, &p, &mapa);
         assert!(t.contains("Clara: «Te guardé el plato.»"), "{t}");
+    }
+
+    #[test]
+    fn al_volver_hay_un_solo_cierre_con_tres_notas() {
+        let mut p = partida();
+        let mut balances = Vec::new();
+        for _ in 0..(4 * 7 * 24) {
+            for s in p.avanzar(3600.0) {
+                if let Suceso::SemanaCerrada(b) = s {
+                    balances.push(b);
+                }
+            }
+        }
+        assert_eq!(balances.len(), 4);
+        let t = texto_regreso(&balances);
+        assert!(t.starts_with("Volviste 4 semanas después."), "{t}");
+        assert_eq!(t.matches('«').count(), 3, "{t}");
+        assert!(t.contains("Lo demás está en el cuaderno."), "{t}");
+    }
+
+    #[test]
+    fn los_sabados_se_cuentan_desde_que_subes() {
+        let dia = 86_400.0;
+        // Del lunes a las siete al viernes: ninguno. Al sábado: uno.
+        assert_eq!(sabados_pasados(7.0 * 3600.0, 4.9 * dia), 0);
+        assert_eq!(sabados_pasados(7.0 * 3600.0, 5.0 * dia), 1);
+        assert_eq!(sabados_pasados(7.0 * 3600.0, 6.5 * dia), 1);
+        // Tres semanas después del domingo: tres más.
+        assert_eq!(sabados_pasados(6.5 * dia, 27.5 * dia), 3);
+    }
+
+    #[test]
+    fn solo_queda_al_margen_la_ultima_ficha() {
+        let mut b = Bitacora::default();
+        b.anotar_ficha(format!("{AVISO_DE_FICHA}: «una»"));
+        b.anotar("Otra cosa.".into());
+        b.anotar_ficha(format!("{AVISO_DE_FICHA}: «dos»"));
+        assert_eq!(b.0.len(), 2);
+        assert!(b.0[0].contains("dos"));
     }
 
     #[test]

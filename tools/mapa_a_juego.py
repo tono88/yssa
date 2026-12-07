@@ -69,9 +69,11 @@ def main(origen: Path, destino: Path) -> None:
             valores, cuentas = np.unique(bloque, return_counts=True)
             rejilla[f, c, 0] = valores[cuentas.argmax()]
             libre = colision[f * CELDA:(f + 1) * CELDA, c * CELDA:(c + 1) * CELDA]
-            # Se camina si al menos un tercio de la celda está libre, para no
-            # cerrar los pasos estrechos (el puente de hilo, las rampas).
-            rejilla[f, c, 1] = 1 if libre.mean() >= 0.34 else 0
+            # Solo se camina por celdas libres del todo: basta un píxel
+            # bloqueado para cerrar la celda. Así las grietas no se cruzan más
+            # que por sus pasos (#60). Un test del juego comprueba que la casa,
+            # el mirador, el puente azul y el norte de la grieta siguen unidos.
+            rejilla[f, c, 1] = 1 if libre.all() else 0
     (destino / "rejilla.bin").write_bytes(rejilla.tobytes())
     print(f"{columnas}x{filas} celdas, {len(colores)} zonas")
 

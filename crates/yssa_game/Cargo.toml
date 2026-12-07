@@ -14,5 +14,8 @@ path = "src/main.rs"
 yssa_core.workspace = true
 bevy.workspace = true
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { version = "0.3", features = ["Window", "Location"] }
+
 [lints]
 workspace = true

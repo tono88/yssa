@@ -195,6 +195,51 @@ impl Mapa {
         (x, y)
     }
 
+    /// ¿Se puede ir andando de un punto a otro? Recorre la rejilla celda a
+    /// celda, sin diagonales, que es como se mueve quien camina.
+    pub fn conectados(&self, desde: (f32, f32), hasta: (f32, f32)) -> bool {
+        let (Some(a), Some(b)) = (
+            self.celda_en(desde.0, desde.1),
+            self.celda_en(hasta.0, hasta.1),
+        ) else {
+            return false;
+        };
+        let (a, b) = (a / 2, b / 2);
+        let libre = |i: usize| self.rejilla[i * 2 + 1] != 0;
+        if !libre(a) || !libre(b) {
+            return false;
+        }
+        let mut visto = vec![false; self.columnas * self.filas];
+        let mut cola = std::collections::VecDeque::from([a]);
+        visto[a] = true;
+        while let Some(i) = cola.pop_front() {
+            if i == b {
+                return true;
+            }
+            let (c, f) = (i % self.columnas, i / self.columnas);
+            let mut probar = |c: usize, f: usize| {
+                let j = f * self.columnas + c;
+                if !visto[j] && libre(j) {
+                    visto[j] = true;
+                    cola.push_back(j);
+                }
+            };
+            if c > 0 {
+                probar(c - 1, f);
+            }
+            if c + 1 < self.columnas {
+                probar(c + 1, f);
+            }
+            if f > 0 {
+                probar(c, f - 1);
+            }
+            if f + 1 < self.filas {
+                probar(c, f + 1);
+            }
+        }
+        false
+    }
+
     pub fn nombre_de_zona<'a>(&'a self, id: &'a str) -> &'a str {
         self.datos
             .zonas

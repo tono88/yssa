@@ -28,6 +28,10 @@ struct Relojes;
 #[derive(Component)]
 struct Ayuda;
 
+/// Lo que cuesta mirar, en grande: nudos del cordel y sábados que pasan.
+#[derive(Component)]
+struct Coste;
+
 fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
     let cursiva: Handle<Font> = assets.load("fuentes/LiberationSerif-Italic.ttf");
     let normal: Handle<Font> = assets.load("fuentes/LiberationSerif-Regular.ttf");
@@ -75,6 +79,29 @@ fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,
+            left: Val::Percent(20.0),
+            right: Val::Percent(20.0),
+            bottom: Val::Px(70.0),
+            padding: UiRect::axes(Val::Px(18.0), Val::Px(10.0)),
+            border_radius: BorderRadius::all(Val::Px(8.0)),
+            justify_content: JustifyContent::Center,
+            ..default()
+        },
+        BackgroundColor(FONDO),
+        Text::new(""),
+        TextFont {
+            font: cursiva.clone().into(),
+            font_size: FontSize::Px(30.0),
+            ..default()
+        },
+        TextLayout::justify(Justify::Center),
+        TextColor(TINTA),
+        Coste,
+        crate::valle::SoloAcoplado,
+    ));
+    commands.spawn((
+        Node {
+            position_type: PositionType::Absolute,
             left: Val::Px(24.0),
             bottom: Val::Px(18.0),
             padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
@@ -104,14 +131,86 @@ fn factor_legible(f: f64) -> String {
     }
 }
 
+/// El texto grande de lo que cuesta mirar.
+fn texto_coste(nudos: u64, sabados: u64, baliza: Option<&str>) -> String {
+    let mut s = String::new();
+    if nudos > 0 {
+        // Un nudo por semana; a partir de cierto punto ya no caben.
+        let visibles = nudos.min(40) as usize;
+        s += &vec!["•"; visibles].join(" ");
+        if nudos > 40 {
+            s += " …";
+        }
+        s += "\n";
+    }
+    s += &match sabados {
+        0 => "Abajo todavía es la misma semana".to_owned(),
+        1 => "Ha pasado un sábado sin ti".to_owned(),
+        n => format!("Han pasado {n} sábados sin ti"),
+    };
+    if let Some(mensaje) = baliza {
+        s += &format!("\nLa baliza trae un mensaje. {mensaje}");
+    }
+    s
+}
+
 fn actualizar_hud(
+    time: Res<Time>,
+    juego: Res<crate::valle::Juego>,
+    mut mirada: ResMut<crate::valle::Mirada>,
+    mut coste: Query<
+        &mut Text,
+        (
+            With<Coste>,
+            Without<Rotulo>,
+            Without<Relojes>,
+            Without<Ayuda>,
+        ),
+    >,
     t: Res<Transicion>,
     reloj: Res<Reloj>,
     depurar: Res<crate::valle::Depurar>,
-    mut rotulo: Query<&mut Text, (With<Rotulo>, Without<Relojes>, Without<Ayuda>)>,
-    mut relojes: Query<&mut Text, (With<Relojes>, Without<Rotulo>, Without<Ayuda>)>,
-    mut ayuda: Query<&mut Text, (With<Ayuda>, Without<Rotulo>, Without<Relojes>)>,
+    mut rotulo: Query<
+        &mut Text,
+        (
+            With<Rotulo>,
+            Without<Relojes>,
+            Without<Ayuda>,
+            Without<Coste>,
+        ),
+    >,
+    mut relojes: Query<
+        &mut Text,
+        (
+            With<Relojes>,
+            Without<Rotulo>,
+            Without<Ayuda>,
+            Without<Coste>,
+        ),
+    >,
+    mut ayuda: Query<
+        &mut Text,
+        (
+            With<Ayuda>,
+            Without<Rotulo>,
+            Without<Relojes>,
+            Without<Coste>,
+        ),
+    >,
 ) {
+    if let Some((_, resta)) = &mut mirada.baliza {
+        *resta -= time.delta_secs();
+        if *resta <= 0.0 {
+            mirada.baliza = None;
+        }
+    }
+    if let Ok(mut texto) = coste.single_mut() {
+        texto.0 = texto_coste(
+            reloj.tiempo.nudos_del_cordel(),
+            crate::valle::sabados_pasados(mirada.desde, juego.partida.segundos),
+            mirada.baliza.as_ref().map(|(m, _)| m.as_str()),
+        );
+    }
     if let Ok(mut texto) = ayuda.single_mut() {
         texto.0 = if depurar.0 {
             "Pruebas (F1)    0 · 1 · 2  círculo     3  vista previa del rostro     ← →  ajuste fino     espacio  pausa     Q  volver al Valle"
@@ -164,5 +263,20 @@ fn actualizar_hud(
             r.texto_humano(),
             r.nudos_del_cordel(),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn el_coste_de_mirar_se_lee_en_grande() {
+        assert_eq!(texto_coste(0, 0, None), "Abajo todavía es la misma semana");
+        let t = texto_coste(3, 2, Some("Clara: «Te guardé el plato.»"));
+        assert!(t.starts_with("• • •\nHan pasado 2 sábados sin ti"), "{t}");
+        assert!(t.ends_with("La baliza trae un mensaje. Clara: «Te guardé el plato.»"));
+        // Un cordel muy largo no desborda la pantalla.
+        assert!(texto_coste(500, 500, None).lines().next().unwrap().len() < 200);
     }
 }
