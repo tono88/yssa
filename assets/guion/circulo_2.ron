@@ -479,7 +479,7 @@ Guion(
             lineas: [
                 Linea(quien: "narrador", texto: "La luz se volvió granulosa, como hecha de partículas que se pudieran contar. Después empezó a parpadear, con una cadencia de respiración.", fuente: Libro),
                 Linea(quien: "narrador", texto: "Emil estaba con los brazos cruzados. Estaba sentado. Estaba de espaldas. No estaba. Estaba otra vez, con otra ropa.", acotacion: Some("La gente del Valle se vuelve posiciones sueltas, luego un pulso, luego polvo de luz. La cámara sube a 40 grados."), fuente: Libro),
-                Linea(quien: "narrador", texto: "Desde dentro, todo funcionaba igual. Era la comparación.", acotacion: Some("El reloj de tu padre avanza como siempre."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Desde dentro, todo funcionaba igual. Era la comparación.", acotacion: Some("El reloj de tu padre avanza como siempre. El narrador se ve y se mueve igual que en el Valle: lo único que cambió es todo lo demás."), fuente: Libro),
             ],
             efectos: [],
             vuelve_a: None,

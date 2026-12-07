@@ -180,6 +180,11 @@ Salió del playtest de la deducción (2/5: «se siente como probar combinaciones
 3. Nadie es villano. Tampoco los árboles.
 4. Las escenas con `lugar: "sala"` son la vista de Irene; su acotación lleva la hora de la sala.
 5. Hay un hueco reservado (`estante_vacio`, círculo 0) para un objeto o ritual que elegirá la autora.
+6. El viajero no cambia (regla de la autora). Quien sube de círculo es el jugador, y para sí mismo sigue
+   igual: mismo dibujo, mismo paso, misma voz, mismo reloj. Lo que cambia es cómo ve a los demás: los de
+   arriba se vuelven personas, los del Valle se vuelven posiciones, pulso y luz. Ninguna línea ni acotación
+   describe un cambio en el narrador; todas describen lo que le pasó a lo que mira. El coste se muestra en
+   los otros (nudos de otra mano, una letra que ya no conoce), nunca sobre él.
 
 ## Traducción
 
