@@ -8,6 +8,7 @@
 //! animado para que se pueda leer la emoción.
 
 use bevy::ecs::system::Command;
+use bevy::image::{ImageAddressMode, ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor};
 use bevy::prelude::*;
 
 use crate::auditorio::Azar;
@@ -105,6 +106,51 @@ pub struct Disfraz {
     pub material: Handle<StandardMaterial>,
     pub real: Color,
     pub aparente: Color,
+    /// La acuarela de arte que lleva mientras parece otra cosa.
+    pub pintura: Option<Pintura>,
+}
+
+/// Una textura de arte (assets/arte/texturas) y su color medio, en lineal.
+/// Con el medio se compensa el tinte: la pieza pintada conserva, de lejos,
+/// el mismo color que tendría lisa, y al quitar la pintura no hay salto.
+#[derive(Clone)]
+pub struct Pintura {
+    pub imagen: Handle<Image>,
+    pub medio: Vec3,
+}
+
+pub const MEDIO_FOLLAJE: Vec3 = Vec3::new(0.346, 0.490, 0.211);
+pub const MEDIO_CORTEZA: Vec3 = Vec3::new(0.448, 0.312, 0.207);
+pub const MEDIO_ROCA: Vec3 = Vec3::new(0.507, 0.464, 0.397);
+pub const MEDIO_SUELO: Vec3 = Vec3::new(0.568, 0.372, 0.214);
+pub const MEDIO_MESA: Vec3 = Vec3::new(0.719, 0.530, 0.326);
+
+/// Por debajo de esta mezcla ya se ve a la persona: la pintura se quita.
+const PINTADO_DESDE: f32 = 0.5;
+
+/// Carga una textura de arte que repite en mosaico.
+pub fn mosaico(assets: &AssetServer, ruta: &'static str) -> Handle<Image> {
+    assets
+        .load_builder()
+        .with_settings(|a: &mut ImageLoaderSettings| {
+            a.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+                address_mode_u: ImageAddressMode::Repeat,
+                address_mode_v: ImageAddressMode::Repeat,
+                ..ImageSamplerDescriptor::linear()
+            });
+        })
+        .load(ruta)
+}
+
+/// El tinte que, multiplicado por la textura, da de media el color pedido.
+pub fn tinte(color: Color, medio: Vec3) -> Color {
+    let c = color.to_linear();
+    Color::linear_rgba(
+        (c.red / medio.x).min(2.0),
+        (c.green / medio.y).min(2.0),
+        (c.blue / medio.z).min(2.0),
+        c.alpha,
+    )
 }
 
 const FOLLAJE: [(f32, f32, f32); 4] = [
@@ -145,6 +191,15 @@ impl FromWorld for Piezas {
         let bufanda = meshes.add(Torus::new(0.1, 0.19));
         let zapato = meshes.add(Cuboid::new(0.11, 0.08, 0.2));
 
+        let assets = world.resource::<AssetServer>();
+        let follaje = Pintura {
+            imagen: mosaico(assets, "arte/texturas/follaje_512.png"),
+            medio: MEDIO_FOLLAJE,
+        };
+        let corteza = Pintura {
+            imagen: mosaico(assets, "arte/texturas/corteza_512.png"),
+            medio: MEDIO_CORTEZA,
+        };
         let mut mats = world.resource_mut::<Assets<StandardMaterial>>();
         let mats = &mut *mats;
         let mut disfraces = Vec::new();
@@ -161,12 +216,14 @@ impl FromWorld for Piezas {
         let m = |mats: &mut Assets<StandardMaterial>, c: (f32, f32, f32)| nuevo(mats, rgb(c));
         let mut d = |mats: &mut Assets<StandardMaterial>,
                      real: (f32, f32, f32),
-                     aparente: (f32, f32, f32)| {
+                     aparente: (f32, f32, f32),
+                     pintura: Option<&Pintura>| {
             let material = nuevo(mats, rgb(aparente));
             disfraces.push(Disfraz {
                 material: material.clone(),
                 real: rgb(real),
                 aparente: rgb(aparente),
+                pintura: pintura.cloned(),
             });
             material
         };
@@ -179,43 +236,55 @@ impl FromWorld for Piezas {
             zapato,
             // Piel y pelo se confunden con el follaje de la copa.
             piel: vec![
-                d(mats, (0.93, 0.76, 0.62), FOLLAJE[0]),
-                d(mats, (0.80, 0.58, 0.42), FOLLAJE[1]),
-                d(mats, (0.62, 0.42, 0.30), FOLLAJE[2]),
-                d(mats, (0.45, 0.30, 0.21), FOLLAJE[0]),
+                d(mats, (0.93, 0.76, 0.62), FOLLAJE[0], Some(&follaje)),
+                d(mats, (0.80, 0.58, 0.42), FOLLAJE[1], Some(&follaje)),
+                d(mats, (0.62, 0.42, 0.30), FOLLAJE[2], Some(&follaje)),
+                d(mats, (0.45, 0.30, 0.21), FOLLAJE[0], Some(&follaje)),
             ],
             pelo: vec![
-                d(mats, (0.18, 0.12, 0.09), FOLLAJE[2]),
-                d(mats, (0.35, 0.22, 0.13), FOLLAJE[0]),
-                d(mats, (0.55, 0.38, 0.22), FOLLAJE[3]),
-                d(mats, (0.12, 0.10, 0.10), FOLLAJE[2]),
-                d(mats, (0.70, 0.66, 0.60), FOLLAJE[1]),
+                d(mats, (0.18, 0.12, 0.09), FOLLAJE[2], Some(&follaje)),
+                d(mats, (0.35, 0.22, 0.13), FOLLAJE[0], Some(&follaje)),
+                d(mats, (0.55, 0.38, 0.22), FOLLAJE[3], Some(&follaje)),
+                d(mats, (0.12, 0.10, 0.10), FOLLAJE[2], Some(&follaje)),
+                d(mats, (0.70, 0.66, 0.60), FOLLAJE[1], Some(&follaje)),
             ],
             // La ropa es el tronco: corteza con matices.
             ropa: vec![
-                d(mats, (0.42, 0.52, 0.34), (0.40, 0.31, 0.21)),
-                d(mats, (0.60, 0.36, 0.24), (0.34, 0.25, 0.18)),
-                d(mats, (0.45, 0.38, 0.30), CORTEZA),
-                d(mats, (0.36, 0.42, 0.40), (0.31, 0.26, 0.20)),
-                d(mats, (0.66, 0.52, 0.30), (0.42, 0.32, 0.20)),
+                d(mats, (0.42, 0.52, 0.34), (0.40, 0.31, 0.21), Some(&corteza)),
+                d(mats, (0.60, 0.36, 0.24), (0.34, 0.25, 0.18), Some(&corteza)),
+                d(mats, (0.45, 0.38, 0.30), CORTEZA, Some(&corteza)),
+                d(mats, (0.36, 0.42, 0.40), (0.31, 0.26, 0.20), Some(&corteza)),
+                d(mats, (0.66, 0.52, 0.30), (0.42, 0.32, 0.20), Some(&corteza)),
             ],
             // Las bandas de color sí se ven desde el Valle: el libro las nombra.
             bandas: vec![
-                d(mats, (0.78, 0.60, 0.22), (0.70, 0.56, 0.26)),
-                d(mats, (0.30, 0.48, 0.60), (0.34, 0.46, 0.52)),
-                d(mats, (0.72, 0.30, 0.25), (0.64, 0.33, 0.26)),
-                d(mats, (0.84, 0.76, 0.58), (0.74, 0.68, 0.52)),
+                d(mats, (0.78, 0.60, 0.22), (0.70, 0.56, 0.26), None),
+                d(mats, (0.30, 0.48, 0.60), (0.34, 0.46, 0.52), None),
+                d(mats, (0.72, 0.30, 0.25), (0.64, 0.33, 0.26), None),
+                d(mats, (0.84, 0.76, 0.58), (0.74, 0.68, 0.52), None),
             ],
             pantalon: vec![
-                d(mats, (0.25, 0.27, 0.33), CORTEZA),
-                d(mats, (0.38, 0.30, 0.24), (0.33, 0.25, 0.18)),
-                d(mats, (0.30, 0.30, 0.28), (0.30, 0.24, 0.18)),
+                d(mats, (0.25, 0.27, 0.33), CORTEZA, Some(&corteza)),
+                d(mats, (0.38, 0.30, 0.24), (0.33, 0.25, 0.18), Some(&corteza)),
+                d(mats, (0.30, 0.30, 0.28), (0.30, 0.24, 0.18), Some(&corteza)),
             ],
             blanco: m(mats, (0.98, 0.96, 0.92)),
-            tinta: d(mats, (0.10, 0.08, 0.07), (0.24, 0.18, 0.13)),
+            tinta: d(mats, (0.10, 0.08, 0.07), (0.24, 0.18, 0.13), None),
             rubor: m(mats, (0.93, 0.55, 0.50)),
             boca: m(mats, (0.45, 0.16, 0.14)),
-            follaje: FOLLAJE.iter().map(|c| m(mats, *c)).collect(),
+            // Las copas van siempre pintadas: solo existen mientras parecen árboles.
+            follaje: FOLLAJE
+                .iter()
+                .map(|c| {
+                    mats.add(StandardMaterial {
+                        base_color: tinte(rgb(*c), follaje.medio),
+                        base_color_texture: Some(follaje.imagen.clone()),
+                        perceptual_roughness: 0.9,
+                        reflectance: 0.2,
+                        ..default()
+                    })
+                })
+                .collect(),
         };
         world
             .get_resource_or_insert_with(Disfraces::default)
@@ -562,7 +631,19 @@ fn disfrazar(
     let k = smoothstep(0.15, 0.75, a);
     for d in &disfraces.0 {
         if let Some(mut m) = mats.get_mut(&d.material) {
-            m.base_color = d.real.mix(&d.aparente, k);
+            let color = d.real.mix(&d.aparente, k);
+            match &d.pintura {
+                Some(p) if k >= PINTADO_DESDE => {
+                    m.base_color = tinte(color, p.medio);
+                    if m.base_color_texture.is_none() {
+                        m.base_color_texture = Some(p.imagen.clone());
+                    }
+                }
+                _ => {
+                    m.base_color = color;
+                    m.base_color_texture = None;
+                }
+            }
         }
     }
     let copa = smoothstep(0.45, 1.0, a);

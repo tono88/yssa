@@ -5,9 +5,13 @@
 //! pintado y el shader de acuarela llegan en los hitos 7 y siguientes.
 
 use bevy::light::CascadeShadowConfigBuilder;
+use bevy::math::Affine2;
 use bevy::prelude::*;
 
-use crate::persona::{Disfraces, Disfraz, Pose, SpawnPersona};
+use crate::persona::{
+    Disfraces, Disfraz, MEDIO_MESA, MEDIO_ROCA, MEDIO_SUELO, Pintura, Pose, SpawnPersona, mosaico,
+    tinte,
+};
 use crate::reloj::Reloj;
 
 pub struct AuditorioPlugin;
@@ -76,9 +80,18 @@ fn crear_auditorio(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut mats: ResMut<Assets<StandardMaterial>>,
+    assets: Res<AssetServer>,
 ) {
     // Suelo de tablones: las juntas son las «grietas del norte» del Valle.
-    let suelo = material(&mut mats, MADERA_SUELO);
+    // La textura trae cuatro tablones: un mosaico cada cuatro juntas (1,28 m).
+    let suelo = mats.add(StandardMaterial {
+        base_color: tinte(MADERA_SUELO, MEDIO_SUELO),
+        base_color_texture: Some(mosaico(&assets, "arte/texturas/madera_suelo_512.png")),
+        uv_transform: Affine2::from_scale(Vec2::new(ANCHO_SALON / 1.28, FONDO_SALON / 1.28)),
+        perceptual_roughness: 0.95,
+        reflectance: 0.15,
+        ..default()
+    });
     let junta = material(&mut mats, MADERA_JUNTA);
     caja(
         &mut commands,
@@ -118,10 +131,18 @@ fn crear_auditorio(
 
     // La mesa de demostraciones: tablero y patas.
     let madera = material(&mut mats, MADERA_MESA);
+    let tablero = mats.add(StandardMaterial {
+        base_color: tinte(MADERA_MESA, MEDIO_MESA),
+        base_color_texture: Some(mosaico(&assets, "arte/texturas/madera_mesa_1024.png")),
+        uv_transform: Affine2::from_scale(Vec2::new(MESA_TAMANO.x / 1.2, MESA_TAMANO.z / 1.2)),
+        perceptual_roughness: 0.95,
+        reflectance: 0.15,
+        ..default()
+    });
     caja(
         &mut commands,
         &mut meshes,
-        madera.clone(),
+        tablero,
         MESA_CENTRO,
         MESA_TAMANO,
     );
@@ -206,7 +227,12 @@ fn crear_publico(
     mut meshes: ResMut<Assets<Mesh>>,
     mut mats: ResMut<Assets<StandardMaterial>>,
     mut disfraces: ResMut<Disfraces>,
+    assets: Res<AssetServer>,
 ) {
+    let roca = Pintura {
+        imagen: mosaico(&assets, "arte/texturas/roca_512.png"),
+        medio: MEDIO_ROCA,
+    };
     // Desde el Valle, los asientos son roca: «soportes de bordes rectos en serie».
     let asiento = material(&mut mats, ROCA);
     let respaldo = material(&mut mats, ROCA_OSCURA);
@@ -214,11 +240,13 @@ fn crear_publico(
         material: asiento.clone(),
         real: ASIENTO,
         aparente: ROCA,
+        pintura: Some(roca.clone()),
     });
     disfraces.0.push(Disfraz {
         material: respaldo.clone(),
         real: MADERA_JUNTA,
         aparente: ROCA_OSCURA,
+        pintura: Some(roca),
     });
     // Asientos vacíos: «la silla de más».
     let vacios = [(0, 9), (2, 0), (3, 5), (4, 8)];
