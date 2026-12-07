@@ -64,7 +64,14 @@ impl RelojDoble {
 
 /// Duración legible en español, con las dos unidades más grandes.
 pub fn texto_duracion(segundos: f64) -> String {
-    let s = segundos.max(0.0);
+    // Por debajo del minuto se muestran centésimas; se redondea antes de partir
+    // en unidades para que 59,999 s no aparezca como «60,00 s».
+    let s = if segundos.is_finite() {
+        segundos.max(0.0)
+    } else {
+        0.0
+    };
+    let s = if s < 59.995 { s } else { (s + 0.005).floor() };
     let anios = (s / (365.0 * SEGUNDOS_POR_DIA)).floor();
     let resto = s - anios * 365.0 * SEGUNDOS_POR_DIA;
     let dias = (resto / SEGUNDOS_POR_DIA).floor();
@@ -88,7 +95,8 @@ pub fn texto_duracion(segundos: f64) -> String {
     } else if minutos > 0.0 {
         format!("{} min {} s", minutos as u64, seg as u64)
     } else {
-        format!("{seg:.2} s")
+        // Coma decimal: la interfaz está en español.
+        format!("{seg:.2} s").replace('.', ",")
     }
 }
 
@@ -136,7 +144,10 @@ mod tests {
 
     #[test]
     fn textos_de_duracion() {
-        assert_eq!(texto_duracion(0.5), "0.50 s");
+        assert_eq!(texto_duracion(0.5), "0,50 s");
+        assert_eq!(texto_duracion(59.999), "1 min 0 s");
+        assert_eq!(texto_duracion(59.99), "59,99 s");
+        assert_eq!(texto_duracion(f64::NAN), "0,00 s");
         assert_eq!(texto_duracion(125.0), "2 min 5 s");
         assert_eq!(texto_duracion(3.0 * 3600.0 + 60.0), "3 h 1 min");
         assert_eq!(texto_duracion(86400.0 * 1.5), "1 día, 12 h");

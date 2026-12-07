@@ -31,7 +31,8 @@ impl Plugin for CapturasPlugin {
 const PARADAS: [f32; 10] = [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 3.0];
 /// Segundos de margen para que carguen las fuentes y se asiente la cámara.
 const ESPERA_INICIAL: f32 = 1.5;
-const ESPERA_ENTRE_PARADAS: f32 = 5.0;
+/// Tras llegar a la parada, un momento para que se vea movimiento en la captura.
+const ESPERA_ENTRE_PARADAS: f32 = 2.0;
 
 #[derive(Resource)]
 struct Plan {
@@ -48,7 +49,8 @@ fn capturar(
     mut salir: MessageWriter<AppExit>,
 ) {
     plan.espera -= time.delta_secs();
-    if plan.espera > 0.0 {
+    // Captura solo cuando la cámara ya llegó a su parada, no a medio camino.
+    if plan.espera > 0.0 || t.actual != t.objetivo {
         return;
     }
     if plan.siguiente > 0 && plan.siguiente <= PARADAS.len() {

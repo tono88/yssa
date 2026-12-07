@@ -16,7 +16,8 @@ impl Plugin for HudPlugin {
 }
 
 const TINTA: Color = Color::srgb(0.22, 0.16, 0.12);
-const TINTA_SUAVE: Color = Color::srgba(0.22, 0.16, 0.12, 0.75);
+/// Papel translúcido detrás del texto, para que se lea sobre la madera y las copas.
+const FONDO: Color = Color::srgba(0.95, 0.90, 0.80, 0.78);
 
 #[derive(Component)]
 struct Rotulo;
@@ -33,8 +34,11 @@ fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
             position_type: PositionType::Absolute,
             right: Val::Px(28.0),
             bottom: Val::Px(52.0),
+            padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
+            border_radius: BorderRadius::all(Val::Px(6.0)),
             ..default()
         },
+        BackgroundColor(FONDO),
         Text::new(""),
         TextFont {
             font: cursiva.clone().into(),
@@ -49,8 +53,11 @@ fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
             position_type: PositionType::Absolute,
             left: Val::Px(24.0),
             top: Val::Px(20.0),
+            padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
+            border_radius: BorderRadius::all(Val::Px(6.0)),
             ..default()
         },
+        BackgroundColor(FONDO),
         Text::new(""),
         TextFont {
             font: normal.clone().into(),
@@ -65,27 +72,30 @@ fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
             position_type: PositionType::Absolute,
             left: Val::Px(24.0),
             bottom: Val::Px(18.0),
+            padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
+            border_radius: BorderRadius::all(Val::Px(6.0)),
             ..default()
         },
+        BackgroundColor(FONDO),
         Text::new(
             "0 · 1 · 2  cambiar de círculo     3  vista previa del rostro     ← →  ajuste fino     espacio  pausa",
         ),
         TextFont {
             font: cursiva.into(),
-            font_size: FontSize::Px(15.0),
+            font_size: FontSize::Px(16.0),
             ..default()
         },
-        TextColor(TINTA_SUAVE),
+        TextColor(TINTA),
     ));
 }
 
 fn factor_legible(f: f64) -> String {
     if f >= 9.995e5 {
-        format!("×{:.1} millones", f / 1.0e6)
+        format!("×{:.1} millones", f / 1.0e6).replace('.', ",")
     } else if f >= 1.0e3 {
         format!("×{:.0} mil", f / 1.0e3)
     } else {
-        format!("×{f:.1}")
+        format!("×{f:.1}").replace('.', ",")
     }
 }
 
