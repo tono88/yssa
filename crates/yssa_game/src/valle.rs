@@ -1804,8 +1804,8 @@ fn pintar_interfaz(
         .map(|v| Vec2::new(v.width(), v.height()))
         .unwrap_or(Vec2::new(1280.0, 800.0));
     if let Ok((mut t, mut v, mut nodo)) = textos.p2().single_mut() {
-        // Los globos no se montan sobre el balance.
-        *v = ver(!dialogo.cola.is_empty() && paneles.balances.is_empty());
+        // Los globos no se montan sobre el balance ni sobre el cuaderno.
+        *v = ver(!dialogo.cola.is_empty() && paneles.balances.is_empty() && !paneles.cuaderno);
         let (izquierda, derecha, ancho, abajo) = lugar_del_globo(ancla, pantalla);
         if nodo.left != izquierda || nodo.bottom != abajo {
             nodo.left = izquierda;
