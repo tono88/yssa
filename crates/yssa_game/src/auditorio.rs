@@ -7,7 +7,7 @@
 use bevy::light::CascadeShadowConfigBuilder;
 use bevy::prelude::*;
 
-use crate::persona::{Pose, SpawnPersona};
+use crate::persona::{Disfraces, Disfraz, Pose, SpawnPersona};
 use crate::reloj::Reloj;
 
 pub struct AuditorioPlugin;
@@ -30,6 +30,8 @@ const MADERA_JUNTA: Color = Color::srgb(0.55, 0.40, 0.25);
 const MADERA_MESA: Color = Color::srgb(0.62, 0.45, 0.30);
 const PLATAFORMA: Color = Color::srgb(0.58, 0.47, 0.36);
 const ASIENTO: Color = Color::srgb(0.66, 0.56, 0.44);
+const ROCA: Color = Color::srgb(0.58, 0.56, 0.52);
+const ROCA_OSCURA: Color = Color::srgb(0.44, 0.42, 0.40);
 const PARED: Color = Color::srgb(0.86, 0.80, 0.70);
 
 /// Medidas del salón, en metros.
@@ -203,9 +205,21 @@ fn crear_publico(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut mats: ResMut<Assets<StandardMaterial>>,
+    mut disfraces: ResMut<Disfraces>,
 ) {
-    let asiento = material(&mut mats, ASIENTO);
-    let respaldo = material(&mut mats, MADERA_JUNTA);
+    // Desde el Valle, los asientos son roca: «soportes de bordes rectos en serie».
+    let asiento = material(&mut mats, ROCA);
+    let respaldo = material(&mut mats, ROCA_OSCURA);
+    disfraces.0.push(Disfraz {
+        material: asiento.clone(),
+        real: ASIENTO,
+        aparente: ROCA,
+    });
+    disfraces.0.push(Disfraz {
+        material: respaldo.clone(),
+        real: MADERA_JUNTA,
+        aparente: ROCA_OSCURA,
+    });
     // Asientos vacíos: «la silla de más».
     let vacios = [(0, 9), (2, 0), (3, 5), (4, 8)];
     let mut n = 0u32;

@@ -8,6 +8,7 @@
 
 mod auditorio;
 mod camara;
+#[cfg(not(target_arch = "wasm32"))]
 mod capturas;
 mod hud;
 mod persona;
@@ -19,12 +20,15 @@ use bevy::prelude::*;
 pub const PAPEL: Color = Color::srgb(0.93, 0.88, 0.78);
 
 fn main() {
-    App::new()
-        .insert_resource(ClearColor(PAPEL))
+    let mut app = App::new();
+    app.insert_resource(ClearColor(PAPEL))
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
                 title: "¿Y si fuéramos árboles? · prototipo de cámara".into(),
                 resolution: (1280, 800).into(),
+                // En la web, el juego ocupa el lienzo de la página.
+                canvas: Some("#yssa".into()),
+                fit_canvas_to_parent: true,
                 ..default()
             }),
             ..default()
@@ -35,7 +39,8 @@ fn main() {
             auditorio::AuditorioPlugin,
             persona::PersonaPlugin,
             hud::HudPlugin,
-            capturas::CapturasPlugin,
-        ))
-        .run();
+        ));
+    #[cfg(not(target_arch = "wasm32"))]
+    app.add_plugins(capturas::CapturasPlugin);
+    app.run();
 }

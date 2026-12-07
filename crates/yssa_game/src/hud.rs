@@ -80,7 +80,7 @@ fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
 }
 
 fn factor_legible(f: f64) -> String {
-    if f >= 1.0e6 {
+    if f >= 9.995e5 {
         format!("×{:.1} millones", f / 1.0e6)
     } else if f >= 1.0e3 {
         format!("×{:.0} mil", f / 1.0e3)
@@ -114,17 +114,22 @@ fn actualizar_hud(
     if let Ok(mut texto) = relojes.single_mut() {
         let r = &reloj.tiempo;
         let pausa = if reloj.en_pausa { "   (en pausa)" } else { "" };
+        // Antes del aplauso el Valle no sabe qué son: no se nombra el auditorio.
+        let ellos = if t.actual < 1.5 {
+            "Entre los árboles"
+        } else {
+            "En el auditorio"
+        };
         texto.0 = format!(
             "Acoplamiento {}   ·   cámara {:.0}°{}\n\
-             Vivido por el narrador: {}\n\
              En el Valle: {}\n\
-             En el auditorio: {}\n\
+             {}: {}\n\
              Nudos del cordel de Ari: {}",
             factor_legible(p.factor_acoplamiento),
-            p.inclinacion_grados,
+            p.elevacion_grados(),
             pausa,
-            yssa_core::reloj::texto_duracion(r.vividos),
             r.texto_valle(),
+            ellos,
             r.texto_humano(),
             r.nudos_del_cordel(),
         );

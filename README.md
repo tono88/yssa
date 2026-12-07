@@ -39,12 +39,16 @@ sudo apt-get install libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
 Teclas: `0`, `1`, `2` cambian de círculo; `3` es una vista previa del círculo 3
 para ver los rostros; `←` y `→` hacen ajuste fino; `Espacio` pausa el reloj.
 
-Para revisar sin jugar, el modo de capturas recorre los círculos, guarda un PNG
-de cada uno y se cierra:
+Para revisar sin jugar, el modo de capturas recorre la escala de círculos en
+pasos de un cuarto (`circulo_0.00.png`, `circulo_0.25.png`…) y se cierra:
 
 ```sh
 YSSA_CAPTURAS=capturas cargo run -p yssa_game
 ```
+
+Convención de ángulos, la misma que usa el arte: elevación sobre el suelo, con
+90° cenital (círculo 0), 70° (círculo 1) y 45° (círculo 2). En el código,
+`inclinacion_grados` es el complemento: 0°, 20° y 45°.
 
 ## Gestión
 

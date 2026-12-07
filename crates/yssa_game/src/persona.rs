@@ -20,7 +20,7 @@ impl Plugin for PersonaPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Piezas>().add_systems(
             Update,
-            (animar, revelar, parpadear)
+            (animar, revelar, parpadear, disfrazar)
                 .chain()
                 .after(crate::camara::colocar_camara),
         );
@@ -33,6 +33,8 @@ mod umbral {
     pub const SIEMPRE: f32 = -1.0;
     /// Los dos apoyos (círculo 1).
     pub const APOYOS: f32 = 0.18;
+    /// La «protuberancia»: los brazos no se distinguen hasta el círculo 2.
+    pub const BRAZOS: f32 = 0.42;
     /// Cinco dedos y ojos que parpadean (círculo 2).
     pub const DEDOS: f32 = 0.48;
     pub const OJOS: f32 = 0.5;
@@ -88,6 +90,31 @@ struct Revela {
     escala: Vec3,
 }
 
+/// La copa: el follaje que se ve desde el Valle y se deshace al acercarse.
+#[derive(Component)]
+struct Copa {
+    escala: Vec3,
+}
+
+/// Materiales con dos caras: lo que es (ropa, piel, asiento) y lo que parece
+/// desde el Valle (follaje, corteza, roca). Se mezclan según la abstracción.
+#[derive(Resource, Default)]
+pub struct Disfraces(pub Vec<Disfraz>);
+
+pub struct Disfraz {
+    pub material: Handle<StandardMaterial>,
+    pub real: Color,
+    pub aparente: Color,
+}
+
+const FOLLAJE: [(f32, f32, f32); 4] = [
+    (0.30, 0.42, 0.24),
+    (0.38, 0.47, 0.27),
+    (0.26, 0.36, 0.25),
+    (0.44, 0.48, 0.28),
+];
+const CORTEZA: (f32, f32, f32) = (0.36, 0.27, 0.19);
+
 #[derive(Resource)]
 struct Piezas {
     esfera: Handle<Mesh>,
@@ -105,6 +132,7 @@ struct Piezas {
     tinta: Handle<StandardMaterial>,
     rubor: Handle<StandardMaterial>,
     boca: Handle<StandardMaterial>,
+    follaje: Vec<Handle<StandardMaterial>>,
 }
 
 impl FromWorld for Piezas {
@@ -118,57 +146,82 @@ impl FromWorld for Piezas {
         let zapato = meshes.add(Cuboid::new(0.11, 0.08, 0.2));
 
         let mut mats = world.resource_mut::<Assets<StandardMaterial>>();
-        let mut m = |r: f32, g: f32, b: f32| {
+        let mats = &mut *mats;
+        let mut disfraces = Vec::new();
+        let rgb = |(r, g, b): (f32, f32, f32)| Color::srgb(r, g, b);
+        let nuevo = |mats: &mut Assets<StandardMaterial>, color: Color| {
             mats.add(StandardMaterial {
-                base_color: Color::srgb(r, g, b),
+                base_color: color,
                 perceptual_roughness: 0.9,
                 reflectance: 0.2,
                 ..default()
             })
         };
-        Piezas {
+        // `m` crea un material; `d` crea uno que además tiene disfraz.
+        let m = |mats: &mut Assets<StandardMaterial>, c: (f32, f32, f32)| nuevo(mats, rgb(c));
+        let mut d = |mats: &mut Assets<StandardMaterial>,
+                     real: (f32, f32, f32),
+                     aparente: (f32, f32, f32)| {
+            let material = nuevo(mats, rgb(aparente));
+            disfraces.push(Disfraz {
+                material: material.clone(),
+                real: rgb(real),
+                aparente: rgb(aparente),
+            });
+            material
+        };
+        let piezas = Piezas {
             esfera,
             torso,
             extremidad,
             dedo,
             bufanda,
             zapato,
+            // Piel y pelo se confunden con el follaje de la copa.
             piel: vec![
-                m(0.93, 0.76, 0.62),
-                m(0.80, 0.58, 0.42),
-                m(0.62, 0.42, 0.30),
-                m(0.45, 0.30, 0.21),
+                d(mats, (0.93, 0.76, 0.62), FOLLAJE[0]),
+                d(mats, (0.80, 0.58, 0.42), FOLLAJE[1]),
+                d(mats, (0.62, 0.42, 0.30), FOLLAJE[2]),
+                d(mats, (0.45, 0.30, 0.21), FOLLAJE[0]),
             ],
             pelo: vec![
-                m(0.18, 0.12, 0.09),
-                m(0.35, 0.22, 0.13),
-                m(0.55, 0.38, 0.22),
-                m(0.12, 0.10, 0.10),
-                m(0.70, 0.66, 0.60),
+                d(mats, (0.18, 0.12, 0.09), FOLLAJE[2]),
+                d(mats, (0.35, 0.22, 0.13), FOLLAJE[0]),
+                d(mats, (0.55, 0.38, 0.22), FOLLAJE[3]),
+                d(mats, (0.12, 0.10, 0.10), FOLLAJE[2]),
+                d(mats, (0.70, 0.66, 0.60), FOLLAJE[1]),
             ],
+            // La ropa es el tronco: corteza con matices.
             ropa: vec![
-                m(0.42, 0.52, 0.34),
-                m(0.60, 0.36, 0.24),
-                m(0.45, 0.38, 0.30),
-                m(0.36, 0.42, 0.40),
-                m(0.66, 0.52, 0.30),
+                d(mats, (0.42, 0.52, 0.34), (0.40, 0.31, 0.21)),
+                d(mats, (0.60, 0.36, 0.24), (0.34, 0.25, 0.18)),
+                d(mats, (0.45, 0.38, 0.30), CORTEZA),
+                d(mats, (0.36, 0.42, 0.40), (0.31, 0.26, 0.20)),
+                d(mats, (0.66, 0.52, 0.30), (0.42, 0.32, 0.20)),
             ],
+            // Las bandas de color sí se ven desde el Valle: el libro las nombra.
             bandas: vec![
-                m(0.78, 0.60, 0.22),
-                m(0.30, 0.48, 0.60),
-                m(0.72, 0.30, 0.25),
-                m(0.84, 0.76, 0.58),
+                d(mats, (0.78, 0.60, 0.22), (0.70, 0.56, 0.26)),
+                d(mats, (0.30, 0.48, 0.60), (0.34, 0.46, 0.52)),
+                d(mats, (0.72, 0.30, 0.25), (0.64, 0.33, 0.26)),
+                d(mats, (0.84, 0.76, 0.58), (0.74, 0.68, 0.52)),
             ],
             pantalon: vec![
-                m(0.25, 0.27, 0.33),
-                m(0.38, 0.30, 0.24),
-                m(0.30, 0.30, 0.28),
+                d(mats, (0.25, 0.27, 0.33), CORTEZA),
+                d(mats, (0.38, 0.30, 0.24), (0.33, 0.25, 0.18)),
+                d(mats, (0.30, 0.30, 0.28), (0.30, 0.24, 0.18)),
             ],
-            blanco: m(0.98, 0.96, 0.92),
-            tinta: m(0.10, 0.08, 0.07),
-            rubor: m(0.93, 0.55, 0.50),
-            boca: m(0.45, 0.16, 0.14),
-        }
+            blanco: m(mats, (0.98, 0.96, 0.92)),
+            tinta: d(mats, (0.10, 0.08, 0.07), (0.24, 0.18, 0.13)),
+            rubor: m(mats, (0.93, 0.55, 0.50)),
+            boca: m(mats, (0.45, 0.16, 0.14)),
+            follaje: FOLLAJE.iter().map(|c| m(mats, *c)).collect(),
+        };
+        world
+            .get_resource_or_insert_with(Disfraces::default)
+            .0
+            .extend(disfraces);
+        piezas
     }
 }
 
@@ -218,6 +271,9 @@ impl Command for SpawnPersona {
             p.rubor.clone(),
             p.boca.clone(),
         );
+
+        let follaje = elegir(&p.follaje, &mut azar);
+        let copa = Vec3::new(0.40, 0.27, 0.38) * (0.9 + azar.unidad() * 0.25);
 
         let sentada = self.pose == Pose::Sentada;
         // De pie, la cadera sube a la altura de las piernas.
@@ -280,6 +336,13 @@ impl Command for SpawnPersona {
                         &banda,
                         Transform::from_xyz(0.0, 0.6, 0.0).with_scale(Vec3::new(1.0, 1.6, 0.9)),
                         umbral::SIEMPRE,
+                    ));
+                    // La copa: follaje que cubre cabeza y hombros vista desde arriba.
+                    cuerpo.spawn((
+                        Mesh3d(esfera.clone()),
+                        MeshMaterial3d(follaje.clone()),
+                        Transform::from_xyz(0.0, 0.74, -0.02).with_scale(copa),
+                        Copa { escala: copa },
                     ));
                     // Cabeza grande, de dibujo animado.
                     cuerpo.spawn(parte(
@@ -361,6 +424,10 @@ impl Command for SpawnPersona {
                                 Transform::from_xyz(lado * 0.25, 0.52, 0.0),
                                 Visibility::default(),
                                 Brazo { lado },
+                                Revela {
+                                    umbral: umbral::BRAZOS,
+                                    escala: Vec3::ONE,
+                                },
                             ))
                             .with_children(|brazo| {
                                 brazo.spawn(parte(
@@ -475,6 +542,32 @@ fn revelar(t: Res<Transicion>, mut piezas: Query<(&mut Transform, &Revela)>) {
     for (mut tr, rev) in &mut piezas {
         let k = smoothstep(rev.umbral - 0.06, rev.umbral + 0.06, r);
         tr.scale = rev.escala * k;
+    }
+}
+
+/// Mezcla cada material entre lo que parece y lo que es, y deshace las copas.
+fn disfrazar(
+    t: Res<Transicion>,
+    disfraces: Res<Disfraces>,
+    mut mats: ResMut<Assets<StandardMaterial>>,
+    mut copas: Query<(&mut Transform, &Copa)>,
+    mut ultima: Local<Option<f32>>,
+) {
+    let a = t.parametros().abstraccion;
+    if *ultima == Some(a) {
+        return;
+    }
+    *ultima = Some(a);
+    // El color cambia sobre todo al final, cuando ya no cabe duda.
+    let k = smoothstep(0.15, 0.75, a);
+    for d in &disfraces.0 {
+        if let Some(mut m) = mats.get_mut(&d.material) {
+            m.base_color = d.real.mix(&d.aparente, k);
+        }
+    }
+    let copa = smoothstep(0.45, 1.0, a);
+    for (mut tr, c) in &mut copas {
+        tr.scale = c.escala * copa;
     }
 }
 

@@ -8,10 +8,10 @@
 use bevy::prelude::*;
 use yssa_core::{Circulo, Parametros};
 
-/// Punto al que mira la cámara: el centro del público, un poco hacia la mesa.
-const OBJETIVO: Vec3 = Vec3::new(0.0, 0.6, -0.2);
-/// Alto del encuadre en metros a la altura del objetivo.
-const ALTO_ENCUADRE: f32 = 15.0;
+/// A dónde mira la cámara en el Valle: la meseta y los árboles del borde.
+const OBJETIVO_VALLE: Vec3 = Vec3::new(0.0, 0.6, -2.2);
+/// A dónde mira cuando ya son personas: las primeras filas, para leer las caras.
+const OBJETIVO_PUBLICO: Vec3 = Vec3::new(0.0, 0.9, -0.7);
 /// Campo de visión vertical en los extremos de la mezcla.
 const FOV_MIN: f32 = 1.5_f32.to_radians();
 const FOV_MAX: f32 = 50.0_f32.to_radians();
@@ -108,17 +108,22 @@ fn avanzar_transicion(time: Res<Time>, mut t: ResMut<Transicion>) {
     }
 }
 
+/// Punto de mira: se desliza de la meseta al público a medida que se revelan.
+pub fn objetivo(p: &Parametros) -> Vec3 {
+    OBJETIVO_VALLE.lerp(OBJETIVO_PUBLICO, 1.0 - p.abstraccion)
+}
+
 /// Pose de cámara (posición, hacia arriba y campo de visión) para unos parámetros.
 pub fn pose(p: &Parametros) -> (Vec3, Vec3, f32) {
     let theta = p.inclinacion_grados.to_radians();
     // Mezcla en escala logarítmica para que la perspectiva aparezca de forma pareja.
     let fov = (FOV_MIN.ln() + (FOV_MAX.ln() - FOV_MIN.ln()) * p.perspectiva).exp();
-    let distancia = ALTO_ENCUADRE * 0.5 / (fov * 0.5).tan();
+    let distancia = p.encuadre_metros * 0.5 / (fov * 0.5).tan();
     // La cámara se levanta desde el lado de la mesa (-Z) y mira hacia el público
     // (+Z): es la mirada del Valle hacia sus árboles, y así se les ve la cara.
     let direccion = Vec3::new(0.0, theta.cos(), -theta.sin());
     let arriba = Vec3::new(0.0, theta.sin(), theta.cos());
-    (OBJETIVO + direccion * distancia, arriba, fov)
+    (objetivo(p) + direccion * distancia, arriba, fov)
 }
 
 pub fn colocar_camara(
@@ -128,8 +133,9 @@ pub fn colocar_camara(
     let Ok((mut transform, mut projection)) = camara.single_mut() else {
         return;
     };
-    let (posicion, arriba, fov) = pose(&t.parametros());
-    *transform = Transform::from_translation(posicion).looking_at(OBJETIVO, arriba);
+    let p = t.parametros();
+    let (posicion, arriba, fov) = pose(&p);
+    *transform = Transform::from_translation(posicion).looking_at(objetivo(&p), arriba);
     if let Projection::Perspective(persp) = projection.as_mut() {
         persp.fov = fov;
     }
@@ -141,20 +147,22 @@ mod tests {
 
     #[test]
     fn en_el_valle_la_camara_mira_hacia_abajo() {
-        let (pos, arriba, _) = pose(&Circulo::Valle.parametros());
-        let mirada = (OBJETIVO - pos).normalize();
+        let p = Circulo::Valle.parametros();
+        let (pos, arriba, _) = pose(&p);
+        let mirada = (objetivo(&p) - pos).normalize();
         assert!(mirada.dot(Vec3::NEG_Y) > 0.999);
         // El público queda arriba en la pantalla y la mesa abajo.
         assert!(arriba.dot(Vec3::Z) > 0.999);
     }
 
     #[test]
-    fn el_encuadre_se_mantiene_al_cambiar_de_circulo() {
+    fn el_encuadre_es_el_que_pide_cada_circulo() {
         for c in Circulo::PROTOTIPO {
-            let (pos, _, fov) = pose(&c.parametros());
-            let d = pos.distance(OBJETIVO);
+            let p = c.parametros();
+            let (pos, _, fov) = pose(&p);
+            let d = pos.distance(objetivo(&p));
             let alto = 2.0 * d * (fov * 0.5).tan();
-            assert!((alto - ALTO_ENCUADRE).abs() < 1e-2, "{c:?}: {alto}");
+            assert!((alto - p.encuadre_metros).abs() < 1e-2, "{c:?}: {alto}");
         }
     }
 
@@ -162,7 +170,10 @@ mod tests {
     fn la_camara_se_acerca_a_medida_que_sube_la_perspectiva() {
         let d: Vec<f32> = Circulo::PROTOTIPO
             .iter()
-            .map(|c| pose(&c.parametros()).0.distance(OBJETIVO))
+            .map(|c| {
+                let p = c.parametros();
+                pose(&p).0.distance(objetivo(&p))
+            })
             .collect();
         assert!(d[0] > d[1] && d[1] > d[2], "{d:?}");
     }
