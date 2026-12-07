@@ -805,6 +805,52 @@ Guion(
         Rama(id: "rama_comedor", disparador: Todas([Hizo("sabado_de_liv"), EnZona("comedor_viejo_camino")]), cambia: "Vas al comedor sin que te inviten.", precio: "Ilse se levanta antes de que entres. El nudo trece lo hace Joel.", vuelve_a: "error_de_niko"),
     ],
 
+    // Fichas de «literatura» que alguien relee y vuelve prueba. Ver LEEME.md, «Releer con otros».
+    relecturas: [
+        Relectura(
+            id: "rel_circulo_grande", ficha: "circulo_grande", con: "vera", cuando: Todas([Cerca("vera"), EnZona("sotano"), TieneFicha("ocho_por_ciento")]),
+            lineas: [
+                Linea(quien: "vera", texto: "Ya no es un dibujo. Tiene un número, una fecha y tres nombres. Lo paso a la otra página.", fuente: Nuevo),
+            ],
+            anotacion: "Vera: el círculo ya tiene número. Ocho por ciento.",
+            efectos: [Vinculo("vera", 1)],
+        ),
+        Relectura(
+            id: "rel_la_hora_de_quien", ficha: "la_hora_de_quien", con: "emil", cuando: Todas([Cerca("emil"), EnZona("laboratorio")]),
+            lineas: [
+                Linea(quien: "emil", texto: "Un reloj no mide el tiempo. Mide otro reloj.", fuente: Libro),
+                Linea(quien: "emil", texto: "Tu hijo lo dijo mejor. Le pongo su nombre.", fuente: Nuevo),
+            ],
+            anotacion: "Emil: la pregunta de Ari es la del experimento. Queda con su nombre.",
+            efectos: [Vinculo("emil", 1), Vinculo("ari", 1)],
+        ),
+        Relectura(
+            id: "rel_como_una_mano", ficha: "como_una_mano", con: "emil", cuando: Todas([Cerca("emil"), EnZona("borde_norte"), TieneFicha("la_sostiene")]),
+            lineas: [
+                Linea(quien: "emil", texto: "No lo escribas como comparación. Mira los bordes en la secuencia: se pliegan y se estiran.", fuente: Nuevo),
+            ],
+            anotacion: "Emil: los bordes se pliegan. No es una comparación.",
+            efectos: [Sumar("sesgo_vigilancia", -1)],
+        ),
+        Relectura(
+            id: "rel_espere_porque_no_sabia", ficha: "espere_porque_no_sabia", con: "niko", cuando: Todas([Cerca("niko"), EnZona("sotano")]),
+            lineas: [
+                Linea(quien: "niko", texto: "Eso es un protocolo. Esperar sin saber cuánto, y repetir lo que el otro hace hasta que mire.", acotacion: Some("Lo copia en una hoja aparte."), fuente: Nuevo),
+                Linea(quien: "niko", texto: "¿Me lo puedo quedar?", fuente: Nuevo),
+            ],
+            anotacion: "Niko: es un protocolo. Esperar sin saber cuánto; repetir; esperar.",
+            efectos: [Vinculo("niko", 1), Marcar("niko_tiene_la_rueda")],
+        ),
+    ],
+
+    // Lo que contesta cada quien cuando le llevas una ficha que no es para él. Vale en todos los círculos.
+    no_es_para_mi: [
+        Linea(quien: "vera", texto: "Sin fecha ni nombre no lo anoto.", fuente: Nuevo),
+        Linea(quien: "mara", texto: "Eso no es de mi estación.", fuente: Nuevo),
+        Linea(quien: "niko", texto: "No sé. ¿Se lo preguntaste a ella?", fuente: Nuevo),
+        Linea(quien: "arno", texto: "Yo de eso no sé. Pregúntale a mi hija.", fuente: Nuevo),
+    ],
+
     llave: Llave(
         fichas_valle: ["ocho_por_ciento", "un_gesto"],
         fichas_sala: ["la_mano_que_seca"],
