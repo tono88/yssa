@@ -478,7 +478,10 @@ Guion(
             id: "luz_granulosa", lugar: "capsula", actividad: Acoplarse, cuando: Hizo("entro_en_la_capsula"),
             lineas: [
                 Linea(quien: "narrador", texto: "La luz se volvió granulosa, como hecha de partículas que se pudieran contar. Después empezó a parpadear, con una cadencia de respiración.", fuente: Libro),
-                Linea(quien: "narrador", texto: "Emil estaba con los brazos cruzados. Estaba sentado. Estaba de espaldas. No estaba. Estaba otra vez, con otra ropa.", acotacion: Some("La gente del Valle se vuelve posiciones sueltas, luego un pulso, luego polvo de luz. La cámara sube a 40 grados."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Emil estaba con los brazos cruzados. Estaba sentado. Estaba de espaldas. No estaba. Estaba otra vez, con otra ropa.", acotacion: Some("Emil, cercano, se vuelve poses sueltas cada vez más aguadas y luego una estela. Los técnicos sin nombre de la estación van a tirones, como insectos. La cámara sube a 40 grados."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Busqué el mirador. Clara estaba en la baranda con Noa en brazos. Estaba sin Noa. Estaba con otro abrigo. Cada vez un poco más aguada, como tinta a la que le echan agua.", acotacion: Some("Fantasmas cerca: Clara es tres o cuatro poses a la vez, la más vieja casi transparente, y deja una estela cálida. Al fondo, la gente de la meseta ya es un enjambre."), fuente: Nuevo),
+                Linea(quien: "narrador", texto: "Ari no se quedaba quieto lo bastante para dejar forma. Solo vi el cordel, atado a la baranda, que no se movía.", fuente: Nuevo),
+                Linea(quien: "narrador", texto: "No se estaban yendo. El que se iba era yo, y eso era lo que quedaba de mirarlos.", fuente: Nuevo),
                 Linea(quien: "narrador", texto: "Desde dentro, todo funcionaba igual. Era la comparación.", acotacion: Some("El reloj de tu padre avanza como siempre. El narrador se ve y se mueve igual que en el Valle: lo único que cambió es todo lo demás."), fuente: Libro),
             ],
             efectos: [],
