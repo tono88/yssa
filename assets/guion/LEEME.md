@@ -9,6 +9,7 @@ documento «Biblia narrativa y guion — ¿Y si fuéramos árboles?».
 |---|---|---|---|
 | `circulo_0.ron` | 0 · El Valle | caps. I–IX | ¿Qué son? |
 | `circulo_1.ron` | 1 · Los relojes | caps. X–XVII | ¿Lentos comparados con qué? |
+| `circulo_2.ron` | 2 · El aplauso | caps. XVII–XXII y Tomo II, cap. I | ¿Están vivos? ¿Nos ven? |
 
 ## Regla de diseño
 
@@ -65,6 +66,17 @@ Las acciones del mundo las registra el juego o un efecto `Marcar`.
 Claves de estado que pasan de un círculo a otro: `nudos_ari`, `nudos_con_papa`, `nudos_chuecos`,
 `sesgo_vigilancia`, `secreto_erik`, `tardanzas`, `silencios`, `comidas_perdidas`,
 `encargos_taller`, `dinero`, `firmas_sin_permiso`, `semanas_perdidas`, `factor_pct`.
+
+## Dos reglas de escritura que salieron del playtest
+
+1. **Las pistas sugieren, no nombran.** El texto de una ficha describe lo que se vio o se midió,
+   nunca la conclusión. «Dos regiones brillantes; una película bajó y volvió a subir», no «parpadeó».
+   La conclusión la arma el jugador al atar fichas con `une_con`. Los `id` pueden ser claros
+   porque el jugador no los ve.
+2. **El tiempo se deja pasar sentándose.** No hay botón de «esperar». Un `Descubrimiento` cuyo
+   efecto incluye `Marcar("pasar_el_tiempo")` es un lugar donde sentarse (la silla de más, una
+   silla de la carpintería, el escalón de Orla): el reloj avanza hasta el siguiente evento y el
+   mundo sigue alrededor. Los eventos con ventana siguen corriendo mientras tanto.
 
 ## Reglas de canon que el guion no rompe
 

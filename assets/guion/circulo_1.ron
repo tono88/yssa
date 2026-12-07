@@ -762,6 +762,8 @@ Guion(
         Descubrimiento(id: "archivo_de_cortes", zona: "archivo", que: "Registros de otras cuadrillas: después de cada corte, retiradas, contracciones, cambios de orientación. Y un caso de hace sesenta años.", requiere: Hizo("mats_herido"), da_ficha: Some("quieta_para_siempre"), efectos: [], fuente: Libro),
         Descubrimiento(id: "frutas_de_ari", zona: "casa_orla", que: "Ari tiene opiniones muy firmes sobre cómo se cortan las frutas. Hay una forma correcta. Se aprende al tercer desayuno.", requiere: Hizo("semana_con_los_ninos"), da_ficha: None, efectos: [Vinculo("ari", 1)], fuente: Libro),
         Descubrimiento(id: "refrigerador_de_kai", zona: "casa_orla", que: "El sábado, Kai carga un refrigerador sin ninguna dificultad. Orla nunca lo admite.", requiere: Hizo("clara_aprobo"), da_ficha: None, efectos: [Vinculo("orla", 1)], fuente: Libro),
+        Descubrimiento(id: "silla_de_la_carpinteria", zona: "carpinteria_sala", que: "Doce sillas, nunca todas ocupadas. Sentarse en una deja pasar la tarde entre el olor a aserrín y a té recalentado.", requiere: Siempre, da_ficha: None, efectos: [Marcar("pasar_el_tiempo"), Sumar("silencios", 1)], fuente: Nuevo),
+        Descubrimiento(id: "escalon_de_orla", zona: "casa_orla_entrada", que: "El escalón de la entrada. Sentarse deja pasar la noche hasta que alguien abre la puerta.", requiere: Hizo("escalon"), da_ficha: None, efectos: [Marcar("pasar_el_tiempo")], fuente: Nuevo),
         Descubrimiento(id: "pasillo_amarillo", zona: "clinica_sur", que: "Paredes amarillo pálido, cubiertas de dibujos de niños. En diez años nunca habías entrado.", requiere: Siempre, da_ficha: None, efectos: [], fuente: Libro),
     ],
 

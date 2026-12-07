@@ -480,6 +480,7 @@ Guion(
         Descubrimiento(id: "abuelo_mentiroso", zona: "grietas_norte", que: "Un niño asegura que su abuelo subió a un gran árbol y vio «la otra mitad del salón». Joel: «Todos los abuelos son mentirosos y eso no significa que no digan la verdad».", requiere: Hizo("bomba_grieta"), da_ficha: None, efectos: [], fuente: Libro),
         Descubrimiento(id: "fusible_kai", zona: "casa_orla", que: "Kai cambia un fusible sin mirarte: «Las cosas que se rompen por dentro no hacen ruido».", requiere: Hizo("alcanzo_herramientas_a_kai"), da_ficha: None, efectos: [Vinculo("kai", 1)], fuente: Libro),
         Descubrimiento(id: "columna_de_la_luz", zona: "casa_narrador", que: "Agregar a la tabla de Ilse una columna que nadie pidió: dónde caía la luz cada año. Se corre siempre hacia el poniente.", requiere: Hizo("archivo_ilse"), da_ficha: Some("columna_luz"), efectos: [], fuente: Libro),
+        Descubrimiento(id: "silla_junto_a_la_taza", zona: "barrio_luz", que: "Una silla libre junto a la señora de la taza. Sentarse deja pasar la mañana: hay que correr la silla con la franja de luz.", requiere: Siempre, da_ficha: None, efectos: [Marcar("pasar_el_tiempo"), Sumar("silencios", 1)], fuente: Nuevo),
         Descubrimiento(id: "estante_vacio", zona: "casa_edda", que: "Un estante vacío junto a la ventana. (Hueco reservado: objeto o ritual que elija Ana.)", requiere: Siempre, da_ficha: None, efectos: [], fuente: Nuevo),
     ],
 
