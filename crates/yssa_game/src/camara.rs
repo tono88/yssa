@@ -163,14 +163,16 @@ pub fn teclas(
     time: Res<Time>,
     vista: Res<crate::valle::Vista>,
     depurar: Res<crate::valle::Depurar>,
-    altura: Res<Altura>,
+    mut altura: ResMut<Altura>,
     mut t: ResMut<Transicion>,
 ) {
     // En el mapa, las flechas son para caminar; y hasta no estar arriba del
     // todo no se cambia de círculo.
-    if *vista != crate::valle::Vista::Acoplado || !depurar.0 || altura.s < 1.0 || !altura.subiendo {
+    if *vista != crate::valle::Vista::Acoplado || !depurar.0 || !altura.subiendo {
         return;
     }
+    // Mientras la mirada sube, el salto se guarda para cuando llegue arriba.
+    let arriba = altura.s >= 1.0;
     let saltos = [
         (KeyCode::Digit0, 0.0),
         (KeyCode::Digit1, 1.0),
@@ -183,8 +185,15 @@ pub fn teclas(
     ];
     for (tecla, destino) in saltos {
         if teclado.just_pressed(tecla) {
-            t.objetivo = destino;
+            if arriba {
+                t.objetivo = destino;
+            } else {
+                altura.meta = destino;
+            }
         }
+    }
+    if !arriba {
+        return;
     }
     let fino = 0.6 * time.delta_secs();
     if teclado.pressed(KeyCode::ArrowRight) {

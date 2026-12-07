@@ -123,6 +123,8 @@ pub struct Mirada {
     pub baliza: Option<(String, f32)>,
     /// Lo que se ve por el visor en esta mirada, y cuánto le queda.
     pub visor: Option<(String, f32)>,
+    /// Punto de la sala donde algo cambió entre las dos placas.
+    senalado: Option<Vec3>,
     /// Esta mirada ya dio lo suyo.
     dada: bool,
 }
@@ -130,6 +132,37 @@ pub struct Mirada {
 /// Lo que da mirar desde el mirador, en orden (descubrimientos del guion).
 /// No se ofrecen con E en el mapa: llegan al terminar de subir la mirada.
 const MIRADAS: [&str; 3] = ["primera_mirada", "segunda_mirada", "tercera_mirada"];
+
+/// Qué enseña el visor en cada mirada: una línea corta, y dónde está en la
+/// sala lo que cambió. Lo demás lo dice la ficha, en el cuaderno.
+fn lo_que_ensena_el_visor(id: &str) -> (&'static str, Vec3) {
+    use crate::auditorio::{PRIMERA_FILA_Z, SEPARACION_FILAS};
+    match id {
+        "segunda_mirada" => (
+            "Entre las dos placas, una banda roja salta de altura.",
+            Vec3::new(-1.3, 0.0, PRIMERA_FILA_Z + 2.0 * SEPARACION_FILAS),
+        ),
+        "tercera_mirada" => (
+            "El de la plataforma no está donde estaba.",
+            Vec3::new(-2.9, 0.0, -3.5),
+        ),
+        _ => (
+            "Entre la placa vieja y la de hoy, una copa tiembla.",
+            SITIO_QUE_TIEMBLA,
+        ),
+    }
+}
+
+/// Hacia dónde está, en la segunda hilera, la copa que tiembla.
+const SITIO_QUE_TIEMBLA: Vec3 = Vec3::new(
+    0.45,
+    0.0,
+    crate::auditorio::PRIMERA_FILA_Z + crate::auditorio::SEPARACION_FILAS,
+);
+
+/// El aro que resalta en la sala lo que cambió entre las dos placas.
+#[derive(Component)]
+struct Aro;
 
 /// El árbol de la segunda hilera que «tiembla» entre la placa vieja y la de
 /// hoy mientras dura el visor de la primera mirada.
@@ -143,6 +176,12 @@ struct Tiembla {
 pub fn sabados_pasados(desde: f64, ahora: f64) -> u64 {
     let hasta_el_sabado = |s: f64| ((s / 86_400.0 + 2.0) / 7.0).floor().max(0.0) as u64;
     hasta_el_sabado(ahora).saturating_sub(hasta_el_sabado(desde))
+}
+
+/// Desde dónde se mira a los árboles: toda la piedra del lindero cuenta,
+/// no solo el punto del mirador.
+fn en_el_mirador(zona: Option<&str>) -> bool {
+    matches!(zona, Some("mirador" | "lindero"))
 }
 
 /// Hasta qué círculo puede levantarse la mirada: solo los que la deducción
@@ -381,26 +420,8 @@ fn elenco_en_escena(
     narrador: (f32, f32),
 ) -> Vec<(String, (f32, f32))> {
     let mut escena: Vec<(String, (f32, f32))> = Vec::new();
-    for (e, _) in partida.eventos_abiertos() {
-        let Some(quien) = e.aviso.as_ref().map(|l| l.quien.as_str()) else {
-            continue;
-        };
-        if cuadro_de(quien).is_none() || escena.iter().any(|(q, _)| q == quien) {
-            continue;
-        }
-        let Some((cx, cy)) = mapa
-            .datos
-            .zonas
-            .iter()
-            .find(|z| z.id == e.lugar)
-            .and_then(|z| z.forma.centro())
-        else {
-            continue;
-        };
-        // Cada cual en su sitio: los que esperan juntos no se pisan.
-        let hueco = escena.len() as f32 * 44.0;
-        escena.push((quien.to_owned(), mapa.caminable_cerca(cx + hueco, cy)));
-    }
+    // Quien habla va primero: se acerca al narrador, aunque estuviera
+    // esperando en otra parte. Las escenas se oyen de cerca.
     for quien in hablan {
         if cuadro_de(quien).is_none() || escena.iter().any(|(q, _)| q == quien) {
             continue;
@@ -410,6 +431,20 @@ fn elenco_en_escena(
             quien.clone(),
             mapa.caminable_cerca(narrador.0 + lado, narrador.1),
         ));
+    }
+    for (e, _) in partida.eventos_abiertos() {
+        let Some(quien) = e.aviso.as_ref().map(|l| l.quien.as_str()) else {
+            continue;
+        };
+        if cuadro_de(quien).is_none() || escena.iter().any(|(q, _)| q == quien) {
+            continue;
+        }
+        let Some((cx, cy)) = centro_de(mapa, &e.lugar) else {
+            continue;
+        };
+        // Cada cual en su sitio: los que esperan juntos no se pisan.
+        let hueco = escena.len() as f32 * 44.0;
+        escena.push((quien.to_owned(), mapa.caminable_cerca(cx + hueco, cy)));
     }
     escena
 }
@@ -451,6 +486,7 @@ fn crear_mapa(
     mut atlas: ResMut<Assets<TextureAtlasLayout>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materiales: ResMut<Assets<StandardMaterial>>,
+    mut colores: ResMut<Assets<ColorMaterial>>,
     assets: Res<AssetServer>,
     mapa: Res<MapaDelValle>,
 ) {
@@ -473,7 +509,13 @@ fn crear_mapa(
         custom_size: Some(tamano),
         ..default()
     };
-    commands.spawn((capa("fondo"), Transform::from_xyz(0.0, 0.0, 0.0), DelMapa));
+    // El fondo lleva la orilla en alfa: a ras de mapa asoma el papel y, al
+    // subir, las vetas de la mesa.
+    commands.spawn((
+        capa("fondo_borde"),
+        Transform::from_xyz(0.0, 0.0, 0.0),
+        DelMapa,
+    ));
     commands.spawn((capa("luz"), Transform::from_xyz(0.0, 0.0, 1.0), DelMapa));
     commands.spawn((
         capa("copas"),
@@ -488,12 +530,35 @@ fn crear_mapa(
         DelMapa,
     ));
 
+    // El mirador se tiene que encontrar: un rótulo y una marca sobre la piedra.
+    if let Some(centro) = centro_de(mapa, "mirador") {
+        let sitio = a_mundo(mapa, centro);
+        commands.spawn((
+            Text2d::new("El mirador"),
+            TextFont {
+                font: assets.load("fuentes/LiberationSerif-Italic.ttf").into(),
+                font_size: FontSize::Px(30.0),
+                ..default()
+            },
+            TextColor(TINTA),
+            Transform::from_xyz(sitio.x, sitio.y + 58.0, 4.1),
+            DelMapa,
+        ));
+        commands.spawn((
+            Mesh2d(meshes.add(Annulus::new(20.0, 24.0))),
+            MeshMaterial2d(colores.add(Color::srgba(0.80, 0.36, 0.20, 0.85))),
+            Transform::from_xyz(sitio.x, sitio.y, 1.6),
+            DelMapa,
+        ));
+    }
+
     // El mismo mapa, en la sala: una hoja de 82 × 51 cm pintada sobre la mesa.
     // Es lo que queda a la vista cuando la mirada termina de subir.
     let m = mapa.datos.mm_por_px / 1000.0;
     let hoja = meshes.add(Plane3d::new(Vec3::Y, tamano * m / 2.0));
     for (archivo, alto, mezcla) in [
-        ("fondo", 0.0, AlphaMode::Opaque),
+        // El fondo con la orilla en alfa: la hoja se funde con las vetas.
+        ("fondo_borde", 0.0, AlphaMode::Blend),
         ("copas", 0.001, AlphaMode::Blend),
     ] {
         commands.spawn((
@@ -536,6 +601,21 @@ fn crear_mapa(
         })),
         Transform::from_translation(a_sala(mapa, Vec2::ZERO) - Vec3::Y * 0.002),
         Llanura,
+    ));
+
+    // El aro del visor: resalta en la sala lo que cambió entre dos placas.
+    commands.spawn((
+        Mesh3d(meshes.add(Extrusion::new(Annulus::new(0.40, 0.47), 0.01))),
+        MeshMaterial3d(materiales.add(StandardMaterial {
+            base_color: Color::srgba(0.86, 0.33, 0.16, 0.95),
+            unlit: true,
+            alpha_mode: AlphaMode::Blend,
+            ..default()
+        })),
+        Transform::from_xyz(0.0, 1.9, 0.0)
+            .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+        Visibility::Hidden,
+        Aro,
     ));
 
     // La luz que se corre: una franja dorada que cruza el Valle con el día.
@@ -598,14 +678,17 @@ fn leyendo_balance(vista: &Vista, paneles: &Paneles) -> bool {
 
 fn cambiar_de_vista(
     teclado: Res<ButtonInput<KeyCode>>,
-    juego: Res<Juego>,
+    mut juego: ResMut<Juego>,
     mut depurar: ResMut<Depurar>,
     mut vista: ResMut<Vista>,
     mut t: ResMut<Transicion>,
     mut altura: ResMut<Altura>,
     mut mirada: ResMut<Mirada>,
     mut bitacora: ResMut<Bitacora>,
+    mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
+    mapa: Res<MapaDelValle>,
+    narrador: Query<&Transform, With<Narrador>>,
 ) {
     if teclado.just_pressed(KeyCode::F1) && pruebas_permitidas() {
         depurar.0 = !depurar.0;
@@ -616,7 +699,20 @@ fn cambiar_de_vista(
     match *vista {
         Vista::Valle if teclado.just_pressed(KeyCode::KeyQ) => {
             // Solo se mira a los árboles desde donde hay instrumentos.
-            if juego.partida.mundo.zona.as_deref() == Some("mirador") || depurar.0 {
+            if en_el_mirador(juego.partida.mundo.zona.as_deref()) || depurar.0 {
+                // Subirse a la piedra es estar en el mirador: lo que el
+                // guion pone allí (Emil, las miradas) ocurre al asomarse.
+                if juego.partida.mundo.zona.as_deref() == Some("lindero") {
+                    let sucesos = juego.partida.mover_a(Some("mirador"));
+                    contar(
+                        &juego.partida,
+                        &mapa.0,
+                        sucesos,
+                        &mut bitacora,
+                        &mut dialogo,
+                        None,
+                    );
+                }
                 *vista = Vista::Acoplado;
                 paneles.cuaderno = false;
                 // La mirada sube sin corte: el mapa se encoge hasta ser una hoja
@@ -626,14 +722,27 @@ fn cambiar_de_vista(
                 t.objetivo = 0.0;
                 altura.s = 0.0;
                 altura.subiendo = true;
-                altura.meta = circulo_maximo(&juego, &depurar).min(2.0);
+                // También en modo de pruebas: los saltos de círculo se piden
+                // con las teclas, no llegan solos.
+                altura.meta = circulo_maximo(&juego, &Depurar(false)).min(2.0);
                 mirada.desde = juego.partida.segundos;
                 mirada.baliza = None;
                 mirada.visor = None;
+                mirada.senalado = None;
                 mirada.dada = false;
                 bitacora.anotar("Te asomas. Abajo, el Valle sigue corriendo.".into());
             } else {
-                bitacora.anotar("Para mirar a los árboles hay que subir al mirador.".into());
+                let hacia = narrador
+                    .single()
+                    .ok()
+                    .and_then(|n| {
+                        rumbo(&mapa.0, a_px(&mapa.0, n.translation.truncate()), "mirador")
+                    })
+                    .map(|r| format!(", {r}"))
+                    .unwrap_or_default();
+                bitacora.anotar(format!(
+                    "Para mirar a los árboles hay que subir a la piedra del mirador{hacia}."
+                ));
             }
         }
         Vista::Acoplado
@@ -867,18 +976,11 @@ fn explorar(
 
 /// Qué da esta mirada: el primer descubrimiento de mirador que el guion ya
 /// permite. Devuelve su texto, para el visor.
-fn dar_la_mirada(partida: &mut Partida) -> Option<(String, Vec<Suceso>)> {
+fn dar_la_mirada(partida: &mut Partida) -> Option<(&'static str, Vec<Suceso>)> {
     let id = MIRADAS
         .into_iter()
         .find(|id| partida.al_alcance().contains(id))?;
-    let que = partida
-        .guion
-        .descubrimientos
-        .iter()
-        .find(|d| d.id == id)?
-        .que
-        .clone();
-    Some((que, partida.explorar(id)))
+    Some((id, partida.explorar(id)))
 }
 
 /// Mirar da algo: al terminar de subir, el visor enseña lo que cambió entre
@@ -894,8 +996,16 @@ fn recompensa_de_mirar(
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
-    personas: Query<(Entity, &Transform), (With<crate::persona::Persona>, Without<Tiembla>)>,
-    mut tiembla: Query<(&mut Transform, &Tiembla)>,
+    personas: Query<
+        (Entity, &Transform),
+        (
+            With<crate::persona::Persona>,
+            Without<Tiembla>,
+            Without<Aro>,
+        ),
+    >,
+    mut tiembla: Query<(&mut Transform, &Tiembla), Without<Aro>>,
+    mut aro: Query<(&mut Transform, &mut Visibility), With<Aro>>,
 ) {
     let mirando = *vista == Vista::Acoplado && altura.subiendo && altura.s >= 1.0;
     if let Some((_, resta)) = &mut mirada.visor {
@@ -906,11 +1016,7 @@ fn recompensa_de_mirar(
     }
     // La copa que tiembla: salta el ancho de un dedo entre las dos placas.
     if tiembla.is_empty() {
-        let sitio = Vec3::new(
-            0.45,
-            0.0,
-            crate::auditorio::PRIMERA_FILA_Z + crate::auditorio::SEPARACION_FILAS,
-        );
+        let sitio = SITIO_QUE_TIEMBLA;
         if let Some((e, tr)) = personas.iter().min_by(|a, b| {
             let d = |t: &Transform| t.translation.distance_squared(sitio);
             d(a.1).total_cmp(&d(b.1))
@@ -927,14 +1033,38 @@ fn recompensa_de_mirar(
             tr.translation.x = x;
         }
     }
+    // El aro: se ve mientras dura el visor, sobre lo que cambió, y late.
+    if let Ok((mut tr, mut v)) = aro.single_mut() {
+        match mirada.senalado.filter(|_| mirada.visor.is_some()) {
+            Some(sitio) => {
+                // Sobre la persona más cercana a ese sitio.
+                let centro = personas
+                    .iter()
+                    .map(|(_, t)| t.translation)
+                    .chain(tiembla.iter().map(|(_, t)| t.base))
+                    .min_by(|a, b| {
+                        a.distance_squared(sitio)
+                            .total_cmp(&b.distance_squared(sitio))
+                    })
+                    .unwrap_or(sitio);
+                let late = 1.0 + 0.12 * (time.elapsed_secs() * 3.0).sin();
+                tr.translation = Vec3::new(centro.x, 1.9, centro.z);
+                tr.scale = Vec3::splat(late);
+                *v = Visibility::Inherited;
+            }
+            None => *v = Visibility::Hidden,
+        }
+    }
     if !mirando || mirada.dada {
         return;
     }
     // Mirar también es quedarse quieto (la tercera mirada lo pide).
     juego.partida.mundo.quieto_segundos += time.delta_secs();
-    if let Some((que, sucesos)) = dar_la_mirada(&mut juego.partida) {
+    if let Some((id, sucesos)) = dar_la_mirada(&mut juego.partida) {
+        let (linea, sitio) = lo_que_ensena_el_visor(id);
         mirada.dada = true;
-        mirada.visor = Some((que, 16.0));
+        mirada.visor = Some((linea.to_owned(), 14.0));
+        mirada.senalado = Some(sitio);
         contar(
             &juego.partida,
             &mapa.0,
@@ -956,7 +1086,7 @@ fn poblar_el_mapa(
     dialogo: Res<Dialogo>,
     mut juego: ResMut<Juego>,
     narrador: Query<&Transform, (With<Narrador>, Without<Personaje>)>,
-    mut gente: Query<(Entity, &mut Personaje, &Transform, &mut Sprite)>,
+    mut gente: Query<(Entity, &mut Personaje, &mut Transform, &mut Sprite), Without<Narrador>>,
 ) {
     let mapa = &mapa.0;
     let Ok(n) = narrador.single() else {
@@ -973,9 +1103,16 @@ fn poblar_el_mapa(
 
     let mut presentes: Vec<String> = Vec::new();
     let mut cerca = std::collections::HashSet::new();
-    for (entidad, mut p, tr, mut sprite) in &mut gente {
-        if escena.iter().any(|(q, _)| *q == p.quien) {
+    for (entidad, mut p, mut tr, mut sprite) in &mut gente {
+        if let Some((_, donde)) = escena.iter().find(|(q, _)| *q == p.quien) {
             p.sobra = 2.5;
+            // Si lo necesitan en otra parte (viene a hablar), va.
+            let pies = a_mundo(mapa, *donde);
+            let sitio = Vec2::new(pies.x, pies.y + CUADRO_PX as f32 / 2.0 - 2.0);
+            if tr.translation.truncate().distance(sitio) > 120.0 {
+                tr.translation.x = sitio.x;
+                tr.translation.y = sitio.y;
+            }
         } else {
             p.sobra -= time.delta_secs();
             if p.sobra <= 0.0 {
@@ -1257,7 +1394,7 @@ fn aviso_de_atar(sucesos: &[Suceso]) -> String {
 
 /// El cuaderno abierto: una ventana de fichas alrededor del cursor, la
 /// elegida con su texto entero, y los nudos que ya tiene cada una.
-fn texto_cuaderno(p: &Partida, paneles: &Paneles) -> String {
+fn texto_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> String {
     let fichas = fichas_del_cuaderno(p);
     let mut s = String::from("El cuaderno\n");
     if fichas.is_empty() {
@@ -1311,6 +1448,13 @@ fn texto_cuaderno(p: &Partida, paneles: &Paneles) -> String {
         s += "\n\nLo que pasó sin ti";
         for n in sin_ti.iter().rev().take(4).rev() {
             s += &format!("\n· {}", texto_nota(n));
+        }
+    }
+    // Las notas al margen que ya no están a la vista.
+    if bitacora.0.len() > 1 && paneles.cabo.is_none() {
+        s += "\n\nNotas anteriores";
+        for n in bitacora.0.iter().skip(1).take(4) {
+            s += &format!("\n· {}", recortar(&n.replace('\n', " "), 110));
         }
     }
     s
@@ -1721,6 +1865,7 @@ fn pintar_interfaz(
     bitacora: Res<Bitacora>,
     dialogo: Res<Dialogo>,
     paneles: Res<Paneles>,
+    depurar: Res<Depurar>,
     narrador: Query<&Transform, With<Narrador>>,
     gente: Query<(&Personaje, &Transform)>,
     camara: Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
@@ -1778,7 +1923,8 @@ fn pintar_interfaz(
     if let Ok((mut t, mut v)) = textos.p1().single_mut() {
         // Con el cuaderno o el balance abiertos, las notas al margen se apartan.
         *v = ver(paneles.balances.is_empty() && !paneles.cuaderno);
-        let notas: Vec<&str> = bitacora.0.iter().take(6).map(String::as_str).collect();
+        // Una sola nota a la vista; las anteriores se leen en el cuaderno.
+        let notas: Vec<&str> = bitacora.0.iter().take(1).map(String::as_str).collect();
         t.0 = if notas.is_empty() {
             "Notas al margen".into()
         } else {
@@ -1797,7 +1943,14 @@ fn pintar_interfaz(
                 .map(|(_, t)| t.translation - Vec3::Y * (CUADRO_PX as f32 / 2.0 - 2.0))
         }?;
         let (c, gt) = camara.single().ok()?;
-        c.world_to_viewport(gt, pies).ok()
+        let en_pantalla = c.world_to_viewport(gt, pies).ok()?;
+        // Un globo no se ancla a quien no se ve.
+        let v = ventana.single().ok()?;
+        (en_pantalla.x > 0.0
+            && en_pantalla.y > 0.0
+            && en_pantalla.x < v.width()
+            && en_pantalla.y < v.height())
+        .then_some(en_pantalla)
     });
     let pantalla = ventana
         .single()
@@ -1824,11 +1977,17 @@ fn pintar_interfaz(
     if let Ok(mut t) = textos.p3().single_mut() {
         let mut s =
             String::from("WASD o flechas  caminar     E  mirar de cerca     Tab  cuaderno     ");
-        s += if p.mundo.zona.as_deref() == Some("mirador") {
-            "Q  mirar a los árboles"
+        if en_el_mirador(p.mundo.zona.as_deref()) {
+            s += "Q  mirar a los árboles";
         } else {
-            "Q  mirar a los árboles (desde el mirador)"
-        };
+            let hacia = rumbo(mapa, aqui, "mirador")
+                .map(|r| format!(", {r}"))
+                .unwrap_or_default();
+            s += &format!("Q  mirar a los árboles (desde la piedra del mirador{hacia})");
+        }
+        if depurar.0 {
+            s += "     Pruebas (F1): Q desde cualquier sitio";
+        }
         if let Some(id) = a_mano(p, mapa, aqui) {
             let que = match mapa.rincon(id) {
                 Some(r) => r.nombre.clone(),
@@ -1853,7 +2012,7 @@ fn pintar_interfaz(
             t.0 = texto_regreso(&paneles.balances);
         } else if paneles.cuaderno {
             *v = ver(true);
-            t.0 = texto_cuaderno(p, &paneles);
+            t.0 = texto_cuaderno(p, &paneles, &bitacora);
         } else {
             *v = ver(false);
         }
@@ -2350,6 +2509,15 @@ mod tests {
     }
 
     #[test]
+    fn toda_la_piedra_cuenta_como_mirador() {
+        assert!(en_el_mirador(Some("mirador")) && en_el_mirador(Some("lindero")));
+        assert!(!en_el_mirador(Some("terreno")) && !en_el_mirador(None));
+        // Y el aviso dice por dónde queda.
+        let mapa = cargar_mapa();
+        assert_eq!(rumbo(&mapa, salida(&mapa), "mirador"), Some("al oriente"));
+    }
+
+    #[test]
     fn quien_habla_se_acerca_y_no_se_duplica() {
         let p = partida();
         let mapa = cargar_mapa();
@@ -2391,8 +2559,11 @@ mod tests {
         let centro = (1440.0, 1490.0);
         assert!(a_mano(&p, &mapa, centro).is_none_or(|id| !MIRADAS.contains(&id)));
         let antes = p.mundo.fichas.len();
-        let (que, sucesos) = dar_la_mirada(&mut p).expect("la primera mirada siempre da algo");
-        assert!(que.contains("visor"), "{que}");
+        let (id, sucesos) = dar_la_mirada(&mut p).expect("la primera mirada siempre da algo");
+        assert_eq!(id, "primera_mirada");
+        // El visor dice una línea corta y señala la segunda hilera.
+        let (linea, sitio) = lo_que_ensena_el_visor(id);
+        assert!(linea.chars().count() < 70 && sitio == SITIO_QUE_TIEMBLA);
         assert!(
             sucesos
                 .iter()
@@ -2461,17 +2632,17 @@ mod tests {
             cabo: Some(a.clone()),
             ..Default::default()
         };
-        let t = texto_cuaderno(&p, &paneles);
+        let t = texto_cuaderno(&p, &paneles, &Bitacora::default());
         assert!(t.contains("Cabo en la mano: «"), "{t}");
         assert!(!t.contains("atada con"), "{t}");
         paneles.aviso = aviso_de_atar(&p.atar(&a, &b));
         paneles.cabo = None;
-        let t = texto_cuaderno(&p, &paneles);
+        let t = texto_cuaderno(&p, &paneles, &Bitacora::default());
         assert_eq!(t.matches("atada con «").count(), 2, "{t}");
         assert!(t.contains("Atadas."), "{t}");
         // Un cursor fuera de la lista no rompe nada.
         paneles.cursor = 99;
-        assert!(texto_cuaderno(&p, &paneles).contains("→ "));
+        assert!(texto_cuaderno(&p, &paneles, &Bitacora::default()).contains("→ "));
     }
 
     #[test]

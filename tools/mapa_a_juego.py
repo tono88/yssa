@@ -7,8 +7,9 @@ La carpeta de arte es la que entrega el generador (`tools/arte/mapa.py`): trae
 `bevy/*.png`, `zonas.png`, `colision.png` y `zonas.ron`. Este script deja en la
 carpeta de destino lo que carga el juego:
 
-- `fondo.png`, `luz.png`, `copas.png`, `etiquetas.png`: las capas a media
-  resolución, para que pesen poco y carguen en la web.
+- `fondo_borde.png`, `luz.png`, `copas.png`, `etiquetas.png`: las capas a
+  media resolución, para que pesen poco y carguen en la web. El fondo lleva
+  la orilla en alfa, para que la hoja del mapa se funda con la mesa.
 - `zonas.ron` y `rincones.ron`, copiados tal cual.
 - `rejilla.bin`: una rejilla de celdas de 8 px con dos bytes por celda
   (zona, caminable). La zona es el índice de `zonas.ron` más uno; 0 es ninguna.
@@ -23,16 +24,13 @@ import numpy as np
 from PIL import Image
 
 CELDA = 8
-BORDE_PIEDRA_PX = 1400
 
 
 def main(origen: Path, destino: Path) -> None:
     destino.mkdir(parents=True, exist_ok=True)
-    for nombre in ["fondo", "luz", "copas", "etiquetas"]:
+    for nombre in ["fondo_borde", "luz", "copas", "etiquetas"]:
         im = Image.open(origen / "bevy" / f"{nombre}.png")
         im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
-        if nombre == "fondo":
-            im = im.convert("RGB")
         im.save(destino / f"{nombre}.png", optimize=True)
 
     # Los datos viajan con la rejilla: sus índices son los de este zonas.ron.
@@ -50,15 +48,6 @@ def main(origen: Path, destino: Path) -> None:
     for i, color in enumerate(colores):
         indice[(zonas == np.array(color, dtype=np.uint8)).all(axis=2)] = i + 1
 
-    # Provisional: `zonas.png` pinta como salón todo lo que no es otra zona,
-    # también la piedra del Valle viejo. Hasta que arte lo separe, el salón solo
-    # cuenta al oriente del borde de la piedra.
-    salon = next((i + 1 for i, m in enumerate(re.finditer(r"Zona\(id: \"([^\"]+)\"", ron)) if m.group(1) == "salon"), 0)
-    if salon:
-        poniente = np.zeros_like(indice, dtype=bool)
-        poniente[:, :BORDE_PIEDRA_PX] = True
-        indice[(indice == salon) & poniente] = 0
-
     colision = np.asarray(Image.open(origen / "colision.png").convert("L")) > 127
     filas, columnas = alto // CELDA, ancho // CELDA
     rejilla = np.zeros((filas, columnas, 2), dtype=np.uint8)
@@ -74,9 +63,35 @@ def main(origen: Path, destino: Path) -> None:
             # que por sus pasos (#60). Un test del juego comprueba que la casa,
             # el mirador, el puente azul y el norte de la grieta siguen unidos.
             rejilla[f, c, 1] = 1 if libre.all() else 0
+    ensanchar_pasos(rejilla, ron)
     abrir_puertas(rejilla, ron)
     (destino / "rejilla.bin").write_bytes(rejilla.tobytes())
     print(f"{columnas}x{filas} celdas, {len(colores)} zonas")
+
+
+# Rutas de zonas.ron que cruzan una grieta por un paso estrecho.
+PASOS = ["cruce_grieta_norte", "paso_pelusa"]
+
+
+def ensanchar_pasos(rejilla: np.ndarray, ron: str) -> None:
+    """Deja los pasos de las grietas con tres celdas de ancho.
+
+    Con la colisión estricta el puente azul queda de una sola celda (8 px) y
+    cuesta acertarle. A lo largo de cada ruta de paso se abre una celda más a
+    cada lado.
+    """
+    filas, columnas = rejilla.shape[:2]
+    for nombre in PASOS:
+        m = re.search(r'Ruta\(id: "%s".*?puntos: \[([^\]]*)\]' % nombre, ron)
+        if not m:
+            continue
+        puntos = [(int(x), int(y)) for x, y in re.findall(r"\((\d+), (\d+)\)", m.group(1))]
+        for (x0, y0), (x1, y1) in zip(puntos, puntos[1:]):
+            pasos = max(abs(x1 - x0), abs(y1 - y0)) // (CELDA // 2) + 1
+            for t in range(pasos + 1):
+                c = round((x0 + (x1 - x0) * t / pasos) / CELDA)
+                f = round((y0 + (y1 - y0) * t / pasos) / CELDA)
+                rejilla[max(f - 1, 0):min(f + 2, filas), max(c - 1, 0):min(c + 2, columnas), 1] = 1
 
 
 def abrir_puertas(rejilla: np.ndarray, ron: str) -> None:

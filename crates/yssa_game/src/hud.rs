@@ -81,7 +81,7 @@ fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
             position_type: PositionType::Absolute,
             left: Val::Percent(24.0),
             right: Val::Percent(24.0),
-            bottom: Val::Px(70.0),
+            bottom: Val::Px(64.0),
             padding: UiRect::axes(Val::Px(18.0), Val::Px(10.0)),
             border_radius: BorderRadius::all(Val::Px(8.0)),
             justify_content: JustifyContent::Center,
@@ -136,7 +136,7 @@ fn texto_coste(nudos: u64, sabados: u64, baliza: Option<&str>, visor: Option<&st
     let mut s = String::new();
     if let Some(visor) = visor {
         s += visor;
-        s += "\n\n";
+        s += "\n";
     }
     if nudos > 0 {
         // Un nudo por semana; a partir de cierto punto ya no caben.
@@ -286,7 +286,7 @@ mod tests {
         assert!(t.ends_with("La baliza trae un mensaje. Clara: «Te guardé el plato.»"));
         // Lo que enseña el visor va primero.
         assert!(
-            texto_coste(0, 0, None, Some("Una copa tiembla.")).starts_with("Una copa tiembla.\n\n")
+            texto_coste(0, 0, None, Some("Una copa tiembla.")).starts_with("Una copa tiembla.\n")
         );
         // Un cordel muy largo no desborda la pantalla.
         assert!(
