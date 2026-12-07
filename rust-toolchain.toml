@@ -1,0 +1,6 @@
+# Bevy 0.20 necesita Rust 1.97.1 o más nuevo. Fijamos la versión con la que se
+# prueba el proyecto; rustup la instala sola al compilar.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]

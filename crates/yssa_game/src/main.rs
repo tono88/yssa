@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 //! «¿Y si fuéramos árboles?»: prototipo de la cámara por círculos (0 a 2).
 //!
 //! Teclas:
@@ -22,17 +24,25 @@ pub const PAPEL: Color = Color::srgb(0.93, 0.88, 0.78);
 fn main() {
     let mut app = App::new();
     app.insert_resource(ClearColor(PAPEL))
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "¿Y si fuéramos árboles? · prototipo de cámara".into(),
-                resolution: (1280, 800).into(),
-                // En la web, el juego ocupa el lienzo de la página.
-                canvas: Some("#yssa".into()),
-                fit_canvas_to_parent: true,
-                ..default()
-            }),
-            ..default()
-        }))
+        .add_plugins(
+            DefaultPlugins
+                .set(WindowPlugin {
+                    primary_window: Some(Window {
+                        title: "¿Y si fuéramos árboles? · prototipo de cámara".into(),
+                        resolution: (1280, 800).into(),
+                        // En la web, el juego ocupa el lienzo de la página.
+                        canvas: Some("#yssa".into()),
+                        fit_canvas_to_parent: true,
+                        ..default()
+                    }),
+                    ..default()
+                })
+                // No usamos archivos .meta; sin esto la web los pide y recibe 404.
+                .set(AssetPlugin {
+                    meta_check: bevy::asset::AssetMetaCheck::Never,
+                    ..default()
+                }),
+        )
         .add_plugins((
             camara::CamaraPlugin,
             reloj::RelojPlugin,

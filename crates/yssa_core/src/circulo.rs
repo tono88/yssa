@@ -197,7 +197,12 @@ impl Parametros {
     /// (0.0 = Valle, 1.5 = a medio camino entre Relojes y Aplauso).
     pub fn en_posicion(posicion: f32) -> Parametros {
         let max = (Circulo::TODOS.len() - 1) as f32;
-        let p = posicion.clamp(0.0, max);
+        // Una posición no numérica vuelve al Valle en vez de propagarse.
+        let p = if posicion.is_nan() {
+            0.0
+        } else {
+            posicion.clamp(0.0, max)
+        };
         let i = p.floor() as usize;
         let a = Circulo::TODOS[i].parametros();
         match Circulo::desde_indice(i + 1) {
@@ -285,6 +290,14 @@ mod tests {
                 par[1].parametros().factor_acoplamiento > par[0].parametros().factor_acoplamiento
             );
         }
+    }
+
+    #[test]
+    fn una_posicion_no_numerica_vuelve_al_valle() {
+        assert_eq!(
+            Parametros::en_posicion(f32::NAN),
+            Circulo::Valle.parametros()
+        );
     }
 
     #[test]

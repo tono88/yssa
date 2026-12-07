@@ -167,6 +167,25 @@ mod tests {
     }
 
     #[test]
+    fn la_camara_no_salta_entre_circulos() {
+        // Recorre la escala en pasos pequeños: ni la dirección de la mirada ni
+        // el campo de visión pueden cambiar de golpe, tampoco al cruzar un círculo.
+        let pasos = 400;
+        let mut anterior: Option<(Vec3, f32)> = None;
+        for i in 0..=pasos {
+            let p = Parametros::en_posicion(POSICION_MAXIMA * i as f32 / pasos as f32);
+            let (pos, _, fov) = pose(&p);
+            assert!(pos.is_finite() && fov.is_finite());
+            let mirada = (objetivo(&p) - pos).normalize();
+            if let Some((m0, f0)) = anterior {
+                assert!(mirada.angle_between(m0).to_degrees() < 0.5, "paso {i}");
+                assert!((fov / f0).ln().abs() < 0.05, "paso {i}");
+            }
+            anterior = Some((mirada, fov));
+        }
+    }
+
+    #[test]
     fn la_camara_se_acerca_a_medida_que_sube_la_perspectiva() {
         let d: Vec<f32> = Circulo::PROTOTIPO
             .iter()

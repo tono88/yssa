@@ -26,8 +26,18 @@ impl RelojDoble {
     }
 
     /// Avanza `dt` segundos vividos con el factor de acoplamiento dado.
+    ///
+    /// El tiempo nunca retrocede: un `dt` negativo o no finito se ignora, y un
+    /// factor no finito cuenta como 1 (sin acoplar).
     pub fn avanzar(&mut self, dt: f64, factor_acoplamiento: f64) {
-        let f = factor_acoplamiento.max(1.0);
+        if !dt.is_finite() || dt <= 0.0 {
+            return;
+        }
+        let f = if factor_acoplamiento.is_finite() {
+            factor_acoplamiento.max(1.0)
+        } else {
+            1.0
+        };
         self.vividos += dt;
         self.valle += dt * f;
         self.humano += dt * f / SEGUNDOS_VALLE_POR_SEGUNDO_HUMANO;
@@ -92,6 +102,20 @@ mod tests {
         r.avanzar(60.0, 1.0);
         assert_eq!(r.valle, 60.0);
         assert!(r.humano < 1e-3);
+    }
+
+    #[test]
+    fn el_tiempo_nunca_retrocede_ni_se_rompe() {
+        let mut r = RelojDoble::nuevo();
+        r.avanzar(10.0, 12.0);
+        let antes = r;
+        r.avanzar(-5.0, 12.0);
+        r.avanzar(f64::NAN, 12.0);
+        r.avanzar(f64::INFINITY, 12.0);
+        assert_eq!(r, antes);
+        r.avanzar(1.0, f64::NAN);
+        assert!((r.valle - antes.valle - 1.0).abs() < 1e-9);
+        assert!(r.valle.is_finite() && r.humano.is_finite());
     }
 
     #[test]

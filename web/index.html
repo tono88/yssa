@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>¿Y si fuéramos árboles?</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #ede0c7; overflow: hidden; }
+      #marco { width: 100vw; height: 100vh; }
+      canvas { display: block; width: 100%; height: 100%; outline: none; }
+      #cargando {
+        position: fixed; inset: 0; display: grid; place-items: center;
+        font: italic 1.4rem Georgia, serif; color: #38291f;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="cargando">Cargando el Valle…</div>
+    <div id="marco"><canvas id="yssa"></canvas></div>
+    <script type="module">
+      import init from "./yssa.js";
+      init().catch((e) => {
+        // Bevy usa una excepción para ceder el control al navegador; no es un fallo.
+        if (!String(e).includes("Using exceptions for control flow")) {
+          document.getElementById("cargando").textContent =
+            "No se pudo iniciar. Prueba con Chrome o Firefox recientes.";
+          throw e;
+        }
+      });
+      const quitar = () => document.getElementById("cargando")?.remove();
+      setTimeout(quitar, 4000);
+    </script>
+  </body>
+</html>

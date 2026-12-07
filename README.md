@@ -18,7 +18,8 @@ ellos, al ritmo en que se disipa la incertidumbre.
 
 ## Compilar y jugar
 
-Necesitas Rust 1.97.1 o más nuevo (`rustup update stable`).
+Necesitas [rustup](https://rustup.rs): al compilar instala sola la versión de Rust
+que fija `rust-toolchain.toml` (Bevy 0.20 pide 1.97.1 o más nuevo).
 
 ```sh
 cargo run -p yssa_game          # abre el juego
@@ -33,6 +34,13 @@ En Linux hacen falta estas bibliotecas:
 ```sh
 sudo apt-get install libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
 ```
+
+## Builds para probar
+
+Cada PR y cada cambio en `main` generan dos artefactos en GitHub Actions (flujo
+«Builds para testers»): `yssa-windows` (descomprimir y abrir `yssa.exe`) y
+`yssa-web` (descomprimir, ejecutar `python3 -m http.server` dentro de la carpeta y
+abrir `http://localhost:8000`). La versión de `main` se publica además en GitHub Pages.
 
 ## Prototipo de cámara
 

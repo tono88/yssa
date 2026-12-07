@@ -4,6 +4,7 @@
 //! `cargo test` sin abrir una ventana.
 
 pub mod circulo;
+pub mod guion;
 pub mod reloj;
 
 pub use circulo::{Circulo, Parametros};
