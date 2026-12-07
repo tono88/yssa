@@ -378,7 +378,7 @@ impl Partida {
                 let (aqui, siguen): (Vec<_>, Vec<_>) = self
                     .abiertos
                     .drain(..)
-                    .partition(|a| self.guion.eventos[a.indice].lugar == zona);
+                    .partition(|a| esta_en(&zona, &self.guion.eventos[a.indice].lugar));
                 self.abiertos = siguen;
                 for a in aqui {
                     let e = &self.guion.eventos[a.indice];
@@ -619,6 +619,15 @@ impl Partida {
         self.vinculos_al_abrir = self.mundo.vinculos.clone();
         sucesos.push(Suceso::SemanaCerrada(balance));
     }
+}
+
+/// Estar en un rincón de un lugar es estar en el lugar: quien llega a
+/// `terreno_base_arbol` ya llegó a la cita del `terreno`.
+fn esta_en(zona: &str, lugar: &str) -> bool {
+    zona == lugar
+        || zona
+            .strip_prefix(lugar)
+            .is_some_and(|resto| resto.starts_with('_'))
 }
 
 fn es_asiento(efectos: &[Efecto]) -> bool {

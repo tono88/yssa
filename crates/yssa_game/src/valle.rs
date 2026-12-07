@@ -144,8 +144,16 @@ fn segundos_hasta_el_dia(pedido: Option<&str>) -> f64 {
 /// círculo abierto).
 fn texto_estado(p: &Partida, (x, y): (f32, f32), vista: Vista) -> String {
     let i = p.instante_visible();
+    let pares = |m: &std::collections::HashMap<String, i32>| {
+        let mut v: Vec<_> = m.iter().collect();
+        v.sort();
+        v.iter()
+            .map(|(k, n)| format!(r#""{k}":{n}"#))
+            .collect::<Vec<_>>()
+            .join(",")
+    };
     format!(
-        r#"{{"x":{:.0},"y":{:.0},"zona":"{}","semana":{},"dia":"{}","hora":"{:02}:{:02}","fichas":{},"faltan":{},"circulo_abierto":{},"vista":"{:?}"}}"#,
+        r#"{{"x":{:.0},"y":{:.0},"zona":"{}","semana":{},"dia":"{}","hora":"{:02}:{:02}","fichas":{},"faltan":{},"circulo_abierto":{},"vista":"{:?}","vinculos":{{{}}},"claves":{{{}}}}}"#,
         x,
         y,
         p.mundo.zona.as_deref().unwrap_or(""),
@@ -157,6 +165,8 @@ fn texto_estado(p: &Partida, (x, y): (f32, f32), vista: Vista) -> String {
         p.cabos_que_faltan(),
         p.mundo.circulo_abierto,
         vista,
+        pares(&p.mundo.vinculos),
+        pares(&p.mundo.claves),
     )
 }
 
@@ -398,6 +408,9 @@ struct Paneles {
     cabo: Option<String>,
     /// Lo último que pasó al atar, para leerlo en el propio cuaderno.
     aviso: String,
+    /// El momento en que la deducción abre un círculo: se lee a pantalla
+    /// limpia, con el mundo detenido, hasta pulsar Enter.
+    apertura: Option<String>,
     /// Semanas cerradas que faltan por leer. Solo se muestran en el Valle:
     /// lo que pasó mientras mirabas te espera a la vuelta.
     balances: Vec<Balance>,
@@ -777,7 +790,7 @@ fn crear_mapa(
 
 /// ¿Hay un balance de semana a la vista? Solo en el Valle.
 fn leyendo_balance(vista: &Vista, paneles: &Paneles) -> bool {
-    *vista == Vista::Valle && !paneles.balances.is_empty()
+    *vista == Vista::Valle && (!paneles.balances.is_empty() || paneles.apertura.is_some())
 }
 
 fn cambiar_de_vista(
@@ -1011,16 +1024,46 @@ fn andar(mapa: &Mapa, desde: Vec2, paso: Vec2) -> Vec2 {
     let tramo = paso / tramos as f32;
     let mut p = desde;
     for _ in 0..tramos {
-        let en_x = p + Vec2::new(tramo.x, 0.0);
-        if libre(en_x) {
-            p = en_x;
-        }
-        let en_y = p + Vec2::new(0.0, tramo.y);
-        if libre(en_y) {
-            p = en_y;
+        for eje in [Vec2::X, Vec2::Y] {
+            let avance = tramo * eje;
+            if avance == Vec2::ZERO {
+                continue;
+            }
+            if libre(p + avance) {
+                p += avance;
+            } else if let Some(lado) = rodeo(&libre, p, avance) {
+                // Una esquina: en vez de clavarse, se escurre hacia el hueco.
+                p += lado;
+            }
         }
     }
     p
+}
+
+/// Si el paso choca con una esquina y a menos de celda y media de lado el
+/// camino está libre, devuelve el pasito lateral que lleva hacia el hueco.
+fn rodeo(libre: &impl Fn(Vec2) -> bool, p: Vec2, avance: Vec2) -> Option<Vec2> {
+    let lateral = avance.perp().normalize_or_zero();
+    let largo = avance.length();
+    let adelante = avance.normalize_or_zero() * CELDA_PX as f32;
+    for lejos in [
+        CELDA_PX as f32 * 0.5,
+        CELDA_PX as f32,
+        CELDA_PX as f32 * 1.5,
+    ] {
+        for signo in [1.0, -1.0] {
+            let lado = lateral * signo;
+            // Hay hueco si, corrido de lado, se puede avanzar una celda, y
+            // el pasito lateral también se pisa.
+            if libre(p + lado * lejos + adelante)
+                && libre(p + lado * lejos)
+                && libre(p + lado * largo)
+            {
+                return Some(lado * largo);
+            }
+        }
+    }
+    None
 }
 
 /// Lo que el narrador puede mirar ahora mismo. Un rincón del mapa pide,
@@ -1294,6 +1337,12 @@ fn contar(
     anotar_sucesos(partida, mapa, &sucesos, bitacora);
     encolar_dialogos(partida, &sucesos, dialogo);
     if let Some(paneles) = paneles {
+        if sucesos.iter().any(|s| matches!(s, Suceso::LlaveLista)) {
+            // Las líneas de la escena se leen en la pantalla de apertura, no en globos.
+            paneles.apertura = Some(texto_apertura(partida, &sucesos));
+            paneles.cuaderno = false;
+            dialogo.cola.clear();
+        }
         for s in sucesos {
             if let Suceso::SemanaCerrada(b) = s {
                 paneles.balances.push(b);
@@ -1465,6 +1514,12 @@ fn teclas_de_paneles(
     if *vista != Vista::Valle {
         return;
     }
+    if paneles.apertura.is_some() {
+        if pulsadas.una(KeyCode::Enter) {
+            paneles.apertura = None;
+        }
+        return;
+    }
     if !paneles.balances.is_empty() {
         if pulsadas.una(KeyCode::Enter) {
             // Si volviste tras varias semanas, se leen todas de una vez.
@@ -1603,11 +1658,14 @@ fn pista_de_relectura(p: &Partida, mapa: &Mapa, ficha: &str) -> String {
         .relecturas
         .iter()
         .find(|r| r.ficha == ficha && !p.mundo.hechos.contains(&r.id));
-    if let Some(pista) = pendiente
-        .map(|r| r.pista.as_str())
-        .filter(|p| !p.is_empty())
-    {
-        return format!("La llevas a la vista. {pista}");
+    if let Some(r) = pendiente.filter(|r| !r.pista.is_empty()) {
+        // Emil solo sube al mirador de mediodía en adelante.
+        let cuando = if r.con == "emil" {
+            " De mediodía en adelante."
+        } else {
+            ""
+        };
+        return format!("La llevas a la vista. {}{cuando}", r.pista);
     }
     match pendiente.map(|r| r.cuando.zona_pedida().or_else(|| donde_suele_estar(&r.con))) {
         Some(Some(zona)) => format!(
@@ -1693,6 +1751,39 @@ fn texto_fin(p: &Partida) -> String {
         }
     }
     s += "\n\nEnter  seguir otra semana. Las citas de cada semana vuelven; lo anotado se queda. Cada semana de más desgasta los vínculos.";
+    s
+}
+
+/// La pantalla del momento en que las piezas encajan y se abre un círculo.
+fn texto_apertura(p: &Partida, sucesos: &[Suceso]) -> String {
+    let mut s = String::from("Las piezas encajan\n");
+    if let Some(objetivo) = p.guion.objetivo(0) {
+        s += &format!("\n{objetivo}\n");
+    }
+    for suceso in sucesos {
+        let Suceso::Escena { escena } = suceso else {
+            continue;
+        };
+        let Some(e) = p.guion.escenas.iter().find(|e| e.id == *escena) else {
+            continue;
+        };
+        for l in &e.lineas {
+            if let Some(a) = &l.acotacion {
+                s += &format!("\n({a})");
+            }
+            s += &match l.quien.as_str() {
+                "narrador" => format!("\n{}", l.texto),
+                quien => format!("\n{}: «{}»", nombre(quien), l.texto),
+            };
+        }
+    }
+    if p.mundo.circulo_abierto > p.guion.circulo {
+        s += &format!(
+            "\n\nSe abre el círculo {}. Desde la piedra del mirador, Q: ahora la mirada llega más cerca.",
+            p.mundo.circulo_abierto
+        );
+    }
+    s += "\n\nEnter  seguir";
     s
 }
 
@@ -2364,7 +2455,10 @@ fn pintar_interfaz(
         t.0 = s;
     }
     if let Ok((mut t, mut v)) = textos.p4().single_mut() {
-        if let [b] = paneles.balances.as_slice() {
+        if let Some(apertura) = &paneles.apertura {
+            *v = ver(true);
+            t.0 = apertura.clone();
+        } else if let [b] = paneles.balances.as_slice() {
             *v = ver(true);
             t.0 = texto_balance(b, p, mapa);
         } else if !paneles.balances.is_empty() {
@@ -3086,6 +3180,64 @@ mod tests {
         assert!(t.contains("Pasaron sin ti"), "{t}");
         // El guion cierra la temporada con sus propias líneas.
         assert!(t.contains(&p.guion.fin_de_tramo[0].texto), "{t}");
+    }
+
+    #[test]
+    fn una_esquina_no_clava_al_narrador() {
+        // Un muro a la derecha (x >= 10) con un hueco por encima de y = 6.
+        let libre = |p: Vec2| p.x < 10.0 || p.y > 6.0;
+        let p = Vec2::new(9.0, 2.0);
+        let lado = rodeo(&libre, p, Vec2::new(4.0, 0.0)).expect("hay hueco a media celda");
+        assert!(lado.y > 0.0 && lado.x == 0.0, "{lado}");
+        // Contra un muro sin hueco cerca, se queda quieto.
+        let muro = |p: Vec2| p.x < 10.0;
+        assert!(rodeo(&muro, p, Vec2::new(4.0, 0.0)).is_none());
+    }
+
+    #[test]
+    fn abrir_el_circulo_se_lee_a_pantalla_limpia() {
+        let mut p = partida();
+        let todas: Vec<String> = p.guion.fichas.iter().map(|f| f.id.clone()).collect();
+        p.mundo.fichas.extend(todas.iter().cloned());
+        p.mundo.a_lapiz.clear();
+        p.mover_a(Some("casa_narrador"));
+        let llave: Vec<String> = p
+            .guion
+            .llave
+            .fichas_valle
+            .iter()
+            .chain(&p.guion.llave.fichas_sala)
+            .cloned()
+            .collect();
+        let mut ultimo = Vec::new();
+        for f in &llave {
+            if p.mundo.atada(f) {
+                continue;
+            }
+            let pareja = todas.iter().find(|o| p.guion.se_pueden_atar(f, o)).unwrap();
+            ultimo = p.atar(f, pareja);
+        }
+        let (mut bitacora, mut dialogo, mut paneles) =
+            (Bitacora::default(), Dialogo::default(), Paneles::default());
+        let mapa = cargar_mapa();
+        contar(
+            &p,
+            &mapa,
+            ultimo,
+            &mut bitacora,
+            &mut dialogo,
+            Some(&mut paneles),
+        );
+        let t = paneles.apertura.expect("la apertura detiene el mundo");
+        assert!(t.contains("Se abre el círculo 1"), "{t}");
+        assert!(dialogo.cola.is_empty());
+        assert!(leyendo_balance(
+            &Vista::Valle,
+            &Paneles {
+                apertura: Some(t),
+                ..Default::default()
+            }
+        ));
     }
 
     #[test]

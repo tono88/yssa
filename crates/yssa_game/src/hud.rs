@@ -211,7 +211,14 @@ fn actualizar_hud(
     }
     if let Ok(mut texto) = coste.single_mut() {
         texto.0 = texto_coste(
-            reloj.tiempo.nudos_del_cordel(),
+            juego
+                .partida
+                .mundo
+                .claves
+                .get("nudos_ari")
+                .copied()
+                .unwrap_or(0)
+                .max(0) as u64,
             crate::valle::sabados_pasados(mirada.desde, juego.partida.segundos),
             mirada.baliza.as_ref().map(|(m, _)| m.as_str()),
             mirada.visor.as_ref().map(|(m, _)| m.as_str()),
@@ -267,7 +274,14 @@ fn actualizar_hud(
             r.texto_valle(),
             ellos,
             r.texto_humano(),
-            r.nudos_del_cordel(),
+            juego
+                .partida
+                .mundo
+                .claves
+                .get("nudos_ari")
+                .copied()
+                .unwrap_or(0)
+                .max(0) as u64,
         );
     }
 }
