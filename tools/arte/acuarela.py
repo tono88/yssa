@@ -189,6 +189,9 @@ for row in range(5):
             jr = np.random.default_rng(sid + 500)
             xs += jr.uniform(-0.2, 0.2); yr += jr.uniform(-0.18, 0.18); sj = jr.uniform(0.78, 1.32)
             if jr.random() < 0.12: continue
+        elif CIRC == 1:  # todavia no es una cuadricula: se insinua el orden, no se afirma
+            jr = np.random.default_rng(sid + 700)
+            xs += jr.uniform(-0.09, 0.09); yr += jr.uniform(-0.08, 0.08); sj = jr.uniform(0.9, 1.12)
         add_box(xs - 0.25 * sj, xs + 0.25 * sj, yr - 0.24, yr - 0.18, 0.47, 0.78, '#c9966a', dshift=-0.4, kind='respaldo')
         add_box(xs - 0.24 * sj, xs + 0.24 * sj, yr - 0.18 * sj, yr + 0.2 * sj, 0.42, 0.47, '#d4a274', dshift=-0.35, kind='asiento')
         if (row, k) in ((4, 1), (2, 7), (1, 3), (0, 9), (3, 10)):
@@ -203,7 +206,7 @@ for row in range(5):
         look = (0.0, 1.0, 0.12) if child else (lx, 1.0, 0.04)
         if CIRC >= 2:  # miran hacia la mesa, donde esta la camara: la cara queda de frente, no hacia el techo
             tc = nrm(CAMPOS - np.array([xs, yr, 1.1])); look = tuple(nrm(nrm(look) * 0.5 + tc * 0.5))
-        s_ = (0.72 if child else rr.uniform(0.94, 1.05)) * (sj if CIRC == 0 else 1.0)
+        s_ = (0.72 if child else rr.uniform(0.94, 1.05)) * (sj if CIRC <= 1 else 1.0)
         add_person(person_seated(xs, yr, s=s_, scarf=scarf, clap=clap, point=child, seed=sid, expr=expr, look=look), key=child)
 TY = 0.7
 add_box(-1.3, 1.3, TY, TY + 0.65, 0.72, 0.77, '#d9a66e', dshift=0.3)
@@ -240,10 +243,10 @@ floor_m = (valid & (fy > YW)).astype(np.float32)
 light = blur(light, 6) * floor_m
 # aguada de madera clara: la luz de las ventanas queda como papel en blanco
 wood_n = 0.5 + 0.5 * np.sin(fx * 9 + N_MID * 14 + plank * 3.1)
-rgb, al, _ = LZ.wash((0, 0, W, H), floor_m, hexc(WOOD), opacity=0.38, warp=6, soft=2, edge=0.4, rim=4, gran=0.08, var=0.35, bloom=0.5)
+rgb, al, _ = LZ.wash((0, 0, W, H), floor_m, hexc(WOOD), opacity=0.5, warp=6, soft=2, edge=0.4, rim=4, gran=0.08, var=0.35, bloom=0.5)
 L['suelo'][0][:] = rgb * (0.94 + 0.08 * wood_n[..., None]); L['suelo'][1][:] = al * (1 - 0.85 * light)
 jm = np.clip(np.maximum(joint, ends) * floor_m, 0, 1)
-over('suelo', 0, 0, hexc(SEPIA), jm * (0.35 if CIRC else 0.22))
+over('suelo', 0, 0, hexc(SEPIA), jm * (0.32, 0.5, 0.48)[CIRC])
 L['luz'][0][:] = hexc('#f6d24a')[None, None, :]; L['luz'][1][:] = np.clip(light * 0.22 * (0.8 + 0.4 * GRAIN), 0, 1) * floor_m
 
 # --- el Valle: casas, caminos y cultivos en las juntas --------------------------------------------------
@@ -277,7 +280,7 @@ for i in range(NCL):
     if not (0 < sx_ < W and 0 < sy_ < H): continue
     lit = light[int(sy_), int(sx_)]
     n = vr.integers(5, 13) if CIRC == 0 else vr.integers(3, 8)
-    sc = 1.0 if CIRC == 0 else 1.3
+    sc = (1.0, 1.9, 1.4)[CIRC]
     hx = jx - 0.08 * sc
     xs_h = []
     for j in range(n):  # casitas a lo largo de la grieta: techo a dos aguas visto desde arriba
@@ -396,13 +399,13 @@ def draw_face(fc):
 # --- objetos ordenados por profundidad -------------------------------------------------------------------
 objects.sort(key=lambda o: o['depth'])
 shadow_m = np.zeros((H, W), np.float32)
-CHAR_KW = {0: dict(opacity=0.55, edge=0.9, rim=2.5, gran=0.08, var=0.3, reserve=0.6, bloom=0.6),
-           1: dict(opacity=0.52, edge=0.9, rim=2.2, gran=0.06, var=0.25, reserve=0.7, bloom=0.45),
-           2: dict(opacity=0.55, edge=0.85, rim=2.0, gran=0.05, var=0.18, reserve=0.75, bloom=0.3)}[CIRC]
+CHAR_KW = {0: dict(opacity=0.66, edge=1.0, rim=2.5, gran=0.08, var=0.3, reserve=0.55, bloom=0.6),
+           1: dict(opacity=0.68, edge=1.0, rim=2.2, gran=0.06, var=0.25, reserve=0.6, bloom=0.45),
+           2: dict(opacity=0.68, edge=0.95, rim=2.0, gran=0.05, var=0.18, reserve=0.65, bloom=0.3)}[CIRC]
 keys = []
 for o in objects:
     if o['kind'] in ('box', 'respaldo', 'asiento'):
-        if o['kind'] == 'respaldo' and FOLLAJE: continue  # respaldos: no existen como roca
+        if o['kind'] == 'respaldo' and (FOLLAJE or AMBIG): continue  # respaldos: no existen como roca
         for _, col, pts, shade in o['polys']:
             if col == 'RESERVA':
                 bb = bbox_of(pts, 6)
@@ -415,9 +418,10 @@ for o in objects:
                 if FOLLAJE:  # roca
                     pts = [(cxp + math.cos(t_) * rw * rr.uniform(0.7, 1.15), cyp + math.sin(t_) * rh * rr.uniform(0.7, 1.15)) for t_ in np.linspace(0, 2 * math.pi, 11)[:-1]]
                     col = ROCK
-                else:  # medio roca, medio asiento: esquinas mordidas
-                    pts = [(p[0] + (cxp - p[0]) * rr.uniform(0.0, 0.25), p[1] + (cyp - p[1]) * rr.uniform(0.0, 0.25)) for p in pts]
-                    col = mix(col, ROCK, 0.5)
+                else:  # medio roca: contorno de piedra apenas cuadrado, color de roca
+                    pts = [(cxp + math.cos(t_) * rw * rr.uniform(0.82, 1.08) * (1 + 0.18 * abs(math.cos(2 * t_))), cyp + math.sin(t_) * rh * rr.uniform(0.82, 1.08) * (1 + 0.18 * abs(math.sin(2 * t_))))
+                           for t_ in np.linspace(0, 2 * math.pi, 13)[:-1]]
+                    col = mix(col, ROCK, 0.75)
             bb = bbox_of(pts, 10)
             if bb is None: continue
             m = polym(bb, pts)
@@ -508,15 +512,15 @@ over('tinta', bb[0], bb[1], hexc('#2f4a5c'), np.clip(4 * blur(m, 1) * (1 - blur(
 # --- la gente del Valle vista desde arriba: luz ---------------------------------------------
 if CIRC >= 1:
     va = L['valle'][1] * (L['figuras'][1] < 0.3) * (L['mobiliario'][1] < 0.5)
-    sp = (LZ.vnoise(2, 77) > (0.86 if CIRC == 1 else 0.8)).astype(np.float32)
+    sp = (LZ.vnoise(2, 77) > (0.8 if CIRC == 1 else 0.8)).astype(np.float32)
     spark = blur(va * sp, 1) * 3.0
-    glow = blur(va, 6 if CIRC == 1 else 9) * (0.8 if CIRC == 1 else 1.4)
+    glow = blur(va, 6 if CIRC == 1 else 9) * (1.3 if CIRC == 1 else 1.4)
     if CIRC >= 2:  # mancha gris que respira, sobre las juntas habitadas
         smudge = blur(va, 22) * 2.2
         over('valle', 0, 0, hexc('#a9a3b0'), np.clip(smudge, 0, 0.3))
     a_ = np.clip(spark + glow, 0, 1)
     L['valle_luz'][0][:] = hexc('#ffd27a')[None, None, :] * (0.85 + 0.3 * GRAIN[..., None])
-    L['valle_luz'][1][:] = a_ * (0.7 if CIRC == 1 else 0.9)
+    L['valle_luz'][1][:] = a_ * (0.95 if CIRC == 1 else 0.9)
 
 # --- salpicaduras y goteos (con medida: alrededor de los personajes clave y en los bordes) ---
 sr = np.random.default_rng(300 + CIRC)
