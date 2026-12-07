@@ -31,7 +31,7 @@ jobs:
       - name: Empaquetar
         run: |
           mkdir -p sitio
-          wasm-bindgen --target web --no-typescript --out-dir sitio --out-name yssa \
+          wasm-bindgen --target web --no-typescript --remove-name-section --remove-producers-section --out-dir sitio --out-name yssa \
             target/wasm32-unknown-unknown/web/yssa.wasm
           cp web/index.html sitio/
           cp -r assets sitio/assets

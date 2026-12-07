@@ -19,16 +19,19 @@
     <div id="marco"><canvas id="yssa"></canvas></div>
     <script type="module">
       import init from "./yssa.js";
-      init().catch((e) => {
-        // Bevy usa una excepción para ceder el control al navegador; no es un fallo.
-        if (!String(e).includes("Using exceptions for control flow")) {
-          document.getElementById("cargando").textContent =
-            "No se pudo iniciar. Prueba con Chrome o Firefox recientes.";
-          throw e;
-        }
-      });
+      // El aviso se quita cuando el juego ya arrancó, no a un tiempo fijo.
       const quitar = () => document.getElementById("cargando")?.remove();
-      setTimeout(quitar, 4000);
+      init().then(quitar, (e) => {
+        // Bevy usa una excepción para ceder el control al navegador: no es un
+        // fallo, es la señal de que el juego ya está corriendo.
+        if (String(e).includes("Using exceptions for control flow")) {
+          requestAnimationFrame(() => requestAnimationFrame(quitar));
+          return;
+        }
+        document.getElementById("cargando").textContent =
+          "No se pudo iniciar. Prueba con Chrome o Firefox recientes.";
+        throw e;
+      });
     </script>
   </body>
 </html>
