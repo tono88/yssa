@@ -22,7 +22,7 @@ Guion(
         Ficha(id: "ve_despacio", texto: "Dibujo de Ari: el árbol grande con dos ojos, el pequeño con muchos. «No necesita ver tanto. Ve despacio.»", observador: "Ari", lugar: "terreno", anio: None, marca: Literatura, une_con: ["algo_muy_largo", "persona_lenta"], fuente: Libro),
         Ficha(id: "algo_muy_largo", texto: "Algo muy largo. Como cuando la abuela tararea y no se acaba.", observador: "Ari", lugar: "terreno", anio: None, marca: Literatura, une_con: ["sombra_que_falta", "ve_despacio", "persona_lenta", "llegan_con_la_luz", "cada_escala"], fuente: Libro),
         Ficha(id: "bandas_dibujo", texto: "Las bandas del árbol del terreno, dibujadas en dos estaciones: no están a la misma altura.", observador: "Narrador", lugar: "lindero", anio: None, marca: Prueba, une_con: ["bandas_455", "banda_roja"], fuente: Nuevo),
-        Ficha(id: "ciento_trece", texto: "Hace dos semanas eran ciento doce. El que venía por detrás ya llegó. No brotó de ningún lado.", observador: "Emil", lugar: "mirador", anio: None, marca: Prueba, une_con: ["lindero_391", "llego_una_temporada", "llegan_con_la_luz", "ciento_doce", "llega_ocurre_se_va"], fuente: Libro),
+        Ficha(id: "ciento_trece", texto: "Hace dos semanas eran ciento doce. El que venía por detrás ya llegó. No brotó de ningún lado.", observador: "Emil", lugar: "mirador", anio: None, marca: Prueba, une_con: ["lindero_391", "llego_una_temporada", "llegan_con_la_luz", "ciento_doce", "uno_enfrente", "llega_ocurre_se_va"], fuente: Libro),
         Ficha(id: "soportes_en_serie", texto: "No es el movimiento lo extraño. Es lo que no se mueve. Los soportes mantienen las mismas distancias: parecen objetos hechos con intención, en serie.", observador: "Narrador", lugar: "casa_narrador", anio: None, marca: Prueba, une_con: ["ciento_doce", "uno_enfrente", "cupula_fria", "cuatro_agujeros"], fuente: Libro),
         Ficha(id: "llegan_con_la_luz", texto: "«Ha llegado otro árbol por el poniente.» «Los árboles llegan con la luz.»", observador: "Cuadernos de recolectores (tabla de Ilse)", lugar: "archivo", anio: None, marca: Prueba, une_con: ["lindero_391", "llego_una_temporada", "ciento_trece", "cronicas_noche", "llega_ocurre_se_va", "algo_muy_largo"], fuente: Libro),
         Ficha(id: "llega_ocurre_se_va", texto: "El árbol llega, ocurre el desprendimiento, el árbol se va.", observador: "Ilse", lugar: "archivo", anio: None, marca: Prueba, une_con: ["lindero_391", "temporada_470", "llegan_con_la_luz", "ciento_trece"], fuente: Libro),
@@ -35,7 +35,7 @@ Guion(
         Ficha(id: "cuatro_agujeros", texto: "Una cúpula rosa con cuatro agujeros. Los cuatro son iguales y están a la misma distancia.", observador: "Narrador", lugar: "salon", anio: None, marca: Prueba, une_con: ["soportes_en_serie", "cupula_fria"], fuente: Nuevo),
         Ficha(id: "tronco_negro", texto: "Un tronco larguísimo, negro y flexible, caído entre las casas. No tiene ramas ni raíz. Nadie recuerda de qué árbol cayó.", observador: "Vecinos del barrio de la luz", lugar: "barrio_luz", anio: None, marca: Literatura, une_con: ["llego_una_temporada", "cupula_fria"], fuente: Nuevo),
         Ficha(id: "linea_roja", texto: "Una hilera de puntos y una línea roja a la altura del pecho. Por debajo de la línea no se guarda nada.", observador: "Niños de la grieta del norte", lugar: "grietas_norte", anio: None, marca: Prueba, une_con: ["temporada_470", "esta_en_la_pared"], fuente: Nuevo),
-        Ficha(id: "uno_enfrente", texto: "Hay uno aparte, sobre la plataforma. Los demás están vueltos hacia él. Entre la placa de hace dos semanas y la de hoy, una copa de la segunda hilera se corrió el ancho de un dedo.", observador: "Narrador", lugar: "mirador", anio: None, marca: Prueba, une_con: ["ciento_doce", "soportes_en_serie", "sombra_que_falta"], fuente: Nuevo),
+        Ficha(id: "uno_enfrente", texto: "Hay uno aparte, sobre la plataforma. Los demás están vueltos hacia él. Entre la placa de hace dos semanas y la de hoy, una copa de la segunda hilera se corrió el ancho de un dedo.", observador: "Narrador", lugar: "mirador", anio: None, marca: Prueba, une_con: ["ciento_trece", "ciento_doce", "soportes_en_serie", "sombra_que_falta"], fuente: Nuevo),
         Ficha(id: "banda_roja", texto: "En uno de la tercera hilera hay una banda roja. En la placa anterior estaba un palmo más arriba. El tronco es el mismo.", observador: "Narrador", lugar: "mirador", anio: None, marca: Prueba, une_con: ["sombra_que_falta", "bandas_455", "bandas_dibujo"], fuente: Nuevo),
         Ficha(id: "sombra_que_falta", texto: "La protuberancia del de la plataforma no está donde estaba. No creció y no se cayó: es la misma, en otro sitio. Su sombra en el suelo tampoco coincide.", observador: "Narrador", lugar: "mirador", anio: None, marca: Prueba, une_con: ["uno_enfrente", "algo_muy_largo", "banda_roja", "bandas_455"], fuente: Nuevo),
         Ficha(id: "tengo_una_hermana", texto: "Tengo una hermana.", observador: "Joel", lugar: "grietas_norte", anio: None, marca: Prueba, une_con: ["nadie_pregunto"], fuente: Nuevo),
@@ -55,7 +55,7 @@ Guion(
         ),
         Escena(
             id: "domingo_galerias", lugar: "galerias_viejas", actividad: Vivir,
-            cuando: Todas([Momento(semana: 1, dia: Domingo, desde: (9, 0), hasta: (11, 0)), EnZona("galerias_viejas")]),
+            cuando: Todas([CadaSemana(dia: Domingo, desde: (8, 0), hasta: (12, 0)), EnZona("galerias_viejas")]),
             lineas: [
                 Linea(quien: "narrador", texto: "Esa es de un hombre que vendía pan.", fuente: Libro),
                 Linea(quien: "ari", texto: "¿Y por qué la escribió?", fuente: Libro),
@@ -66,7 +66,7 @@ Guion(
         ),
         Escena(
             id: "domingo_llegada", lugar: "casa_edda", actividad: Vivir,
-            cuando: Todas([Momento(semana: 1, dia: Domingo, desde: (11, 0), hasta: (15, 0)), EnZona("casa_edda")]),
+            cuando: Todas([CadaSemana(dia: Domingo, desde: (11, 0), hasta: (15, 0)), EnZona("casa_edda")]),
             lineas: [
                 Linea(quien: "edda", texto: "¿Trajiste el pan?", fuente: Libro),
                 Linea(quien: "narrador", texto: "Traje el taladro.", fuente: Libro),
@@ -248,7 +248,7 @@ Guion(
         ),
         Escena(
             id: "terreno_sembrar", lugar: "terreno", actividad: Vivir,
-            cuando: Todas([EnZona("terreno"), Momento(semana: 1, dia: Sabado, desde: (8, 0), hasta: (18, 0))]),
+            cuando: Todas([EnZona("terreno"), CadaSemana(dia: Sabado, desde: (8, 0), hasta: (18, 0)), NoHizo("ari_sembro_solo")]),
             lineas: [
                 Linea(quien: "ari", texto: "Aquí.", fuente: Libro),
                 Linea(quien: "narrador", texto: "Aquí va a crecer más lento.", fuente: Libro),
@@ -262,6 +262,22 @@ Guion(
             ],
             efectos: [Sumar("nudos_ari", 1), Sumar("nudos_con_papa", 1), Vinculo("ari", 1), Cumplir("sabado_terreno"), Promesa(id: "sabado_medir", texto: "Sábado, terreno, medición (cada semana)")],
             vuelve_a: None,
+        ),
+        // Segunda vía, más cara, si faltaste al sábado de la siembra: Ari sembró con Joel.
+        // Hay que regar el brote (descubrimiento rego_el_brote) y volver un sábado.
+        Escena(
+            id: "brote_de_ari", lugar: "terreno", actividad: Pagar,
+            cuando: Todas([EnZona("terreno"), Hizo("rego_el_brote"), CadaSemana(dia: Sabado, desde: (8, 0), hasta: (18, 0))]),
+            lineas: [
+                Linea(quien: "ari", texto: "Lo sembré con el tío Joel. Tú no estabas.", fuente: Nuevo),
+                Linea(quien: "narrador", texto: "Ya sé.", acotacion: Some("La tierra alrededor del brote está oscura, recién mojada. Ari la toca con un dedo."), fuente: Nuevo),
+                Linea(quien: "ari", texto: "Alguien lo regó.", acotacion: Some("No pregunta quién."), fuente: Nuevo),
+                Linea(quien: "narrador", texto: "¿Por qué aquí? Aquí va a crecer más lento.", fuente: Libro),
+                Linea(quien: "ari", texto: "Para que lo cuide el grande.", acotacion: Some("Señala hacia arriba, fuera del encuadre."), fuente: Libro),
+                Linea(quien: "ari", texto: "El primer nudo lo hizo el tío. Le quedó chueco. El de hoy hazlo tú.", fuente: Nuevo),
+            ],
+            efectos: [Marcar("terreno_sembrar"), Sumar("nudos_ari", 1), Sumar("nudos_con_papa", 1), Promesa(id: "sabado_medir", texto: "Sábado, terreno, medición (cada semana)")],
+            vuelve_a: Some("terreno_dibujo"),
         ),
         Escena(
             id: "terreno_dibujo", lugar: "terreno", actividad: Observar, cuando: Hizo("terreno_sembrar"),
@@ -380,7 +396,7 @@ Guion(
         ),
         Escena(
             id: "camioneta_mentira", lugar: "grieta_bomba", actividad: Pagar,
-            cuando: Todas([Hizo("bomba_grieta"), NoHizo("llego_a_la_camioneta_antes_que_arno")]),
+            cuando: Todas([Hizo("bomba_grieta"), NoHizo("llego_a_la_camioneta_antes_que_arno"), Quieto(segundos: 20)]),
             lineas: [
                 Linea(quien: "joel", texto: "Papá me llamó la semana pasada. Quería decirme algo. Empezó tres veces y no pudo. ¿Tú sabes qué?", acotacion: Some("Motor encendido. Arno espera con la mano en el volante."), fuente: Libro),
                 Linea(quien: "narrador", texto: "No.", acotacion: Some("Joel asiente. No revisa la cifra. Le cree."), fuente: Libro),
@@ -389,8 +405,8 @@ Guion(
             vuelve_a: None,
         ),
         Escena(
-            id: "camioneta_verdad", lugar: "grieta_bomba", actividad: Vivir,
-            cuando: Todas([Hizo("bomba_grieta"), Hizo("llego_a_la_camioneta_antes_que_arno")]),
+            id: "camioneta_verdad", lugar: "camino_grieta_norte", actividad: Vivir,
+            cuando: Todas([Hizo("bomba_grieta"), Hizo("llego_a_la_camioneta_antes_que_arno"), NoHizo("camioneta_mentira")]),
             lineas: [
                 Linea(quien: "joel", texto: "Papá me llamó la semana pasada. Empezó tres veces y no pudo. ¿Tú sabes qué?", fuente: Libro),
                 Linea(quien: "narrador", texto: "Sí.", acotacion: Some("Joel apaga el motor."), fuente: Nuevo),
@@ -476,7 +492,7 @@ Guion(
             sin_ti: [Linea(quien: "bruno", texto: "La línea la arregló Teo. Tardó el doble. El cliente preguntó por ti y no supe qué decirle.", fuente: Nuevo)]),
         Evento(id: "ev_sabado_medir", disparador: CadaSemana(dia: Sabado, desde: (8, 0), hasta: (12, 0)), actividad: Vivir,
             aviso: Some(Linea(quien: "clara", texto: "Mañana es sábado. Ari ya preparó el cordel.", fuente: Libro)),
-            lugar: "terreno", ventana_min: 240, si_atiendes: None, si_no_atiendes: [Sumar("nudos_ari", 1), Sumar("nudos_chuecos", 1), Vinculo("ari", -1)], interrumpe: false,
+            lugar: "terreno", ventana_min: 240, si_atiendes: None, si_no_atiendes: [Sumar("nudos_ari", 1), Sumar("nudos_chuecos", 1), Vinculo("ari", -1), Marcar("ari_sembro_solo")], interrumpe: false,
             sin_ti: [
                 Linea(quien: "ari", texto: "Sábado. Creció. Papá no vino. ¿Viene el otro sábado?", fuente: Nuevo),
                 Linea(quien: "clara", texto: "Segundo nudo sin ti. Ari preguntó a qué hora llegabas. Le dije que no sabía.", fuente: Nuevo),
@@ -508,11 +524,29 @@ Guion(
     ],
 
     descubrimientos: [
+        // Acciones del mundo: lo que el jugador hace en un sitio. Cada una marca su propio nombre (issue 61).
+        Descubrimiento(id: "conto_personas", zona: "casa_edda", que: "Contar a los que están hoy en la casa.", requiere: Hizo("domingo_llegada"), da_ficha: None, efectos: [Marcar("conto_personas")], fuente: Nuevo),
+        Descubrimiento(id: "conto_platos", zona: "casa_edda", que: "Contar los platos que Edda puso en la mesa.", requiere: Hizo("domingo_llegada"), da_ficha: None, efectos: [Marcar("conto_platos")], fuente: Nuevo),
+        Descubrimiento(id: "conto_sillas", zona: "casa_edda", que: "Contar las sillas alrededor de la mesa.", requiere: Hizo("domingo_llegada"), da_ficha: None, efectos: [Marcar("conto_sillas")], fuente: Nuevo),
+        Descubrimiento(id: "saco_comunicador_en_la_mesa", zona: "casa_edda", que: "El comunicador vibra contra el costado, en plena comida. Sacarlo y leer.", requiere: Todas([Hizo("domingo_llegada"), NoHizo("termino_la_comida")]), da_ficha: None, efectos: [Marcar("saco_comunicador_en_la_mesa")], fuente: Nuevo),
+        Descubrimiento(id: "termino_la_comida", zona: "casa_edda", que: "Quedarse sentado hasta que Edda recoge el último plato.", requiere: Todas([Hizo("domingo_llegada"), Quieto(segundos: 15)]), da_ficha: None, efectos: [Marcar("termino_la_comida")], fuente: Nuevo),
+        Descubrimiento(id: "conecto_registrador", zona: "estacion_bombeo", que: "El tablero de la bomba que se reinicia sola. Conectar el registrador y dejarlo midiendo.", requiere: Siempre, da_ficha: None, efectos: [Marcar("conecto_registrador")], fuente: Nuevo),
+        Descubrimiento(id: "llamo_a_emil", zona: "casa_orla", que: "La casa ya duerme. Llamar a Emil desde el corredor.", requiere: Momento(semana: 2, dia: Lunes, desde: (21, 0), hasta: (24, 0)), da_ficha: None, efectos: [Marcar("llamo_a_emil")], fuente: Nuevo),
+        Descubrimiento(id: "cargo_a_noa", zona: "casa_orla", que: "Noa llora en la cuna. Levantarla.", requiere: Siempre, da_ficha: None, efectos: [Marcar("cargo_a_noa")], fuente: Nuevo),
+        Descubrimiento(id: "superpuso_imagenes", zona: "casa_narrador", que: "Poner la placa vieja de Emil sobre la de hoy, contra la lámpara de la mesa de trabajo.", requiere: Hizo("mirador_ciento_trece"), da_ficha: None, efectos: [Marcar("superpuso_imagenes")], fuente: Nuevo),
+        Descubrimiento(id: "subio_las_terrazas", zona: "grietas_norte", que: "Subir las terrazas con Joel hasta el sitio donde el plano pone la bomba.", requiere: Siempre, da_ficha: None, efectos: [Marcar("subio_las_terrazas")], fuente: Nuevo),
+        Descubrimiento(id: "llego_a_la_camioneta_antes_que_arno", zona: "camino_grieta_norte", que: "La camioneta de Joel, con la puerta abierta. Arno todavía está cargando arriba. Subir primero y esperar a Joel a solas.", requiere: Todas([Hizo("bomba_grieta"), NoHizo("camioneta_mentira")]), da_ficha: None, efectos: [Marcar("llego_a_la_camioneta_antes_que_arno")], fuente: Nuevo),
+        Descubrimiento(id: "durmio_en_el_sillon", zona: "casa_orla", que: "El sillón de la sala de Orla. Quedarse a dormir aquí esta noche.", requiere: Hizo("abrazala"), da_ficha: None, efectos: [Marcar("durmio_en_el_sillon"), Marcar("pasar_el_tiempo")], fuente: Nuevo),
+        Descubrimiento(id: "dibujo_bandas_antes", zona: "lindero", que: "Desde el lindero se ven enteras las bandas del gran árbol del terreno. Dibujarlas en el cuaderno, con su altura.", requiere: Siempre, da_ficha: None, efectos: [Marcar("dibujo_bandas_antes")], fuente: Nuevo),
+        Descubrimiento(id: "alcanzo_herramientas_a_kai", zona: "casa_orla", que: "Kai, de rodillas frente a la caja de fusibles. Alcanzarle la herramienta antes de que la pida.", requiere: Siempre, da_ficha: None, efectos: [Marcar("alcanzo_herramientas_a_kai")], fuente: Nuevo),
+        Descubrimiento(id: "envio_tabla_con_cronicas", zona: "casa_narrador", que: "Mandarle a Emil la tabla de Ilse con las crónicas dentro, aunque nadie las cuente como dato.", requiere: TieneFicha("cronicas_noche"), da_ficha: None, efectos: [Marcar("envio_tabla_con_cronicas")], fuente: Nuevo),
+        Descubrimiento(id: "rego_el_brote", zona: "terreno", que: "Un brote que no sembraste, al pie del grande, con un cordel de un solo nudo. La tierra está seca. Traer agua y regarlo.", requiere: Todas([Hizo("ari_sembro_solo"), NoHizo("terreno_sembrar")]), da_ficha: None, efectos: [Marcar("rego_el_brote")], fuente: Nuevo),
+        // Rincones, objetos y sitios para esperar.
         Descubrimiento(id: "mano_ocre", zona: "galerias_viejas", que: "Una mano pintada con pigmento ocre, restaurada tantas veces que ya es más pintura nueva que vieja.", requiere: Siempre, da_ficha: None, efectos: [], fuente: Libro),
         Descubrimiento(id: "nota_equivocada", zona: "galerias_viejas", que: "Alguien practica un instrumento de viento en un piso alto: siempre la misma frase, siempre equivocada en la misma nota.", requiere: Momento(semana: 0, dia: Domingo, desde: (7, 0), hasta: (12, 0)), da_ficha: None, efectos: [], fuente: Libro),
         Descubrimiento(id: "senora_de_la_taza", zona: "barrio_luz", que: "La señora de la esquina mueve su silla con la franja de luz. Levanta la taza: «¿Ya arreglaste el portón de tu madre?»", requiere: Siempre, da_ficha: None, efectos: [], fuente: Libro),
         Descubrimiento(id: "porton", zona: "casa_edda", que: "El portón rechina. Repararlo toma cuarenta minutos.", requiere: Siempre, da_ficha: None, efectos: [Marcar("reparo_el_porton"), Vinculo("edda", 1)], fuente: Libro),
-        Descubrimiento(id: "bandas_dos_estaciones", zona: "lindero", que: "Dibujar las bandas del gran árbol en dos estaciones y compararlas.", requiere: Hizo("dibujo_bandas_antes"), da_ficha: Some("bandas_dibujo"), efectos: [], fuente: Nuevo),
+        Descubrimiento(id: "bandas_dos_estaciones", zona: "lindero", que: "Dibujar las bandas del gran árbol en dos estaciones y compararlas.", requiere: Todas([Hizo("dibujo_bandas_antes"), Hizo("mirador_ciento_trece")]), da_ficha: Some("bandas_dibujo"), efectos: [], fuente: Nuevo),
         Descubrimiento(id: "cambio_de_suelo", zona: "salon", que: "El suelo pasa de piedra porosa a una superficie lisa, de vetas paralelas, que se extiende hasta perderse.", requiere: Siempre, da_ficha: None, efectos: [], fuente: Libro),
         Descubrimiento(id: "lineas_pintadas", zona: "grietas_norte", que: "Los niños de la grieta enseñan a Ari, con gran autoridad, cuáles líneas se pueden pisar.", requiere: Cerca("ari"), da_ficha: None, efectos: [Marcar("aprendio_las_lineas")], fuente: Libro),
         Descubrimiento(id: "abuelo_mentiroso", zona: "grietas_norte", que: "Un niño asegura que su abuelo subió a un gran árbol y vio «la otra mitad del salón». Joel: «Todos los abuelos son mentirosos y eso no significa que no digan la verdad».", requiere: Hizo("bomba_grieta"), da_ficha: None, efectos: [], fuente: Libro),
@@ -546,7 +580,7 @@ Guion(
     // Fichas de «literatura» que alguien relee y vuelve prueba. Ver LEEME.md, «Releer con otros».
     relecturas: [
         Relectura(
-            id: "rel_ve_despacio", ficha: "ve_despacio", con: "ari", cuando: Todas([Cerca("ari"), EnZona("terreno")]),
+            id: "rel_ve_despacio", ficha: "ve_despacio", con: "ari", pista: "Esto es de Ari. Tendría que preguntárselo donde lo dibujó, delante del grande.", cuando: Todas([Cerca("ari"), EnZona("terreno")]),
             lineas: [
                 Linea(quien: "ari", texto: "No lo inventé. Lo conté. Tiene dos. Los conté tres sábados y siempre son dos.", acotacion: Some("Te quita el dibujo y señala con el dedo."), fuente: Nuevo),
                 Linea(quien: "narrador", texto: "Tres sábados es una serie.", fuente: Nuevo),
@@ -555,7 +589,7 @@ Guion(
             efectos: [Vinculo("ari", 1), Sumar("sesgo_vigilancia", -1)],
         ),
         Relectura(
-            id: "rel_algo_muy_largo", ficha: "algo_muy_largo", con: "emil", cuando: Todas([Cerca("emil"), EnZona("mirador")]),
+            id: "rel_algo_muy_largo", ficha: "algo_muy_largo", con: "emil", pista: "Esto lo entendería alguien que mira hacia arriba todas las tardes y lleva la cuenta.", cuando: Cerca("emil"),
             lineas: [
                 Linea(quien: "emil", texto: "Subidas y bajadas de presión. Duración de una subida: entre cuatro y once jornadas. Si fuera un sonido, sería el más lento jamás registrado.", acotacion: Some("Busca una hoja suelta entre las tazas."), fuente: Libro),
                 Linea(quien: "emil", texto: "Tu hijo lo oyó con las manos. Yo necesité un captador.", fuente: Nuevo),
@@ -564,7 +598,7 @@ Guion(
             efectos: [Vinculo("emil", 1), Sumar("sesgo_vigilancia", -1)],
         ),
         Relectura(
-            id: "rel_cronicas_noche", ficha: "cronicas_noche", con: "ilse", cuando: Todas([Cerca("ilse"), EnZona("archivo_tercer_sotano")]),
+            id: "rel_cronicas_noche", ficha: "cronicas_noche", con: "ilse", pista: "Quien copió esto sabe de dónde lo sacó. Habría que leerlo con ella abajo, entre los legajos.", cuando: Todas([Cerca("ilse"), EnZona("archivo_tercer_sotano")]),
             lineas: [
                 Linea(quien: "ilse", texto: "Tres copistas, tres siglos, la misma frase con las mismas palabras. Un cuento cambia cuando se copia. Esto no cambió.", fuente: Nuevo),
                 Linea(quien: "ilse", texto: "No es literatura. Es un registro mal archivado.", fuente: Nuevo),
@@ -573,7 +607,7 @@ Guion(
             efectos: [Vinculo("ilse", 1), Sumar("sesgo_vigilancia", -1)],
         ),
         Relectura(
-            id: "rel_dejarles_una_luz", ficha: "dejarles_una_luz", con: "edda", cuando: Todas([Cerca("edda"), EnZona("casa_edda_fondo")]),
+            id: "rel_dejarles_una_luz", ficha: "dejarles_una_luz", con: "edda", pista: "Esto es cosa de quien guarda sitio para los que no han llegado. En su casa hay un cuarto al fondo.", cuando: Todas([Cerca("edda"), EnZona("casa_edda_fondo")]),
             lineas: [
                 Linea(quien: "edda", texto: "Tu bisabuela guardaba semilla en esa caja de ahí. No lo decía bonito como el niño. Lo hacía.", acotacion: Some("Señala una de las tres cajas del cuarto del fondo."), fuente: Nuevo),
             ],
@@ -581,7 +615,7 @@ Guion(
             efectos: [Vinculo("edda", 1)],
         ),
         Relectura(
-            id: "rel_persona_lenta", ficha: "persona_lenta", con: "joel", cuando: Todas([Cerca("joel"), EnZona("grieta_bomba")]),
+            id: "rel_persona_lenta", ficha: "persona_lenta", con: "joel", pista: "Aron lo dijo como quien piensa. Quisiera oírlo de alguien que trabaja con las manos, allá arriba, donde la pared avisa.", cuando: Todas([Cerca("joel"), EnZona("grieta_bomba")]),
             lineas: [
                 Linea(quien: "joel", texto: "La señora de los vasos tarda un día entero en contestarte si le preguntas por su marido. Nadie en la grieta piensa que no hay nadie.", fuente: Nuevo),
                 Linea(quien: "joel", texto: "Lo que pasa es que hay que volver al día siguiente.", fuente: Nuevo),
@@ -602,6 +636,17 @@ Guion(
         Linea(quien: "aron", texto: "Esa es buena. Guárdala.", fuente: Nuevo),
     ],
 
+
+
+
+    // Lo que se lee si se agotan las semanas sin abrir el círculo siguiente.
+    fin_de_tramo: [
+        Linea(quien: "narrador", texto: "Seis semanas. El cordel de Ari tiene seis nudos y mi cuaderno tiene más preguntas que cuando empecé.", fuente: Nuevo),
+        Linea(quien: "narrador", texto: "Los árboles siguen donde estaban. Eso diría cualquiera que no hubiera mirado.", fuente: Nuevo),
+        Linea(quien: "narrador", texto: "No sé qué son. Sé que lo que tengo anotado no alcanza, y sé qué hojas no he leído con nadie.", fuente: Nuevo),
+        Linea(quien: "ilse", texto: "No se te acabó el tiempo. Se te acabó la temporada. El archivo abre el lunes.", fuente: Nuevo),
+    ],
+
     // Parejas que encajan y lo que el narrador deduce al atarlas. Pueden citar fichas de círculos anteriores.
     enlaces: [
         Enlace(a: "lindero_391", b: "llego_una_temporada", deduce: "Dos voces separadas por cien años dicen lo mismo: no creció. Una temporada no estaba y a la siguiente sí."),
@@ -615,6 +660,7 @@ Guion(
         Enlace(a: "ciento_trece", b: "llegan_con_la_luz", deduce: "Emil lo contó con números y los recolectores con un dicho. Uno más, por el mismo lado de siempre."),
         Enlace(a: "ciento_doce", b: "ciento_trece", deduce: "Ciento doce y ciento trece. La misma cuenta, el mismo que cuenta. Hay uno más y nadie lo vio brotar."),
         Enlace(a: "ciento_doce", b: "soportes_en_serie", deduce: "Hileras, todos hacia el mismo lado, soportes a la misma distancia. Un bosque no se ordena solo así."),
+        Enlace(a: "ciento_trece", b: "uno_enfrente", deduce: "Emil vio llegar a uno por detrás de la última hilera. Yo veo que todos están vueltos hacia uno solo. Llegan y se acomodan mirando al mismo sitio."),
         Enlace(a: "ciento_doce", b: "uno_enfrente", deduce: "Emil vio hacia dónde miran. Yo veo a qué: a uno solo, puesto aparte."),
         Enlace(a: "uno_enfrente", b: "soportes_en_serie", deduce: "Los soportes iguales, las hileras, y uno enfrente de todos. Esto está dispuesto para algo."),
         Enlace(a: "uno_enfrente", b: "sombra_que_falta", deduce: "El que está aparte es justo el que cambió de postura. Los demás lo siguen."),

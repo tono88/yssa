@@ -296,7 +296,7 @@ Guion(
             vuelve_a: Some("llamada_de_erik"),
         ),
         Escena(
-            id: "protocolos_con_ilse", lugar: "casa_narrador", actividad: Deducir, cuando: Hizo("dejo_revisar_a_ilse"),
+            id: "protocolos_con_ilse", lugar: "casa_narrador", actividad: Deducir, cuando: Todas([Hizo("ev_ilse_protocolos"), NoHizo("protocolos_sin_revisar")]),
             lineas: [
                 Linea(quien: "ilse", texto: "No soy tu supervisora. El paso siete aparece dos veces.", acotacion: Some("Una noche entera, línea por línea."), fuente: Libro),
                 Linea(quien: "ilse", texto: "Liv quiere conocerte. Le contaron que tienes un hijo que hace casas para guerreros.", acotacion: Some("Guardando sus papeles, sin mirarte."), fuente: Libro),
@@ -307,7 +307,7 @@ Guion(
             vuelve_a: None,
         ),
         Escena(
-            id: "llamada_de_erik", lugar: "cualquiera", actividad: Vivir, cuando: Hizo("contesto_la_tercera"),
+            id: "llamada_de_erik", lugar: "casa_narrador", actividad: Vivir, cuando: Todas([Momento(semana: 2, dia: Miercoles, desde: (20, 0), hasta: (20, 30)), NoHizo("contesto_la_primera")]),
             lineas: [
                 Linea(quien: "erik", texto: "Todavía tienes el reloj.", acotacion: Some("Después del clima, un partido y el precio de un repuesto. No es una pregunta."), fuente: Libro),
                 Linea(quien: "narrador", texto: "Sí.", fuente: Libro),
@@ -315,17 +315,17 @@ Guion(
                 Linea(quien: "narrador", texto: "Nueve minutos.", fuente: Libro),
                 Linea(quien: "erik", texto: "Cuando te lo di, adelantaba dos. Nunca lo arreglé. Pensé que tú lo arreglarías.", acotacion: Some("Cuelga antes de que digas algo."), fuente: Libro),
             ],
-            efectos: [DarFicha("once_minutos")],
+            efectos: [DarFicha("once_minutos"), Marcar("contesto_la_tercera")],
             vuelve_a: None,
         ),
         Escena(
-            id: "llamada_de_erik_primera", lugar: "cualquiera", actividad: Vivir, cuando: Hizo("contesto_la_primera"),
+            id: "llamada_de_erik_primera", lugar: "casa_narrador", actividad: Vivir, cuando: Momento(semana: 2, dia: Lunes, desde: (20, 0), hasta: (20, 30)),
             lineas: [
                 Linea(quien: "erik", texto: "No pensé que fueras a contestar.", fuente: Nuevo),
                 Linea(quien: "erik", texto: "El reloj. Adelantaba dos cuando te lo di. Y diles que...", acotacion: Some("Silencio largo. Se oye una radio al fondo."), fuente: Nuevo),
                 Linea(quien: "erik", texto: "Nada. Que te vaya bien.", fuente: Nuevo),
             ],
-            efectos: [DarFicha("once_minutos"), Vinculo("erik", 1), Marcar("erik_no_termino")],
+            efectos: [DarFicha("once_minutos"), Vinculo("erik", 1), Marcar("erik_no_termino"), Marcar("contesto_la_primera")],
             vuelve_a: Some("fiesta_marcas"),
         ),
 
@@ -385,8 +385,8 @@ Guion(
             vuelve_a: None,
         ),
         Escena(
-            id: "la_silla", lugar: "casa_edda_cocina", actividad: Vivir,
-            cuando: Todas([Hizo("ev_ultima_comida"), EnZona("casa_edda_cocina"), Hizo("pico_cebollas"), Quieto(segundos: 15)]),
+            id: "la_silla", lugar: "casa_edda", actividad: Vivir,
+            cuando: Todas([Hizo("ev_ultima_comida"), EnZona("casa_edda"), Hizo("pico_cebollas"), Quieto(segundos: 15)]),
             lineas: [
                 Linea(quien: "narrador", texto: "Mamá. ¿Por qué pones siempre una silla de más?", acotacion: Some("La radio da el precio del agua. Edda sigue picando. La respuesta no se acelera."), fuente: Libro),
                 Linea(quien: "edda", texto: "Mi madre tenía un hermano. El tío Aksel. Se fue a las minas del sur a los diecinueve. Decía que iba a volver para la Fiesta de la Luz. Mi abuela le guardaba un lugar cada año.", fuente: Libro),
@@ -455,7 +455,7 @@ Guion(
         ),
         Escena(
             id: "despedida_en_el_mirador", lugar: "mirador", actividad: Vivir,
-            cuando: Todas([Hizo("ev_ensayo"), EnZona("mirador"), Hizo("cargo_a_noa")]),
+            cuando: Todas([Hizo("ev_ensayo"), EnZona("mirador"), Hizo("cargo_a_noa_en_el_mirador")]),
             lineas: [
                 Linea(quien: "narrador", texto: "No tardaré.", acotacion: Some("Noa dormida, caliente, más pesada de lo que recordabas."), fuente: Libro),
                 Linea(quien: "clara", texto: "No hagas que tengamos que aprender a vivir sin ti solo porque encontraste otra cosa que te interesaba.", fuente: Libro),
@@ -567,15 +567,15 @@ Guion(
             sin_ti: [Linea(quien: "ilse", texto: "Me quedé despierta esperando los papeles. No soy tu supervisora. Tampoco soy adivina.", fuente: Nuevo)]),
         Evento(id: "ev_erik_llama_1", disparador: Momento(semana: 2, dia: Lunes, desde: (20, 0), hasta: (20, 0)), actividad: Vivir,
             aviso: Some(Linea(quien: "erik", texto: "(Llamada.)", fuente: Libro)),
-            lugar: "cualquiera", ventana_min: 2, si_atiendes: Some("llamada_de_erik_primera"), si_no_atiendes: [], interrumpe: false,
+            lugar: "casa_narrador", ventana_min: 30, si_atiendes: Some("llamada_de_erik_primera"), si_no_atiendes: [], interrumpe: false,
             sin_ti: [Linea(quien: "erik", texto: "(Llamada perdida. No dejó mensaje.)", fuente: Nuevo)]),
-        Evento(id: "ev_erik_llama_2", disparador: Momento(semana: 2, dia: Martes, desde: (20, 0), hasta: (20, 0)), actividad: Vivir,
+        Evento(id: "ev_erik_llama_2", disparador: Todas([Momento(semana: 2, dia: Martes, desde: (20, 0), hasta: (20, 0)), NoHizo("contesto_la_primera")]), actividad: Vivir,
             aviso: Some(Linea(quien: "erik", texto: "(Llamada.)", fuente: Libro)),
-            lugar: "cualquiera", ventana_min: 2, si_atiendes: None, si_no_atiendes: [], interrumpe: false,
+            lugar: "casa_narrador", ventana_min: 30, si_atiendes: None, si_no_atiendes: [], interrumpe: false,
             sin_ti: [Linea(quien: "erik", texto: "(Segunda llamada perdida.)", fuente: Nuevo)]),
-        Evento(id: "ev_erik_llama_3", disparador: Momento(semana: 2, dia: Miercoles, desde: (20, 0), hasta: (20, 0)), actividad: Vivir,
+        Evento(id: "ev_erik_llama_3", disparador: Todas([Momento(semana: 2, dia: Miercoles, desde: (20, 0), hasta: (20, 0)), NoHizo("contesto_la_primera")]), actividad: Vivir,
             aviso: Some(Linea(quien: "erik", texto: "(Llamada.)", fuente: Libro)),
-            lugar: "cualquiera", ventana_min: 2, si_atiendes: Some("llamada_de_erik"), si_no_atiendes: [Vinculo("erik", -2), Marcar("no_hablo_con_erik")], interrumpe: false,
+            lugar: "casa_narrador", ventana_min: 30, si_atiendes: Some("llamada_de_erik"), si_no_atiendes: [Vinculo("erik", -2), Marcar("no_hablo_con_erik")], interrumpe: false,
             sin_ti: [Linea(quien: "joel", texto: "Papá dice que te llamó tres veces. Que era por el reloj. No quiso decirme qué del reloj.", fuente: Nuevo)]),
         Evento(id: "ev_fiesta_de_la_luz", disparador: Momento(semana: 2, dia: Jueves, desde: (18, 0), hasta: (23, 59)), actividad: Vivir,
             aviso: Some(Linea(quien: "ari", texto: "Hoy la luz cruza la marca. Llevo la vela de la abuela Orla, por si acaso.", fuente: Libro)),
@@ -587,7 +587,7 @@ Guion(
             sin_ti: [Linea(quien: "edda", texto: "La bolsa se la llevó Joel. Dice que te la da. Come.", fuente: Nuevo)]),
         Evento(id: "ev_ultima_comida", disparador: Momento(semana: 3, dia: Domingo, desde: (10, 0), hasta: (15, 0)), actividad: Vivir,
             aviso: Some(Linea(quien: "edda", texto: "Es domingo. Hice tres platos.", fuente: Libro)),
-            lugar: "casa_edda", ventana_min: 300, si_atiendes: Some("la_silla"), si_no_atiendes: [Vinculo("edda", -2), Sumar("comidas_perdidas", 1)], interrumpe: false,
+            lugar: "casa_edda", ventana_min: 300, si_atiendes: None, si_no_atiendes: [Vinculo("edda", -2), Sumar("comidas_perdidas", 1)], interrumpe: false,
             sin_ti: [Linea(quien: "edda", texto: "Hice tres platos. Llegó un dibujo para Ari. Ya te contarán.", fuente: Nuevo)]),
         Evento(id: "ev_ensayo", disparador: Momento(semana: 4, dia: Lunes, desde: (5, 0), hasta: (5, 0)), actividad: Acoplarse,
             aviso: Some(Linea(quien: "emil", texto: "Es hoy. Ivo y Teo ya montaron la estación en la meseta.", fuente: Libro)),
@@ -596,6 +596,27 @@ Guion(
     ],
 
     descubrimientos: [
+        // Acciones del mundo: lo que el jugador hace en un sitio. Cada una marca su propio nombre (issue 61).
+        Descubrimiento(id: "comparo_grabaciones_con_emil", zona: "sotano", que: "Poner las grabaciones de la plataforma una junto a otra, con Emil.", requiere: Siempre, da_ficha: None, efectos: [Marcar("comparo_grabaciones_con_emil")], fuente: Nuevo),
+        Descubrimiento(id: "dejo_la_agenda_sin_hora", zona: "casa_orla", que: "La agenda, abierta en la semana de la vuelta. Escribir lo único que sabes.", requiere: Todas([Hizo("ari_pidio_la_fecha"), NoHizo("escribio_una_fecha_en_la_agenda")]), da_ficha: None, efectos: [Marcar("dejo_la_agenda_sin_hora")], fuente: Nuevo),
+        Descubrimiento(id: "escribio_una_fecha_en_la_agenda", zona: "casa_orla", que: "La agenda, abierta en la semana de la vuelta. Escribir la fecha que dice el plan.", requiere: Todas([Hizo("ari_pidio_la_fecha"), NoHizo("dejo_la_agenda_sin_hora")]), da_ficha: None, efectos: [Marcar("escribio_una_fecha_en_la_agenda")], fuente: Nuevo),
+        Descubrimiento(id: "abrio_el_cajon_equivocado", zona: "sotano", que: "Buscar el multímetro en los cajones de Emil.", requiere: Hizo("factor_millon"), da_ficha: None, efectos: [Marcar("abrio_el_cajon_equivocado")], fuente: Nuevo),
+        Descubrimiento(id: "mostro_las_cronicas_a_emil", zona: "sotano", que: "Dejar sobre el tablero de Emil la copia de las crónicas que hizo Ilse.", requiere: Todas([Hizo("anillo_de_emil"), TieneFicha("cronicas_noche"), NoHizo("envio_tabla_con_cronicas")]), da_ficha: None, efectos: [Marcar("mostro_las_cronicas_a_emil")], fuente: Nuevo),
+        Descubrimiento(id: "probo_retorno_con_escarabajo", zona: "sotano", que: "Meter un escarabajo en la cápsula y probar el retorno.", requiere: Hizo("factor_millon"), da_ficha: None, efectos: [Marcar("probo_retorno_con_escarabajo")], fuente: Nuevo),
+        Descubrimiento(id: "corrigio_falla_1", zona: "sotano", que: "Primera falla que encontró Mara: el retorno depende del controlador principal. Darle su propia lógica.", requiere: Hizo("condicion_de_mara"), da_ficha: None, efectos: [Marcar("corrigio_falla_1")], fuente: Nuevo),
+        Descubrimiento(id: "corrigio_falla_2", zona: "sotano", que: "Segunda falla: el retorno depende de la alimentación general. Darle su propia batería.", requiere: Hizo("condicion_de_mara"), da_ficha: None, efectos: [Marcar("corrigio_falla_2")], fuente: Nuevo),
+        Descubrimiento(id: "corrigio_falla_3", zona: "sotano", que: "Tercera falla: el retorno comparte bus con los temporizadores. Sacarlo del bus.", requiere: Hizo("condicion_de_mara"), da_ficha: None, efectos: [Marcar("corrigio_falla_3")], fuente: Nuevo),
+        Descubrimiento(id: "extendio_el_cordel", zona: "terreno", que: "Extender en el suelo el cordel de Ari, con todos sus nudos.", requiere: Todas([Hizo("tres_condiciones"), NoHizo("explico_el_riesgo_con_cifras")]), da_ficha: None, efectos: [Marcar("extendio_el_cordel")], fuente: Nuevo),
+        Descubrimiento(id: "explico_el_riesgo_con_cifras", zona: "terreno", que: "Sacar la hoja de riesgos de Vera para explicárselo a Ari con números.", requiere: Todas([Hizo("tres_condiciones"), NoHizo("extendio_el_cordel")]), da_ficha: None, efectos: [Marcar("explico_el_riesgo_con_cifras")], fuente: Nuevo),
+        Descubrimiento(id: "solto_su_lampara", zona: "plaza_mayor", que: "Encender la lámpara de la casa y soltarla con las demás.", requiere: Hizo("ev_fiesta_de_la_luz"), da_ficha: None, efectos: [Marcar("solto_su_lampara")], fuente: Nuevo),
+        Descubrimiento(id: "pico_cebollas", zona: "casa_edda", que: "Edda pica cebollas en la cocina. Tomar el otro cuchillo y picar a su lado.", requiere: Hizo("ev_ultima_comida"), da_ficha: None, efectos: [Marcar("pico_cebollas")], fuente: Nuevo),
+        Descubrimiento(id: "se_sento_a_la_mesa", zona: "casa_edda", que: "Sentarse a la mesa cuando Edda llama.", requiere: Hizo("ev_ultima_comida"), da_ficha: None, efectos: [Marcar("se_sento_a_la_mesa")], fuente: Nuevo),
+        Descubrimiento(id: "cerro_los_ojos", zona: "terreno", que: "Ari: «Cierra los ojos y abre la mano». Hacerle caso.", requiere: Hizo("ev_ultima_comida"), da_ficha: None, efectos: [Marcar("cerro_los_ojos")], fuente: Nuevo),
+        Descubrimiento(id: "cargo_a_noa_en_el_mirador", zona: "mirador", que: "Clara te pasa a Noa dormida. Cargarla un momento antes de irte.", requiere: Hizo("ev_ensayo"), da_ficha: None, efectos: [Marcar("cargo_a_noa_en_el_mirador")], fuente: Nuevo),
+        Descubrimiento(id: "repitio_la_secuencia_manual", zona: "meseta", que: "Repetir de memoria la secuencia del retorno manual, con Emil mirando.", requiere: Hizo("ev_ensayo"), da_ficha: None, efectos: [Marcar("repitio_la_secuencia_manual")], fuente: Nuevo),
+        Descubrimiento(id: "miro_la_plataforma", zona: "capsula", que: "Girar el captador hacia la plataforma.", requiere: Hizo("luz_granulosa"), da_ficha: None, efectos: [Marcar("miro_la_plataforma")], fuente: Nuevo),
+        Descubrimiento(id: "giro_el_seguro", zona: "capsula", que: "El seguro del botón de permanencia. Girarlo.", requiere: Todas([Hizo("indicador_cambio"), NoHizo("dejar_que_vuelva")]), da_ficha: None, efectos: [Marcar("giro_el_seguro")], fuente: Nuevo),
+        // Rincones, objetos y sitios para esperar.
         Descubrimiento(id: "agua_para_cuatro_semanas", zona: "casa_narrador", que: "Una hoja con la cantidad de agua que necesita un adulto durante cuatro semanas en un recinto cerrado. Tu letra. No recuerdas haber decidido hacer la cuenta.", requiere: Hizo("factor_millon"), da_ficha: None, efectos: [Marcar("quiere_ir")], fuente: Libro),
         Descubrimiento(id: "costura_de_ivo", zona: "taller", que: "La costura de la base de la cápsula, todavía oscura. Teo dice que Ivo suelda mejor que tú. Ivo no lo dice.", requiere: Hizo("quiere_ir"), da_ficha: None, efectos: [Vinculo("ivo", 1)], fuente: Libro),
         Descubrimiento(id: "bolsa_para_emil", zona: "sotano", que: "La comida de Edda no cabe en la cápsula: las raciones están calculadas al gramo. Emil se la come en tres días.", requiere: Hizo("ev_bolsa_de_edda"), da_ficha: None, efectos: [Vinculo("emil", 1)], fuente: Libro),
@@ -621,7 +642,7 @@ Guion(
     // Fichas de «literatura» que alguien relee y vuelve prueba. Ver LEEME.md, «Releer con otros».
     relecturas: [
         Relectura(
-            id: "rel_una_lampara_de_mas", ficha: "una_lampara_de_mas", con: "ilse", cuando: Todas([Cerca("ilse"), TieneFicha("dos_noches")]),
+            id: "rel_una_lampara_de_mas", ficha: "una_lampara_de_mas", con: "ilse", pista: "Mi hermana sabe cuánto duró la noche por la que colgamos lámparas. Con los números de Emil al lado, quizá la lea distinto.", cuando: Todas([Cerca("ilse"), TieneFicha("dos_noches")]),
             lineas: [
                 Linea(quien: "ilse", texto: "Una costumbre de contar a los que faltan, repetida cada año durante siglos, es una serie de datos. Alguien llevaba la cuenta.", fuente: Nuevo),
             ],
@@ -629,7 +650,7 @@ Guion(
             efectos: [Vinculo("ilse", 1)],
         ),
         Relectura(
-            id: "rel_mano_abierta", ficha: "mano_abierta", con: "joel", cuando: Todas([Cerca("joel"), EnZona("terreno")]),
+            id: "rel_mano_abierta", ficha: "mano_abierta", con: "joel", pista: "El brazo nuevo lo talló alguien con Ari. Él sabrá por qué una mano abierta.", cuando: Todas([Cerca("joel"), EnZona("terreno")]),
             lineas: [
                 Linea(quien: "joel", texto: "La espiga no se suelta. La probamos doce veces. Ari anotó las doce.", fuente: Nuevo),
                 Linea(quien: "joel", texto: "No es un adorno. Es un ensamble.", fuente: Nuevo),
@@ -638,7 +659,7 @@ Guion(
             efectos: [Vinculo("joel", 1), Vinculo("ari", 1)],
         ),
         Relectura(
-            id: "rel_todavia_no", ficha: "todavia_no", con: "ari", cuando: Todas([Cerca("ari"), EnZona("casa_orla")]),
+            id: "rel_todavia_no", ficha: "todavia_no", con: "ari", pista: "La pregunta la hizo un niño. A lo mejor la respuesta también es para él.", cuando: Todas([Cerca("ari"), EnZona("casa_orla")]),
             lineas: [
                 Linea(quien: "ari", texto: "Conté las sillas como tú. Personas, platos, sillas. Sobra una. Entonces sí hay lugar.", fuente: Nuevo),
             ],
@@ -651,6 +672,15 @@ Guion(
     no_es_para_mi: [
         Linea(quien: "holm", texto: "Eso no entra en un informe. Guárdelo de todos modos.", fuente: Nuevo),
         Linea(quien: "ivo", texto: "No sé qué decirte de eso.", fuente: Nuevo),
+    ],
+
+
+
+
+    // Lo que se lee si se agotan las semanas sin abrir el círculo siguiente.
+    fin_de_tramo: [
+        Linea(quien: "narrador", texto: "El tic de Mara llegó al final antes de que yo entendiera lo que estaba viendo.", fuente: Nuevo),
+        Linea(quien: "narrador", texto: "Cuatro nudos. Volví a tiempo. Es lo que prometí.", fuente: Nuevo),
     ],
 
     // Parejas que encajan y lo que el narrador deduce al atarlas. Pueden citar fichas de círculos anteriores.
