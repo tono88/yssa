@@ -62,6 +62,20 @@ El mismo modelo 3D se pinta distinto en cada círculo. El giro se oculta al prin
 | 1 | 70°, perspectiva | Troncos con bandas de color y copas entre hoja y pelo. No se ven manos, piernas ni caras. | Polvo de luz. |
 | 2 | 45°, perspectiva | Personas con las caras de esta guía. | Una mancha gris que respira, con chispas. |
 
+### El viajero no cambia
+Regla de Ana: el narrador es quien viaja entre círculos y se dibuja igual en los seis y en el regreso. Tiene el mismo diseño, la misma escala aparente y la misma acuarela, y nunca se vuelve árbol, luz ni figura lenta. Vale también para Clara, Ari y Noa cuando viajan con él. Lo que se transforma es lo que él mira:
+- **Los árboles** se vuelven personas al subir de círculo.
+- **La gente del Valle**, vista por él al atrasarse, se vuelve algo mucho más acelerado. La regla es «fantasmas cerca, insectos lejos»:
+  - La familia y los cercanos son **fantasmas**: estelas cálidas en acuarela muy aguada. En el círculo 1 queda una pose de más detrás; en el 2, tres o cuatro poses a la vez, cada una más aguada; en el 3, solo deja silueta quien se queda quieto.
+  - Los extraños y las multitudes lejanas son **enjambres**: personas nerviosas en el 1, luciérnagas que avanzan a tirones en el 2 y una nube que tiembla alrededor de la luz en el 3.
+
+La hoja de exploración y los sprites de estela y de enjambre están en los archivos del proyecto (`arte/percepcion-valle/`). Los genera `tools/arte/percepcion.py`.
+
+### Personajes: trazo fino
+Feedback de Ana: nada de figuras básicas. Cada personaje se dibuja como vector en Inkscape, con capas por color, sombras, líneas y brillos (`tools/arte/svg/`). Después `tools/arte/lapiz.py` lo pasa a lápiz (grafito con grano de papel, una segunda pasada suelta y rayado en las sombras) sobre acuarela.
+
+Las caras tienen forma definida: sien, pómulo, ángulo de mandíbula y mentón. La expresión es neutra por defecto, con poco rubor, y el aspecto es algo más realista sin romper el ambiente. `tools/arte/rostro.py` arma la cara con medidas por personaje.
+
 Los círculos 3 a 5 seguirán la tabla de la biblia narrativa: escarcha, ciudad grabada y cada chispa una vida.
 
 ![Detalle del círculo 2](img/circulo2_detalle.jpg)

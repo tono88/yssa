@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="1000" height="1300" viewBox="0 0 1000 1300">
+<!-- Narrador, busto. Capas: cada <g> es una capa de Inkscape. Color plano: la acuarela y el lapiz los pone lapiz.py -->
+<g id="ropa" inkscape:groupmode="layer" inkscape:label="ropa" fill="#b08a4e" transform="translate(500,738) scale(0.84) translate(-500,-748)">
+  <!-- chaqueta de trabajo -->
+  <path d="M 300,800 C 330,770 400,752 448,748 L 552,748 C 600,752 670,770 700,800 C 770,840 820,930 840,1060 C 852,1150 858,1240 860,1300 L 140,1300 C 142,1240 148,1150 160,1060 C 180,930 230,840 300,800 Z"/>
+</g>
+<g id="camisa" inkscape:groupmode="layer" fill="#e6cf9a" transform="translate(500,738) scale(0.84) translate(-500,-748)">
+  <path d="M 448,748 C 470,790 488,820 500,840 C 512,820 530,790 552,748 C 560,800 560,860 548,930 L 500,1000 L 452,930 C 440,860 440,800 448,748 Z"/>
+</g>
+<g id="piel" inkscape:groupmode="layer" fill="#c99470">
+  <!-- cuello -->
+  <path d="M 445,660 C 448,700 446,725 442,745 C 470,770 530,770 558,745 C 554,725 552,700 555,660 Z"/>
+  <!-- orejas -->
+  <path d="M 352,455 C 320,440 304,470 310,505 C 316,540 334,560 360,556 Z"/>
+  <path d="M 648,455 C 680,440 696,470 690,505 C 684,540 666,560 640,556 Z"/>
+  <!-- cara -->
+  <path d="M 348,400 C 340,300 410,228 500,228 C 590,228 660,300 652,400 C 656,470 650,540 630,592 C 604,656 556,700 500,704 C 444,700 396,656 370,592 C 350,540 344,470 348,400 Z"/>
+</g>
+<g id="mejillas" inkscape:groupmode="layer" fill="#f0889a">
+  <ellipse cx="398" cy="562" rx="36" ry="20"/>
+  <ellipse cx="602" cy="562" rx="36" ry="20"/>
+</g>
+<g id="sombras" inkscape:groupmode="layer" fill="#8a5a48">
+  <!-- sombra del pelo en la frente, bajo la barbilla, costado de la cara, oreja interna -->
+  <path d="M 362,372 C 400,352 440,346 470,352 C 520,372 590,372 638,360 C 640,390 600,392 560,388 C 520,386 480,380 450,378 C 410,380 380,392 362,400 Z"/>
+  <path d="M 445,700 C 470,722 530,722 555,700 L 555,735 C 530,752 470,752 445,735 Z"/>
+  <path d="M 630,420 C 646,480 640,560 616,610 C 600,640 585,650 575,655 C 600,610 622,540 620,470 Z"/>
+  <path d="M 322,480 C 330,470 344,476 346,500 C 344,520 336,530 326,524 Z"/>
+  <path d="M 678,480 C 670,470 656,476 654,500 C 656,520 664,530 674,524 Z"/>
+</g>
+<g id="sombras_ropa" inkscape:groupmode="layer" fill="#6a4a3a" transform="translate(500,738) scale(0.84) translate(-500,-748)">
+  <path d="M 300,800 C 250,840 200,930 180,1060 C 170,1150 160,1240 160,1300 L 250,1300 C 250,1200 255,1100 270,1000 C 285,920 300,860 330,820 Z"/>
+  <path d="M 700,800 C 740,830 770,880 790,950 C 760,900 730,860 690,830 Z"/>
+  <path d="M 452,930 C 470,960 490,990 500,1000 C 470,1000 440,960 430,930 Z"/>
+  <path d="M 380,780 C 392,850 420,900 452,930 C 424,920 396,880 380,780 Z"/>
+</g>
+<g id="barba" inkscape:groupmode="layer" fill="#6a4630">
+  <path d="M 352,450 C 352,540 384,640 440,690 C 470,714 530,714 560,690 C 616,640 648,540 648,450 C 640,520 620,570 590,592 C 578,650 540,672 500,672 C 460,672 422,650 410,592 C 380,570 360,520 352,450 Z"/>
+  <!-- bigote -->
+  <path d="M 440,604 C 462,588 486,590 500,597 C 514,590 538,588 560,604 C 542,602 522,603 500,604 C 478,603 458,602 440,604 Z"/>
+</g>
+<g id="boca" inkscape:groupmode="layer">
+  <path fill="#7a2e2a" d="M 446,612 C 476,620 524,620 554,612 C 544,650 520,664 500,664 C 480,664 456,650 446,612 Z"/>
+  <path fill="#ffffff" d="M 452,614 C 480,621 520,621 548,614 C 546,626 544,630 540,632 C 516,636 484,636 460,632 C 456,628 454,622 452,614 Z"/>
+  <path fill="#e0707a" d="M 470,650 C 485,640 515,640 530,650 C 520,660 480,660 470,650 Z"/>
+</g>
+<g id="ojos" inkscape:groupmode="layer">
+  <path fill="#ffffff" d="M 380,478 C 388,436 462,428 482,464 C 476,506 396,514 380,478 Z"/>
+  <path fill="#ffffff" d="M 620,478 C 612,436 538,428 518,464 C 524,506 604,514 620,478 Z"/>
+</g>
+<g id="iris" inkscape:groupmode="layer">
+  <defs>
+    <clipPath id="cl"><path d="M 380,478 C 388,436 462,428 482,464 C 476,506 396,514 380,478 Z"/></clipPath>
+    <clipPath id="cr"><path d="M 620,478 C 612,436 538,428 518,464 C 524,506 604,514 620,478 Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#cl)"><circle cx="436" cy="472" r="31" fill="#7a5232"/><circle cx="436" cy="476" r="19" fill="#4a2e1c"/><circle cx="436" cy="474" r="12" fill="#1e120c"/></g>
+  <g clip-path="url(#cr)"><circle cx="564" cy="472" r="31" fill="#7a5232"/><circle cx="564" cy="476" r="19" fill="#4a2e1c"/><circle cx="564" cy="474" r="12" fill="#1e120c"/></g>
+</g>
+<g id="pelo" inkscape:groupmode="layer" fill="#5a3a24">
+  <path d="M 372,418 C 392,392 448,380 484,398 C 486,406 480,410 474,408 C 446,398 404,402 378,424 Z"/>
+  <path d="M 628,418 C 608,392 552,380 516,398 C 514,406 520,410 526,408 C 554,398 596,402 622,424 Z"/>
+  <path d="M 340,440 C 318,330 380,210 500,204 C 628,198 690,300 664,440 C 656,400 646,372 630,352 C 604,366 560,372 516,356 C 530,346 540,334 546,318 C 514,344 456,352 404,352 C 380,370 360,400 340,440 Z"/>
+  <!-- mechones que salen del contorno -->
+  <path d="M 404,352 C 420,330 440,322 470,318 C 452,336 446,356 448,376 C 436,360 420,352 404,352 Z"/>
+  <path d="M 470,340 C 500,316 530,306 556,300 C 540,322 534,344 538,366 C 520,350 496,342 470,340 Z"/>
+  <path d="M 556,330 C 584,322 612,328 632,346 C 612,348 596,356 588,372 C 580,354 570,340 556,330 Z"/>
+</g>
+<g id="lineas" inkscape:groupmode="layer" fill="none" stroke="#3a2418" stroke-linecap="round" stroke-linejoin="round">
+  <!-- contorno de la cara bajo la barba y orejas -->
+  <path stroke-width="4" d="M 348,400 C 344,450 346,500 352,540"/>
+  <path stroke-width="4" d="M 652,400 C 656,450 654,500 648,540"/>
+  <path stroke-width="3.5" d="M 352,455 C 320,440 304,470 310,505 C 316,540 334,560 360,556"/>
+  <path stroke-width="2.5" d="M 340,480 C 330,490 332,515 344,524"/>
+  <path stroke-width="3.5" d="M 648,455 C 680,440 696,470 690,505 C 684,540 666,560 640,556"/>
+  <path stroke-width="2.5" d="M 660,480 C 670,490 668,515 656,524"/>
+  <!-- barba: borde exterior suelto, con pelitos -->
+  <path stroke-width="3.5" d="M 352,540 C 366,610 400,664 440,692 C 470,714 530,714 560,692 C 600,664 634,610 648,540"/>
+  <path stroke-width="2" d="M 410,592 C 420,646 460,672 500,672 C 540,672 580,646 590,592"/>
+  <path stroke-width="1.6" d="M 380,600 l 6,14 M 400,630 l 4,15 M 425,660 l 3,14 M 575,660 l -3,14 M 600,630 l -4,15 M 620,600 l -6,14 M 470,690 l 0,12 M 530,690 l 0,12"/>
+  <path stroke-width="1.4" d="M 452,596 l 4,8 M 466,592 l 3,9 M 480,591 l 2,9 M 520,591 l -2,9 M 534,592 l -3,9 M 548,596 l -4,8"/>
+  <!-- ojos: parpado superior grueso con pestana, inferior fino -->
+  <path stroke-width="6" d="M 376,476 C 388,436 462,426 486,462"/>
+  <path stroke-width="4" d="M 376,476 l -12,-8 M 384,456 l -10,-12"/>
+  <path stroke-width="2" d="M 392,494 C 416,508 458,504 476,486"/>
+  <path stroke-width="6" d="M 624,476 C 612,436 538,426 514,462"/>
+  <path stroke-width="4" d="M 624,476 l 12,-8 M 616,456 l 10,-12"/>
+  <path stroke-width="2" d="M 608,494 C 584,508 542,504 524,486"/>
+  <path stroke-width="1.8" d="M 394,440 C 416,426 452,424 472,436 M 606,440 C 584,426 548,424 528,436"/>
+  <path stroke-width="1.5" d="M 402,500 l -3,7 M 420,506 l -2,7 M 580,506 l 2,7 M 598,500 l 3,7"/>
+  <!-- cejas -->
+  <path stroke-width="3" d="M 374,414 C 400,388 452,384 482,400"/>
+  <path stroke-width="3" d="M 626,414 C 600,388 548,384 518,400"/>
+  <!-- nariz -->
+  <path stroke-width="3.5" d="M 506,478 C 514,516 530,544 522,560 C 514,572 494,574 482,566"/>
+  <path stroke-width="2.5" d="M 488,556 C 484,560 486,566 492,566"/>
+  <path stroke-width="2" d="M 476,566 C 470,560 472,552 478,548 M 530,552 C 536,556 536,564 530,568"/>
+  <path stroke-width="2" d="M 478,676 C 492,682 508,682 522,676"/>
+  <!-- boca -->
+  <path stroke-width="3.5" d="M 442,610 C 476,620 524,620 558,610"/>
+  <path stroke-width="3" d="M 446,612 C 456,650 480,664 500,664 C 520,664 544,650 554,612"/>
+  <path stroke-width="2.5" d="M 438,606 l -8,-6 M 562,606 l 8,-6"/>
+  <!-- pelo: contorno y mechones interiores -->
+  <path stroke-width="4" d="M 340,440 C 318,330 380,210 500,204 C 628,198 690,300 664,440"/>
+  <path stroke-width="3" d="M 404,352 C 456,352 514,344 546,318 M 516,356 C 560,372 604,366 630,352 M 404,352 C 380,370 360,400 340,440 M 630,352 C 646,372 656,400 664,440"/>
+  <path stroke-width="2" d="M 430,300 C 450,260 480,240 520,236 M 560,300 C 580,270 600,262 628,268 M 380,330 C 390,300 410,280 440,270 M 470,330 C 490,300 520,290 548,292"/>
+  <path stroke-width="3" d="M 404,352 C 420,330 440,322 470,318 C 452,336 446,356 448,376 M 470,340 C 500,316 530,306 556,300 C 540,322 534,344 538,366 M 556,330 C 584,322 612,328 632,346 C 612,348 596,356 588,372"/>
+</g>
+<g id="lineas_ropa" inkscape:groupmode="layer" fill="none" stroke="#3a2418" stroke-linecap="round" stroke-linejoin="round" transform="translate(500,738) scale(0.84) translate(-500,-748)">
+  <!-- cuello y ropa -->
+  <path stroke-width="3.5" d="M 445,690 C 448,720 446,740 440,760 M 555,690 C 552,720 554,740 560,760"/>
+  <path stroke-width="4" d="M 300,800 C 330,770 400,752 448,748 M 552,748 C 600,752 670,770 700,800 C 770,840 820,930 840,1060 C 852,1150 858,1240 860,1300 M 300,800 C 230,840 180,930 160,1060 C 148,1150 142,1240 140,1300"/>
+  <path stroke-width="3.5" d="M 448,748 C 470,790 488,820 500,840 C 512,820 530,790 552,748 M 452,930 L 500,1000 L 548,930"/>
+  <!-- solapas y pliegues -->
+  <path stroke-width="3.5" d="M 448,748 C 440,800 430,880 452,930 C 420,900 390,850 380,780 M 552,748 C 560,800 570,880 548,930 C 580,900 610,850 620,780"/>
+  <path stroke-width="2" d="M 250,950 C 270,1010 280,1080 276,1150 M 750,950 C 730,1010 720,1080 724,1150 M 500,1000 L 500,1300"/>
+  <circle stroke-width="2.5" cx="500" cy="1060" r="9"/><circle stroke-width="2.5" cx="500" cy="1160" r="9"/>
+  <!-- bolsillo con el reloj de cadena -->
+  <path stroke-width="3" d="M 600,1060 L 700,1050 L 704,1130 L 604,1138 Z"/>
+  <path stroke-width="2" d="M 560,1030 C 580,1050 600,1060 640,1060"/>
+</g>
+<g id="brillos" inkscape:groupmode="layer" fill="#ffffff">
+  <circle cx="424" cy="460" r="10"/><circle cx="448" cy="486" r="4.5"/>
+  <circle cx="552" cy="460" r="10"/><circle cx="576" cy="486" r="4.5"/>
+  <path d="M 520,500 C 524,520 530,536 528,546 C 524,536 518,520 520,500 Z"/>
+</g>
+</svg>
