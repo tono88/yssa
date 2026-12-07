@@ -1,0 +1,98 @@
+# Guion del juego (`assets/guion/`)
+
+Un archivo RON por círculo temporal. El texto está en español; las líneas marcadas
+`fuente: Libro` salen de los tomos y se usan tal cual, las `Nuevo` son ampliación.
+La biblia narrativa completa (personajes, cronología, finales, zonas) vive en el
+documento «Biblia narrativa y guion — ¿Y si fuéramos árboles?».
+
+| Archivo | Círculo | Tomo I | Pregunta |
+|---|---|---|---|
+| `circulo_0.ron` | 0 · El Valle | caps. I–IX | ¿Qué son? |
+| `circulo_1.ron` | 1 · Los relojes | caps. X–XVII | ¿Lentos comparados con qué? |
+| `circulo_2.ron` | 2 · El aplauso | caps. XVII–XXII y Tomo II, cap. I | ¿Están vivos? ¿Nos ven? |
+
+## Regla de diseño
+
+Es un juego de exploración, no de elegir diálogos. **No hay menús de respuesta.**
+Todo se dispara por lo que el jugador hace en el mundo: dónde está, a qué hora,
+qué tocó, a qué llegó tarde, cuánto tiempo se quedó quieto. Los diálogos son
+cortos y ocurren alrededor del jugador mientras el reloj sigue corriendo.
+
+## Estructura
+
+```ron
+Guion(
+    circulo, titulo, pregunta, semanas,
+    fichas: [Ficha],                   // el cuaderno de Ilse
+    escenas: [Escena],                 // diálogo ambiental con condición y efectos
+    eventos: [Evento],                 // avisos con ventana de tiempo (bucle simultáneo)
+    descubrimientos: [Descubrimiento], // lo que se encuentra explorando una zona
+    ramas: [Rama],                     // «qué pasaría si», con precio y regreso al canon
+    llave: Llave,                      // fichas que abren el siguiente círculo
+)
+```
+
+- **Ficha**: `id, texto, observador, lugar, anio: Option, marca: Prueba | Literatura, une_con: [id], fuente`.
+  `une_con` son las fichas con las que el jugador puede atarla en el cuaderno.
+- **Escena**: `id, lugar, actividad, cuando: Cond, lineas: [Linea], efectos: [Efecto], vuelve_a: Option<id>`.
+  `vuelve_a` nombra la escena del canon a la que regresa una variante; puede estar en el archivo del círculo siguiente.
+- **Linea**: `quien, texto, acotacion: Option (se puede omitir), fuente`.
+  La acotación es lo que se ve, no lo que se dice: va a animación o a texto de ambiente.
+- **Evento**: `id, disparador: Cond, actividad, aviso: Option<Linea>, lugar, ventana_min, si_atiendes: Option<escena>, si_no_atiendes: [Efecto], interrumpe`.
+  Al dispararse, un evento marca su propio `id` como hecho (`Hizo("ev_alarma")`).
+  `interrumpe: true` corta cualquier otra actividad (solo la alarma de desprendimiento).
+- **Descubrimiento**: `id, zona, que, requiere: Cond, da_ficha: Option, efectos, fuente`.
+- **Rama**: `id, disparador: Cond, cambia, precio, vuelve_a`. Toda rama cuesta algo y vuelve al canon. No hay deshacer.
+- **Llave**: `fichas_valle, fichas_sala, nota, abre`. Subir de círculo exige una pista del Valle y una de la sala.
+
+`actividad` es una de las cinco del bucle: `Vivir | Observar | Deducir | Acoplarse | Pagar`.
+
+### Condiciones (`Cond`)
+
+`Siempre`, `LlaveLista`, `EnZona("zona")`, `Cerca("personaje")`, `Hizo("id")`, `NoHizo("id")`,
+`TieneFicha("id")`, `Momento(semana, dia, desde: (h, m), hasta: (h, m))`,
+`CadaSemana(dia, desde, hasta)`, `Cuando(Cond)`, `Quieto(segundos)`, `Todas([Cond])`.
+
+`Hizo` vale para tres cosas: una escena ya vista (su `id`), un evento ya disparado (su `id`)
+y una acción del jugador en el mundo (`puso_la_silla_de_mas`, `conecto_captador`, `llamo_a_secretaria`).
+Las acciones del mundo las registra el juego o un efecto `Marcar`.
+`semana` se cuenta desde el inicio del círculo. Días sin tilde: `Miercoles`, `Sabado`.
+
+### Efectos (`Efecto`)
+
+`DarFicha("id")`, `Marcar("accion")`, `Sumar("clave", n)`, `Fijar("clave", n)`,
+`Vinculo("personaje", n)`, `Promesa(id, texto)`, `Cumplir("id")`, `AbrirCirculo(n)`.
+
+Claves de estado que pasan de un círculo a otro: `nudos_ari`, `nudos_con_papa`, `nudos_chuecos`,
+`sesgo_vigilancia`, `secreto_erik`, `tardanzas`, `silencios`, `comidas_perdidas`,
+`encargos_taller`, `dinero`, `firmas_sin_permiso`, `semanas_perdidas`, `factor_pct`.
+
+## Dos reglas de escritura que salieron del playtest
+
+1. **Las pistas sugieren, no nombran.** El texto de una ficha describe lo que se vio o se midió,
+   nunca la conclusión. «Dos regiones brillantes; una película bajó y volvió a subir», no «parpadeó».
+   La conclusión la arma el jugador al atar fichas con `une_con`. Los `id` pueden ser claros
+   porque el jugador no los ve.
+2. **El tiempo se deja pasar sentándose.** No hay botón de «esperar». Un `Descubrimiento` cuyo
+   efecto incluye `Marcar("pasar_el_tiempo")` es un lugar donde sentarse (la silla de más, una
+   silla de la carpintería, el escalón de Orla): el reloj avanza hasta el siguiente evento y el
+   mundo sigue alrededor. Los eventos con ventana siguen corriendo mientras tanto.
+
+## Reglas de canon que el guion no rompe
+
+1. La proporción de tiempos es fija: 1 segundo de la sala son unos 11 días del Valle.
+2. Una rama cambia lo que hace el Valle, nunca lo que los humanos pueden ver.
+3. Nadie es villano. Tampoco los árboles.
+4. Las escenas con `lugar: "sala"` son la vista de Irene; su acotación lleva la hora de la sala.
+5. Hay un hueco reservado (`estante_vacio`, círculo 0) para un objeto o ritual que elegirá la autora.
+
+## Traducción
+
+Clave de cada línea: `<circulo>.<escena_id>.<n>` (n desde 0); fichas: `<circulo>.ficha.<id>`.
+El inglés irá en archivos paralelos con las mismas claves, sin tocar estos.
+
+## Validar
+
+Los archivos deben cargar con `ron` + `serde` en las estructuras de `yssa_core`, y cumplir:
+ids únicos entre todos los círculos (el estado `Hizo` y `TieneFicha` es global), toda ficha citada existe en algún círculo, toda ficha tiene quién la entregue, y todo
+`vuelve_a` / `si_atiendes` apunta a una escena existente en algún círculo.
