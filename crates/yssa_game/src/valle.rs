@@ -34,6 +34,7 @@ impl Plugin for VallePlugin {
             (
                 cambiar_de_vista,
                 caminar,
+                animar_narrador,
                 correr_el_reloj,
                 explorar,
                 pasar_dialogo,
@@ -168,6 +169,32 @@ struct Narrador;
 #[derive(Component)]
 struct FranjaDeLuz;
 
+/// Hacia dónde mira el narrador y si camina: elige la fila de su hoja de sprites.
+#[derive(Component, Default)]
+struct Figura {
+    /// 0 abajo, 1 arriba, 2 izquierda, 3 derecha (el orden de la hoja).
+    direccion: usize,
+    andando: bool,
+    reloj: f32,
+}
+
+impl Figura {
+    /// Índice del cuadro en la hoja: cada dirección tiene una fila de reposo
+    /// (2 cuadros, 2 por segundo) y otra de caminar (4 cuadros, 8 por segundo).
+    fn cuadro(&self) -> usize {
+        let fila = self.direccion * 2 + usize::from(self.andando);
+        let (cuadros, fps) = if self.andando { (4, 8.0) } else { (2, 2.0) };
+        fila * 4 + (self.reloj * fps) as usize % cuadros
+    }
+}
+
+#[derive(Component)]
+struct DibujoNarrador;
+
+/// Hoja de personajes de arte (assets/arte/sprites/personajes_64.ron).
+const CUADRO_PX: u32 = 64;
+const FILAS_HOJA: u32 = 25;
+
 /// La capa de copas, que se aclara cuando el narrador camina debajo.
 #[derive(Component)]
 struct Copas;
@@ -178,8 +205,7 @@ struct DelMapa;
 
 fn crear_mapa(
     mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut colores: ResMut<Assets<ColorMaterial>>,
+    mut atlas: ResMut<Assets<TextureAtlasLayout>>,
     assets: Res<AssetServer>,
     mapa: Res<MapaDelValle>,
 ) {
@@ -227,33 +253,35 @@ fn crear_mapa(
         DelMapa,
     ));
 
-    // El narrador (provisional, hasta que lleguen los sprites de arte).
-    let disco = meshes.add(Circle::new(1.0));
-    let tinta = colores.add(TINTA);
-    let saco = colores.add(Color::srgb(0.30, 0.42, 0.52));
-    let piel = colores.add(Color::srgb(0.93, 0.76, 0.62));
+    // El narrador, con la hoja de sprites de arte: una animación por fila.
+    let rejilla = atlas.add(TextureAtlasLayout::from_grid(
+        UVec2::splat(CUADRO_PX),
+        4,
+        FILAS_HOJA,
+        None,
+        None,
+    ));
     commands
         .spawn((
             Transform::from_translation(a_mundo(mapa, salida(mapa)).extend(2.0)),
             Visibility::default(),
             Narrador,
+            Figura::default(),
             DelMapa,
         ))
         .with_children(|n| {
             n.spawn((
-                Mesh2d(disco.clone()),
-                MeshMaterial2d(tinta),
-                Transform::from_scale(Vec3::splat(12.0)),
-            ));
-            n.spawn((
-                Mesh2d(disco.clone()),
-                MeshMaterial2d(saco),
-                Transform::from_xyz(0.0, 0.0, 0.1).with_scale(Vec3::splat(10.0)),
-            ));
-            n.spawn((
-                Mesh2d(disco.clone()),
-                MeshMaterial2d(piel),
-                Transform::from_xyz(0.0, 0.0, 0.2).with_scale(Vec3::splat(5.5)),
+                Sprite::from_atlas_image(
+                    assets.load("arte/sprites/personajes_64.png"),
+                    TextureAtlas {
+                        layout: rejilla,
+                        index: 0,
+                    },
+                ),
+                // Los pies del dibujo, en (32, 62) del cuadro, van en el punto
+                // que pisa el narrador.
+                Transform::from_xyz(0.0, CUADRO_PX as f32 / 2.0 - 2.0, 0.0),
+                DibujoNarrador,
             ));
         });
 }
@@ -315,13 +343,13 @@ fn caminar(
     mut juego: ResMut<Juego>,
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
-    mut narrador: Query<&mut Transform, With<Narrador>>,
+    mut narrador: Query<(&mut Transform, &mut Figura), With<Narrador>>,
 ) {
     if *vista != Vista::Valle || leyendo_balance(&vista, &paneles) {
         return;
     }
     let mapa = &mapa.0;
-    let Ok(mut tr) = narrador.single_mut() else {
+    let Ok((mut tr, mut figura)) = narrador.single_mut() else {
         return;
     };
     let mut d = Vec2::ZERO;
@@ -338,7 +366,19 @@ fn caminar(
         d.x += 1.0;
     }
     let quieto = d == Vec2::ZERO;
+    figura.reloj += time.delta_secs();
+    if figura.andando == quieto {
+        figura.andando = !quieto;
+        figura.reloj = 0.0;
+    }
     if !quieto {
+        figura.direccion = if d.x != 0.0 {
+            if d.x < 0.0 { 2 } else { 3 }
+        } else if d.y > 0.0 {
+            1
+        } else {
+            0
+        };
         // Un eje cada vez, para resbalar a lo largo de los muros en vez de
         // quedarse pegado a ellos.
         let paso = d.normalize() * VELOCIDAD_NARRADOR * time.delta_secs().min(0.05);
@@ -651,6 +691,18 @@ fn correr_la_franja_de_luz(
     let avance = ((hora - 6.0) / 14.0).clamp(-0.2, 1.2);
     let ancho = mapa.0.datos.tamano.0 as f32 + 1400.0;
     tr.translation.x = ancho / 2.0 - avance * ancho;
+}
+
+fn animar_narrador(
+    narrador: Query<&Figura, With<Narrador>>,
+    mut dibujo: Query<&mut Sprite, With<DibujoNarrador>>,
+) {
+    let (Ok(figura), Ok(mut sprite)) = (narrador.single(), dibujo.single_mut()) else {
+        return;
+    };
+    if let Some(atlas) = &mut sprite.texture_atlas {
+        atlas.index = figura.cuadro();
+    }
 }
 
 /// Al pie del gran árbol la copa se aclara para no perder de vista al narrador.
@@ -1139,6 +1191,22 @@ mod tests {
         // Ida y vuelta entre px del mapa y mundo de Bevy.
         let (x2, y2) = a_px(&mapa, a_mundo(&mapa, (x, y)));
         assert!((x - x2).abs() < 1e-3 && (y - y2).abs() < 1e-3);
+    }
+
+    #[test]
+    fn la_figura_elige_su_fila_de_la_hoja() {
+        // Los índices son los de assets/arte/sprites/personajes_64.ron.
+        let mut f = Figura::default();
+        assert_eq!(f.cuadro(), 0); // reposo_abajo
+        f.andando = true;
+        assert_eq!(f.cuadro(), 4); // caminar_abajo
+        f.direccion = 3;
+        f.reloj = 0.3; // tercer cuadro a 8 por segundo
+        assert_eq!(f.cuadro(), 28 + 2); // caminar_derecha
+        f.andando = false;
+        f.direccion = 2;
+        assert_eq!(f.cuadro(), 16); // reposo_izquierda
+        assert!((f.cuadro() as u32) < FILAS_HOJA * 4);
     }
 
     #[test]
