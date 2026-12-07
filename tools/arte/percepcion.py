@@ -205,6 +205,15 @@ d.text((M, sheet.height - 80), 'B funciona mejor como lectura de multitudes leja
 sheet.save(f'{OUT}/hoja_percepcion.png')
 sheet.resize((sheet.width // 2, sheet.height // 2), Image.LANCZOS).save(f'{OUT}/hoja_percepcion_miniatura.jpg', quality=88)
 
+def to_rgba(LZ, names):
+    LZ.L['papel'][1][:] = 0; LZ.L['papel'][0][:] = 1
+    comp = np.asarray(LZ.compose(), np.float32) / 255
+    a = np.zeros((LZ.H, LZ.W), np.float32)
+    for n in names: a = 1 - (1 - a) * (1 - LZ.L[n][1])
+    rgb = np.where(a[..., None] > 1e-3, (comp - (1 - a[..., None])) / np.maximum(a[..., None], 1e-3), 1)
+    return np.dstack([np.clip(rgb, 0, 1), np.clip(a, 0, 1)])
+
+
 # ---------------- sprites de estela (A) ----------------
 # celda de 384 x 256 de trabajo (la estela se extiende hacia atras): 192x128 y 96x64. Pies en (x=288, y=246) de trabajo.
 CW, CHH = 384, 256
@@ -228,6 +237,33 @@ for name, c in (('clara', CH['clara']), ('ari', CH['ari']), ('vecino', VEC)):
     for q in quieto: q[..., 3] *= 0.45
     ANIM.append((f'{name}_c3_quieto', quieto))
     print('estela', name, flush=True)
+# grados de vinculo (canon del guion): la familia es siempre fantasma; el vinculo decide cuanto dura la estela y lo calida que es
+CALIDEZ = {1: ('#efe6d6', 2, 0.25), 2: ('#f6dcb0', 3, 0.16), 3: ('#f9c98a', 4, 0.1)}   # tinte, poses, alfa de la pose mas vieja
+for name, c in (('clara', CH['clara']), ('ari', CH['ari']), ('vecino', VEC)):
+    walk = [draw(c, 'derecha', fase=f).rgba() for f in range(4)]
+    for gr, (tinte, n, a0) in CALIDEZ.items():
+        CAL = hexc(tinte)
+        def cell_g(frames, flick):
+            LZ = Lienzo(CW, CHH, ['papel', 'gente'], {'gente': 'svg:src-over'}, seed=5); rr = np.random.default_rng(flick)
+            for i in range(n):
+                t = i / max(1, n - 1); al = (a0 + (1 - a0) * t ** 1.5) * (1 - 0.25 * rr.random() * (1 - t))
+                paste(LZ, 'gente', frames[i % len(frames)], 288 + 46 * (i - n + 1), 246, 1.0, alpha=al, tint=CAL, tint_k=(0.5 + 0.1 * gr) * (1 - t) + 0.12 * gr, soft=3 * (1 - t) + 0.3)
+            rgb, a_ = LZ.L['gente']; return np.dstack([np.clip(rgb, 0, 1), np.clip(a_, 0, 1)])
+        ANIM.append((f'{name}_c2_vinculo{gr}', [cell_g(walk[f:] + walk[:f], 50 + f) for f in range(4)]))
+    # transicion fantasma -> enjambre (para personajes con nombre que pierden el vinculo): 3 cuadros, sin bucle
+    quieto = draw(c, 'abajo', idle=0).rgba()
+    tr = []
+    for k_ in range(3):
+        LZ = Lienzo(CW, CHH, ['papel', 'luz', 'gente', 'tinta'], {'papel': 'svg:src-over', 'gente': 'svg:src-over', 'luz': 'svg:src-over'}, seed=5)
+        paste(LZ, 'gente', quieto, 288, 246, 1.0, alpha=[0.55, 0.28, 0.0][k_], tint=CALIDO, tint_k=0.7, soft=2.5 + k_)
+        al = quieto[..., 3]; ys, xs = np.nonzero(al > 0.5); rr = np.random.default_rng(7)
+        idx = rr.choice(len(xs), [6, 12, 14][k_])
+        for j in idx:
+            dx_, dy_ = (xs[j] - 128) * (1 + 0.5 * k_), (ys[j] - 160) * (1 + 0.15 * k_) - 28 * k_
+            bug(LZ, 288 + dx_ + rr.normal(0, 3 * k_), 246 - FEET + 160 + dy_, [2.5, 3.2, 3.6][k_], rr.uniform(0, 3), a=[0.5, 0.8, 1.0][k_])
+        tr.append(to_rgba(LZ, ['luz', 'gente', 'tinta']))
+    ANIM.append((f'{name}_fantasma_a_enjambre', tr))
+
 COLS = 4
 for size_h in (128, 64):
     cw, chh = size_h * 3 // 2, size_h
@@ -239,10 +275,10 @@ for size_h in (128, 64):
             arr = np.asarray(im, np.float32) / 255; al = arr[..., 3:4]
             rgb = np.where(al > 1e-3, arr[..., :3] / np.maximum(al, 1e-3), 0)
             sheetS.paste(Image.fromarray((np.concatenate([np.clip(rgb, 0, 1), al], -1) * 255 + 0.5).astype(np.uint8), 'RGBA'), (col * cw, row * chh))
-        meta[an] = dict(fila=row, cuadros=len(frames), fps=8 if 'caminar' in an else 2, bucle=True)
+        meta[an] = dict(fila=row, cuadros=len(frames), fps=6 if 'enjambre' in an else 8 if ('caminar' in an or 'vinculo' in an) else 2, bucle='enjambre' not in an)
     sheetS.save(f'{OUT}/estelas_{size_h}.png')
     json.dump(dict(celda=[cw, chh], ancla_pies=[round(288 / 384 * cw), round(246 / 256 * chh)], columnas=COLS, animaciones=meta,
-                   nota='Opcion A (fantasmas). La pose actual esta en el ancla; las poses viejas quedan atras, a la izquierda. Para caminar a la izquierda, voltear en x.'),
+                   nota='Opcion A (fantasmas; Clara, Ari y Noa siempre). *_c2_vinculo1-3: grados de calidez y largo de estela segun el vinculo. *_fantasma_a_enjambre: transicion sin bucle cuando un personaje con nombre baja de vinculo 3; despues usar enjambres_*.png. La pose actual esta en el ancla; las poses viejas quedan atras, a la izquierda. Para caminar a la izquierda, voltear en x.'),
               open(f'{OUT}/estelas_{size_h}.json', 'w'), ensure_ascii=False, indent=1)
 prev = Image.open(f'{OUT}/estelas_128.png'); bg = Image.new('RGBA', prev.size, (253, 251, 246, 255)); bg.alpha_composite(prev)
 bg.convert('RGB').save(f'{OUT}/estelas_vista_previa.png')
@@ -250,13 +286,6 @@ print('listo')
 
 # ---------------- sprites de enjambre (opcion B, para extranos y multitudes lejanas) ----------------
 # Ana eligio «fantasmas cerca, insectos lejos». Celda cuadrada de 256 de trabajo -> 128 y 64. Centro del grupo en (128, 200).
-def to_rgba(LZ, names):
-    LZ.L['papel'][1][:] = 0; LZ.L['papel'][0][:] = 1
-    comp = np.asarray(LZ.compose(), np.float32) / 255
-    a = np.zeros((LZ.H, LZ.W), np.float32)
-    for n in names: a = 1 - (1 - a) * (1 - LZ.L[n][1])
-    rgb = np.where(a[..., None] > 1e-3, (comp - (1 - a[..., None])) / np.maximum(a[..., None], 1e-3), 1)
-    return np.dstack([np.clip(rgb, 0, 1), np.clip(a, 0, 1)])
 
 SW = 256
 def swarm_cell(kind, circ, f):
