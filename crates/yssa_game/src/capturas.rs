@@ -21,6 +21,7 @@ impl Plugin for CapturasPlugin {
             carpeta: PathBuf::from(carpeta),
             siguiente: 0,
             espera: ESPERA_INICIAL,
+            mapa_hecho: false,
         })
         .add_systems(Update, capturar);
     }
@@ -30,7 +31,7 @@ impl Plugin for CapturasPlugin {
 /// De 0 a 2 en pasos de un cuarto, para validar la transición, y el 3 de muestra.
 const PARADAS: [f32; 10] = [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 3.0];
 /// Segundos de margen para que carguen las fuentes y se asiente la cámara.
-const ESPERA_INICIAL: f32 = 1.5;
+const ESPERA_INICIAL: f32 = 3.0;
 /// Tras llegar a la parada, un momento para que se vea movimiento en la captura.
 const ESPERA_ENTRE_PARADAS: f32 = 2.0;
 
@@ -39,6 +40,8 @@ struct Plan {
     carpeta: PathBuf,
     siguiente: usize,
     espera: f32,
+    /// Primero se captura el mapa del Valle; después, acoplado, los círculos.
+    mapa_hecho: bool,
 }
 
 fn capturar(
@@ -46,6 +49,7 @@ fn capturar(
     time: Res<Time>,
     mut plan: ResMut<Plan>,
     mut t: ResMut<Transicion>,
+    mut vista: ResMut<crate::valle::Vista>,
     mut salir: MessageWriter<AppExit>,
 ) {
     plan.espera -= time.delta_secs();
@@ -53,6 +57,15 @@ fn capturar(
     if plan.espera > 0.0 || t.actual != t.objetivo {
         return;
     }
+    if !plan.mapa_hecho {
+        commands
+            .spawn(Screenshot::primary_window())
+            .observe(save_to_disk(plan.carpeta.join("valle.png")));
+        plan.mapa_hecho = true;
+        plan.espera = 1.0;
+        return;
+    }
+    *vista = crate::valle::Vista::Acoplado;
     if plan.siguiente > 0 && plan.siguiente <= PARADAS.len() {
         let posicion = PARADAS[plan.siguiente - 1];
         let ruta = plan.carpeta.join(format!("circulo_{posicion:.2}.png"));

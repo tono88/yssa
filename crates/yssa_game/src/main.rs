@@ -15,6 +15,7 @@ mod capturas;
 mod hud;
 mod persona;
 mod reloj;
+mod valle;
 
 use bevy::prelude::*;
 
@@ -49,6 +50,7 @@ fn main() {
             auditorio::AuditorioPlugin,
             persona::PersonaPlugin,
             hud::HudPlugin,
+            valle::VallePlugin,
         ));
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(capturas::CapturasPlugin);

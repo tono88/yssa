@@ -47,6 +47,7 @@ fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
         },
         TextColor(TINTA),
         Rotulo,
+        crate::valle::SoloAcoplado,
     ));
     commands.spawn((
         Node {
@@ -66,6 +67,7 @@ fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
         },
         TextColor(TINTA),
         Relojes,
+        crate::valle::SoloAcoplado,
     ));
     commands.spawn((
         Node {
@@ -78,7 +80,7 @@ fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
         },
         BackgroundColor(FONDO),
         Text::new(
-            "0 · 1 · 2  cambiar de círculo     3  vista previa del rostro     ← →  ajuste fino     espacio  pausa",
+            "0 · 1 · 2  cambiar de círculo     3  vista previa del rostro     ← →  ajuste fino     espacio  pausa     Q  volver al Valle",
         ),
         TextFont {
             font: cursiva.into(),
@@ -86,6 +88,7 @@ fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
             ..default()
         },
         TextColor(TINTA),
+        crate::valle::SoloAcoplado,
     ));
 }
 

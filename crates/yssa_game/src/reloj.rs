@@ -26,10 +26,17 @@ fn pausa(teclado: Res<ButtonInput<KeyCode>>, mut reloj: ResMut<Reloj>) {
     }
 }
 
-fn avanzar_reloj(time: Res<Time>, t: Res<Transicion>, mut reloj: ResMut<Reloj>) {
+fn avanzar_reloj(
+    time: Res<Time>,
+    t: Res<Transicion>,
+    juego: Res<crate::valle::Juego>,
+    mut reloj: ResMut<Reloj>,
+) {
     if reloj.en_pausa {
         return;
     }
     let factor = t.parametros().factor_acoplamiento;
     reloj.tiempo.avanzar(time.delta_secs_f64(), factor);
+    // El tiempo del Valle lo lleva la partida, que también corre en el mapa.
+    reloj.tiempo.valle = juego.partida.segundos;
 }

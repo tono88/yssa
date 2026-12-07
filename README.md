@@ -42,10 +42,19 @@ Cada PR y cada cambio en `main` generan dos artefactos en GitHub Actions (flujo
 `yssa-web` (descomprimir, ejecutar `python3 -m http.server` dentro de la carpeta y
 abrir `http://localhost:8000`). La versión de `main` se publica además en GitHub Pages.
 
-## Prototipo de cámara
+## Cómo se juega (círculo 0)
 
-Teclas: `0`, `1`, `2` cambian de círculo; `3` es una vista previa del círculo 3
-para ver los rostros; `←` y `→` hacen ajuste fino; `Espacio` pausa el reloj.
+Empiezas en el mapa del Valle, un lunes a las siete. El reloj corre siempre.
+
+- `WASD` o flechas: caminar. Las escenas ocurren por estar en un lugar a una hora.
+- `E`: explorar lo que hay en la zona (algunos sitios sirven para sentarse y dejar pasar el tiempo).
+- `Tab`: el cuaderno con las fichas reunidas. `Enter`: pasar una línea o cerrar el balance.
+- `Q` en el mirador o en el salón: acoplarse y mirar a los árboles. Mientras miras, el
+  Valle sigue corriendo. Acoplado: `0`, `1`, `2` cambian de círculo, `3` es una vista
+  previa de los rostros, `←` `→` ajuste fino, `Espacio` pausa y `Q` vuelve al mapa.
+
+Los avisos llegan al margen con su plazo. Si llegas al lugar a tiempo, ocurre la
+escena; si no, pasa sin ti. Al cerrar la semana aparece el balance.
 
 Para revisar sin jugar, el modo de capturas recorre la escala de círculos en
 pasos de un cuarto (`circulo_0.00.png`, `circulo_0.25.png`…) y se cierra:

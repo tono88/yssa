@@ -73,7 +73,16 @@ fn crear_camara(mut commands: Commands) {
     ));
 }
 
-fn teclas(teclado: Res<ButtonInput<KeyCode>>, time: Res<Time>, mut t: ResMut<Transicion>) {
+fn teclas(
+    teclado: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
+    vista: Res<crate::valle::Vista>,
+    mut t: ResMut<Transicion>,
+) {
+    // En el mapa, las flechas son para caminar.
+    if *vista != crate::valle::Vista::Acoplado {
+        return;
+    }
     let saltos = [
         (KeyCode::Digit0, 0.0),
         (KeyCode::Digit1, 1.0),
