@@ -22,8 +22,8 @@ Guion(
         Ficha(id: "ve_despacio", texto: "Dibujo de Ari: el árbol grande con dos ojos, el pequeño con muchos. «No necesita ver tanto. Ve despacio.»", observador: "Ari", lugar: "terreno", anio: None, marca: Literatura, une_con: ["algo_muy_largo", "persona_lenta"], fuente: Libro),
         Ficha(id: "algo_muy_largo", texto: "Algo muy largo. Como cuando la abuela tararea y no se acaba.", observador: "Ari", lugar: "terreno", anio: None, marca: Literatura, une_con: ["sombra_que_falta", "ve_despacio", "persona_lenta", "llegan_con_la_luz", "cada_escala"], fuente: Libro),
         Ficha(id: "bandas_dibujo", texto: "Las bandas del árbol del terreno, dibujadas en dos estaciones: no están a la misma altura.", observador: "Narrador", lugar: "lindero", anio: None, marca: Prueba, une_con: ["bandas_455", "banda_roja"], fuente: Nuevo),
-        Ficha(id: "ciento_trece", texto: "Hace dos semanas eran ciento doce. El que venía por detrás ya llegó. No brotó de ningún lado.", observador: "Emil", lugar: "mirador", anio: None, marca: Prueba, une_con: ["lindero_391", "llego_una_temporada", "llegan_con_la_luz", "ciento_doce", "uno_enfrente", "llega_ocurre_se_va"], fuente: Libro),
-        Ficha(id: "soportes_en_serie", texto: "No es el movimiento lo extraño. Es lo que no se mueve. Los soportes mantienen las mismas distancias: parecen objetos hechos con intención, en serie.", observador: "Narrador", lugar: "casa_narrador", anio: None, marca: Prueba, une_con: ["ciento_doce", "uno_enfrente", "cupula_fria", "cuatro_agujeros"], fuente: Libro),
+        Ficha(id: "ciento_trece", texto: "Hace dos semanas eran ciento doce. El que venía por detrás ya llegó. No brotó de ningún lado.", observador: "Emil", lugar: "mirador", anio: None, marca: Prueba, une_con: ["lindero_391", "llego_una_temporada", "llegan_con_la_luz", "ciento_doce", "soportes_en_serie", "uno_enfrente", "llega_ocurre_se_va"], fuente: Libro),
+        Ficha(id: "soportes_en_serie", texto: "No es el movimiento lo extraño. Es lo que no se mueve. Los soportes mantienen las mismas distancias: parecen objetos hechos con intención, en serie.", observador: "Narrador", lugar: "casa_narrador", anio: None, marca: Prueba, une_con: ["ciento_trece", "ciento_doce", "uno_enfrente", "cupula_fria", "cuatro_agujeros"], fuente: Libro),
         Ficha(id: "llegan_con_la_luz", texto: "«Ha llegado otro árbol por el poniente.» «Los árboles llegan con la luz.»", observador: "Cuadernos de recolectores (tabla de Ilse)", lugar: "archivo", anio: None, marca: Prueba, une_con: ["lindero_391", "llego_una_temporada", "ciento_trece", "cronicas_noche", "llega_ocurre_se_va", "algo_muy_largo"], fuente: Libro),
         Ficha(id: "llega_ocurre_se_va", texto: "El árbol llega, ocurre el desprendimiento, el árbol se va.", observador: "Ilse", lugar: "archivo", anio: None, marca: Prueba, une_con: ["lindero_391", "temporada_470", "llegan_con_la_luz", "ciento_trece"], fuente: Libro),
         Ficha(id: "cronicas_noche", texto: "«Los árboles se marcharon todos, uno detrás de otro, como quien abandona una casa.» «Y con la luz, al cabo de muchas vidas, volvieron los árboles.»", observador: "Crónicas de la Larga Noche (copia de Ilse)", lugar: "archivo", anio: None, marca: Literatura, une_con: ["luz_437", "columna_luz", "llegan_con_la_luz", "semilla_496"], fuente: Libro),
@@ -459,7 +459,10 @@ Guion(
             id: "trae_el_reloj_viejo", lugar: "cualquiera", actividad: Deducir, cuando: LlaveLista,
             lineas: [
                 Linea(quien: "narrador", texto: "El lunes. Sin falta.", acotacion: Some("Mensaje a Emil."), fuente: Libro),
-                Linea(quien: "emil", texto: "Trae el reloj viejo.", fuente: Libro),
+                Linea(quien: "emil", texto: "Trae el reloj viejo.", acotacion: Some("Pausa. El Valle sigue sonando afuera; la casa, no."), fuente: Libro),
+                Linea(quien: "narrador", texto: "El reloj viejo me lo había regalado mi padre cuando terminé la carrera.", acotacion: Some("El cajón de la mesa de trabajo. La mano en el tirador, sin abrir."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Por eso lo guardaba yo en un cajón, sin usarlo, desde hacía años: porque cada vez que lo veía me acordaba de quién me lo había dado.", acotacion: Some("Lo abre. Caja de metal rayada, cristal empañado por dentro en una esquina."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Le di cuerda. Seguía andando. Nadie le había avisado que lo habían guardado.", acotacion: Some("Solo se oye el tic. La cámara empieza a subir."), fuente: Nuevo),
             ],
             efectos: [AbrirCirculo(1)],
             vuelve_a: None,
@@ -647,6 +650,9 @@ Guion(
         Linea(quien: "ilse", texto: "No se te acabó el tiempo. Se te acabó la temporada. El archivo abre el lunes.", fuente: Nuevo),
     ],
 
+
+
+
     // Parejas que encajan y lo que el narrador deduce al atarlas. Pueden citar fichas de círculos anteriores.
     enlaces: [
         Enlace(a: "lindero_391", b: "llego_una_temporada", deduce: "Dos voces separadas por cien años dicen lo mismo: no creció. Una temporada no estaba y a la siguiente sí."),
@@ -659,6 +665,7 @@ Guion(
         Enlace(a: "llego_una_temporada", b: "tronco_negro", deduce: "Nadie recuerda de qué árbol cayó el tronco, igual que nadie vio llegar al del lindero. Aquí las cosas grandes aparecen cuando no miramos."),
         Enlace(a: "ciento_trece", b: "llegan_con_la_luz", deduce: "Emil lo contó con números y los recolectores con un dicho. Uno más, por el mismo lado de siempre."),
         Enlace(a: "ciento_doce", b: "ciento_trece", deduce: "Ciento doce y ciento trece. La misma cuenta, el mismo que cuenta. Hay uno más y nadie lo vio brotar."),
+        Enlace(a: "ciento_trece", b: "soportes_en_serie", deduce: "Llegó uno más y los soportes no se corrieron ni un dedo. Lo que llega es él. Su sitio ya estaba puesto."),
         Enlace(a: "ciento_doce", b: "soportes_en_serie", deduce: "Hileras, todos hacia el mismo lado, soportes a la misma distancia. Un bosque no se ordena solo así."),
         Enlace(a: "ciento_trece", b: "uno_enfrente", deduce: "Emil vio llegar a uno por detrás de la última hilera. Yo veo que todos están vueltos hacia uno solo. Llegan y se acomodan mirando al mismo sitio."),
         Enlace(a: "ciento_doce", b: "uno_enfrente", deduce: "Emil vio hacia dónde miran. Yo veo a qué: a uno solo, puesto aparte."),
