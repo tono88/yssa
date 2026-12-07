@@ -27,10 +27,14 @@ En la carpeta principal están los datos:
 
 | Archivo | Uso |
 | --- | --- |
-| `zonas.png` | Un color plano por zona, sin suavizado. Se consulta el píxel bajo el jugador para disparar `EnZona`. El gris (40, 40, 40) es `salon`. |
-| `zonas.ron` | Las 23 zonas (las 22 del guion más el taller de Bruno) con su forma (Rect o Elipse), su color en `zonas.png`, las rutas con sus puntos y la lista de capas. Los ids son los de `assets/guion/circulo_0.ron`. |
+| `zonas.png` | Un color plano por zona, sin suavizado. Se consulta el píxel bajo el jugador para disparar `EnZona`. El gris (40, 40, 40) es `salon`, el piso de vetas al oriente. El gris (90, 90, 90) es `piedra_poniente`, la piedra del Valle viejo que no es otra zona. |
+| `zonas.ron` | Las 24 zonas (las 22 del guion, el taller de Bruno y `piedra_poniente`) con su forma (Rect o Elipse), su color en `zonas.png`, las rutas con sus puntos y la lista de capas. Los ids son los de `assets/guion/circulo_0.ron`. |
 | `rincones.ron` | Los rincones que se descubren: id, posición, zona, texto y la ruta que abren. |
 | `colision.png` | Blanco se camina y negro está bloqueado. Bloquean los soportes, las raíces del gran árbol, las casas, los poros hondos y los bordes de las grietas. |
+| `bevy/fondo_borde.png` | El mismo `fondo.png`, con alfa en un borde de acuarela irregular de unos 160 px. Va sobre el plano de `madera_mesa` para que la hoja se funda con las vetas, sin orilla de papel. |
+| `bevy/borde.png` | Solo la máscara de ese borde (blanco = mapa), por si se aplica en un shader. Las capas `luz`, `copas` y `salpicaduras` ya no llevan margen de papel: se recortan con la misma máscara. |
+
+Las salas que están dentro de una casa (la sala de la carpintería y el fondo de la casa de Edda) tienen el interior pisable y una puerta pintada. La de la carpintería abre al norte, hacia el ramal; la del fondo de Edda abre al oriente. El pasillo mide 36 px de ancho, que son más de 4 celdas de 8 px.
 
 En `colision.png`, las grietas solo se cruzan por:
 - el puente azul;

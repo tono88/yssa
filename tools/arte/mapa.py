@@ -357,6 +357,7 @@ zone('grietas_norte', 'Grietas del norte', 'rect', [1400, J1 - 80, 4096, J1 + 80
 zone('terreno', 'Terreno', 'rect', [2250, 1120, 2700, 1640])
 zone('terreno_base_arbol', 'Terreno · base del gran árbol', 'ellipse', [2800, 1500, 110, 140])
 zone('salon', 'Salón', 'fondo', [], nota='todo el piso de vetas que no es otra zona')
+zone('piedra_poniente', 'Piedra del Valle viejo', 'fondo', [], nota='la piedra porosa al poniente del lindero que no es otra zona')
 
 RUTAS = [
     dict(id='viejo_camino', nombre='El viejo camino', puntos=viejo[::4], nota='une la casa de Orla con las galerías'),
@@ -400,47 +401,6 @@ dr.text((72, H - 60), '1 px = 0,2 mm del salón · las rutas punteadas son secre
 la = np.asarray(lab, np.float32) / 255
 L['etiquetas'][0][:] = la[..., :3]; L['etiquetas'][1][:] = la[..., 3]
 
-LZ.margen(keep=('papel', 'etiquetas'), pad=24)
-L['copas'][1] *= 0.6  # las copas se ven a medias: el juego las aclara aun mas cuando el jugador entra debajo
-
-tick('etiquetas')
-# ================= salida =================
-prev = LZ.compose()
-prev.save(os.path.join(OUT, 'mapa_valle_vista_previa.png'))
-prev.resize((W // 4, H // 4), Image.LANCZOS).save(os.path.join(OUT, 'mapa_valle_miniatura.png'))
-ldir = os.path.join(OUT, 'capas'); os.makedirs(ldir, exist_ok=True)
-LZ.export_ora(os.path.join(OUT, 'mapa_valle.ora'), 'mapa_valle', prev, ldir)
-
-# version para Bevy: fondo estatico ya compuesto + capas vivas en mezcla normal (sprites con alfa)
-bdir = os.path.join(OUT, 'bevy'); os.makedirs(bdir, exist_ok=True)
-STATIC = ORDER[:ORDER.index('tinta') + 1]
-keep_order, keep_blend = LZ.order, LZ.blend
-LZ.order = STATIC; fondo = LZ.compose(); LZ.order = keep_order
-fondo.save(os.path.join(bdir, 'fondo.png'))
-def normal_png(name, k=1.0, darken=1.0):
-    rgb, a = L[name]
-    arr = np.dstack([np.clip(rgb * darken, 0, 1), np.clip(a * k, 0, 1)])
-    Image.fromarray((arr * 255 + 0.5).astype(np.uint8), 'RGBA').save(os.path.join(bdir, name + '.png'))
-normal_png('luz', 0.7)            # se desplaza hacia el poniente con el tiempo del Valle
-normal_png('copas')               # encima del jugador; bajar el alfa cuando entra debajo
-normal_png('salpicaduras', 0.8, 0.95)
-normal_png('etiquetas')           # solo para depurar o para el mapa del cuaderno
-# zonas.png: un color plano por zona (sin suavizado), para consultar con un pixel
-zim = Image.new('RGB', (W, H), (0, 0, 0)); zd = ImageDraw.Draw(zim)
-COLS = {}
-zd.rectangle([0, 0, W, H], fill=(40, 40, 40))  # salon por defecto
-salon_idx = [i for i, z in enumerate(ZONES) if z['id'] == 'salon'][0]
-COLS['salon'] = (40, 40, 40)
-order = sorted(range(len(ZONES)), key=lambda i: -(ZONES[i]['datos'][2] * ZONES[i]['datos'][3] if ZONES[i]['forma'] == 'ellipse' else
-                                                   ((ZONES[i]['datos'][2] - ZONES[i]['datos'][0]) * (ZONES[i]['datos'][3] - ZONES[i]['datos'][1]) if ZONES[i]['forma'] == 'rect' else 1e12)))
-for n, i in enumerate(order):
-    z = ZONES[i]
-    if z['forma'] == 'fondo': continue
-    col = (int(60 + (n * 53) % 190), int(60 + (n * 97) % 190), int(60 + (n * 151) % 190)); COLS[z['id']] = col
-    d = z['datos']
-    if z['forma'] == 'rect': zd.rectangle(d, fill=col)
-    else: zd.ellipse([d[0] - d[2], d[1] - d[3], d[0] + d[2], d[1] + d[3]], fill=col)
-zim.save(os.path.join(OUT, 'zonas.png'))
 # colision.png: blanco = se camina; negro = bloqueado (soportes, arbol, piedra, casas, poros hondos, bordes de grieta)
 col_m = np.ones((H, W), np.float32)
 cim = Image.new('L', (W, H), 255); cd = ImageDraw.Draw(cim)
@@ -455,7 +415,94 @@ walk = (cm_ > 0.5) & ~edge_band & ~pore_block
 for (x0_, y0_, x1_, y1_) in [(2180, int(J1 - 120), 2260, int(J1 + 120)), (2370, int(J2 - 150), 2650, int(J2)), (1380, int(J1 - 120), 1520, int(J1 + 120)),
                              (1420, int(J2 - 120), 1560, int(J2 + 120)), (3600, int(J2 - 120), 3700, int(J2 + 20)), (2560, 0, 2640, int(J1 + 120))]:
     walk[y0_:y1_, x0_:x1_] |= (cm_[y0_:y1_, x0_:x1_] > 0.5)
+
+# interiores que se pisan (salas dentro de casas bloqueadas): se abre el interior y una puerta hacia el suelo libre
+DOORS = []
+for zid in ('carpinteria_sala', 'casa_edda_fondo', 'archivo_tercer_sotano'):
+    z = [q for q in ZONES if q['id'] == zid][0]; cx, cy, rx, ry = z['datos']
+    if walk[int(cy), int(cx)]: continue
+    inner = ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1
+    best = None
+    for ang in np.linspace(0, 2 * math.pi, 72, endpoint=False):     # salida mas corta hacia suelo libre
+        for t in range(int(max(rx, ry)), 400, 4):
+            px_, py_ = int(cx + t * math.cos(ang)), int(cy + t * math.sin(ang))
+            if not (0 <= px_ < W and 0 <= py_ < H): break
+            if walk[py_, px_] and walk[max(0, py_ - 12):py_ + 12, max(0, px_ - 12):px_ + 12].all():
+                if best is None or t < best[0]: best = (t, ang)
+                break
+    t, ang = best
+    a_, b_ = (cx, cy), (cx + (t + 16) * math.cos(ang), cy + (t + 16) * math.sin(ang))
+    d_ = np.abs((xx - a_[0]) * -math.sin(ang) + (yy - a_[1]) * math.cos(ang))
+    along = (xx - a_[0]) * math.cos(ang) + (yy - a_[1]) * math.sin(ang)
+    corridor = (d_ <= 18) & (along >= 0) & (along <= t + 16)
+    walk |= inner | corridor
+    # el umbral: primer punto del corredor que ya esta fuera de la casa
+    for k in range(0, t + 16, 2):
+        qx, qy = int(cx + k * math.cos(ang)), int(cy + k * math.sin(ang))
+        if cm_[qy, qx] > 0.5:
+            DOORS.append(dict(zona=zid, x=qx, y=qy, angulo=round(ang, 3))); break
+for d in DOORS:   # la puerta se pinta: tabla oscura en el muro
+    ang = d['angulo']; cx_, cy_ = d['x'] - 10 * math.cos(ang), d['y'] - 10 * math.sin(ang)
+    px_, py_ = -math.sin(ang), math.cos(ang)
+    pts = [(cx_ + px_ * 17 - math.cos(ang) * 8, cy_ + py_ * 17 - math.sin(ang) * 8), (cx_ + px_ * 17 + math.cos(ang) * 8, cy_ + py_ * 17 + math.sin(ang) * 8),
+           (cx_ - px_ * 17 + math.cos(ang) * 8, cy_ - py_ * 17 + math.sin(ang) * 8), (cx_ - px_ * 17 - math.cos(ang) * 8, cy_ - py_ * 17 - math.sin(ang) * 8)]
+    polyp('edificios', pts, '#6e4128', ink=0.8, opacity=0.8, pad=6, bloom=0)
+print('puertas', DOORS, flush=True)
+
+# borde para Bevy: el mapa se pinta hasta la orilla y una mascara de borde de acuarela lo funde con la madera de la sala
+dist_ = np.minimum(np.minimum(xx, W - 1 - xx), np.minimum(yy, H - 1 - yy))
+borde = smooth(dist_ - 30 - 90 * LZ.N_MID - 40 * LZ.N_LOW, 0, 160)
+PRE = {n: L[n][1].copy() for n in ORDER}   # alfas antes del margen de papel
+LZ.margen(keep=('papel', 'etiquetas'), pad=24)
+L['copas'][1] *= 0.6  # las copas se ven a medias: el juego las aclara aun mas cuando el jugador entra debajo
+
+tick('etiquetas')
+# ================= salida =================
+prev = LZ.compose()
+prev.save(os.path.join(OUT, 'mapa_valle_vista_previa.png'))
+prev.resize((W // 4, H // 4), Image.LANCZOS).save(os.path.join(OUT, 'mapa_valle_miniatura.png'))
+ldir = os.path.join(OUT, 'capas'); os.makedirs(ldir, exist_ok=True)
+LZ.export_ora(os.path.join(OUT, 'mapa_valle.ora'), 'mapa_valle', prev, ldir)
+
+# version para Bevy: fondo estatico ya compuesto + capas vivas en mezcla normal (sprites con alfa)
+bdir = os.path.join(OUT, 'bevy'); os.makedirs(bdir, exist_ok=True)
+STATIC = ORDER[:ORDER.index('tinta') + 1]
+MARG = {n: L[n][1].copy() for n in ORDER}
+for n in ORDER: L[n][1][:] = PRE[n]
+L['copas'][1] *= 0.6
+keep_order, keep_blend = LZ.order, LZ.blend
+LZ.order = STATIC; fondo = LZ.compose(); LZ.order = keep_order
+fondo.save(os.path.join(bdir, 'fondo.png'))
+fb = np.dstack([np.asarray(fondo, np.float32) / 255, borde]); Image.fromarray((fb * 255 + 0.5).astype(np.uint8), 'RGBA').save(os.path.join(bdir, 'fondo_borde.png'))
+def normal_png(name, k=1.0, darken=1.0):
+    rgb, a = L[name]
+    arr = np.dstack([np.clip(rgb * darken, 0, 1), np.clip(a * k, 0, 1)])
+    Image.fromarray((arr * 255 + 0.5).astype(np.uint8), 'RGBA').save(os.path.join(bdir, name + '.png'))
+normal_png('luz', 0.7)            # se desplaza hacia el poniente con el tiempo del Valle
+normal_png('copas')               # encima del jugador; bajar el alfa cuando entra debajo
+normal_png('salpicaduras', 0.8, 0.95)
+normal_png('etiquetas')           # solo para depurar o para el mapa del cuaderno
+for n in ORDER: L[n][1][:] = MARG[n]
+# zonas.png: un color plano por zona (sin suavizado), para consultar con un pixel
+zim = Image.new('RGB', (W, H), (0, 0, 0)); zd = ImageDraw.Draw(zim)
+COLS = {}
+zd.rectangle([0, 0, W, H], fill=(40, 40, 40))  # salon por defecto
+salon_idx = [i for i, z in enumerate(ZONES) if z['id'] == 'salon'][0]
+COLS['salon'] = (40, 40, 40)
+COLS['piedra_poniente'] = (90, 90, 90)
+zim.paste((90, 90, 90), mask=Image.fromarray((stone * 255).astype(np.uint8), 'L'))  # la piedra no es salon
+order = sorted(range(len(ZONES)), key=lambda i: -(ZONES[i]['datos'][2] * ZONES[i]['datos'][3] if ZONES[i]['forma'] == 'ellipse' else
+                                                   ((ZONES[i]['datos'][2] - ZONES[i]['datos'][0]) * (ZONES[i]['datos'][3] - ZONES[i]['datos'][1]) if ZONES[i]['forma'] == 'rect' else 1e12)))
+for n, i in enumerate(order):
+    z = ZONES[i]
+    if z['forma'] == 'fondo': continue
+    col = (int(60 + (n * 53) % 190), int(60 + (n * 97) % 190), int(60 + (n * 151) % 190)); COLS[z['id']] = col
+    d = z['datos']
+    if z['forma'] == 'rect': zd.rectangle(d, fill=col)
+    else: zd.ellipse([d[0] - d[2], d[1] - d[3], d[0] + d[2], d[1] + d[3]], fill=col)
+zim.save(os.path.join(OUT, 'zonas.png'))
 Image.fromarray((walk * 255).astype(np.uint8), 'L').save(os.path.join(OUT, 'colision.png'))
+Image.fromarray((borde * 255).astype(np.uint8), 'L').save(os.path.join(bdir, 'borde.png'))
 
 def ron_str(s): return '"' + s.replace('"', '\\"') + '"'
 with open(os.path.join(OUT, 'zonas.ron'), 'w', encoding='utf-8') as f:
