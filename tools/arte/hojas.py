@@ -63,15 +63,44 @@ class Group:
             over('tinta', bb[0], bb[1], rgb, al)
 
 INK = '#2a1810'
-def face(cx, cy, r, ex, skin, brow_col='#5a3420', eye_col='#8a5130'):
+def rasgos(cx, cy, r, rs, lw, R):
+    """lo que distingue a cada personaje: lentes, arrugas de los 50, ojeras"""
+    if rs.get('arrugas'):
+        g = Group('rostros', '#8a4a32', **R(opacity=0.55))
+        for sx in (-1, 1):
+            ox = cx + sx * 0.62 * r
+            for k in range(3):  # patas de gallo
+                g.c((ox, cy + (k - 1) * 0.06 * r), (ox + sx * 0.12 * r, cy + (k - 1) * 0.1 * r), lw * 0.5)
+            pts = [(cx + sx * (0.2 + 0.05 * t), cy + (0.3 + 0.18 * t) * r) for t in np.linspace(0, 1, 5)]  # surco de la nariz a la boca
+            pts = [(cx + sx * (0.22 + 0.06 * t) * r, cy + (0.3 + 0.16 * t) * r) for t in np.linspace(0, 1, 5)]
+            for a_, b_ in zip(pts[:-1], pts[1:]): g.c(a_, b_, lw * 0.55)
+            pts = [(cx + sx * 0.36 * r + t * 0.13 * r, cy + 0.2 * r + 0.03 * r * (1 - t * t)) for t in np.linspace(-1, 1, 5)]  # bolsas bajo los ojos
+            for a_, b_ in zip(pts[:-1], pts[1:]): g.c(a_, b_, lw * 0.45)
+        for k in (0, 1):  # frente
+            pts = [(cx + t * 0.32 * r, cy - (0.6 + 0.08 * k) * r + 0.03 * r * t * t) for t in np.linspace(-1, 1, 6)]
+            for a_, b_ in zip(pts[:-1], pts[1:]): g.c(a_, b_, lw * 0.45)
+        g.paint()
+    if rs.get('lentes'):
+        g = Group('rostros', '#5a3a2a', **R(opacity=0.85))
+        for sx in (-1, 1):
+            pts = [(cx + sx * 0.36 * r + 0.27 * r * math.cos(t), cy + 0.03 * r + 0.25 * r * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 22)]
+            for a_, b_ in zip(pts[:-1], pts[1:]): g.c(a_, b_, lw * 0.9)
+            g.c((cx + sx * 0.63 * r, cy - 0.02 * r), (cx + sx * 0.95 * r, cy - 0.1 * r), lw * 0.8)
+        g.c((cx - 0.1 * r, cy - 0.02 * r), (cx + 0.1 * r, cy - 0.02 * r), lw * 0.8)
+        g.paint()
+        for sx in (-1, 1):  # brillo del cristal
+            Group('rostros', '#8fc7e8', **R(opacity=0.18)).e((cx + sx * 0.36 * r, cy + 0.03 * r), 0.25 * r, 0.23 * r).paint()
+
+def face(cx, cy, r, ex, skin, brow_col='#5a3420', eye_col='#8a5130', rs=None):
     """rostro de frente segun la referencia de Ana: ojos grandes y brillantes, mejillas en mancha,
     pecas, nariz rosada y sonrisa abierta. ex: ojos, grande, cejas, alza, boca, mirada, pecas"""
-    eo = ex.get('ojos', 'abiertos'); big = ex.get('grande', 1.0); gx, gy = ex.get('mirada', (0, 0))
+    rs = rs or {}
+    eo = ex.get('ojos', 'abiertos'); big = ex.get('grande', 1.0) * rs.get('ojos', 1.0); gx, gy = ex.get('mirada', (0, 0))
     R = lambda **kw: dict(ink=False, warp=0.8, soft=0.7, edge=0.6, rim=1.2, gran=0.05, var=0.12, bloom=0, **kw)
     # mejillas: manchas humedas que florecen
     for sx in (-1, 1):
         Group('rostros', '#f2704f', **R(opacity=0.42)).update(warp=3, soft=3.2, edge=1.0, rim=3, bloom=0.6).e((cx + sx * 0.55 * r, cy + 0.3 * r), 0.21 * r, 0.16 * r).paint()
-    if ex.get('pecas', True):
+    if ex.get('pecas', True) and rs.get('pecas', True):
         rr = np.random.default_rng(int(cx * 3 + cy))
         g = Group('rostros', '#b4613a', **R(opacity=0.7))
         for sx in (-1, 1):
@@ -116,12 +145,13 @@ def face(cx, cy, r, ex, skin, brow_col='#5a3420', eye_col='#8a5130'):
         bxc, byc = exx, eyy - 0.4 * r - ex.get('alza', 0) * r
         g = Group('rostros', brow_col, **R(opacity=0.85))
         pts = [(bxc + t * 0.17 * r * math.cos(ang), byc - t * 0.17 * r * math.sin(ang) * (-sx) - 0.04 * r * (1 - t * t)) for t in np.linspace(-1, 1, 6)]
-        for a_, b_ in zip(pts[:-1], pts[1:]): g.c(a_, b_, lw * 1.1)
+        for a_, b_ in zip(pts[:-1], pts[1:]): g.c(a_, b_, lw * 1.1 * rs.get('cejas', 1.0))
         g.paint()
+    rasgos(cx, cy, r, rs, lw, R)
     # nariz: punta rosada y un trazo suave
-    Group('rostros', '#f2875f', **R(opacity=0.55)).update(soft=1.6, bloom=0.3).e((cx, cy + 0.22 * r), 0.1 * r, 0.075 * r).paint()
+    Group('rostros', '#f2875f', **R(opacity=0.55)).update(soft=1.6, bloom=0.3).e((cx, cy + 0.22 * r), 0.1 * r * rs.get('nariz', 1.0), 0.075 * r * rs.get('nariz', 1.0)).paint()
     g = Group('rostros', '#8a4a32', **R(opacity=0.6))
-    pts = [(cx + t * 0.07 * r, cy + 0.27 * r + 0.02 * r * (1 - t * t)) for t in np.linspace(-1, 1, 5)]
+    pts = [(cx + t * 0.07 * r * rs.get('nariz', 1.0), cy + 0.27 * r + 0.02 * r * (1 - t * t)) for t in np.linspace(-1, 1, 5)]
     for a_, b_ in zip(pts[:-1], pts[1:]): g.c(a_, b_, lw * 0.6)
     g.paint()
     mt = ex.get('boca', 'sonrisa'); my = cy + 0.48 * r
@@ -242,15 +272,18 @@ def figure(cx, gy, d):
     # cabeza
     head(head_c[0], head_c[1], hr, d, neck=(0.12 * wd, sh_y))
     front.paint()
-    face(head_c[0], head_c[1], hr, d['cara'], d['piel'], brow_col=mix(d['color_pelo'], SEPIA, 0.4), eye_col=d.get('ojos', '#8a5130'))
+    face(head_c[0], head_c[1], hr, d['cara'], d['piel'], brow_col=mix(d['color_pelo'], SEPIA, 0.4), eye_col=d.get('ojos', '#8a5130'), rs=d.get('rasgos'))
     return dict(head=head_c, hr=hr, hands=hands, sh_y=sh_y, hip_y=hip_y, wd=wd, s=s)
 
 def head(cx, cy, r, d, neck=None):
     g = Group('cuerpos', d['piel'], opacity=0.5, bloom=0.2, var=0.2)
     if neck: g.c((cx, neck[1] - 0.3 * r), (cx, neck[1] + 10), neck[0])
     for sx in (-1, 1): g.e((cx + sx * 0.97 * r, cy + 0.08 * r), 0.17 * r, 0.24 * r)
-    g.e((cx, cy), r, r * 0.95).e((cx, cy + 0.35 * r), 0.8 * r, 0.62 * r)
+    fx_, fy_ = d.get('rasgos', {}).get('cara', (1.0, 1.0))
+    g.e((cx, cy), r * fx_, r * 0.95 * fy_).e((cx, cy + 0.35 * r * fy_), 0.8 * r * fx_ ** 1.5, 0.62 * r * fy_)
     g.paint()
+    if d.get('rasgos', {}).get('barba'):  # sombra de barba de dos dias
+        Group('cuerpos', '#7a8494', ink=False, opacity=0.3, soft=3, edge=0.5, bloom=0.5).e((cx, cy + 0.55 * r * fy_), 0.6 * r * fx_, 0.32 * r).paint()
     # veladura de sombra bajo el pelo y en el cuello, del lado contrario a la luz
     Group('cuerpos', mix(d['piel'], '#c0634a', 0.35), ink=False, opacity=0.28, soft=5, edge=0.6, bloom=0.4).e((cx + 0.35 * r, cy - 0.45 * r), 0.75 * r, 0.3 * r).e((cx + 0.6 * r, cy + 0.2 * r), 0.25 * r, 0.45 * r).paint()
     for sx in (-1, 1):
@@ -262,7 +295,7 @@ def head_only(cx, cy, r, d, ex):
     if back.shapes: back.paint()
     head(cx, cy, r, d)
     front.paint()
-    face(cx, cy, r, ex, d['piel'], brow_col=mix(d['color_pelo'], SEPIA, 0.4), eye_col=d.get('ojos', '#8a5130'))
+    face(cx, cy, r, ex, d['piel'], brow_col=mix(d['color_pelo'], SEPIA, 0.4), eye_col=d.get('ojos', '#8a5130'), rs=d.get('rasgos'))
 
 # --- personajes (rasgos tomados del libro) -------------------------------------------------------
 EX = dict(
@@ -273,8 +306,8 @@ EX = dict(
     serio=dict(boca='neutra', cejas=(0.1, 0.1), mirada=(-0.4, 0.2)), dormido=dict(ojos='cerrados', boca='neutra'))
 
 CHARS = [
-    dict(nombre='El narrador', halo=['#8fc7e8', '#f6d24a', '#b9a3dc'], nota='Ingeniero. Ancho y torpe, mide todo y llega tarde.\nReloj del padre (atrasa 9 min) y libreta.',
-         escala=1.08, cabeza=101, ancho=210, ropa='#b08a4e', detalle_ropa='#d9b77a', pantalon='#6f86a8', piel='#c99572', pelo='corto', color_pelo='#2e2219',
+    dict(nombre='El narrador', rasgos=dict(cara=(1.12, 0.95), ojos=0.82, cejas=1.7, barba=True, nariz=1.45, pecas=False), halo=['#8fc7e8', '#f6d24a', '#b9a3dc'], nota='Ingeniero. Ancho y torpe, mide todo y llega tarde.\nReloj del padre (atrasa 9 min) y libreta.',
+         escala=1.08, cabeza=101, ancho=240, ropa='#b08a4e', detalle_ropa='#d9b77a', pantalon='#6f86a8', piel='#c99572', pelo='corto', color_pelo='#2e2219',
          pose='sostiene', prop='libreta', cara=EX['duda'], expr=['serio', 'asombro', 'triste']),
     dict(nombre='Clara', halo=['#f7b6c2', '#f6d24a', '#9ed9c8'], nota='Terapeuta del habla. Espera sin saber cuánto.\nLa rueda de madera.',
          escala=0.98, cabeza=96, ancho=150, ropa='#d0705e', detalle_ropa=None, pantalon='#8a7262', piel='#e0b08c', pelo='recogido', color_pelo='#5c3a24',
@@ -282,14 +315,14 @@ CHARS = [
     dict(nombre='Ari', halo=['#f6d24a', '#9ed9c8', '#f4a27a'], nota='Seis años. Mide su árbol con un cordel;\nlleva el guerrero rojo en el bolsillo.',
          escala=0.66, cabeza=126, ancho=170, ropa='#4f93c2', detalle_ropa=None, pantalon='#a07a52', piel='#d8ab86', pelo='nino', color_pelo='#3d2b1d',
          pose='cordel', prop='cordel', cara=EX['curioso'], expr=['risa', 'firme', 'triste']),
-    dict(nombre='Ilse', halo=['#c6e07a', '#8fc7e8', '#b9a3dc'], nota='Hermana. Analista de fallas.\n«Primero los datos. Después las ideas.»',
-         escala=1.0, cabeza=94, ancho=155, ropa='#7f9a4e', detalle_ropa='#eadfc4', pantalon='#6f86a8', piel='#c99572', pelo='melena', color_pelo='#2e2219',
+    dict(nombre='Ilse', rasgos=dict(cara=(0.88, 1.04), lentes=True, ojos=0.95), halo=['#c6e07a', '#8fc7e8', '#b9a3dc'], nota='Hermana. Analista de fallas.\n«Primero los datos. Después las ideas.»',
+         escala=1.07, cabeza=88, ancho=132, ropa='#7f9a4e', detalle_ropa='#eadfc4', pantalon='#6f86a8', piel='#c99572', pelo='melena', color_pelo='#2e2219',
          pose='sostiene', prop='carpeta', cara=EX['firme'], expr=['duda', 'sonrisa', 'asombro']),
     dict(nombre='Emil', halo=['#f4a27a', '#b9a3dc', '#8fc7e8'], nota='Físico. Alto, despeinado, tazas a medio tomar.\nDibujó los círculos del tiempo.',
          escala=1.14, cabeza=96, ancho=150, ropa='#c79a62', detalle_ropa='#e8cf9a', pantalon='#7a6a5a', piel='#e0b08c', pelo='revuelto', color_pelo='#7a5a3a',
          pose='taza', prop='taza', abrigo=True, cara=EX['risa'], expr=['asombro', 'cansada', 'sonrisa']),
-    dict(nombre='Mara', halo=['#9ed9c8', '#f6d24a', '#f7b6c2'], nota='Técnica de mantenimiento, unos 50 años.\nCicatriz de quemadura; diseñó el retorno.',
-         escala=0.98, cabeza=94, ancho=165, ropa='#6f8f6a', detalle_ropa='#e0a03a', pantalon='#6f86a8', piel='#b07d5a', pelo='rapado', color_pelo='#b9b2a6',
+    dict(nombre='Mara', rasgos=dict(cara=(1.02, 1.0), ojos=0.78, arrugas=True, pecas=False, cejas=1.3, nariz=1.15), halo=['#9ed9c8', '#f6d24a', '#f7b6c2'], nota='Técnica de mantenimiento, unos 50 años.\nCicatriz de quemadura; diseñó el retorno.',
+         escala=0.93, cabeza=96, ancho=195, ropa='#6f8f6a', detalle_ropa='#e0a03a', pantalon='#6f86a8', piel='#b07d5a', pelo='rapado', color_pelo='#b9b2a6',
          pose='cruzados', prop='cicatriz', cara=EX['firme'], expr=['duda', 'sonrisa', 'dormido']),
 ]
 
@@ -360,13 +393,13 @@ for i, d in enumerate(CHARS):
     info = figure(cx, GY, d)
     props(cx, info, d)
     for k, en in enumerate(d['expr']):
-        head_only(cx - 128 + k * 128, 1095, 52, d, EX[en])
+        head_only(cx - 128 + k * 128, 1088, 52, d, EX[en])
     w1 = td.textlength(d['nombre'], font=fN)
-    td.text((cx - w1 / 2, 1228), d['nombre'], font=fN, fill=(84, 52, 34, 235))
+    td.text((cx - w1 / 2, 1248), d['nombre'], font=fN, fill=(84, 52, 34, 235))
     for j, line in enumerate(textwrap.wrap(d['nota'].replace('\n', ' '), 40)):
-        wl = td.textlength(line, font=fS); td.text((cx - wl / 2, 1286 + 30 * j), line, font=fS, fill=(84, 52, 34, 210))
+        wl = td.textlength(line, font=fS); td.text((cx - wl / 2, 1304 + 30 * j), line, font=fS, fill=(84, 52, 34, 210))
     for k, en in enumerate(d['expr']):
-        wl = td.textlength(en, font=fS); td.text((cx - 128 + k * 128 - wl / 2, 1176), en, font=fS, fill=(120, 84, 60, 180))
+        wl = td.textlength(en, font=fS); td.text((cx - 128 + k * 128 - wl / 2, 1200), en, font=fS, fill=(120, 84, 60, 180))
 ta = np.asarray(txt, np.float32) / 255
 L['texto'][0][:] = ta[..., :3]; L['texto'][1][:] = ta[..., 3]
 LZ.margen(keep=('papel', 'texto'), pad=20)

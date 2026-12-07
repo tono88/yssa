@@ -19,6 +19,24 @@ Esta guía aplica la referencia que Ana eligió el 7 de diciembre de 2026 y mand
 - Las mejillas son manchas húmedas rosa-coral que florecen. Hay pecas en las mejillas y la punta de la nariz es rosada.
 - La sonrisa es abierta y deja ver los dientes, con hoyuelos. Cada personaje tiene expresiones propias en su hoja.
 - El pelo es un casquete transparente con mechones en punta que termina sobre las cejas y nunca tapa los ojos.
+- Cada personaje se distingue por su silueta y sus rasgos, no solo por la ropa:
+  - el narrador es ancho, con barba de dos días, cejas gruesas, nariz grande y ojos pequeños;
+  - Ilse es delgada y alta, con cara estrecha y lentes redondos;
+  - Mara tiene unos 50 años: patas de gallo, surcos junto a la boca, ojeras, pelo gris muy corto y es la más corpulenta;
+  - Ari tiene la cabeza más grande en proporción;
+  - Emil tiene el pelo revuelto y es el más alto.
+
+## A tamaño de juego
+
+![Prueba a 128 y 64 px](img/prueba_tamano_juego.jpg)
+
+Esta prueba la pidió el tester 2. A 128 px de alto, el halo se vuelve una nube turbia detrás de la cabeza y ensucia el pelo. A 64 px es solo una mancha que le quita lectura a la silueta. Las salpicaduras no se distinguen a ninguno de los dos tamaños. Las caras, en cambio, se siguen leyendo hasta en 64 px: ojos, mejillas y boca.
+
+Por eso:
+- **Los sprites de juego no llevan halo ni salpicaduras.** Sí conservan la aguada con borde, el blanco reservado y el contorno sepia.
+- **Los halos van en retratos y planos cercanos:** tarjetas del cuaderno, diálogos ambientales, escenas clave y key art. También como efecto breve en un momento emotivo, por ejemplo un halo que florece y se seca en un segundo.
+- **Las salpicaduras y los goteos van en la interfaz:** menús, bordes de pantalla y transiciones entre círculos.
+- Se comprueba con `python3 tools/arte/prueba_tamano.py hoja.ora salida.png`.
 
 ## Paleta
 
