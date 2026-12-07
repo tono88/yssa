@@ -462,7 +462,7 @@ const ELENCO: &[(&str, usize)] = &[
     ("bruno", 92),
 ];
 
-fn cuadro_de(quien: &str) -> Option<usize> {
+pub fn cuadro_de(quien: &str) -> Option<usize> {
     ELENCO.iter().find(|(q, _)| *q == quien).map(|(_, c)| *c)
 }
 

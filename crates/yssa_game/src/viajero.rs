@@ -5,16 +5,20 @@
 //! al mirar no se encoge con el mapa: pasa a un primer plano que pinta una
 //! cámara propia, a escala fija, y lo que se transforma es lo que lo rodea.
 //! Los árboles se vuelven personas (eso es `persona.rs`) y la gente del
-//! Valle, que vive cada vez más deprisa que él, se vuelve fantasma: figuras
-//! que cruzan con estela y acaban en polvo de luz. El día y la noche del
-//! Valle le pasan por encima como un pulso de luz.
+//! Valle, que vive cada vez más deprisa que él, se vuelve otra cosa:
+//! **fantasmas cerca, insectos lejos** (`yssa_core::percepcion`). Los
+//! cercanos se ven en varias poses a la vez, cada una más aguada, hasta ser
+//! una estela cálida; los lejanos, personas nerviosas, luego puntos de luz
+//! con alas, luego una nube que tiembla. El día y la noche del Valle le
+//! pasan por encima como un pulso de luz. Todo es efecto por código sobre
+//! los sprites actuales, hasta que arte entregue los definitivos.
 
 use bevy::camera::visibility::RenderLayers;
 use bevy::prelude::*;
-use yssa_core::circulo::Fantasmas;
+use yssa_core::percepcion::{self, Clase, Enjambre, Fantasma};
 
 use crate::camara::{Altura, Transicion};
-use crate::valle::{CamaraValle, DibujoNarrador, HojaPersonajes, Narrador};
+use crate::valle::{CamaraValle, DibujoNarrador, HojaPersonajes, Juego, Narrador, cuadro_de};
 
 pub struct ViajeroPlugin;
 
@@ -24,9 +28,14 @@ const PRIMER_PLANO: usize = 1;
 /// la ventana desde el centro (x a la derecha, y hacia arriba). Abajo a la
 /// izquierda, fuera de los paneles.
 const SITIO: Vec2 = Vec2::new(-0.30, -0.20);
-/// Cuántos fantasmas cruzan y cuántas copias de estela lleva cada uno.
-const FANTASMAS: usize = 7;
-const ESTELA: usize = 5;
+/// Quiénes cruzan ante el narrador mientras mira. Los que no tienen nombre
+/// son extraños: siempre enjambre.
+const GENTE: [&str; 10] = [
+    "clara", "ari", "emil", "edda", "ilse", "joel", "mara", "bruno", "", "",
+];
+/// Poses de más y puntos de luz que lleva cada figura.
+const POSES: usize = 4;
+const PUNTOS: usize = 6;
 /// Paso normal de la gente del Valle, en px por segundo.
 const PASO: f32 = 60.0;
 /// El pulso de día y noche nunca va más deprisa que esto (ciclos por
@@ -47,19 +56,26 @@ impl Plugin for ViajeroPlugin {
 #[derive(Component)]
 struct CamaraPrimerPlano;
 
-/// Alguien del Valle visto desde arriba en el tiempo: cruza y deja estela.
+/// Alguien del Valle visto por el narrador mientras mira: cruza ante él.
 #[derive(Component)]
-struct Fantasma {
-    /// Desfase de salida, de 0 a 1, y carril (fracción del alto, desde el centro).
+struct Figura {
+    quien: &'static str,
+    /// Desfase propio, de 0 a 1, y carril (fracción del alto, desde el centro).
     fase: f32,
     carril: f32,
     sentido: f32,
     cuadro: usize,
+    /// Dónde va, en px desde el centro de la pantalla.
+    x: f32,
 }
 
-/// Una copia de la estela: cuántos pasos por detrás va.
+/// Una pose de más del fantasma: cuántos pasos por detrás va.
 #[derive(Component)]
-struct Estela(usize);
+struct Pose(usize);
+
+/// Un punto de luz del enjambre.
+#[derive(Component)]
+struct Punto(usize);
 
 /// El velo que respira con el día y la noche del Valle.
 #[derive(Component)]
@@ -102,7 +118,7 @@ fn primer_plano(
     camara_mapa: Query<&Transform, (With<CamaraValle>, Without<CamaraPrimerPlano>)>,
     dibujo: Query<(Entity, Has<RenderLayers>), With<DibujoNarrador>>,
     mut camara: Query<&mut Transform, With<CamaraPrimerPlano>>,
-    fantasmas: Query<(), With<Fantasma>>,
+    figuras: Query<(), With<Figura>>,
     mut salida: Local<Vec2>,
 ) {
     let (Ok(n), Ok(mapa), Ok((dibujo, en_primer_plano)), Ok(mut c)) = (
@@ -135,67 +151,98 @@ fn primer_plano(
     c.translation.x = pies.x - sitio.x;
     c.translation.y = pies.y - sitio.y;
 
-    // Los fantasmas se crean una vez, cuando ya está cargada la hoja de arte.
+    // La gente se crea una vez, cuando ya está cargada la hoja de arte.
     let Some(hoja) = hoja else {
         return;
     };
-    if fantasmas.is_empty() {
-        for i in 0..FANTASMAS {
-            let u = i as f32 / FANTASMAS as f32;
-            // Cada personaje de la hoja ocupa ocho cuadros a partir del 36.
-            let cuadro = 36 + 8 * (i % 8);
-            let figura = |alfa: f32| {
-                let mut s = Sprite::from_atlas_image(
-                    hoja.imagen.clone(),
-                    TextureAtlas {
-                        layout: hoja.rejilla.clone(),
-                        index: cuadro,
-                    },
-                );
-                s.color = Color::srgba(1.0, 1.0, 1.0, alfa);
-                s
-            };
-            commands
-                .spawn((
-                    figura(0.0),
-                    Transform::from_xyz(0.0, 0.0, 1.0 + u),
-                    RenderLayers::layer(PRIMER_PLANO),
-                    Fantasma {
-                        fase: (u * 7.3).fract(),
-                        carril: -0.42 + 0.62 * (u * 3.7).fract(),
-                        sentido: if i % 2 == 0 { 1.0 } else { -1.0 },
-                        cuadro,
-                    },
-                ))
-                .with_children(|f| {
-                    for k in 0..ESTELA {
-                        f.spawn((
-                            figura(0.0),
-                            Transform::from_xyz(0.0, 0.0, -0.01 * (k + 1) as f32),
-                            RenderLayers::layer(PRIMER_PLANO),
-                            Estela(k),
-                        ));
-                    }
-                });
-        }
+    if !figuras.is_empty() {
+        return;
+    }
+    for (i, quien) in GENTE.into_iter().enumerate() {
+        let u = i as f32 / GENTE.len() as f32;
+        // Los extraños toman prestado un dibujo: de todos modos no se les distingue.
+        let cuadro = cuadro_de(quien).unwrap_or(76 + 16 * (i % 2));
+        let dibujo = || {
+            let mut s = Sprite::from_atlas_image(
+                hoja.imagen.clone(),
+                TextureAtlas {
+                    layout: hoja.rejilla.clone(),
+                    index: cuadro,
+                },
+            );
+            s.color = Color::srgba(1.0, 1.0, 1.0, 0.0);
+            s
+        };
+        commands
+            .spawn((
+                dibujo(),
+                Transform::from_xyz(0.0, 0.0, 1.0 + u),
+                RenderLayers::layer(PRIMER_PLANO),
+                Figura {
+                    quien,
+                    fase: (u * 7.3).fract(),
+                    carril: -0.42 + 0.62 * (u * 3.7).fract(),
+                    sentido: if i % 2 == 0 { 1.0 } else { -1.0 },
+                    cuadro,
+                    x: (u * 5.1).fract() * 1200.0 - 600.0,
+                },
+            ))
+            .with_children(|f| {
+                for k in 0..POSES {
+                    f.spawn((
+                        dibujo(),
+                        Transform::from_xyz(0.0, 0.0, -0.01 * (k + 1) as f32),
+                        RenderLayers::layer(PRIMER_PLANO),
+                        Pose(k),
+                    ));
+                }
+                for k in 0..PUNTOS {
+                    f.spawn((
+                        Sprite::from_color(Color::srgba(1.0, 0.95, 0.72, 0.0), Vec2::splat(3.0)),
+                        Transform::from_xyz(0.0, 0.0, 0.02),
+                        RenderLayers::layer(PRIMER_PLANO),
+                        Punto(k),
+                    ));
+                }
+            });
     }
 }
 
-/// Dónde va un fantasma: cruza la pantalla de lado a lado y vuelve a salir.
-fn avance(tiempo: f32, rapidez: f32, fase: f32, ancho: f32) -> f32 {
-    let recorrido = ancho + 240.0;
-    ((tiempo * PASO * rapidez / recorrido + fase).fract() - 0.5) * recorrido
+/// Un número fijo entre -1 y 1 para cada (figura, punto): reparte el enjambre.
+fn azar(a: f32, b: f32) -> f32 {
+    ((a * 12.9898 + b * 78.233).sin() * 43_758.547)
+        .fract()
+        .abs()
+        * 2.0
+        - 1.0
+}
+
+/// Quien se queda quieto un rato: en la estela plena solo él deja silueta.
+fn se_queda_quieto(reloj: f32, fase: f32) -> bool {
+    (reloj * 0.35 + fase * 9.0).sin() > 0.55
 }
 
 fn cruzar(
     time: Res<Time>,
     altura: Res<Altura>,
     t: Res<Transicion>,
+    juego: Res<Juego>,
     ventana: Query<&Window>,
-    camara: Query<&Transform, (With<CamaraPrimerPlano>, Without<Fantasma>, Without<Estela>)>,
-    mut fantasmas: Query<(&Fantasma, &mut Transform, &mut Sprite, &Children), Without<Estela>>,
-    mut estelas: Query<(&Estela, &mut Transform, &mut Sprite), Without<Fantasma>>,
-    mut reloj: Local<f32>,
+    camara: Query<
+        &Transform,
+        (
+            With<CamaraPrimerPlano>,
+            Without<Figura>,
+            Without<Pose>,
+            Without<Punto>,
+        ),
+    >,
+    mut figuras: Query<
+        (&mut Figura, &mut Transform, &mut Sprite, &Children),
+        (Without<Pose>, Without<Punto>),
+    >,
+    mut poses: Query<(&Pose, &mut Transform, &mut Sprite), (Without<Figura>, Without<Punto>)>,
+    mut puntos: Query<(&Punto, &mut Transform, &mut Sprite), (Without<Figura>, Without<Pose>)>,
 ) {
     let Ok(c) = camara.single() else {
         return;
@@ -204,37 +251,95 @@ fn cruzar(
         .single()
         .map(|v| Vec2::new(v.width(), v.height()))
         .unwrap_or(Vec2::new(1280.0, 800.0));
-    let f = Fantasmas::en_posicion(t.actual);
-    // El reloj propio avanza según la rapidez: cambiar de círculo no hace
-    // saltar a nadie de sitio.
-    *reloj += time.delta_secs() * f.rapidez;
+    let ahora = time.elapsed_secs();
+    let rapidez = percepcion::rapidez(t.actual);
+    let enjambre = Enjambre::en_posicion(t.actual);
     // Solo se ven mirando; aparecen con la subida.
     let presencia = altura.s.clamp(0.0, 1.0);
-    for (fantasma, mut tr, mut sprite, hijos) in &mut fantasmas {
-        let x = avance(*reloj, 1.0, fantasma.fase, vista.x) * fantasma.sentido;
-        tr.translation.x = c.translation.x + x;
-        tr.translation.y = c.translation.y + fantasma.carril * vista.y;
-        let titila = 1.0
-            - f.titileo * (0.5 + 0.5 * (time.elapsed_secs() * 9.0 + fantasma.fase * 40.0).sin());
-        let alfa = f.alfa * presencia * titila;
-        sprite.color.set_alpha(alfa);
-        sprite.flip_x = fantasma.sentido < 0.0;
+    let recorrido = vista.x + 240.0;
+    for (mut figura, mut tr, mut sprite, hijos) in &mut figuras {
+        let vinculo = juego
+            .partida
+            .mundo
+            .vinculos
+            .get(figura.quien)
+            .copied()
+            .unwrap_or(0);
+        let cercano = percepcion::clase(figura.quien, vinculo) == Clase::Cercano;
+        let fantasma = Fantasma::en_posicion(t.actual, vinculo);
+        let quieto = cercano && fantasma.estela > 0.0 && se_queda_quieto(ahora, figura.fase);
+        if !quieto {
+            figura.x += time.delta_secs() * PASO * rapidez * figura.sentido;
+            if figura.x.abs() > recorrido / 2.0 {
+                figura.x = -figura.sentido * recorrido / 2.0;
+            }
+        }
+        // Los lejanos tiemblan: no paran quietos ni un instante.
+        let nervios = if cercano { 0.0 } else { enjambre.nervios };
+        let tiembla = Vec2::new(
+            (ahora * 31.0 + figura.fase * 50.0).sin(),
+            (ahora * 27.0 + figura.fase * 80.0).cos(),
+        ) * 2.5
+            * nervios;
+        tr.translation.x = c.translation.x + figura.x + tiembla.x;
+        tr.translation.y = c.translation.y + figura.carril * vista.y + tiembla.y;
+
+        let paso = (ahora * 3.0 * rapidez.min(6.0)) as usize % 2;
+        let (alfa, tinte) = if cercano {
+            // La estela es cálida: más cuanto más vínculo.
+            let k = fantasma.estela * fantasma.calidez;
+            (
+                fantasma.silueta(quieto) * presencia,
+                Color::srgb(1.0, 1.0 - 0.22 * k, 1.0 - 0.5 * k),
+            )
+        } else {
+            (enjambre.persona * presencia, Color::WHITE)
+        };
+        sprite.color = tinte.with_alpha(alfa);
+        sprite.flip_x = figura.sentido < 0.0;
         if let Some(atlas) = &mut sprite.texture_atlas {
-            // El paso también se acelera.
-            atlas.index = fantasma.cuadro + (*reloj * 3.0) as usize % 2;
+            atlas.index = figura.cuadro + if quieto { 0 } else { paso };
         }
         for hijo in hijos.iter() {
-            let Ok((estela, mut te, mut se)) = estelas.get_mut(hijo) else {
-                continue;
-            };
-            let k = (estela.0 + 1) as f32;
-            // La estela se alarga con la rapidez y se apaga hacia atrás.
-            te.translation.x = -fantasma.sentido * k * 5.0 * f.rapidez.sqrt();
-            let visible = (f.estela - estela.0 as f32).clamp(0.0, 1.0);
-            se.color.set_alpha(alfa * visible * 0.6 / k);
-            se.flip_x = fantasma.sentido < 0.0;
-            if let Some(atlas) = &mut se.texture_atlas {
-                atlas.index = fantasma.cuadro;
+            if let Ok((pose, mut tp, mut sp)) = poses.get_mut(hijo) {
+                let k = (pose.0 + 1) as f32;
+                // Cada pose va un poco más atrás y más aguada que la anterior.
+                let visible = if cercano && !quieto {
+                    (fantasma.poses - pose.0 as f32).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                tp.translation.x =
+                    -figura.sentido * k * 15.0 * fantasma.duracion * (1.0 + fantasma.estela);
+                let aguada = 0.62_f32.powf(k) * (1.0 - fantasma.estela)
+                    + fantasma.estela * 0.4 * fantasma.calidez / k;
+                sp.color = tinte.with_alpha(presencia * visible * aguada);
+                sp.flip_x = figura.sentido < 0.0;
+                if let Some(atlas) = &mut sp.texture_atlas {
+                    // Poses distintas: el paso y el gesto, alternados.
+                    atlas.index = figura.cuadro + [1, 4, 0, 5][pose.0 % 4];
+                }
+            } else if let Ok((punto, mut tp, mut sp)) = puntos.get_mut(hijo) {
+                let (a, b) = (figura.fase * 97.0 + punto.0 as f32, punto.0 as f32 * 3.7);
+                let radio = 9.0 + 30.0 * enjambre.nube;
+                let vuelo = Vec2::new(
+                    (ahora * (5.0 + 3.0 * azar(a, 1.0)) + b).sin(),
+                    (ahora * (6.0 + 3.0 * azar(a, 2.0)) + b).cos(),
+                );
+                let sitio = Vec2::new(azar(a, 3.0), azar(a, 4.0) + 0.9) * radio + vuelo * 4.0;
+                tp.translation.x = sitio.x;
+                tp.translation.y = sitio.y + 20.0;
+                // Las alas: el punto se abre y se cierra. En la nube ya no hay alas.
+                let ala = 0.5 + 0.5 * (ahora * 18.0 + b * 5.0).sin();
+                let ancho = 3.0 + 6.0 * ala * (1.0 - enjambre.nube) + 9.0 * enjambre.nube;
+                let alto = 3.0 + 6.0 * enjambre.nube;
+                sp.custom_size = Some(Vec2::new(ancho, alto));
+                let luz = if cercano {
+                    0.0
+                } else {
+                    enjambre.puntos * 0.9 + enjambre.nube * 0.22
+                };
+                sp.color.set_alpha(luz * presencia);
             }
         }
     }
@@ -288,15 +393,24 @@ mod tests {
     }
 
     #[test]
-    fn los_fantasmas_cruzan_la_pantalla_entera() {
-        let ancho = 1280.0;
-        let xs: Vec<f32> = (0..400)
-            .map(|i| avance(i as f32 * 0.1, 4.0, 0.3, ancho))
-            .collect();
-        let (min, max) = xs
-            .iter()
-            .fold((f32::MAX, f32::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
-        assert!(min < -ancho / 2.0 && max > ancho / 2.0);
+    fn el_enjambre_se_reparte_y_no_se_sale_de_madre() {
+        let valores: Vec<f32> = (0..200).map(|i| azar(i as f32 * 0.37, 3.0)).collect();
+        assert!(valores.iter().all(|v| (-1.0..=1.0).contains(v)));
+        assert!(valores.iter().any(|v| *v > 0.5) && valores.iter().any(|v| *v < -0.5));
+    }
+
+    #[test]
+    fn la_casa_cruza_como_fantasma_y_los_extranos_como_enjambre() {
+        assert!(GENTE.contains(&"clara") && GENTE.contains(&""));
+        for quien in GENTE {
+            let esperado = if percepcion::CASA.contains(&quien) {
+                Clase::Cercano
+            } else {
+                Clase::Lejano
+            };
+            // Sin vínculo ganado, solo la casa es cercana.
+            assert_eq!(percepcion::clase(quien, 0), esperado, "{quien}");
+        }
     }
 
     #[test]
