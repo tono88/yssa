@@ -256,7 +256,7 @@ Guion(
 
         // ---------- XII · La silla de Erik ----------
         Escena(
-            id: "mensaje_de_erik", lugar: "cualquiera", actividad: Vivir, cuando: Hizo("leyo_mensaje_de_erik"),
+            id: "mensaje_de_erik", lugar: "casa_narrador", actividad: Vivir, cuando: Hizo("ev_erik_mensaje"),
             lineas: [
                 Linea(quien: "erik", texto: "Quiero hablar con tu hermana. No sé cómo pedirle que me vea. Tú sí sabes.", acotacion: Some("Mensaje. Once de la noche. Ortografía más cuidada de lo habitual."), fuente: Libro),
                 Linea(quien: "narrador", texto: "Pídeselo tú. Su número es el mismo.", acotacion: Some("A la mañana siguiente."), fuente: Libro),
@@ -277,7 +277,7 @@ Guion(
             vuelve_a: Some("silla_de_erik"),
         ),
         Escena(
-            id: "silla_de_erik", lugar: "casa_edda_patio", actividad: Pagar,
+            id: "silla_de_erik", lugar: "casa_edda", actividad: Pagar,
             cuando: Todas([EnZona("casa_edda"), CadaSemana(dia: Domingo, desde: (11, 0), hasta: (15, 0)), Hizo("puso_la_silla_de_mas")]),
             lineas: [
                 Linea(quien: "ilse", texto: "Greta. Once años. Una hija que se llama Liv. Y él lo sabía.", acotacion: Some("Sin adjetivos, en orden, como un informe que nadie puede discutir."), fuente: Libro),
@@ -321,9 +321,9 @@ Guion(
 
         // ---------- XIII · El día de los desprendimientos ----------
         Escena(
-            id: "aviso_a_joel", lugar: "cualquiera", actividad: Observar, cuando: Hizo("reenvio_mensaje_a_joel"),
+            id: "aviso_a_joel", lugar: "grieta_bomba", actividad: Observar, cuando: Todas([Hizo("ev_arbol_solitario"), NoHizo("rutas_sin_revisar")]),
             lineas: [
-                Linea(quien: "emil", texto: "Llegó un árbol nuevo al borde norte del salón. Solo. Grande. Ilse tenía razón con lo de los cuadernos: siempre que llega uno solo, después viene un desprendimiento. Avisa a Joel.", acotacion: Some("Mensaje."), fuente: Libro),
+                Linea(quien: "emil", texto: "Llegó un árbol nuevo al borde norte del salón. Solo. Grande. Ilse tenía razón con lo de los cuadernos: siempre que llega uno solo, después viene un desprendimiento. Avisa a Joel.", acotacion: Some("Mensaje. Subes a la grieta y se lo pones a Joel delante."), fuente: Libro),
                 Linea(quien: "narrador", texto: "Lo leyó. No contestó. A la mañana siguiente revisó las rutas con la señora de los vasos, una por una.", fuente: Libro),
             ],
             efectos: [DarFicha("llega_uno_solo"), Marcar("joel_reviso_rutas")],
@@ -424,7 +424,7 @@ Guion(
 
         // ---------- XIV · La tala ----------
         Escena(
-            id: "llamada_de_arno", lugar: "cualquiera", actividad: Vivir, cuando: Hizo("contesto_a_arno"),
+            id: "llamada_de_arno", lugar: "borde_poniente", actividad: Vivir, cuando: Todas([Hizo("ev_arno_maquina"), NoHizo("corte_un_dia_mas")]),
             lineas: [
                 Linea(quien: "arno", texto: "La máquina tiene una falla en el controlador. El técnico viene en diez días. No tengo diez días. Te pago.", fuente: Libro),
                 Linea(quien: "narrador", texto: "No me tienes que pagar.", fuente: Libro),
@@ -578,7 +578,7 @@ Guion(
 
         // ---------- XVI · Clara elige ----------
         Escena(
-            id: "semana_de_orla", lugar: "cualquiera", actividad: Vivir, cuando: Hizo("contesto_a_orla"),
+            id: "semana_de_orla", lugar: "casa_orla", actividad: Vivir, cuando: Hizo("ev_orla_llama"),
             lineas: [
                 Linea(quien: "orla", texto: "Me voy la semana con Kai, que está enfermo de la espalda. Alguien tiene que ocuparse de Ari y de Noa para que Clara estudie.", fuente: Libro),
                 Linea(quien: "orla", texto: "Ese alguien eres tú.", fuente: Libro),
@@ -750,11 +750,11 @@ Guion(
             lugar: "sotano", ventana_min: 2880, si_atiendes: None, si_no_atiendes: [], interrumpe: false),
         Evento(id: "ev_erik_mensaje", disparador: Momento(semana: 4, dia: Viernes, desde: (23, 0), hasta: (23, 0)), actividad: Vivir,
             aviso: Some(Linea(quien: "erik", texto: "Quiero hablar con tu hermana.", fuente: Libro)),
-            lugar: "cualquiera", ventana_min: 2880, si_atiendes: Some("mensaje_de_erik"), si_no_atiendes: [Vinculo("erik", -1)], interrumpe: false,
+            lugar: "casa_narrador", ventana_min: 2880, si_atiendes: Some("mensaje_de_erik"), si_no_atiendes: [Vinculo("erik", -1)], interrumpe: false,
             sin_ti: [Linea(quien: "ilse", texto: "Papá me escribió a mí directamente. Le costó tres mensajes.", fuente: Nuevo)]),
         Evento(id: "ev_arbol_solitario", disparador: Momento(semana: 5, dia: Domingo, desde: (18, 0), hasta: (18, 0)), actividad: Observar,
             aviso: Some(Linea(quien: "emil", texto: "Llegó un árbol nuevo al borde norte. Solo. Grande. Avisa a Joel.", fuente: Libro)),
-            lugar: "cualquiera", ventana_min: 1440, si_atiendes: Some("aviso_a_joel"), si_no_atiendes: [Marcar("rutas_sin_revisar")], interrumpe: false,
+            lugar: "grieta_bomba", ventana_min: 1440, si_atiendes: Some("aviso_a_joel"), si_no_atiendes: [Marcar("rutas_sin_revisar")], interrumpe: false,
             sin_ti: [Linea(quien: "emil", texto: "¿Le avisaste a Joel? Dime que le avisaste.", fuente: Nuevo)]),
         Evento(id: "ev_alarma", disparador: Momento(semana: 7, dia: Lunes, desde: (10, 30), hasta: (10, 30)), actividad: Observar,
             aviso: Some(Linea(quien: "alarma", texto: "Tres series de tonos ascendentes.", acotacion: Some("Once días después del árbol solitario. Corta cualquier otra actividad."), fuente: Libro)),
@@ -766,7 +766,7 @@ Guion(
             sin_ti: [Linea(quien: "vera", texto: "Mi papá arrancó la máquina sin que nadie la revisara. Dice que no te vuelve a llamar.", fuente: Nuevo)]),
         Evento(id: "ev_almuerzo", disparador: Momento(semana: 8, dia: Jueves, desde: (9, 0), hasta: (9, 0)), actividad: Vivir,
             aviso: Some(Linea(quien: "narrador", texto: "El almuerzo de Clara quedó en la mesa de la cocina.", fuente: Libro)),
-            lugar: "clinica_sur", ventana_min: 180, si_atiendes: Some("la_rueda"), si_no_atiendes: [], interrumpe: false,
+            lugar: "clinica_sur", ventana_min: 180, si_atiendes: None, si_no_atiendes: [], interrumpe: false,
             sin_ti: [Linea(quien: "clara", texto: "Hoy no comí. No pasa nada. Un niño dijo su primera palabra en cuatro meses y no había nadie a quien contárselo.", fuente: Nuevo)]),
         Evento(id: "ev_orla_llama", disparador: Momento(semana: 9, dia: Lunes, desde: (8, 0), hasta: (8, 0)), actividad: Vivir,
             aviso: Some(Linea(quien: "orla", texto: "Ese alguien eres tú.", fuente: Libro)),
@@ -779,6 +779,27 @@ Guion(
     ],
 
     descubrimientos: [
+        // Acciones del mundo: lo que el jugador hace en un sitio. Cada una marca su propio nombre (issue 61).
+        Descubrimiento(id: "dio_cuerda_diez_dias", zona: "laboratorio", que: "Dar cuerda al reloj de dentro por la esclusa, a la misma hora que a su gemelo de afuera. Diez días seguidos.", requiere: Hizo("dos_relojes"), da_ficha: None, efectos: [Marcar("dio_cuerda_diez_dias")], fuente: Nuevo),
+        Descubrimiento(id: "recalibro_cuatro_veces", zona: "laboratorio", que: "Recalibrar el oscilador por cuarta vez. Emil ya lo llama hallazgo. Tú sigues buscando la falla.", requiere: Hizo("cuaderno_de_vera"), da_ficha: None, efectos: [Marcar("recalibro_cuatro_veces")], fuente: Nuevo),
+        Descubrimiento(id: "reviso_cable", zona: "laboratorio", que: "Revisar el cable de alimentación de la cámara, tramo por tramo.", requiere: Hizo("dos_sesgos"), da_ficha: None, efectos: [Marcar("reviso_cable")], fuente: Nuevo),
+        Descubrimiento(id: "reviso_humedad", zona: "laboratorio", que: "Revisar el registro de humedad de las dos semanas.", requiere: Hizo("dos_sesgos"), da_ficha: None, efectos: [Marcar("reviso_humedad")], fuente: Nuevo),
+        Descubrimiento(id: "construyo_camara_grande", zona: "sotano", que: "Montar la cámara grande: la misma geometría, mucho más volumen.", requiere: Hizo("sala_en_el_sotano"), da_ficha: None, efectos: [Marcar("construyo_camara_grande")], fuente: Nuevo),
+        Descubrimiento(id: "atendio_envasado", zona: "taller", que: "La línea de envasado del cliente grande, parada. Arreglarla se lleva la tarde entera.", requiere: Hizo("ev_envasado"), da_ficha: None, efectos: [Marcar("atendio_envasado")], fuente: Nuevo),
+        Descubrimiento(id: "programo_temporizador", zona: "sotano", que: "Programar el temporizador de la cámara para cinco días.", requiere: TieneFicha("se_cocinaron"), da_ficha: None, efectos: [Marcar("programo_temporizador")], fuente: Nuevo),
+        Descubrimiento(id: "llamo_a_secretaria", zona: "sotano", que: "El número de la secretaría de Clara sigue en el comunicador. Llamar.", requiere: Todas([Hizo("ev_secretaria"), NoHizo("pregunto_a_clara_en_persona")]), da_ficha: None, efectos: [Marcar("llamo_a_secretaria")], fuente: Nuevo),
+        Descubrimiento(id: "pregunto_a_clara_en_persona", zona: "casa_orla", que: "Clara estudia en la mesa de la cocina. Sentarse enfrente y preguntárselo a ella.", requiere: Todas([Hizo("ev_secretaria"), NoHizo("llamo_a_secretaria")]), da_ficha: None, efectos: [Marcar("pregunto_a_clara_en_persona")], fuente: Nuevo),
+        Descubrimiento(id: "puso_la_silla_de_mas", zona: "casa_edda", que: "La silla que siempre sobra. Sacarla al patio y ponerla con las otras.", requiere: Hizo("mensaje_de_erik"), da_ficha: None, efectos: [Marcar("puso_la_silla_de_mas")], fuente: Nuevo),
+        Descubrimiento(id: "cableo_alarma_con_ilse", zona: "estacion_provisional", que: "Ilse cablea sola el tablero de alarmas. Tomar el otro extremo del cable.", requiere: Hizo("niko_alarmas"), da_ficha: None, efectos: [Marcar("cableo_alarma_con_ilse")], fuente: Nuevo),
+        Descubrimiento(id: "dejo_la_computadora", zona: "casa_orla", que: "Cerrar la computadora y dejarla en el vehículo antes de entrar.", requiere: Hizo("no_se_cayo"), da_ficha: None, efectos: [Marcar("dejo_la_computadora")], fuente: Nuevo),
+        Descubrimiento(id: "reparo_controlador_de_corte", zona: "borde_poniente", que: "El controlador de la máquina de corte, abierto sobre la caja de la camioneta de Arno. Repararlo.", requiere: Hizo("llamada_de_arno"), da_ficha: None, efectos: [Marcar("reparo_controlador_de_corte")], fuente: Nuevo),
+        Descubrimiento(id: "conecto_captador", zona: "borde_poniente", que: "Antes de que arranquen, colgar el captador del sótano en la base de la rama. Nadie lo pidió.", requiere: Todas([Hizo("reparo_controlador_de_corte"), NoHizo("autorizo_arranque")]), da_ficha: None, efectos: [Marcar("conecto_captador")], fuente: Nuevo),
+        Descubrimiento(id: "autorizo_arranque", zona: "borde_poniente", que: "Decirle a Arno que ya puede arrancar.", requiere: Todas([Hizo("reparo_controlador_de_corte"), NoHizo("conecto_captador")]), da_ficha: None, efectos: [Marcar("autorizo_arranque")], fuente: Nuevo),
+        Descubrimiento(id: "reviso_la_lista_dos_veces", zona: "casa_orla", que: "La lista de Orla en la pared: hambre, fiebre, pañal. Repasarla otra vez.", requiere: Hizo("ev_noa_llora"), da_ficha: None, efectos: [Marcar("reviso_la_lista_dos_veces")], fuente: Nuevo),
+        Descubrimiento(id: "llevo_el_almuerzo", zona: "casa_orla", que: "El almuerzo de Clara quedó en la mesa de la cocina. Llevárselo a la clínica.", requiere: Hizo("ev_almuerzo"), da_ficha: None, efectos: [Marcar("llevo_el_almuerzo")], fuente: Nuevo),
+        Descubrimiento(id: "mostro_las_cuentas", zona: "casa_narrador", que: "La hoja con los dos sueldos comparados. Doblarla y llevarla en el bolsillo para enseñársela a Clara.", requiere: Todas([Hizo("clara_aprobo"), NoHizo("camino_con_clara")]), da_ficha: None, efectos: [Marcar("mostro_las_cuentas")], fuente: Nuevo),
+        Descubrimiento(id: "camino_con_clara", zona: "mercado_sur", que: "Clara quiere caminar hasta el mercado del sur. Ir a su paso.", requiere: Hizo("clara_aprobo"), da_ficha: None, efectos: [Marcar("camino_con_clara")], fuente: Nuevo),
+        // Rincones, objetos y sitios para esperar.
         Descubrimiento(id: "libretas_de_emil", zona: "mirador", que: "Hojas sueltas de Emil. Una frase tachada a medias: «Si fuera un sonido, alguien lo estaría emitiendo. Tachar esto antes de que lo vea él».", requiere: Siempre, da_ficha: Some("mide_otro_reloj"), efectos: [], fuente: Libro),
         Descubrimiento(id: "nota_para_mi", zona: "laboratorio", que: "Nota de Emil: «Él va a decir temperatura. Después alimentación. Después el oscilador. Tener los registros en ese orden».", requiere: Hizo("dos_relojes"), da_ficha: None, efectos: [Vinculo("emil", 1)], fuente: Libro),
         Descubrimiento(id: "foto_del_recolector", zona: "casa_emil", que: "En una repisa, entre dos tazas: un hombre de espaldas anchas con una herramienta de mango largo, frente a la base oscura de un gran árbol. Al lado, la herramienta, con el filo gastado. Emil no dice quién es.", requiere: Hizo("cena_de_emil"), da_ficha: None, efectos: [Marcar("vio_la_foto_del_recolector")], fuente: Libro),
@@ -808,7 +829,7 @@ Guion(
     // Fichas de «literatura» que alguien relee y vuelve prueba. Ver LEEME.md, «Releer con otros».
     relecturas: [
         Relectura(
-            id: "rel_circulo_grande", ficha: "circulo_grande", con: "vera", cuando: Todas([Cerca("vera"), EnZona("sotano"), TieneFicha("ocho_por_ciento")]),
+            id: "rel_circulo_grande", ficha: "circulo_grande", con: "vera", pista: "Una imagen no es una medida. Hay alguien que solo cree lo que lleva fecha, hora y nombres, y ahora tengo con qué compararla.", cuando: Todas([Cerca("vera"), EnZona("sotano"), TieneFicha("ocho_por_ciento")]),
             lineas: [
                 Linea(quien: "vera", texto: "Ya no es un dibujo. Tiene un número, una fecha y tres nombres. Lo paso a la otra página.", fuente: Nuevo),
             ],
@@ -816,7 +837,7 @@ Guion(
             efectos: [Vinculo("vera", 1)],
         ),
         Relectura(
-            id: "rel_la_hora_de_quien", ficha: "la_hora_de_quien", con: "emil", cuando: Todas([Cerca("emil"), EnZona("laboratorio")]),
+            id: "rel_la_hora_de_quien", ficha: "la_hora_de_quien", con: "emil", pista: "Ari hizo la pregunta. El que sabría volverla un experimento vive entre dos relojes.", cuando: Todas([Cerca("emil"), EnZona("laboratorio")]),
             lineas: [
                 Linea(quien: "emil", texto: "Un reloj no mide el tiempo. Mide otro reloj.", fuente: Libro),
                 Linea(quien: "emil", texto: "Tu hijo lo dijo mejor. Le pongo su nombre.", fuente: Nuevo),
@@ -825,7 +846,7 @@ Guion(
             efectos: [Vinculo("emil", 1), Vinculo("ari", 1)],
         ),
         Relectura(
-            id: "rel_como_una_mano", ficha: "como_una_mano", con: "emil", cuando: Todas([Cerca("emil"), EnZona("borde_norte"), TieneFicha("la_sostiene")]),
+            id: "rel_como_una_mano", ficha: "como_una_mano", con: "emil", pista: "Lo escribí como una comparación. El que lo vio por el visor sabrá si fue más que eso. Habría que decírselo allá, en el borde.", cuando: Todas([Cerca("emil"), EnZona("borde_norte"), TieneFicha("la_sostiene")]),
             lineas: [
                 Linea(quien: "emil", texto: "No lo escribas como comparación. Mira los bordes en la secuencia: se pliegan y se estiran.", fuente: Nuevo),
             ],
@@ -833,7 +854,7 @@ Guion(
             efectos: [Sumar("sesgo_vigilancia", -1)],
         ),
         Relectura(
-            id: "rel_espere_porque_no_sabia", ficha: "espere_porque_no_sabia", con: "niko", cuando: Todas([Cerca("niko"), EnZona("sotano")]),
+            id: "rel_espere_porque_no_sabia", ficha: "espere_porque_no_sabia", con: "niko", pista: "Esto lo entendería quien se pasa las noches esperando una respuesta que quizá no llegue. El más joven del sótano.", cuando: Todas([Cerca("niko"), EnZona("sotano")]),
             lineas: [
                 Linea(quien: "niko", texto: "Eso es un protocolo. Esperar sin saber cuánto, y repetir lo que el otro hace hasta que mire.", acotacion: Some("Lo copia en una hoja aparte."), fuente: Nuevo),
                 Linea(quien: "niko", texto: "¿Me lo puedo quedar?", fuente: Nuevo),
@@ -849,6 +870,16 @@ Guion(
         Linea(quien: "mara", texto: "Eso no es de mi estación.", fuente: Nuevo),
         Linea(quien: "niko", texto: "No sé. ¿Se lo preguntaste a ella?", fuente: Nuevo),
         Linea(quien: "arno", texto: "Yo de eso no sé. Pregúntale a mi hija.", fuente: Nuevo),
+    ],
+
+
+
+
+    // Lo que se lee si se agotan las semanas sin abrir el círculo siguiente.
+    fin_de_tramo: [
+        Linea(quien: "narrador", texto: "Diez semanas midiendo y todavía no puedo decir comparados con qué.", fuente: Nuevo),
+        Linea(quien: "vera", texto: "Lo que no tiene fecha, hora y nombres no pasó. Lo que sí tiene está en el cuaderno. Empezamos por ahí.", fuente: Nuevo),
+        Linea(quien: "narrador", texto: "El reloj de mi padre sigue atrasando. Es lo único que no ha dejado de darme la razón.", fuente: Nuevo),
     ],
 
     // Parejas que encajan y lo que el narrador deduce al atarlas. Pueden citar fichas de círculos anteriores.

@@ -33,6 +33,7 @@ Guion(
     enlaces: [Enlace],                 // (opcional) parejas que encajan y lo que se deduce
     fallos: [Fallo],                   // (opcional) respuestas cuando dos fichas no encajan
     objetivos: [Objetivo],             // (opcional) objetivo visible del círculo
+    fin_de_tramo: [Linea],             // (opcional) cierre si se agotan las semanas sin abrir el siguiente
     llave: Llave,                      // fichas que abren el siguiente círculo
 )
 ```
@@ -93,9 +94,12 @@ al cuaderno en la página de atrás, a lápiz, y **no cuenta para la `llave`** a
    está bien: «contradicción» solo se tacha en el círculo 5.
 
 ```ron
-relecturas: [Relectura(id, ficha, con, cuando: Cond, lineas: [Linea], anotacion, efectos: [Efecto])],
+relecturas: [Relectura(id, ficha, con, pista, cuando: Cond, lineas: [Linea], anotacion, efectos: [Efecto])],
 no_es_para_mi: [Linea],   // una por personaje; vale en todos los círculos
 ```
+
+`pista` (opcional) es lo que el narrador anota al pie de la ficha a lápiz: sugiere a quién llevarla
+sin decir el nombre del todo. La ficha de la llave (`algo_muy_largo`) se relee con Emil esté donde esté.
 
 Ambos campos son opcionales en `Guion`. `Hizo("rel_…")` es verdadero después de la relectura.
 En el círculo 0, la ficha `algo_muy_largo` está en la llave: hay que llevársela a Emil al mirador.
@@ -114,6 +118,26 @@ En el círculo 0, la ficha `algo_muy_largo` está en la llave: hay que llevárse
 | `una_lampara_de_mas` | Ilse | donde esté, con la ficha de las dos noches |
 | `mano_abierta` | Joel | terreno |
 | `todavia_no` | Ari | casa de Orla |
+
+## Acciones del mundo: nada se marca solo
+
+Todo `Hizo(x)` / `NoHizo(x)` tiene que poder ocurrir jugando (issue 61). `x` es el id de una escena,
+evento, descubrimiento o relectura, o sale de un `Marcar`. Tres maneras de escribir una acción:
+
+1. **Algo que se hace en un sitio**: un `Descubrimiento` cuyo `id` es el nombre de la acción y que la
+   marca (`efectos: [Marcar("conto_sillas")]`). El `que` es lo que el jugador lee antes de hacerlo:
+   un gesto, no una opción de diálogo. `requiere` dice qué hace falta antes (hora, ficha, otra acción).
+   Las acciones que se excluyen llevan `NoHizo` de la otra (llamar a la secretaría o preguntarle a Clara).
+2. **Llegar a tiempo**: un `Evento` con `lugar` real; estar allí dentro de la ventana lo atiende.
+   Los mensajes y llamadas se atienden en `casa_narrador`: un evento con lugar `cualquiera` no se puede atender.
+3. **Quedarse**: `Quieto(segundos)` en la condición (terminar la comida, no bajar de la camioneta).
+
+Ninguna ficha de la llave depende de una sola cita. Si se pierde, hay una segunda vía más cara:
+quien falta al sábado de la siembra encuentra el brote ya sembrado por Ari y Joel, tiene que regarlo
+(`rego_el_brote`) y volver otro sábado (`brote_de_ari`). Las citas del domingo valen cualquier domingo.
+
+`fin_de_tramo` son las líneas que se leen si se acaban las semanas sin abrir el círculo siguiente.
+En los círculos 0 y 1 cierran la temporada y dejan seguir; en el 2 llevan al final «Cuatro nudos».
 
 ## Deducir: enlaces, fallos y objetivo visible
 
