@@ -34,7 +34,7 @@ En la carpeta principal están los datos:
 | `bevy/fondo_borde.png` | El mismo `fondo.png`, con alfa en un borde de acuarela irregular de unos 160 px. Va sobre el plano de `madera_mesa` para que la hoja se funda con las vetas, sin orilla de papel. |
 | `bevy/borde.png` | Solo la máscara de ese borde (blanco = mapa), por si se aplica en un shader. Las capas `luz`, `copas` y `salpicaduras` ya no llevan margen de papel: se recortan con la misma máscara. |
 
-Las salas que están dentro de una casa (la sala de la carpintería y el fondo de la casa de Edda) tienen el interior pisable y una puerta pintada. La de la carpintería abre al norte, hacia el ramal; la del fondo de Edda abre al oriente. El pasillo mide 36 px de ancho, que son más de 4 celdas de 8 px.
+Cada edificio con zona tiene una puerta que se ve. Hay 11: casa del narrador, comedor, casa de Edda y su fondo, escuela, archivo, instituto, carpintería, casa de Orla, taller y estación de bombeo. Cada puerta lleva un umbral claro en el muro, una hoja oscura con pomo, un escalón de piedra afuera y un caminito que llega desde la ruta más cercana. En `colision.png` el escalón es pisable y hay una muesca en el muro para tocar la puerta. La carpintería y el fondo de Edda tienen además el interior pisable, con un pasillo desde la puerta. En `zonas.ron`, la lista `puertas` trae para cada puerta su zona, el punto de llegada (x, y) sobre el escalón, el `umbral` en el muro, el `lado` (N, S, E u O), el `angulo` hacia afuera y el `interior` que abre. Cuatro zonas crecieron lo justo para que su escalón quede dentro: casa_edda_fondo, archivo, carpintería y estación de bombeo.
 
 En `colision.png`, las grietas solo se cruzan por:
 - el puente azul;

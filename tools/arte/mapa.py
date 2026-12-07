@@ -416,38 +416,70 @@ for (x0_, y0_, x1_, y1_) in [(2180, int(J1 - 120), 2260, int(J1 + 120)), (2370, 
                              (1420, int(J2 - 120), 1560, int(J2 + 120)), (3600, int(J2 - 120), 3700, int(J2 + 20)), (2560, 0, 2640, int(J1 + 120))]:
     walk[y0_:y1_, x0_:x1_] |= (cm_[y0_:y1_, x0_:x1_] > 0.5)
 
-# interiores que se pisan (salas dentro de casas bloqueadas): se abre el interior y una puerta hacia el suelo libre
+# ================= puertas: cada edificio con zona tiene una entrada que se ve =================
+# (zona, casa: centro, ancho, alto, giro; lado de la puerta; sala interior que se abre o None)
+DOOR_SPECS = [
+    ('casa_narrador', (430, 1150, 130, 90, -0.1), 'E', None),
+    ('comedor_viejo_camino', (600, 960, 120, 80, 0.0), 'S', None),
+    ('casa_edda', (980, 1330, 150, 100, 0.05), 'E', None),
+    ('casa_edda_fondo', (900, 1245, 80, 55, 0.0), 'N', 'casa_edda_fondo'),
+    ('escuela', (290, 1760, 200, 120, 0.0), 'S', None),
+    ('archivo', (820, 1690, 210, 140, 0.03), 'S', None),
+    ('instituto_estacionamiento', (660, 2060, 170, 90, 0.0), 'S', None),
+    ('carpinteria', (1070, 2160, 180, 110, -0.05), 'N', 'carpinteria_sala'),
+    ('casa_orla', (260, 2340, 140, 95, 0.08), 'N', None),
+    ('taller', (1150, 1880, 140, 90, -0.12), 'O', None),
+    ('estacion_bombeo', (1700, jy(J2, 1700) - 30, 160, 80, 0.0), 'N', None),
+]
+SIDE = {'N': (0, -1), 'S': (0, 1), 'E': (1, 0), 'O': (-1, 0)}
+ROUTE_PTS = np.array([p for r_ in (viejo, este, ramal, norte, sur) for p in r_], np.float32)
+def in_zone(z, x, y):
+    d = z['datos']
+    if z['forma'] == 'rect': return d[0] <= x <= d[2] and d[1] <= y <= d[3]
+    if z['forma'] == 'ellipse': return ((x - d[0]) / d[2]) ** 2 + ((y - d[1]) / d[3]) ** 2 <= 1
+    return False
 DOORS = []
-for zid in ('carpinteria_sala', 'casa_edda_fondo', 'archivo_tercer_sotano'):
-    z = [q for q in ZONES if q['id'] == zid][0]; cx, cy, rx, ry = z['datos']
-    if walk[int(cy), int(cx)]: continue
-    inner = ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1
-    best = None
-    for ang in np.linspace(0, 2 * math.pi, 72, endpoint=False):     # salida mas corta hacia suelo libre
-        for t in range(int(max(rx, ry)), 400, 4):
-            px_, py_ = int(cx + t * math.cos(ang)), int(cy + t * math.sin(ang))
-            if not (0 <= px_ < W and 0 <= py_ < H): break
-            if walk[py_, px_] and walk[max(0, py_ - 12):py_ + 12, max(0, px_ - 12):px_ + 12].all():
-                if best is None or t < best[0]: best = (t, ang)
-                break
-    t, ang = best
-    a_, b_ = (cx, cy), (cx + (t + 16) * math.cos(ang), cy + (t + 16) * math.sin(ang))
-    d_ = np.abs((xx - a_[0]) * -math.sin(ang) + (yy - a_[1]) * math.cos(ang))
-    along = (xx - a_[0]) * math.cos(ang) + (yy - a_[1]) * math.sin(ang)
-    corridor = (d_ <= 18) & (along >= 0) & (along <= t + 16)
-    walk |= inner | corridor
-    # el umbral: primer punto del corredor que ya esta fuera de la casa
-    for k in range(0, t + 16, 2):
-        qx, qy = int(cx + k * math.cos(ang)), int(cy + k * math.sin(ang))
-        if cm_[qy, qx] > 0.5:
-            DOORS.append(dict(zona=zid, x=qx, y=qy, angulo=round(ang, 3))); break
-for d in DOORS:   # la puerta se pinta: tabla oscura en el muro
-    ang = d['angulo']; cx_, cy_ = d['x'] - 10 * math.cos(ang), d['y'] - 10 * math.sin(ang)
-    px_, py_ = -math.sin(ang), math.cos(ang)
-    pts = [(cx_ + px_ * 17 - math.cos(ang) * 8, cy_ + py_ * 17 - math.sin(ang) * 8), (cx_ + px_ * 17 + math.cos(ang) * 8, cy_ + py_ * 17 + math.sin(ang) * 8),
-           (cx_ - px_ * 17 + math.cos(ang) * 8, cy_ - py_ * 17 + math.sin(ang) * 8), (cx_ - px_ * 17 - math.cos(ang) * 8, cy_ - py_ * 17 - math.sin(ang) * 8)]
-    polyp('edificios', pts, '#6e4128', ink=0.8, opacity=0.8, pad=6, bloom=0)
-print('puertas', DOORS, flush=True)
+for zid, (hx, hy, hw, hh, rot), side, sala in DOOR_SPECS:
+    ca, sa = math.cos(rot), math.sin(rot)
+    def R(dx, dy): return (hx + dx * ca - dy * sa, hy + dx * sa + dy * ca)
+    ux, uy = SIDE[side]; half = hh / 2 if uy else hw / 2
+    nx, ny = ux * ca - uy * sa, ux * sa + uy * ca            # normal hacia afuera, ya girada
+    tx, ty = -ny, nx                                          # a lo largo del muro
+    off = {'carpinteria': 28}.get(zid, 0)                    # la puerta de la carpinteria queda frente a la sala
+    wx, wy = R(ux * half, uy * half); wx, wy = wx + tx * off, wy + ty * off   # punto del muro donde va la puerta
+    def Q(a, b): return (wx + tx * a + nx * b, wy + ty * a + ny * b)   # a: a lo largo, b: hacia afuera
+    # sombra y escalon de piedra clara afuera
+    polyp('sombras', [Q(-24, 4), Q(26, 4), Q(26, 24), Q(-24, 24)], '#a99cc8', opacity=0.3, pad=6)
+    polyp('edificios', [Q(-22, 2), Q(22, 2), Q(22, 20), Q(-22, 20)], '#e4dccb', ink=0.75, opacity=0.8, pad=6, bloom=0, reserve=0.4)
+    # umbral claro en el muro y hoja de puerta oscura
+    polyp('edificios', [Q(-18, -16), Q(18, -16), Q(18, 2), Q(-18, 2)], '#fbf0d6', ink=0.6, opacity=0.9, pad=6, bloom=0)
+    polyp('edificios', [Q(-12, -14), Q(12, -14), Q(12, -1), Q(-12, -1)], '#6e4128', ink=0.8, opacity=0.85, pad=6, bloom=0)
+    ellp('edificios', Q(7, -7), 2.2, 2.2, '#f6d24a', opacity=0.9, pad=3, bloom=0)   # pomo
+    out = Q(0, 24)                                            # punto de llegada: sobre el escalon, ya afuera y pisable
+    # caminito que llega desde la ruta mas cercana
+    d2 = ((ROUTE_PTS - np.array(out)) ** 2).sum(1); k = int(d2.argmin()); rp = tuple(ROUTE_PTS[k])
+    if math.sqrt(d2[k]) < 420:
+        mid = Q(0, 34 + 0.45 * math.sqrt(d2[k]))
+        linep('caminos', smooth_path([Q(0, 20), mid, rp], 10), 7, '#e2c28a', opacity=0.6, ink=0.2, edge=0.5, bloom=0.2)
+    # colision: escalon y llegada pisables, muesca en el muro para tocar la puerta
+    sim = Image.new('L', (W, H), 0)
+    ImageDraw.Draw(sim).polygon([Q(-22, -10), Q(22, -10), Q(22, 44), Q(-22, 44)], fill=255)
+    walk |= np.asarray(sim) > 0
+    if sala:   # interior pisable con pasillo desde la puerta
+        z = [q for q in ZONES if q['id'] == sala][0]; cx, cy, rx, ry = z['datos']
+        inner = ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1
+        ax, ay = Q(0, 10); L_ = math.hypot(cx - ax, cy - ay); dxu, dyu = (cx - ax) / L_, (cy - ay) / L_
+        along = (xx - ax) * dxu + (yy - ay) * dyu; perp = np.abs((xx - ax) * -dyu + (yy - ay) * dxu)
+        walk |= inner | ((perp <= 18) & (along >= -4) & (along <= L_))
+    zz = [q for q in ZONES if q['id'] == zid][0]
+    if not in_zone(zz, *out) and zz['forma'] == 'ellipse':   # la zona crece lo justo para incluir su escalon
+        d = zz['datos']; k_ = math.sqrt(((out[0] - d[0]) / d[2]) ** 2 + ((out[1] - d[1]) / d[3]) ** 2) * 1.06
+        zz['datos'] = [d[0], d[1], math.ceil(d[2] * k_), math.ceil(d[3] * k_)]
+        print('zona', zid, 'crece a', zz['datos'][2:], flush=True)
+    ang = math.atan2(ny, nx)
+    DOORS.append(dict(zona=zid, x=int(round(out[0])), y=int(round(out[1])), umbral=(int(round(wx)), int(round(wy))), lado=side,
+                      angulo=round(ang, 3), interior=sala))
+print('puertas', len(DOORS), flush=True)
 
 # borde para Bevy: el mapa se pinta hasta la orilla y una mascara de borde de acuarela lo funde con la madera de la sala
 dist_ = np.minimum(np.minimum(xx, W - 1 - xx), np.minimum(yy, H - 1 - yy))
@@ -521,6 +553,11 @@ with open(os.path.join(OUT, 'zonas.ron'), 'w', encoding='utf-8') as f:
     for r_ in RUTAS:
         pts = ', '.join('(%d, %d)' % (int(p[0]), int(p[1])) for p in r_['puntos'])
         f.write('        Ruta(id: %s, nombre: %s, puntos: [%s], nota: %s),\n' % (ron_str(r_['id']), ron_str(r_['nombre']), pts, ron_str(r_['nota'])))
+    f.write('    ],\n    // Puertas: (x, y) es el punto de llegada frente al escalon, pisable y dentro de la zona; umbral es la mitad del muro.\n')
+    f.write('    // lado: N, S, E u O del edificio; angulo: direccion hacia afuera en radianes (x a la derecha, y hacia abajo). interior: sala pisable que abre.\n    puertas: [\n')
+    for d in DOORS:
+        f.write('        Puerta(zona: %s, x: %d, y: %d, umbral: (%d, %d), lado: %s, angulo: %.3f, interior: %s),\n' % (
+            ron_str(d['zona']), d['x'], d['y'], *d['umbral'], ron_str(d['lado']), d['angulo'], ('Some(%s)' % ron_str(d['interior'])) if d['interior'] else 'None'))
     f.write('    ],\n    capas: [%s],\n)\n' % ', '.join(ron_str(f'{i:02d}_{n}.png') for i, n in enumerate(ORDER)))
 with open(os.path.join(OUT, 'rincones.ron'), 'w', encoding='utf-8') as f:
     f.write('// Rincones que se descubren explorando (#45). pos en px de las capas. ruta: id de una ruta de zonas.ron, si abre una.\n// El nombre visible nunca nombra el objeto humano. que vacio: el texto lo da el guion (descubrimiento con el mismo id).\n[\n')
