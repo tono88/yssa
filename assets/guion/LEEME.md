@@ -43,7 +43,8 @@ Guion(
   `interrumpe: true` corta cualquier otra actividad (solo la alarma de desprendimiento).
   `sin_ti: [Linea]` (opcional) es lo que el jugador lee cuando dejó pasar el evento: una nota corta en
   voz de un personaje, nunca un contador. Si el evento se repite, se usa la siguiente variante y la
-  última se queda fija. El balance semanal de «lo que pasó sin ti» se arma solo con estas notas.
+  última se queda fija. En los eventos semanales las variantes son una progresión: primero preguntan
+  por ti, después dejan de preguntar, al final alguien ocupa tu lugar. El balance semanal de «lo que pasó sin ti» se arma solo con estas notas.
 - **Descubrimiento**: `id, zona, que, requiere: Cond, da_ficha: Option, efectos, fuente`.
 - **Rama**: `id, disparador: Cond, cambia, precio, vuelve_a`. Toda rama cuesta algo y vuelve al canon. No hay deshacer.
 - **Llave**: `fichas_valle, fichas_sala, nota, abre`. Subir de círculo exige una pista del Valle y una de la sala.
