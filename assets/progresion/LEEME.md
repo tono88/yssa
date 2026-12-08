@@ -21,3 +21,11 @@ Condiciones: las de `assets/guion/LEEME.md` más dos nuevas, `Tiene("habilidad")
 Las siete cámaras (tres del libro y cuatro naturales) están validadas por la autora. Los factores se afinarán jugando.
 
 El mirador no es una cámara: es un punto de observación del Valle 2D, con el visor de placas. No hay paso al 3D desde él.
+
+## Cómo se une con el guion
+
+- Una habilidad se gana sola en cuanto se cumple su `se_gana`; el guion no la entrega con un efecto. En
+  `assets/guion` se usa `Tiene("habilidad")` solo donde una acción concreta la necesita (conectar el registrador).
+- Las puertas son cosa del mundo: una escena no repite el requisito de la región en la que ocurre.
+- Al resolver el puzle de una cámara, el motor marca su `id` como hecho (`Hizo("terraza_alta")`), entrega
+  `da_ficha` ya como prueba y cobra el `coste`. Los cortes a la sala (Irene) cuelgan de esa marca.
