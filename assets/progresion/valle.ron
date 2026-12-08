@@ -72,8 +72,8 @@ Progresion(
         Camara(id: "hueco_del_grande", zona: "terreno_base_arbol", tipo: Natural, circulo: 1, factor: 300,
             se_gana: Todas([Hizo("terreno_sembrar"), Tiene("madera_y_espera")]),
             se_ve: "El tronco respira. Las bandas de color suben y bajan.",
-            puzle: "Las bandas: rodear el tronco hasta alinear dos posiciones de la banda roja.",
-            da_ficha: Some("algo_muy_largo"), coste: "Una tarde dentro es un sábado fuera."),
+            puzle: "El cordel contra el reloj: atar al tronco nudos del cordel a las alturas que dan los registros con año (cuaderno del lindero, dibujo propio, placa de Emil) y contar en el reloj del padre cuánto tarda la banda entre dos marcas. Más registros traídos del Valle, menos mediciones.",
+            da_ficha: Some("algo_muy_largo"), coste: "Cada medición es un sábado fuera. Con buenos registros bastan dos."),
         Camara(id: "mano_ocre", zona: "galerias_viejas", tipo: Natural, circulo: 1, factor: 300,
             se_gana: Todas([Tiene("lampara"), Tiene("leer_el_agua"), Tiene("leer_legajos")]),
             se_ve: "La columna de luz cruza la bóveda entera en lo que dura una vela.",
@@ -87,8 +87,8 @@ Progresion(
         Camara(id: "terraza_alta", zona: "grietas_norte", tipo: Natural, circulo: 1, factor: 1000,
             se_gana: Todas([Tiene("rutas_y_cuerdas"), Tiene("captador"), Hizo("ev_arbol_solitario")]),
             se_ve: "Una superficie enorme baja pegada a una extremidad, se apoya y se levanta.",
-            puzle: "El trapo: leer hacia dónde baja y encender las alarmas de las rutas correctas antes de que toque.",
-            da_ficha: Some("la_sostiene"), coste: "Cada intento, un día."),
+            puzle: "El trapo: tres miradas por el captador, cada una un instante de la superficie que baja. Entre miradas no corre el tiempo: se piensa con el cuaderno. Después se decide a qué rutas mandar a la gente de Joel, que no alcanza para todas.",
+            da_ficha: Some("la_sostiene"), coste: "Cada mirada, un día. Pensar no cuesta."),
         Camara(id: "bajo_la_rama", zona: "borde_poniente", tipo: Natural, circulo: 1, factor: 1000,
             se_gana: Todas([Hizo("reparo_controlador_de_corte"), Tiene("captador")]),
             se_ve: "La rama se recoge sola del lugar del corte.",
@@ -106,6 +106,8 @@ Progresion(
             da_ficha: None, coste: "Un segundo son once días."),
     ],
 
+    // Regla de todos los puzles: mirar cuesta, pensar no. El tiempo solo corre mientras se mira por el
+    // captador o se actúa; el coste lo fijan las decisiones. Se resuelven con lo que solo el Valle sabe.
     // Puzles 3D dentro de la cápsula. El narrador no sale: explora su mirada.
     puzles: [
         Puzle(id: "primer_movimiento", circulo: 2, fuente: "Tomo I, XXII", hace: "Girar el captador hasta la plataforma y sostenerlo.", coste: "Las cuatro semanas prometidas."),
@@ -114,7 +116,7 @@ Progresion(
         Puzle(id: "tres_destellos", circulo: 3, fuente: "Tomo II, V", hace: "Protocolo de Espera: contestar a las luces de Ada con pausas, no con prisa.", coste: "Cada fallo, semanas."),
         Puzle(id: "la_lupa", circulo: 3, fuente: "Tomo II, V y VII", hace: "Guiar con destellos el aparato de aumento hasta que el Valle aparece en la pared.", coste: "Dos años en total."),
         Puzle(id: "numeros_y_formas", circulo: 4, fuente: "Tomo II, VI", hace: "Construir con luz primos, círculo y triángulo; Ada devuelve círculos concéntricos.", coste: "Años por intercambio."),
-        Puzle(id: "el_trapo", circulo: 4, fuente: "Tomo II, VIII", hace: "Ordenar las imágenes del procesador hasta que Ada deja el trapo lejos de la mesa.", coste: "Una década."),
+        Puzle(id: "el_trapo", circulo: 4, fuente: "Tomo II, VIII", hace: "Lo que para ella fue un segundo: deslizar el calendario del Valle contra el reloj de la sala hasta que un gesto de la grabación de Ada coincide con una ficha fechada del cuaderno (11:59:53 y la línea roja; 11:59:56 y Mats). Solo se enseña lo anotado abajo; se elige mostrar sus heridas, las nuestras o las dos.", coste: "Años por cada ficha enviada."),
         Puzle(id: "la_cinta", circulo: 4, fuente: "Tomo II, IX", hace: "Marcar con la baliza hasta dónde llega el Valle para que la cinta amarilla no deje a nadie fuera.", coste: "Abajo nace la Cinta."),
         Puzle(id: "la_ventana", circulo: 5, fuente: "Tomo II, XI", hace: "Seguir la mirada de Nora hasta el verde de fuera.", coste: "Ciento ochenta años."),
         Puzle(id: "el_anillo_otra_vez", circulo: 5, fuente: "Tomo II, XIII y XIV", hace: "Dibujar con Ada círculos dentro de círculos hasta el límite de los radios.", coste: "La última hora."),

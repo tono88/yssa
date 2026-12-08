@@ -653,6 +653,9 @@ Guion(
 
 
 
+
+
+
     // Parejas que encajan y lo que el narrador deduce al atarlas. Pueden citar fichas de círculos anteriores.
     enlaces: [
         Enlace(a: "lindero_391", b: "llego_una_temporada", deduce: "Dos voces separadas por cien años dicen lo mismo: no creció. Una temporada no estaba y a la siguiente sí."),
@@ -674,7 +677,7 @@ Guion(
         Enlace(a: "sombra_que_falta", b: "algo_muy_largo", deduce: "No creció y no se cayó: es la misma, en otro sitio. Eso tiene nombre, solo que dura lo que Ari dice que dura."),
         Enlace(a: "sombra_que_falta", b: "banda_roja", deduce: "La banda bajó un palmo. La protuberancia cambió de sitio. Se mueven, solo que no al paso de nuestros ojos."),
         Enlace(a: "sombra_que_falta", b: "bandas_455", deduce: "En el 455 las bandas bajaron y nadie las vio bajar. Hoy tengo dos placas donde algo ya no está donde estaba. Es lo mismo, visto dos veces."),
-        Enlace(a: "luz_437", b: "columna_luz", deduce: "Mi bisabuelo sembraba detrás de la luz porque la luz se iba. Sigue yéndose, siempre hacia el mismo lado."),
+        Enlace(a: "luz_437", b: "columna_luz", deduce: "El agricultor sembraba detrás de la luz porque la luz se iba. Sigue yéndose, siempre hacia el mismo lado."),
         Enlace(a: "luz_437", b: "cronicas_noche", deduce: "Sembrar donde está la luz ya era prepararse para que se fuera. Las crónicas dicen que una vez se fue del todo."),
         Enlace(a: "cronicas_noche", b: "columna_luz", deduce: "Las crónicas cuentan que la luz se fue y volvió. Yo la veo correrse un poco cada año. Puede que no sean dos historias."),
         Enlace(a: "cronicas_noche", b: "llegan_con_la_luz", deduce: "Se marcharon uno detrás de otro y volvieron con la luz. Los recolectores decían lo mismo en una sola línea."),
@@ -688,7 +691,7 @@ Guion(
         Enlace(a: "estuvo_aqui", b: "esta_en_la_pared", deduce: "Un panadero escribió para que supieran que estuvo. Los niños, para que supieran hasta dónde sube. La pared guarda lo que el archivo no."),
         Enlace(a: "llega_ocurre_se_va", b: "llegan_con_la_luz", deduce: "Llegan. Después de que llegan, algo se desprende. Después se van. Esto no es un bosque: es un ir y venir."),
         Enlace(a: "llega_ocurre_se_va", b: "ciento_trece", deduce: "Si Ilse tiene razón, el que acaba de llegar al salón trae algo detrás."),
-        Enlace(a: "semilla_496", b: "dejarles_una_luz", deduce: "Mi bisabuelo guardó semilla para una noche que no iba a ver. Ari quiere dejar una luz para alguien que no conoce. Es el mismo gesto."),
+        Enlace(a: "semilla_496", b: "dejarles_una_luz", deduce: "El agricultor guardó semilla para una noche que no iba a ver. Ari quiere dejar una luz para alguien que no conoce. Es el mismo gesto."),
         Enlace(a: "ve_despacio", b: "algo_muy_largo", deduce: "Ari no dice que sean lentos. Dice que lo suyo dura. No es lo mismo."),
         Enlace(a: "ve_despacio", b: "persona_lenta", deduce: "Ari le puso dos ojos que ven despacio. Aron le puso una boca que tarda una vida en contestar. Los dos hablan de alguien, no de algo."),
         Enlace(a: "persona_lenta", b: "algo_muy_largo", deduce: "Algo que no se acaba, alguien que tarda una vida en responder. Puede que no estemos hablando solos. Puede que no hayamos esperado lo suficiente."),

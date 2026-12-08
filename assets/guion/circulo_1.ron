@@ -885,6 +885,9 @@ Guion(
 
 
 
+
+
+
     // Parejas que encajan y lo que el narrador deduce al atarlas. Pueden citar fichas de círculos anteriores.
     enlaces: [
         Enlace(a: "mide_otro_reloj", b: "reloj_viejo_nueve", deduce: "Solo junto a los otros se ve que el reloj de mi padre ha vivido menos. Emil diría que no atrasa: que fue medido por otro."),
