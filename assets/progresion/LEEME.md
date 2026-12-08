@@ -18,6 +18,6 @@ las cámaras». El motor todavía no lee `valle.ron`: es la propuesta de datos p
 
 Condiciones: las de `assets/guion/LEEME.md` más dos nuevas, `Tiene("habilidad")` y `Circulo(n)` (círculo abierto).
 
-Las cámaras naturales y los factores son ampliación del libro, pendiente de que la autora los valide.
+Las siete cámaras (tres del libro y cuatro naturales) están validadas por la autora. Los factores se afinarán jugando.
 
 El mirador no es una cámara: es un punto de observación del Valle 2D, con el visor de placas. No hay paso al 3D desde él.
