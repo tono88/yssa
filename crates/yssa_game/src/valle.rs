@@ -116,10 +116,10 @@ fn camara_aqui<'a>(mundo: &'a MundoValle, zona: Option<&str>) -> Option<&'a Cama
     })
 }
 
-/// Las claves que lleva el narrador. Todavía no se recoge ninguna en el
-/// mapa: llegarán con las regiones de perfil.
-fn claves_del_narrador(_juego: &Juego) -> std::collections::BTreeSet<String> {
-    std::collections::BTreeSet::new()
+/// Las claves que lleva el narrador: los instrumentos y saberes que el
+/// guion le ha dado.
+fn claves_del_narrador(juego: &Juego) -> std::collections::BTreeSet<String> {
+    juego.partida.mundo.habilidades.clone()
 }
 
 /// Modo de pruebas (F1): deja saltar de círculo con las teclas y muestra los
@@ -144,7 +144,7 @@ fn pruebas_permitidas() -> bool {
 /// Un parámetro de arranque: `?nombre=valor` en la web, `YSSA_NOMBRE` en
 /// escritorio. Sirven a quien prueba: `inicio` (zona), `dia` (día del
 /// círculo, desde 1) y `depurar`.
-fn parametro(nombre: &str) -> Option<String> {
+pub fn parametro(nombre: &str) -> Option<String> {
     #[cfg(target_arch = "wasm32")]
     {
         let consulta = web_sys::window()?.location().search().ok()?;
@@ -624,7 +624,7 @@ const FILAS_HOJA: u32 = 25;
 
 /// La mesa vista como la ve el Valle: una llanura sin borde.
 #[derive(Component)]
-struct Llanura;
+pub struct Llanura;
 const LLANURA_METROS: f32 = 60.0;
 
 /// Cuánto tapa la llanura según lo que el Valle ignora (1 = no sabe nada).

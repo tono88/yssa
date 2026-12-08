@@ -251,6 +251,10 @@ pub enum Cond {
     Hizo(String),
     NoHizo(String),
     TieneFicha(String),
+    /// Lleva un instrumento o sabe algo que abre rutas (replanteo, #65).
+    Tiene(String),
+    /// El círculo `n` ya está abierto.
+    Circulo(u8),
     /// Una ventana concreta: semana contada desde el inicio del círculo.
     Momento {
         semana: u32,
@@ -278,9 +282,14 @@ pub enum Efecto {
     Sumar(String, i32),
     Fijar(String, i32),
     Vinculo(String, i32),
-    Promesa { id: String, texto: String },
+    Promesa {
+        id: String,
+        texto: String,
+    },
     Cumplir(String),
     AbrirCirculo(u8),
+    /// Gana un instrumento o un saber.
+    DarHabilidad(String),
 }
 
 /// Lee un guion desde el texto de un archivo `.ron`.
@@ -322,6 +331,8 @@ pub struct Mundo {
     /// Escenas vistas, eventos disparados y acciones hechas.
     pub hechos: HashSet<String>,
     pub fichas: HashSet<String>,
+    /// Instrumentos y saberes que abren rutas.
+    pub habilidades: BTreeSet<String>,
     /// Segundos que el jugador lleva sin moverse.
     pub quieto_segundos: f32,
     /// Claves de estado que pasan de un círculo a otro (`nudos_ari`, `tardanzas`…).
@@ -499,6 +510,8 @@ impl Cond {
             Cond::Hizo(id) => mundo.hechos.contains(id),
             Cond::NoHizo(id) => !mundo.hechos.contains(id),
             Cond::TieneFicha(id) => mundo.fichas.contains(id),
+            Cond::Tiene(id) => mundo.habilidades.contains(id),
+            Cond::Circulo(n) => mundo.circulo_abierto >= *n,
             Cond::Momento {
                 semana,
                 dia,
@@ -553,6 +566,9 @@ impl Efecto {
                 mundo.promesas_cumplidas.insert(id.clone());
             }
             Efecto::AbrirCirculo(n) => mundo.circulo_abierto = mundo.circulo_abierto.max(*n),
+            Efecto::DarHabilidad(id) => {
+                mundo.habilidades.insert(id.clone());
+            }
         }
     }
 }
@@ -858,6 +874,13 @@ mod tests {
         assert!(m.estan_atadas("a", "b") && m.atada("a") && m.atada("b"));
         assert!(g.llave.lista(&m));
         Efecto::AbrirCirculo(1).aplicar(&mut m);
+        Efecto::DarHabilidad("lampara".into()).aplicar(&mut m);
+        assert!(m.habilidades.contains("lampara"));
+        // Las condiciones del replanteo: lo que lleva y el círculo abierto.
+        assert!(Cond::Tiene("lampara".into()).se_cumple(&m, &g.llave));
+        assert!(!Cond::Tiene("captador".into()).se_cumple(&m, &g.llave));
+        assert!(Cond::Circulo(1).se_cumple(&m, &g.llave));
+        assert!(!Cond::Circulo(2).se_cumple(&m, &g.llave));
         assert_eq!(m.circulo_abierto, 1);
     }
 
