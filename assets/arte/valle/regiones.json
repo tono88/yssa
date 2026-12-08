@@ -1,0 +1,178 @@
+[
+ {
+  "id": "barrios",
+  "nombre": "Los barrios",
+  "vista": "Cenital",
+  "pal": [
+   "#f1e3cc",
+   "#e7c08f",
+   "#c98a7a",
+   "#9cb48e",
+   "#8fa6c9"
+  ],
+  "mat": "Cal, teja, madera pintada, huertos, ropa tendida",
+  "luz": "Mañana cálida, sombras cortas",
+  "mot": "Tejados en mosaico, patios, el cuaderno de casa",
+  "forma": "casas"
+ },
+ {
+  "id": "lindero_y_terreno",
+  "nombre": "Lindero y terreno",
+  "vista": "Cenital",
+  "pal": [
+   "#f3ead2",
+   "#b7cfa4",
+   "#9cc49a",
+   "#c9a06a",
+   "#d4574a"
+  ],
+  "mat": "Hierba, tierra removida, estacas, el cordel rojo de Ari",
+  "luz": "Abierta, sin techo de copas",
+  "mot": "Surcos, el arbolito con su estaca, nudos",
+  "forma": "campo"
+ },
+ {
+  "id": "carpinteria_y_viejo_camino",
+  "nombre": "Carpintería y viejo camino",
+  "vista": "Cenital",
+  "pal": [
+   "#e9d3a8",
+   "#cfa577",
+   "#a08060",
+   "#a9c4b0",
+   "#7a5a44"
+  ],
+  "mat": "Tablones, serrín, vigas, comedor de paso",
+  "luz": "Dorada y polvorienta, por rendijas",
+  "mot": "Pilas de madera, andamios, el puente del poniente",
+  "forma": "tablas"
+ },
+ {
+  "id": "estacion_y_ramal_sur",
+  "nombre": "Estación y ramal sur",
+  "vista": "Cenital",
+  "pal": [
+   "#e8dcc2",
+   "#8fb8c8",
+   "#6f8fa6",
+   "#b8704e",
+   "#9ec4b0"
+  ],
+  "mat": "Tubería de cobre, óxido, cardenillo, agua quieta",
+  "luz": "Reflejos fríos sobre el agua",
+  "mot": "Depósitos, compuertas, el tablero que se reinicia",
+  "forma": "agua"
+ },
+ {
+  "id": "galerias_viejas",
+  "nombre": "Galerías viejas",
+  "vista": "Perfil",
+  "pal": [
+   "#8a6e5a",
+   "#5e4a40",
+   "#d09a4e",
+   "#f2c86e",
+   "#6d7f8a"
+  ],
+  "mat": "Roca húmeda, manos de ocre, escritura en la pared",
+  "luz": "Solo la lámpara: un halo ámbar",
+  "mot": "Lumbreras, la mano ocre, nivel inundado",
+  "forma": "galeria"
+ },
+ {
+  "id": "instituto_y_archivo",
+  "nombre": "Instituto y archivo",
+  "vista": "Mixta",
+  "pal": [
+   "#efe6d8",
+   "#d9cfb8",
+   "#4f6a8a",
+   "#a08a6a",
+   "#b5b8c0"
+  ],
+  "mat": "Papel, legajos, tinta azul, metal de laboratorio",
+  "luz": "Blanca y pareja; abajo, bombillas",
+  "mot": "Estanterías, la escalera del archivo, el montacargas",
+  "forma": "archivo"
+ },
+ {
+  "id": "salon",
+  "nombre": "El salón (bajo las copas)",
+  "vista": "Cenital",
+  "pal": [
+   "#ece2f0",
+   "#c7b2e0",
+   "#9c8fc4",
+   "#f2d48a",
+   "#bcd7a2"
+  ],
+  "mat": "Suelo de vetas, sombra de copas, bandas de color",
+  "luz": "Franjas doradas que se corren",
+  "mot": "Hileras de troncos, el mirador, la luz que se mueve",
+  "forma": "salon"
+ },
+ {
+  "id": "grietas_del_norte",
+  "nombre": "Grietas del norte",
+  "vista": "Perfil",
+  "pal": [
+   "#d9d4ca",
+   "#a9a6a0",
+   "#7d8a96",
+   "#c9b07a",
+   "#b8704e"
+  ],
+  "mat": "Piedra en terrazas, cuerda de cáñamo, poleas, musgo",
+  "luz": "Cenital, que cae por la grieta",
+  "mot": "Pasarelas de cuerda, poleas de Mara, la bomba vieja",
+  "forma": "grieta"
+ },
+ {
+  "id": "borde_norte",
+  "nombre": "Borde norte",
+  "vista": "Perfil",
+  "pal": [
+   "#f6f2ea",
+   "#dfe6ec",
+   "#a9b4dc",
+   "#8a8a8a",
+   "#6f7f99"
+  ],
+  "mat": "Cornisa pálida, viento, vacío",
+  "luz": "Fría y lateral, mucho cielo",
+  "mot": "La cornisa, marcas de paso, el borde del mundo",
+  "forma": "cornisa"
+ },
+ {
+  "id": "borde_poniente",
+  "nombre": "Borde poniente",
+  "vista": "Mixta",
+  "pal": [
+   "#f4e1d6",
+   "#e9a99b",
+   "#d98a6a",
+   "#c9a06a",
+   "#cfe3d6"
+  ],
+  "mat": "Tocones cortados, serrín rosado, hospital encalado",
+  "luz": "Atardecer rosado, sombras largas",
+  "mot": "La cuadrilla de Arno, la rama que se recoge",
+  "forma": "poniente"
+ },
+ {
+  "id": "meseta",
+  "nombre": "La meseta",
+  "vista": "Cenital",
+  "pal": [
+   "#fdf8ec",
+   "#f3e3b0",
+   "#e7c08f",
+   "#c4c9d0",
+   "#b0a4c8"
+  ],
+  "mat": "Llano alto, metal plateado de la cápsula",
+  "luz": "Total, casi sin sombra",
+  "mot": "La cápsula, el horizonte que es un borde",
+  "forma": "meseta"
+ }
+]

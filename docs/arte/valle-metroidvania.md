@@ -1,0 +1,48 @@
+# El Valle como metroidvania: arte (issue #69)
+
+Todo va en mancha suelta, sin contornos, como el storyboard v2.1. Ana lo decidió el 8 de diciembre de 2026 para los personajes y los escenarios.
+
+## Regiones
+Las 11 regiones de `assets/progresion/valle.ron` tienen cada una su paleta de cinco manchas, sus materiales, su luz y sus motivos. Los datos están en `assets/arte/valle/regiones.json` y la lámina en `arte/valle-metroidvania/regiones/hoja_regiones.png` (en los archivos del proyecto).
+
+| Región | Vista | Paleta (medios) | Luz |
+|---|---|---|---|
+| Los barrios | Cenital | `#e7c08f` `#c98a7a` `#9cb48e` | Mañana cálida |
+| Lindero y terreno | Cenital | `#b7cfa4` `#9cc49a` `#c9a06a` | Abierta |
+| Carpintería y viejo camino | Cenital | `#cfa577` `#a08060` `#a9c4b0` | Dorada, por rendijas |
+| Estación y ramal sur | Cenital | `#8fb8c8` `#6f8fa6` `#b8704e` | Reflejos fríos |
+| Galerías viejas | Perfil | `#5e4a40` `#d09a4e` `#f2c86e` | Solo la lámpara |
+| Instituto y archivo | Mixta | `#d9cfb8` `#4f6a8a` `#a08a6a` | Blanca y pareja |
+| El salón | Cenital | `#c7b2e0` `#9c8fc4` `#f2d48a` | Franjas que se corren |
+| Grietas del norte | Perfil | `#a9a6a0` `#7d8a96` `#c9b07a` | Cenital, por la grieta |
+| Borde norte | Perfil | `#dfe6ec` `#a9b4dc` `#8a8a8a` | Fría y lateral |
+| Borde poniente | Mixta | `#e9a99b` `#d98a6a` `#c9a06a` | Atardecer rosado |
+| La meseta | Cenital | `#f3e3b0` `#e7c08f` `#c4c9d0` | Total |
+
+## Objetos que se reconocen siempre
+Lámina: `arte/valle-metroidvania/objetos/objetos_reconocibles.png`.
+- **Puerta de paso.** Marco de madera con hoja azul. Cerrada lleva tablón y candado dorado; abierta deja un umbral de luz amarilla.
+- **La boca.** Es el umbral único de cambio de vista: un óvalo oscuro con anillo de piedras claras, un poste con banderola roja y una cuerda que baja. Es igual en todas las regiones y se ve igual desde arriba y de perfil, porque en la grieta asoma por el borde superior (ver `grietas_del_norte`).
+  - **Animación, siempre la misma:** el narrador llega a la boca y se agarra a la cuerda. La cámara gira 90° alrededor de la boca, de cenital a perfil, en unos 0,8 s, mientras una aguada de papel cruza la pantalla y se lleva la vista anterior. Al terminar, el narrador ya baja por la cuerda en la vista de perfil. Para volver se hace lo mismo al revés.
+- **Punto de guardado.** Es el banco del cuaderno: un tocón con anillos, el cuaderno abierto con lomo rojo y una vela. Sentarse en él guarda la partida y pasa el tiempo (`pasar_el_tiempo`).
+- **Cámaras.**
+  - **Naturales:** un tronco con un hueco oscuro y un brillo dentro.
+  - **Construidas:** una caja metálica con lente de latón y una placa.
+- **Instrumentos:** taladro (madera y broca), registrador (caja verde con rollo de papel y aguja roja), lámpara (latón y llama), visor de placas (marco con placa azulada) y captador (copa metálica con pulso de luz).
+
+## Región de perfil de muestra: grietas del norte
+Está en `assets/arte/valle/grietas_del_norte/` en tres capas con alfa:
+1. **Fondo:** la pared lejana, terrazas lejanas y la luz que cae.
+2. **Plano de juego:** paredes con terrazas, pasarelas de cuerda de Joel, poleas de Mara con cesta, la bomba vieja abajo y la boca arriba.
+3. **Primer plano:** rocas oscuras y cuerdas que cuelgan.
+
+Las capas se mueven a distinto ritmo (parallax 0,5 / 1 / 1,3).
+
+## Narrador de perfil
+Los fotogramas están en `assets/arte/valle/narrador_perfil/` (600×900, con alfa): reposo, caminar_1-4, saltar y trepar_1-2. Salen del mismo modelo que el narrador 3D y del dibujo cenital, con el mismo cuerpo y los mismos colores («el viajero no cambia»). Mira a la derecha; para ir a la izquierda se espeja.
+
+## Mapa que se revela
+Lo explorado aparece como una aguada con el pigmento acumulado en la orilla. Junto a la orilla se intuye a lápiz lo que viene, y lo demás es papel en blanco. Hay tres estados de muestra en `arte/valle-metroidvania/mapa-revelado/`.
+
+## Herramientas
+Están en `tools/arte/3d/`: `lib3d.py`, `narrador3d.py`, `poses.py`, `sala.py`, `objetos.py`, `grietas.py`, `regiones.py` y `mancha.py`. Necesitan Blender como módulo (`pip install bpy`) y scipy.
