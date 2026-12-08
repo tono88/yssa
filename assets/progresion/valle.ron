@@ -4,54 +4,67 @@
 // Los ids de zonas, escenas, fichas y acciones son los de assets/guion/.
 Progresion(
     habilidades: [
-        Habilidad(id: "taladro", tipo: Instrumento, de: "taller", se_gana: Siempre, abre: "Tableros, bisagras, el portón de Edda.", mirada: "Ninguna."),
-        Habilidad(id: "registrador", tipo: Instrumento, de: "taller", se_gana: Hizo("ev_bruno_clientes"), abre: "Puertas con horario; la estación de bombeo.", mirada: "El mapa enseña qué cambió en un sitio desde la última visita."),
-        Habilidad(id: "lampara", tipo: Instrumento, de: "orla", se_gana: Hizo("abrazala"), abre: "Galerías y sótanos a oscuras.", mirada: "Aparecen las escrituras de las paredes."),
-        Habilidad(id: "visor_de_placas", tipo: Instrumento, de: "emil", se_gana: Hizo("mirador_ciento_trece"), abre: "El mirador; apoyos firmes.", mirada: "Lo que no se movió entre dos visitas queda resaltado."),
-        Habilidad(id: "captador", tipo: Instrumento, de: "vera", se_gana: Hizo("cuaderno_de_vera"), abre: "Las cámaras.", mirada: "Se oye la señal: guía hacia las cámaras y hacia lo vivo."),
-        Habilidad(id: "leer_el_agua", tipo: Saber, de: "mara", se_gana: Hizo("terminal_floja"), abre: "Pozos y niveles bajos; bomba vieja, poleas y compuertas.", mirada: "El mapa muestra hasta dónde llegará el agua esta estación."),
-        Habilidad(id: "rutas_y_cuerdas", tipo: Saber, de: "joel", se_gana: Hizo("bomba_grieta"), abre: "Grietas del norte y borde norte: trepar y tender cuerdas.", mirada: "Las marcas de la pared se vuelven legibles."),
-        Habilidad(id: "madera_y_espera", tipo: Saber, de: "aron", se_gana: Hizo("hora_del_silencio"), abre: "Pasarelas, andamios, el puente del poniente.", mirada: "Quedarse quieto revela lo lento: bandas, sombras, la luz que se corre."),
-        Habilidad(id: "leer_legajos", tipo: Saber, de: "ilse", se_gana: Hizo("archivo_ilse"), abre: "Sótanos del archivo; la escritura de las galerías.", mirada: "Las fichas antiguas muestran año y testigo."),
-        Habilidad(id: "preguntar_antes_de_cortar", tipo: Saber, de: "arno", se_gana: Hizo("reparo_controlador_de_corte"), abre: "Pasar entre las cuadrillas del borde poniente.", mirada: "Se distingue lo vivo de lo que no en la base de los árboles."),
+        Habilidad(id: "taladro", tipo: Instrumento, de: "taller", zona: "casa_narrador", se_gana: Siempre, abre: "Tableros, bisagras, el portón de Edda.", mirada: "Ninguna."),
+        Habilidad(id: "registrador", tipo: Instrumento, de: "taller", zona: "taller", se_gana: Hizo("ev_bruno_clientes"), abre: "Puertas con horario; la estación de bombeo.", mirada: "El mapa enseña qué cambió en un sitio desde la última visita."),
+        Habilidad(id: "lampara", tipo: Instrumento, de: "orla", zona: "casa_orla", se_gana: Hizo("abrazala"), abre: "Galerías y sótanos a oscuras.", mirada: "Aparecen las escrituras de las paredes."),
+        Habilidad(id: "visor_de_placas", tipo: Instrumento, de: "emil", zona: "mirador", se_gana: Hizo("mirador_ciento_trece"), abre: "El mirador; apoyos firmes.", mirada: "Lo que no se movió entre dos visitas queda resaltado."),
+        Habilidad(id: "captador", tipo: Instrumento, de: "vera", zona: "laboratorio", se_gana: Hizo("cuaderno_de_vera"), abre: "Las cámaras.", mirada: "Se oye la señal: guía hacia las cámaras y hacia lo vivo."),
+        Habilidad(id: "leer_el_agua", tipo: Saber, de: "mara", zona: "estacion_bombeo", se_gana: Hizo("terminal_floja"), abre: "Pozos y niveles bajos; bomba vieja, poleas y compuertas.", mirada: "El mapa muestra hasta dónde llegará el agua esta estación."),
+        Habilidad(id: "rutas_y_cuerdas", tipo: Saber, de: "joel", zona: "grieta_bomba", se_gana: Hizo("bomba_grieta"), abre: "Grietas del norte y borde norte: trepar y tender cuerdas.", mirada: "Las marcas de la pared se vuelven legibles."),
+        Habilidad(id: "madera_y_espera", tipo: Saber, de: "aron", zona: "carpinteria_sala", se_gana: Hizo("hora_del_silencio"), abre: "Pasarelas, andamios, el puente del poniente.", mirada: "Quedarse quieto revela lo lento: bandas, sombras, la luz que se corre."),
+        Habilidad(id: "leer_legajos", tipo: Saber, de: "ilse", zona: "archivo", se_gana: Hizo("archivo_ilse"), abre: "Sótanos del archivo; la escritura de las galerías.", mirada: "Las fichas antiguas muestran año y testigo."),
+        Habilidad(id: "preguntar_antes_de_cortar", tipo: Saber, de: "arno", zona: "borde_poniente", se_gana: Hizo("reparo_controlador_de_corte"), abre: "Pasar entre las cuadrillas del borde poniente.", mirada: "Se distingue lo vivo de lo que no en la base de los árboles."),
     ],
 
+    inicio: "barrios",
+
+    // Zonas del guion que el mapa pintado todavía no tiene.
+    zonas_pendientes_de_mapa: ["plaza_mayor", "mercado_sur", "clinica_sur", "laboratorio", "laboratorio_biologia", "sotano", "direccion", "estacion_provisional", "borde_norte", "borde_poniente", "taller_arno", "hospital", "meseta", "capsula"],
+
+    // Toda puerta dice desde qué región se entra (`de`). Una puerta con `de` igual a su región es interior.
     regiones: [
-        Region(id: "barrios", vista: Cenital, zonas: ["casa_narrador", "taller", "barrio_luz", "escuela", "casa_orla", "casa_edda", "casa_edda_fondo", "casa_edda_corredor", "plaza_mayor"], puertas: []),
-        Region(id: "lindero_y_terreno", vista: Cenital, zonas: ["lindero", "terreno", "terreno_base_arbol", "piedra_poniente"], puertas: [
-            Puerta(id: "base_del_grande", umbral: Paso, abre: Hizo("terreno_sembrar"), cerrada_dice: "Ari no me ha traído todavía hasta aquí."),
+        Region(id: "barrios", vista: Cenital, zonas: ["casa_narrador", "taller", "barrio_luz", "escuela", "casa_orla", "casa_edda", "casa_edda_fondo", "casa_edda_corredor", "plaza_mayor"], puertas: [
         ]),
-        Region(id: "carpinteria_y_viejo_camino", vista: Cenital, zonas: ["carpinteria", "carpinteria_sala", "comedor_viejo_camino"], puertas: []),
+        Region(id: "lindero_y_terreno", vista: Cenital, zonas: ["lindero", "terreno", "terreno_base_arbol"], puertas: [
+            Puerta(id: "camino_del_lindero", de: "barrios", umbral: Paso, abre: Siempre, cerrada_dice: ""),
+            Puerta(id: "base_del_grande", de: "lindero_y_terreno", umbral: Paso, abre: Hizo("terreno_sembrar"), cerrada_dice: "Ari no me ha traído todavía hasta aquí."),
+        ]),
+        Region(id: "carpinteria_y_viejo_camino", vista: Cenital, zonas: ["carpinteria", "carpinteria_sala", "comedor_viejo_camino"], puertas: [
+            Puerta(id: "viejo_camino", de: "barrios", umbral: Paso, abre: Siempre, cerrada_dice: ""),
+        ]),
         Region(id: "estacion_y_ramal_sur", vista: Cenital, zonas: ["estacion_bombeo", "mercado_sur", "clinica_sur"], puertas: [
-            Puerta(id: "tablero_de_la_estacion", umbral: Paso, abre: Tiene("registrador"), cerrada_dice: "Se reinicia sola. Así no voy a verla fallar: habría que dejar algo midiendo."),
-            Puerta(id: "pozo_de_la_bomba_vieja", umbral: Boca, abre: Tiene("leer_el_agua"), cerrada_dice: "El agua está alta y no sé cuándo baja. Alguien de aquí lo sabrá."),
+            Puerta(id: "ramal_sur", de: "barrios", umbral: Paso, abre: Siempre, cerrada_dice: ""),
+            Puerta(id: "tablero_de_la_estacion", de: "estacion_y_ramal_sur", umbral: Paso, abre: Tiene("registrador"), cerrada_dice: "Se reinicia sola. Así no voy a verla fallar: habría que dejar algo midiendo."),
         ]),
-        Region(id: "galerias_viejas", vista: Perfil, zonas: ["galerias_viejas", "tunel_galerias"], puertas: [
-            Puerta(id: "boca_del_tunel", umbral: Boca, abre: Tiene("lampara"), cerrada_dice: "Hace falta luz."),
-            Puerta(id: "nivel_inundado", umbral: Paso, abre: Todas([Tiene("leer_el_agua"), Tiene("leer_legajos")]), cerrada_dice: "Hay escritura bajo el agua. No sé leerla ni sé cuándo se seca."),
+        Region(id: "galerias_viejas", vista: Perfil, zonas: ["galerias_viejas"], puertas: [
+            Puerta(id: "boca_del_tunel", de: "barrios", umbral: Boca, abre: Siempre, cerrada_dice: ""),
+            Puerta(id: "galeria_oscura", de: "galerias_viejas", umbral: Paso, abre: Tiene("lampara"), cerrada_dice: "Hace falta luz."),
+            Puerta(id: "nivel_inundado", de: "galerias_viejas", umbral: Paso, abre: Todas([Tiene("lampara"), Tiene("leer_el_agua"), Tiene("leer_legajos")]), cerrada_dice: "Hay escritura bajo el agua. No sé leerla ni sé cuándo se seca."),
+            Puerta(id: "pozo_de_la_bomba_vieja", de: "estacion_y_ramal_sur", umbral: Boca, abre: Todas([Tiene("leer_el_agua"), Tiene("lampara")]), cerrada_dice: "El agua está alta y no sé cuándo baja. Alguien de aquí lo sabrá.", solo_ida: true),
         ]),
         Region(id: "instituto_y_archivo", vista: Mixta, zonas: ["archivo", "archivo_tercer_sotano", "instituto_estacionamiento", "laboratorio", "laboratorio_biologia", "sotano", "direccion"], puertas: [
-            Puerta(id: "escalera_del_archivo", umbral: Boca, abre: Tiene("leer_legajos"), cerrada_dice: "Abajo solo baja quien sabe qué busca."),
-            Puerta(id: "puerta_del_laboratorio", umbral: Paso, abre: Circulo(1), cerrada_dice: "Emil no me ha pedido que venga."),
-            Puerta(id: "sotano_de_la_camara", umbral: Boca, abre: Hizo("sala_en_el_sotano"), cerrada_dice: "Un depósito. Todavía."),
+            Puerta(id: "entrada_del_instituto", de: "barrios", umbral: Paso, abre: Siempre, cerrada_dice: ""),
+            Puerta(id: "escalera_del_archivo", de: "instituto_y_archivo", umbral: Boca, abre: Tiene("leer_legajos"), cerrada_dice: "Abajo solo baja quien sabe qué busca."),
+            Puerta(id: "puerta_del_laboratorio", de: "instituto_y_archivo", umbral: Paso, abre: Circulo(1), cerrada_dice: "Emil no me ha pedido que venga."),
+            Puerta(id: "sotano_de_la_camara", de: "instituto_y_archivo", umbral: Boca, abre: Hizo("sala_en_el_sotano"), cerrada_dice: "Un depósito. Todavía."),
         ]),
         Region(id: "salon", vista: Cenital, zonas: ["mirador", "salon"], puertas: [
-            Puerta(id: "pasarela_del_mirador", umbral: Paso, abre: Hizo("ev_emil_se_acerca"), cerrada_dice: "Emil tiene la llave de la pasarela."),
-            Puerta(id: "entre_las_hileras", umbral: Paso, abre: TieneFicha("soportes_en_serie"), cerrada_dice: "Nadie camina bajo las copas. No sé qué se mueve ahí y qué no."),
+            Puerta(id: "pasarela_del_mirador", de: "barrios", umbral: Paso, abre: Hizo("ev_emil_se_acerca"), cerrada_dice: "Emil tiene la llave de la pasarela."),
+            Puerta(id: "entre_las_hileras", de: "salon", umbral: Paso, abre: TieneFicha("soportes_en_serie"), cerrada_dice: "Nadie camina bajo las copas. No sé qué se mueve ahí y qué no."),
         ]),
         Region(id: "grietas_del_norte", vista: Perfil, zonas: ["grietas_norte", "grieta_bomba", "estacion_provisional"], puertas: [
-            Puerta(id: "boca_de_la_grieta", umbral: Boca, abre: Siempre, cerrada_dice: ""),
-            Puerta(id: "terrazas_altas", umbral: Paso, abre: Tiene("rutas_y_cuerdas"), cerrada_dice: "Joel sabría subir. Yo no."),
+            Puerta(id: "boca_de_la_grieta", de: "barrios", umbral: Boca, abre: Siempre, cerrada_dice: ""),
+            Puerta(id: "terrazas_altas", de: "grietas_del_norte", umbral: Paso, abre: Tiene("rutas_y_cuerdas"), cerrada_dice: "Joel sabría subir. Yo no."),
         ]),
         Region(id: "borde_norte", vista: Perfil, zonas: ["borde_norte"], puertas: [
-            Puerta(id: "cornisa", umbral: Paso, abre: Todas([Tiene("rutas_y_cuerdas"), TieneFicha("llega_ocurre_se_va")]), cerrada_dice: "No sé cuándo es seguro pasar por aquí."),
+            Puerta(id: "cornisa", de: "grietas_del_norte", umbral: Paso, abre: Todas([Tiene("rutas_y_cuerdas"), TieneFicha("llega_ocurre_se_va")]), cerrada_dice: "No sé cuándo es seguro pasar por aquí."),
         ]),
         Region(id: "borde_poniente", vista: Mixta, zonas: ["borde_poniente", "taller_arno", "hospital"], puertas: [
-            Puerta(id: "puente_de_la_carpinteria", umbral: Paso, abre: Tiene("madera_y_espera"), cerrada_dice: "Faltan tablones. Aron sabría tenderlos."),
-            Puerta(id: "linea_de_la_cuadrilla", umbral: Paso, abre: Tiene("preguntar_antes_de_cortar"), cerrada_dice: "La cuadrilla de Arno no deja pasar a nadie mientras corta."),
+            Puerta(id: "puente_de_la_carpinteria", de: "carpinteria_y_viejo_camino", umbral: Paso, abre: Tiene("madera_y_espera"), cerrada_dice: "Faltan tablones. Aron sabría tenderlos."),
+            Puerta(id: "linea_de_la_cuadrilla", de: "borde_poniente", umbral: Paso, abre: Tiene("preguntar_antes_de_cortar"), cerrada_dice: "La cuadrilla de Arno no deja pasar a nadie mientras corta."),
         ]),
         Region(id: "meseta", vista: Cenital, zonas: ["meseta", "capsula"], puertas: [
-            Puerta(id: "montacargas", umbral: Boca, abre: Todas([Hizo("firma_de_mara"), Hizo("tres_condiciones")]), cerrada_dice: "Falta una firma. Y falta decírselo a Clara."),
+            Puerta(id: "montacargas", de: "instituto_y_archivo", umbral: Boca, abre: Todas([Hizo("firma_de_mara"), Hizo("tres_condiciones")]), cerrada_dice: "Falta una firma. Y falta decírselo a Clara."),
         ]),
     ],
 
