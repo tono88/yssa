@@ -23,6 +23,35 @@ Documento vivo del PM. El backlog detallado está en los
 6. **El giro se gana.** Los «árboles» se revelan como personas círculo a
    círculo; ni el arte ni el marketing lo destapan antes de tiempo (#34, #18).
 
+## Replanteo del 8 de diciembre de 2026
+
+Decisión de Ana, que manda sobre lo anterior donde difieran:
+
+- **El círculo inicial es un metroidvania 2D en acuarela** del Valle y sus
+  extensiones: mundo conectado, regiones que se abren con instrumentos y
+  saberes, sin combate. Vista **mixta**: el Valle abierto desde arriba; las
+  grietas y galerías de perfil, con plataformas.
+- **Al círculo de los árboles solo se pasa por las cámaras**, puntos concretos
+  del mapa. Allí el juego es **exploración y puzles en 3D con cel shading en
+  colores pastel**.
+- **El guion se mantiene**, adaptado a esta estructura. Se conservan el reloj
+  doble, el cuaderno y la deducción, el coste del tiempo, «el viajero no
+  cambia» y «fantasmas cerca, insectos lejos».
+- Cambian: el mirador libre (#2) deja paso a las cámaras (#67) y el shader de
+  acuarela en 3D (#7) al cel shading pastel (#68).
+
+Tareas (hito «Replanteo · Metroidvania en acuarela y exploración 3D pastel»):
+diseño común (#64), guion adaptado (#65), motor del metroidvania (#66),
+cámaras (#67), 3D pastel (#68), arte 2D (#69), arte 3D (#70), storyboard
+(#71), identidad e interfaz (#72), demo web (#73), pruebas (#74, #75) e
+investigación (#76).
+
+Primer objetivo jugable: una grieta de perfil conectada al mapa cenital, una
+cámara dentro y, desde ella, la sala en cel shading pastel con un puzle.
+
+Las fases y fechas de más abajo son anteriores al replanteo y se revisarán
+cuando exista ese primer objetivo jugable.
+
 ## Alcance
 
 Referencia de magnitud de Ana: la **profundidad y variedad de actividades** de
@@ -53,6 +82,7 @@ largo plazo y el Valle que envejece (#43).
 | Guion | Biblia del mundo, guion, ramas «¿y si…?» | `rol:guion` |
 | QA (2 testers) | Pruebas técnicas y de experiencia, playtests | `rol:qa` |
 | Investigación | Público, gancho, tienda, comunidad | `rol:investigacion` |
+| Diseño gráfico | Identidad, storyboard, interfaz | `rol:diseno` |
 
 Prioridades: **P0** bloquea el vertical slice u otro rol · **P1** necesario para
 el slice o la demo pública · **P2** producción completa.
