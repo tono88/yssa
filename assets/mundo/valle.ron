@@ -53,10 +53,12 @@
         (id: "cinta", nombre: "La cinta de medir", tipo: Instrumento, region: "grieta_sur"),
     ],
     camaras: [
-        (id: "camara_de_la_grieta", nombre: "La cámara de la grieta", region: "grieta_norte",
-         zona: Some("grietas_norte"), circulo: 1),
+        // El mirador sigue libre para no romper la partida actual: hasta que
+        // haya regiones de perfil jugables es la única cámara que se alcanza.
         (id: "camara_del_mirador", nombre: "La cámara del mirador", region: "lindero",
-         zona: Some("mirador"), requiere: Clave("lupa"), circulo: 2),
+         zona: Some("mirador"), circulo: 2),
+        (id: "camara_de_la_grieta", nombre: "La cámara de la grieta", region: "grieta_norte",
+         zona: Some("grietas_norte"), requiere: Clave("lupa"), circulo: 2),
         (id: "camara_del_arbol", nombre: "La cámara del gran árbol", region: "terreno",
          zona: Some("terreno_base_arbol"), requiere: Todas([Clave("lupa"), Clave("cinta")]), circulo: 3),
     ],

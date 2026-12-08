@@ -10,6 +10,7 @@ use bevy::math::Affine2;
 use bevy::prelude::*;
 use yssa_core::guion::{self, Dia};
 use yssa_core::mapa::{self, Mapa};
+use yssa_core::mundo::{self, Camara, MundoValle};
 use yssa_core::partida::{Balance, Mundo, Partida, Suceso};
 
 use crate::auditorio::{MESA_CENTRO, MESA_TAMANO};
@@ -27,6 +28,9 @@ impl Plugin for VallePlugin {
         partida.avanzar(segundos_hasta_el_dia(parametro("dia").as_deref()));
         app.insert_resource(Juego { partida })
             .insert_resource(MapaDelValle(cargar_mapa()))
+            .insert_resource(MundoDelValle(
+                mundo::leer(MUNDO_RON).expect("assets/mundo/valle.ron debe cargar"),
+            ))
             .init_resource::<Vista>()
             .init_resource::<Depurar>()
             .init_resource::<Mirada>()
@@ -66,6 +70,9 @@ impl Plugin for VallePlugin {
 /// dependa de leer archivos. Las capas pintadas sí se cargan como imágenes.
 const GUION_CIRCULO_0: &str = include_str!("../../../assets/guion/circulo_0.ron");
 const ZONAS_RON: &str = include_str!("../../../assets/mapas/valle_c0/zonas.ron");
+/// El Valle por regiones: puertas, claves y cámaras (provisional hasta que
+/// el motor lea assets/progresion/valle.ron del guion).
+const MUNDO_RON: &str = include_str!("../../../assets/mundo/valle.ron");
 const RINCONES_RON: &str = include_str!("../../../assets/mapas/valle_c0/rincones.ron");
 /// Rejilla de zonas y colisión que genera tools/mapa_a_juego.py.
 const REJILLA: &[u8] = include_bytes!("../../../assets/mapas/valle_c0/rejilla.bin");
@@ -93,6 +100,27 @@ fn cargar_mapa() -> Mapa {
 
 #[derive(Resource)]
 pub struct MapaDelValle(pub Mapa);
+
+/// Las regiones del Valle, lo que abre cada puerta y dónde están las
+/// cámaras: solo desde una cámara se pasa al círculo de los árboles.
+#[derive(Resource)]
+pub struct MundoDelValle(pub MundoValle);
+
+/// La cámara que hay donde está el narrador, si hay alguna. La piedra del
+/// lindero entera cuenta como el mirador.
+fn camara_aqui<'a>(mundo: &'a MundoValle, zona: Option<&str>) -> Option<&'a Camara> {
+    let zona = zona?;
+    mundo.camaras.iter().find(|c| {
+        c.zona.as_deref() == Some(zona)
+            || (c.zona.as_deref() == Some("mirador") && en_el_mirador(Some(zona)))
+    })
+}
+
+/// Las claves que lleva el narrador. Todavía no se recoge ninguna en el
+/// mapa: llegarán con las regiones de perfil.
+fn claves_del_narrador(_juego: &Juego) -> std::collections::BTreeSet<String> {
+    std::collections::BTreeSet::new()
+}
 
 /// Modo de pruebas (F1): deja saltar de círculo con las teclas y muestra los
 /// números de la cámara. Un jugador nunca lo ve.
@@ -827,6 +855,7 @@ fn cambiar_de_vista(
     mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
     mapa: Res<MapaDelValle>,
+    mundo: Res<MundoDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
 ) {
     if pulsadas.una(KeyCode::F1) && pruebas_permitidas() {
@@ -837,8 +866,16 @@ fn cambiar_de_vista(
     }
     match *vista {
         Vista::Valle if pulsadas.una(KeyCode::KeyQ) => {
-            // Solo se mira a los árboles desde donde hay instrumentos.
-            if en_el_mirador(juego.partida.mundo.zona.as_deref()) || depurar.0 {
+            // Solo se pasa al círculo de los árboles desde una cámara que
+            // el narrador ya sepa usar.
+            let camara = camara_aqui(&mundo.0, juego.partida.mundo.zona.as_deref());
+            let abierta = camara.filter(|c| c.requiere.se_cumple(&claves_del_narrador(&juego)));
+            if let Some(cerrada) = camara.filter(|_| abierta.is_none() && !depurar.0) {
+                bitacora.anotar(format!(
+                    "{}: todavía no sabes mirar por ella.",
+                    cerrada.nombre
+                ));
+            } else if abierta.is_some() || depurar.0 {
                 // Subirse a la piedra es estar en el mirador: lo que el
                 // guion pone allí (Emil, las miradas) ocurre al asomarse.
                 if juego.partida.mundo.zona.as_deref() == Some("lindero") {
@@ -863,7 +900,9 @@ fn cambiar_de_vista(
                 altura.subiendo = true;
                 // También en modo de pruebas: los saltos de círculo se piden
                 // con las teclas, no llegan solos.
-                altura.meta = circulo_maximo(&juego, &Depurar(false)).min(2.0);
+                // Cada cámara deja mirar hasta su círculo.
+                let tope = abierta.map_or(2.0, |c| f32::from(c.circulo));
+                altura.meta = circulo_maximo(&juego, &Depurar(false)).min(tope).min(2.0);
                 mirada.desde = juego.partida.segundos;
                 mirada.baliza = None;
                 mirada.visor = None;
@@ -880,7 +919,7 @@ fn cambiar_de_vista(
                     .map(|r| format!(", {r}"))
                     .unwrap_or_default();
                 bitacora.anotar(format!(
-                    "Para mirar a los árboles hay que subir a la piedra del mirador{hacia}."
+                    "Aquí no hay cámara. La más cercana que conoces está en el mirador{hacia}."
                 ));
             }
         }
