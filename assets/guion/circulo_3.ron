@@ -1,0 +1,356 @@
+// Círculo 3 · Tres destellos. Tomo II, capítulos I (final) a V.
+// Formato: ver LEEME.md. Las líneas con fuente Libro se usan tal cual.
+// Todo ocurre dentro de la cápsula (zona "capsula"): del segundo 2 al minuto 1. Casi dos años en el Valle.
+// Aquí no hay calendario ni citas: «mirar cuesta; pensar no». El tiempo del Valle solo corre con lo que
+// el jugador hace, y cada acción lo cobra en `dias_abajo`. Las miradas de Irene ocurren en la zona "sala".
+// El narrador todavía no sabe nombres: dice «la cría», «el árbol de la plataforma», «el ser».
+// Reloj de la sala durante este círculo: de 12:00:02 a 12:01:00.
+Guion(
+    circulo: 3,
+    titulo: "Tres destellos",
+    pregunta: "¿Puede alguien de allá saber que estoy aquí?",
+    semanas: 1,
+
+    fichas: [
+        Ficha(id: "eran_ropa", texto: "Uno de la tercera hilera se pasó una larga banda de tela roja alrededor de la parte alta, la dejó caer sobre el pecho, la ajustó. Las bandas que bajaban dos palmos en una generación y volvían a subir en la siguiente no eran corteza.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["como_dientes"], fuente: Libro),
+        Ficha(id: "como_dientes", texto: "Los soportes de bordes rectos se plegaban cuando los seres se levantaban. Se cerraban solos, con un movimiento rápido y seco, uno detrás de otro, como dientes.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["eran_ropa"], fuente: Libro),
+        Ficha(id: "abrio_la_puerta", texto: "El del lindero se enderezó. Tomó algo que colgaba de la pared, lo giró, y la abertura se abrió de par en par. Llevaba más de un siglo inclinado, en la postura de quien escucha detrás de una puerta.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["ya_no_esta_cansado"], fuente: Libro),
+        Ficha(id: "solo_escucha", texto: "Se perdió el enlace con Emil. Queda la baliza, que no puede transmitir. Puedo verlo todo y no puedo decirle nada a nadie.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["que_estas_viendo", "pregunta_de_edda"], fuente: Libro),
+        Ficha(id: "senalo_la_meseta", texto: "La cría se soltó del adulto y corrió entre las hileras vacías hasta la plataforma. Señaló la meseta. El árbol de la plataforma miró, le dijo algo y se la llevó de vuelta.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["es_un_reflejo"], fuente: Libro),
+        Ficha(id: "nudo_veinte", texto: "«Medición del árbol de Ari. Nudo 20.» Entre la temperatura del recinto y la carga de las baterías. Sin comentario.", observador: "Vera", lugar: "terreno", anio: None, marca: Prueba, une_con: ["pasaron_los_cuatro", "la_vara"], fuente: Libro),
+        Ficha(id: "pasaron_los_cuatro", texto: "«Ya pasaron los cuatro nudos. Ari no dice nada. Yo tampoco.»", observador: "Clara", lugar: "casa_orla", anio: None, marca: Prueba, une_con: ["nudo_veinte"], fuente: Libro),
+        Ficha(id: "pregunta_de_edda", texto: "«¿Comiste?» Sin nada más. La baliza no puede contestar.", observador: "Edda", lugar: "casa_edda", anio: None, marca: Prueba, une_con: ["solo_escucha"], fuente: Libro),
+        Ficha(id: "ya_no_esta_cansado", texto: "«El del lindero está más derecho que el año pasado. Ari dice que ya no está cansado. Yo lo veo igual, pero ya no veo bien.»", observador: "Edda", lugar: "casa_edda_corredor", anio: None, marca: Prueba, une_con: ["abrio_la_puerta"], fuente: Nuevo),
+        Ficha(id: "noa_camina", texto: "«Noa camina. Dio cuatro pasos hacia Orla y se cayó sentada. Ari dijo que fueron cuatro nudos de pasos.» La imagen llegó hecha un mosaico de manchas: una figura pequeña con los brazos abiertos, otra agachada al fondo.", observador: "Clara", lugar: "casa_orla", anio: None, marca: Prueba, une_con: ["las_dos_cosas"], fuente: Libro),
+        Ficha(id: "que_estas_viendo", texto: "La señal lenta de la plataforma se volvió, en mes y medio, muchas voces a la vez. En una esquina de la gráfica, a mano: «¿Se están yendo? ¿Qué estás viendo?»", observador: "Emil", lugar: "mirador", anio: None, marca: Prueba, une_con: ["solo_escucha", "ciudad_en_la_pared"], fuente: Libro),
+        Ficha(id: "crece_igual", texto: "«Ari ya no quiere ir al terreno. Dice que el árbol crece igual sin él. Lo llevo de todas formas.»", observador: "Clara", lugar: "terreno", anio: None, marca: Prueba, une_con: ["la_vara", "las_dos_cosas"], fuente: Libro),
+        Ficha(id: "la_vara", texto: "«Papá. Ya no hago nudos porque el cordel se acabó. Ahora mido con una vara que me hizo el tío Joel. El árbol me llega al pecho. Yo crecí también pero menos. Mi tía Liv vino al terreno. Sabe trepar. Ari.»", observador: "Ari", lugar: "terreno", anio: None, marca: Prueba, une_con: ["nudo_veinte", "crece_igual"], fuente: Libro),
+        Ficha(id: "las_dos_cosas", texto: "«Sigo aquí. Sigo viviendo. Las dos cosas.»", observador: "Clara", lugar: "casa_orla", anio: None, marca: Prueba, une_con: ["noa_camina", "crece_igual"], fuente: Libro),
+        Ficha(id: "ciudad_en_la_pared", texto: "El árbol de la plataforma puso sobre la meseta un aparato de metal y cristal. En la pared apareció una llanura gris: la cicatriz de la máquina de corte, las terrazas de las grietas como grabadas con una aguja. Una ciudad entera, del tamaño de una ventana. Nadie la vio.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["que_estas_viendo", "estrella_que_respira"], fuente: Libro),
+        Ficha(id: "estrella_que_respira", texto: "La baliza de Niko da un destello de posición cada cierto tiempo. A la escala de ellos es casi continuo. En la pared es una pequeña estrella que respira.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["ciudad_en_la_pared", "tres_veces", "era_yo"], fuente: Libro),
+        Ficha(id: "era_yo", texto: "La cápsula ocupó media pantalla. Vi mi propia cubierta, enorme, y detrás de ella, oscura, una forma que tardé un momento en reconocer.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["estrella_que_respira", "tres_y_tres"], fuente: Libro),
+        Ficha(id: "tres_y_tres", texto: "Mostré uno, dos, tres. Después dos, tres, cinco, siete. Esperé cuatro segundos. Una luz blanca se encendió y se apagó. Tres destellos. Una pausa. Tres destellos.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["era_yo", "tres_veces"], fuente: Libro),
+        // Lado de Irene.
+        Ficha(id: "es_un_reflejo", texto: "Le dije a mamá que ahí había algo. Miró donde yo señalaba. Dijo que era un reflejo y me llevó de la mano a la silla.", observador: "Irene", lugar: "sala", anio: None, marca: Prueba, une_con: ["senalo_la_meseta", "tres_veces"], fuente: Nuevo),
+        Ficha(id: "tres_veces", texto: "Se lo enseñé tres veces. La primera dijo que era un reflejo. La segunda, que no tocara. La tercera no dije nada: dejé el dedo en la estrellita y me quedé. Entonces vino.", observador: "Irene", lugar: "sala", anio: None, marca: Prueba, une_con: ["es_un_reflejo", "estrella_que_respira", "tres_y_tres"], fuente: Nuevo),
+    ],
+
+    escenas: [
+        // ---------- II · Doce segundos ----------
+        Escena(
+            id: "doce_segundos", lugar: "capsula", actividad: Observar, cuando: Todas([Circulo(3), EnZona("capsula")]),
+            lineas: [
+                Linea(quien: "narrador", texto: "A los doce segundos observé el momento en que los seres de las hileras se levantaban de sus soportes.", acotacion: Some("Vista 3D desde la cubierta, cámara a 40 grados. El narrador se ve y se mueve igual que en el Valle. El contador de la consola marca días del Valle, no segundos."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Lo hicieron como se levanta una multitud al final de algo: primero los de los extremos, después los del centro, en una ola desordenada.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Lo que durante toda mi vida había sido un tronco se dobló por la mitad y volvió a enderezarse.", fuente: Libro),
+                Linea(quien: "narrador", texto: "No eran corteza. No eran depósitos. Eran ropa. Alguien, en algún lugar sobre nuestro terreno, se había pasado la mañana acomodándose una bufanda.", acotacion: Some("Una risa breve, nerviosa, que resuena raro en la cápsula. Después se queda muy quieto."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Parecen objetos hechos con intención, le había dicho a Emil. En serie. Y Emil me había preguntado: ¿y si los construyó alguien?", fuente: Libro),
+            ],
+            efectos: [DarFicha("eran_ropa"), DarFicha("como_dientes"), Sumar("dias_abajo", 110)],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "arbol_del_lindero", lugar: "capsula", actividad: Observar,
+            cuando: Todas([Hizo("doce_segundos"), Hizo("miro_la_abertura")]),
+            lineas: [
+                Linea(quien: "narrador", texto: "Lo reconocí por la forma de la inclinación antes que por cualquier otra cosa. Era el árbol del lindero. El que se veía desde el corredor de la casa de mi madre.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Se enderezó. Tomó algo que colgaba de la pared, lo giró, y la abertura se abrió de par en par. Los seres empezaron a salir por ella, uno tras otro.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Mi madre no lo vería. Para ella tardaría meses en enderezarse. Tal vez Ari lo notaría, pegado al vidrio del corredor. Tal vez preguntaría si ya no estaba cansado.", fuente: Libro),
+            ],
+            efectos: [DarFicha("abrio_la_puerta"), Sumar("dias_abajo", 22)],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "se_pierde_el_enlace", lugar: "capsula", actividad: Pagar,
+            cuando: Todas([Hizo("doce_segundos"), Hizo("reviso_la_consola")]),
+            lineas: [
+                Linea(quien: "narrador", texto: "La consola perdió el enlace de control con Emil. Quedaba la baliza. La baliza no podía transmitir. Solo escuchar.", fuente: Libro),
+                Linea(quien: "emil", texto: "Regresa. La estimación es correcta. Podemos continuar desde aquí.", acotacion: Some("Repetido en varios paquetes, como quien grita lo mismo en varias direcciones."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Era Emil dándome permiso para volver sin haber perdido nada. Diciéndome: lo que viste basta. Lo demás lo hacemos juntos.", fuente: Libro),
+            ],
+            efectos: [DarFicha("solo_escucha")],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "la_cria_senala", lugar: "capsula", actividad: Observar,
+            cuando: Todas([Hizo("se_pierde_el_enlace"), Hizo("busco_a_la_cria")]),
+            lineas: [
+                Linea(quien: "narrador", texto: "La encontró. Corría, sí, corría, entre las hileras vacías, hacia la plataforma. El árbol que había hablado se agachó hasta quedar a su altura.", fuente: Libro),
+                Linea(quien: "narrador", texto: "La cría le señaló algo. Señaló la meseta. Señaló, me pareció, hacia mí.", fuente: Libro),
+                Linea(quien: "narrador", texto: "No había visto nada. O no le había dado importancia. Los adultos, pensé, nunca le dan importancia a lo que señalan los niños.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Yo tampoco se la había dado nunca.", fuente: Libro),
+            ],
+            efectos: [DarFicha("senalo_la_meseta"), Sumar("dias_abajo", 11)],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "sala_reflejo", lugar: "sala", actividad: Observar, cuando: Hizo("la_cria_senala"),
+            lineas: [
+                Linea(quien: "irene", texto: "Mamá, mira, ahí.", acotacion: Some("Vista de Irene. Reloj de la sala: 12:00:12. La gente sale. Irene señala la mesa desde abajo de la plataforma."), fuente: Nuevo),
+                Linea(quien: "ada", texto: "Es un reflejo, mi amor.", acotacion: Some("Mira un segundo. La toma de la mano y la lleva a la primera fila. A Irene los pies no le llegan al suelo."), fuente: Nuevo),
+            ],
+            efectos: [DarFicha("es_un_reflejo")],
+            vuelve_a: None,
+        ),
+
+        // ---------- III · Mensajes desordenados ----------
+        Escena(
+            id: "respuesta_a_edda", lugar: "capsula", actividad: Vivir, cuando: Hizo("comio_una_racion"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Saqué las raciones calculadas al gramo y comí una, despacio, aunque no tenía hambre.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Me pareció lo único que podía hacer para contestarle.", acotacion: Some("El cuaderno lo anota como respuesta. Es la única que la baliza deja dar."), fuente: Libro),
+            ],
+            efectos: [Vinculo("edda", 1)],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "proximo_paquete", lugar: "capsula", actividad: Pagar, cuando: Hizo("paquete_noa_camina"),
+            lineas: [
+                Linea(quien: "narrador", texto: "La miré hasta que dejó de parecerme una imagen y empezó a parecerme un recuerdo que no había tenido.", acotacion: Some("El mosaico de acuarela ocupa la consola. El control de retorno queda a la vista, sin resaltar."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Me dije: en el próximo paquete regreso.", fuente: Libro),
+            ],
+            efectos: [],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "cartas_de_un_cajon", lugar: "capsula", actividad: Pagar, cuando: Hizo("paquete_ari_vara"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Firmó con su nombre, como si yo pudiera confundirlo con otro.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Los paquetes habían dejado de ser una conversación y se habían convertido en una crónica. Los leía como quien lee las cartas de un desconocido encontradas en un cajón.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Pensé en cómo iba a explicárselo a Clara. Pensé que la palabra explicárselo era exactamente el problema.", fuente: Libro),
+            ],
+            efectos: [],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "final_un_semestre", lugar: "capsula", actividad: Pagar, cuando: Hizo("volvio_en_el_proximo_paquete"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Puse la mano sobre el control de retorno. Lo sentí frío, liso, con la marca de desgaste que habían dejado mis pruebas en el sótano.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Esta vez lo apreté.", acotacion: Some("La luz vuelve a ser lisa. Final «Un semestre»: de cuatro meses a dos años, según `dias_abajo`. Ari ya no quiere ir al terreno. La vara de Joel está junto al árbol, con una marca nueva."), fuente: Nuevo),
+                Linea(quien: "irene", texto: "Se apagó la estrellita.", acotacion: Some("Vista de Irene, un segundo. Nadie la oye."), fuente: Nuevo),
+            ],
+            efectos: [Sumar("tardanzas", 1), Marcar("final_un_semestre")],
+            vuelve_a: None,
+        ),
+
+        // ---------- III y IV · La pared ----------
+        Escena(
+            id: "nadie_la_vio", lugar: "capsula", actividad: Observar,
+            cuando: Todas([Hizo("mensajes_desordenados"), Hizo("miro_la_pantalla_grande")]),
+            lineas: [
+                Linea(quien: "narrador", texto: "Reconocí la llanura. Era el borde poniente del salón, donde Arno había querido abrir la ruta. Vi, ampliada a un tamaño que me cortó la respiración, la cicatriz de la máquina de corte.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Entre las terrazas algo se movía a tirones, como polvo con prisa. Tardé en entender que era gente.", acotacion: Some("Insectos lejos: en la pared, el Valle es un enjambre. Ninguna figura dura lo bastante para ser alguien."), fuente: Nuevo),
+                Linea(quien: "narrador", texto: "No sabía lo que estaba mirando. Pero en la pared de aquella sala, durante unos instantes, una ciudad entera fue proyectada del tamaño de una ventana, y nadie la vio.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Nadie, salvo la cría, que se levantó de la primera hilera y se acercó a la pantalla.", fuente: Libro),
+            ],
+            efectos: [DarFicha("ciudad_en_la_pared"), Sumar("dias_abajo", 33)],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "sala_no_toques", lugar: "sala", actividad: Observar, cuando: Hizo("irene_toca_la_pantalla"),
+            lineas: [
+                Linea(quien: "ada", texto: "No toques eso, que no es nuestro.", acotacion: Some("Vista de Irene. Reloj de la sala: 12:00:40. Ada guarda cables sin levantar la vista. En la pantalla, una llanura gris y, en una esquina, una estrella pequeña."), fuente: Nuevo),
+                Linea(quien: "irene", texto: "Pero respira.", fuente: Nuevo),
+            ],
+            efectos: [],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "sala_se_detuvo", lugar: "sala", actividad: Observar, cuando: Hizo("irene_se_queda"),
+            lineas: [
+                Linea(quien: "irene", texto: "…", acotacion: Some("Irene no dice nada. El dedo sobre la estrella, sin golpear. Ada se acerca con el gesto cansado de quien ya dijo que no varias veces."), fuente: Nuevo),
+                Linea(quien: "ada", texto: "A ver.", acotacion: Some("Y se detiene. Reloj de la sala: 12:00:58."), fuente: Nuevo),
+            ],
+            efectos: [DarFicha("tres_veces")],
+            vuelve_a: Some("una_estrella"),
+        ),
+        Escena(
+            id: "una_estrella", lugar: "capsula", actividad: Observar, cuando: Hizo("sala_se_detuvo"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Miré lo que ellos miraban. En una esquina de la llanura gris había una pequeña forma brillante. Una cápsula, del tamaño de una semilla, con una luz que parpadeaba a intervalos regulares.", fuente: Libro),
+                Linea(quien: "narrador", texto: "La cría la había visto desde el principio. Desde que señaló la meseta por primera vez, a los doce segundos. Nadie le había hecho caso.", fuente: Libro),
+            ],
+            efectos: [DarFicha("estrella_que_respira")],
+            vuelve_a: None,
+        ),
+
+        // ---------- V · Tres destellos ----------
+        Escena(
+            id: "me_vio", lugar: "capsula", actividad: Acoplarse, cuando: Hizo("la_lupa"),
+            lineas: [
+                Linea(quien: "narrador", texto: "En la pantalla, la imagen se desplazó, se acercó, se enfocó. La cápsula ocupó media pantalla.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Era yo.", acotacion: Some("En la pared se ve al narrador como se ve siempre: el mismo dibujo, quieto, con el reloj en la mano."), fuente: Libro),
+                Linea(quien: "narrador", texto: "El organismo se detuvo. Inclinó la cabeza. Colocó el objeto, con un cuidado extremo, cerca de la superficie, a un costado de la cápsula.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Había advertido mi presencia.", fuente: Libro),
+            ],
+            efectos: [DarFicha("era_yo")],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "la_luz_se_apaga", lugar: "capsula", actividad: Pagar, cuando: Hizo("repitio_antes_de_tiempo"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Repetí la serie. El organismo bajó el objeto plano y miró hacia otra parte.", acotacion: Some("Para ella, la luz no paró nunca: no hubo hueco donde contestar."), fuente: Nuevo),
+                Linea(quien: "narrador", texto: "Niko lo había dicho frente a la pizarra borrada: no trates de entender lo que te dicen; primero trata de saber si te están respondiendo.", fuente: Libro),
+            ],
+            efectos: [Sumar("tardanzas", 1)],
+            vuelve_a: Some("algo_decidio_contestar"),
+        ),
+        Escena(
+            id: "algo_decidio_contestar", lugar: "capsula", actividad: Acoplarse, cuando: Hizo("tres_destellos"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Esperar, a esa escala, era lo más difícil que había hecho en mi vida. Cada segundo que esperaba eran once días para mi familia. Esperé cuatro.", fuente: Libro),
+                Linea(quien: "narrador", texto: "El organismo sacó un objeto plano de entre sus cubiertas. Lo giró hacia la meseta. Una luz blanca e intensa se encendió en uno de sus extremos y se apagó. Se encendió otra vez. Y otra.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Tres destellos. Una pausa. Tres destellos.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Algo del otro lado había decidido contestar.", fuente: Libro),
+            ],
+            efectos: [DarFicha("tres_y_tres")],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "todavia_podia_elegir", lugar: "capsula", actividad: Pagar, cuando: LlaveLista,
+            lineas: [
+                Linea(quien: "narrador", texto: "Miré el reloj. La posibilidad de regresar con mi familia, que hasta hacía unos minutos dependía de una precaución técnica, empezaba a parecerme una pregunta distinta.", acotacion: Some("El reloj de bolsillo, no la consola. Marca lo mismo que marcaría en casa."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Podía encontrarla envejecida. Podía no encontrarla.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Todavía podía elegir.", acotacion: Some("Dos controles a la vista: el retorno y la matriz de luces."), fuente: Libro),
+            ],
+            efectos: [Marcar("puede_elegir_c3")],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "continue_enviando", lugar: "capsula", actividad: Acoplarse, cuando: Hizo("siguio_enviando_senales"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Continué enviando señales.", fuente: Libro),
+            ],
+            efectos: [AbrirCirculo(4)],
+            vuelve_a: None,
+        ),
+    ],
+
+    // Los sábados siguen ocurriendo en el terreno, adonde ya no se puede llegar. Son las notas de lo que pasa sin ti.
+    eventos: [
+        Evento(id: "ev_sabado_sin_ti_c3", disparador: CadaSemana(dia: Sabado, desde: (8, 0), hasta: (12, 0)), actividad: Vivir,
+            aviso: None, lugar: "terreno", ventana_min: 240, si_atiendes: None, si_no_atiendes: [Sumar("nudos_ari", 1)], interrumpe: false,
+            sin_ti: [
+                Linea(quien: "vera", texto: "Medición del árbol de Ari. Un nudo más. Lo hizo él.", fuente: Nuevo),
+                Linea(quien: "joel", texto: "Sábado. Fui yo con Ari. Me dijo dónde pararme.", fuente: Nuevo),
+                Linea(quien: "clara", texto: "Sábado. Midió y no contó en voz alta.", fuente: Nuevo),
+                Linea(quien: "ari", texto: "Medí con la vara. Hice la marca con el cuchillo del tío Joel. Él lo sostuvo.", fuente: Nuevo),
+            ]),
+    ],
+
+    descubrimientos: [
+        // Acciones dentro de la cápsula.
+        Descubrimiento(id: "miro_la_abertura", zona: "capsula", que: "Girar el sensor de aproximación hacia el extremo de la sala, donde hay una abertura enorme en la pared.", requiere: Hizo("doce_segundos"), da_ficha: None, efectos: [Marcar("miro_la_abertura")], fuente: Nuevo),
+        Descubrimiento(id: "reviso_la_consola", zona: "capsula", que: "La consola parpadea. Revisar el canal con Emil.", requiere: Hizo("doce_segundos"), da_ficha: None, efectos: [Marcar("reviso_la_consola")], fuente: Nuevo),
+        Descubrimiento(id: "busco_a_la_cria", zona: "capsula", que: "Pedirle al procesador auxiliar, sin saber muy bien por qué, que busque a la cría.", requiere: Hizo("se_pierde_el_enlace"), da_ficha: None, efectos: [Marcar("busco_a_la_cria")], fuente: Libro),
+
+        // Puzle «Mensajes desordenados» (assets/progresion/valle.ron). Recomponer abre los paquetes; leer cada uno cuesta.
+        Descubrimiento(id: "mensajes_desordenados", zona: "capsula", que: "La baliza guarda fragmentos: registros técnicos, lecturas de temperatura, una lista a medio enviar. Recomponerlos con las fechas del cuaderno: cada paquete trae semanas, y llegan más rápido de lo que se leen.", requiere: Hizo("se_pierde_el_enlace"), da_ficha: None, efectos: [Marcar("mensajes_desordenados"), Sumar("dias_abajo", 22)], fuente: Libro),
+        Descubrimiento(id: "paquete_nudo_veinte", zona: "capsula", que: "Paquete de telemetría. Temperaturas, voltajes, el recinto de retorno operativo. Al final, en una línea aparte, con el formato de Vera.", requiere: Hizo("mensajes_desordenados"), da_ficha: Some("nudo_veinte"), efectos: [Sumar("dias_abajo", 21)], fuente: Libro),
+        Descubrimiento(id: "paquete_clara_nudos", zona: "capsula", que: "«Nudo 23.» Y debajo, por primera vez, un mensaje que no es de Emil ni de Vera: Vera abrió el canal a la familia.", requiere: Hizo("paquete_nudo_veinte"), da_ficha: Some("pasaron_los_cuatro"), efectos: [Marcar("paquete_clara_nudos"), Sumar("dias_abajo", 21)], fuente: Libro),
+        Descubrimiento(id: "paquete_edda", zona: "capsula", que: "Un paquete con una sola palabra y un nombre delante: «Mi madre».", requiere: Hizo("paquete_clara_nudos"), da_ficha: Some("pregunta_de_edda"), efectos: [Marcar("paquete_edda"), Sumar("dias_abajo", 7)], fuente: Libro),
+        Descubrimiento(id: "comio_una_racion", zona: "capsula", que: "Las raciones calculadas al gramo. Comer una, despacio.", requiere: Hizo("paquete_edda"), da_ficha: None, efectos: [Marcar("comio_una_racion")], fuente: Libro),
+        Descubrimiento(id: "paquete_vera_miente", zona: "capsula", que: "«Nudo 27.» Vera: «Holm pregunta cada semana. Le digo que el experimento continúa según lo previsto. Le miento. No me hagas mentir mucho tiempo.»", requiere: Hizo("paquete_clara_nudos"), da_ficha: None, efectos: [Vinculo("vera", -1), Sumar("dias_abajo", 28)], fuente: Libro),
+        Descubrimiento(id: "paquete_joel", zona: "capsula", que: "Joel: «Hice el nudo derecho esta vez. Ari me corrigió igual.»", requiere: Hizo("paquete_clara_nudos"), da_ficha: None, efectos: [Sumar("nudos_ari", 1), Sumar("dias_abajo", 7)], fuente: Libro),
+        Descubrimiento(id: "paquete_ilse", zona: "capsula", que: "Ilse: «Liv preguntó por ti. Le dije que fuiste a ver algo. Me preguntó si siempre tardas tanto. Le dije que sí.»", requiere: Hizo("paquete_clara_nudos"), da_ficha: None, efectos: [Sumar("dias_abajo", 7)], fuente: Libro),
+        Descubrimiento(id: "paquete_edda_lindero", zona: "capsula", que: "Otro de mi madre, más largo que el anterior. Habla del árbol que se ve desde su corredor.", requiere: Todas([Hizo("paquete_edda"), Hizo("arbol_del_lindero")]), da_ficha: Some("ya_no_esta_cansado"), efectos: [Sumar("dias_abajo", 14)], fuente: Nuevo),
+        Descubrimiento(id: "paquete_noa_camina", zona: "capsula", que: "«Nudo 31.» Un mensaje de Clara con una imagen adjunta. La compresión la redujo a un mosaico de manchas de color.", requiere: Hizo("paquete_clara_nudos"), da_ficha: Some("noa_camina"), efectos: [Marcar("paquete_noa_camina"), Sumar("dias_abajo", 28)], fuente: Libro),
+        Descubrimiento(id: "paquete_emil_grafica", zona: "capsula", que: "Una gráfica sin texto. La señal lenta de la plataforma y cómo cambió de pronto. Algo escrito a mano en una esquina.", requiere: Hizo("paquete_noa_camina"), da_ficha: Some("que_estas_viendo"), efectos: [Sumar("dias_abajo", 14)], fuente: Libro),
+        Descubrimiento(id: "paquete_clara_terreno", zona: "capsula", que: "«Nudo 38.» Clara, sobre el terreno.", requiere: Hizo("paquete_noa_camina"), da_ficha: Some("crece_igual"), efectos: [Marcar("paquete_clara_terreno"), Sumar("dias_abajo", 49)], fuente: Libro),
+        Descubrimiento(id: "paquete_emil_holm", zona: "capsula", que: "Emil: «Holm se enteró por la cuenta de energía. Convirtió la estación en observatorio, con Vera de directora. No para esperarte. Para que el recinto de retorno siga funcionando. También dijo otras cosas sobre ti que no te voy a repetir.»", requiere: Hizo("paquete_clara_terreno"), da_ficha: None, efectos: [Sumar("dias_abajo", 60)], fuente: Libro),
+        Descubrimiento(id: "paquete_ari_vara", zona: "capsula", que: "Los nudos dejaron de venir en la telemetría. En su lugar, un mensaje con la ortografía de un niño que acaba de aprender a escribir sin ayuda y no quiere ayuda.", requiere: Hizo("paquete_clara_terreno"), da_ficha: Some("la_vara"), efectos: [Marcar("paquete_ari_vara"), Sumar("dias_abajo", 90)], fuente: Libro),
+        Descubrimiento(id: "paquete_pastel", zona: "capsula", que: "Clara: «Ari cumplió ocho. Le guardamos un pedazo de pastel en el congelador de Orla, por si acaso. Orla dice que se va a echar a perder. Lo dejé de todas formas.»", requiere: Hizo("paquete_ari_vara"), da_ficha: None, efectos: [Sumar("comidas_perdidas", 1), Sumar("dias_abajo", 30)], fuente: Libro),
+        Descubrimiento(id: "paquete_clara_sigo", zona: "capsula", que: "El último de Clara de este tramo. Tres frases.", requiere: Hizo("paquete_ari_vara"), da_ficha: Some("las_dos_cosas"), efectos: [Sumar("dias_abajo", 30)], fuente: Libro),
+
+        // Volver ahora. Solo antes del contacto: después, volver es otra pregunta (círculo 4).
+        Descubrimiento(id: "volvio_en_el_proximo_paquete", zona: "capsula", que: "El control de retorno. Frío, liso, con la marca de desgaste de las pruebas en el sótano. Apretarlo.", requiere: Todas([Hizo("proximo_paquete"), NoHizo("me_vio")]), da_ficha: None, efectos: [Marcar("volvio_en_el_proximo_paquete")], fuente: Libro),
+
+        // La pared.
+        Descubrimiento(id: "miro_la_pantalla_grande", zona: "capsula", que: "En la pared donde antes se proyectaban símbolos hay ahora otra imagen. Mirarla.", requiere: Hizo("mensajes_desordenados"), da_ficha: None, efectos: [Marcar("miro_la_pantalla_grande")], fuente: Nuevo),
+
+        // Momento de Irene: tres veces. Se juega del otro lado (zona "sala"). Cada intento cuesta meses abajo.
+        Descubrimiento(id: "irene_senala", zona: "sala", que: "Señalar la estrellita de la pantalla y llamar a mamá.", requiere: Hizo("nadie_la_vio"), da_ficha: None, efectos: [Marcar("irene_senala"), Sumar("dias_abajo", 55)], fuente: Nuevo),
+        Descubrimiento(id: "irene_toca_la_pantalla", zona: "sala", que: "Darle golpecitos a la pantalla con el dedo, justo encima.", requiere: Hizo("irene_senala"), da_ficha: None, efectos: [Marcar("irene_toca_la_pantalla"), Sumar("dias_abajo", 55)], fuente: Libro),
+        Descubrimiento(id: "irene_se_queda", zona: "sala", que: "No decir nada. Dejar el dedo sobre la estrella y quedarse.", requiere: Todas([Hizo("irene_toca_la_pantalla"), Quieto(segundos: 15)]), da_ficha: None, efectos: [Marcar("irene_se_queda"), Sumar("dias_abajo", 55)], fuente: Nuevo),
+
+        // Puzle «La lupa»: la baliza guía el aparato de aumento.
+        Descubrimiento(id: "la_lupa", zona: "capsula", que: "El árbol de la plataforma mueve el aparato de aumento buscando la estrella. Tapar y destapar la baliza con la mano para que la siga: cada vez que parpadea distinto, el tubo se corrige un poco.", requiere: Hizo("una_estrella"), da_ficha: None, efectos: [Marcar("la_lupa"), Sumar("dias_abajo", 33)], fuente: Nuevo),
+
+        // Puzle «Tres destellos»: el Protocolo de Espera de Niko. Se contesta con pausas, no con prisa.
+        Descubrimiento(id: "mostro_uno_dos_tres", zona: "capsula", que: "La matriz de luces. Mostrar series de puntos: uno, dos, tres.", requiere: Hizo("me_vio"), da_ficha: None, efectos: [Marcar("mostro_uno_dos_tres"), Sumar("dias_abajo", 11)], fuente: Libro),
+        Descubrimiento(id: "mostro_los_primos", zona: "capsula", que: "Secuencias repetidas de luz: dos, tres, cinco, siete.", requiere: Hizo("mostro_uno_dos_tres"), da_ficha: None, efectos: [Marcar("mostro_los_primos"), Sumar("dias_abajo", 11)], fuente: Libro),
+        Descubrimiento(id: "repitio_antes_de_tiempo", zona: "capsula", que: "No contesta. Repetir la serie otra vez, más rápido.", requiere: Todas([Hizo("mostro_los_primos"), NoHizo("tres_destellos")]), da_ficha: None, efectos: [Marcar("repitio_antes_de_tiempo"), Sumar("dias_abajo", 40)], fuente: Nuevo),
+        Descubrimiento(id: "tres_destellos", zona: "capsula", que: "Apagar la matriz. No enviar nada. Esperar.", requiere: Todas([Hizo("mostro_los_primos"), Quieto(segundos: 15)]), da_ficha: None, efectos: [Marcar("tres_destellos"), Sumar("dias_abajo", 44)], fuente: Libro),
+        Descubrimiento(id: "siguio_enviando_senales", zona: "capsula", que: "La matriz de luces. Seguir.", requiere: Hizo("todavia_podia_elegir"), da_ficha: None, efectos: [Marcar("siguio_enviando_senales")], fuente: Libro),
+
+        // Rincones de la cápsula.
+        Descubrimiento(id: "dos_pasos", zona: "capsula", que: "Levantarse del asiento. Dos pasos, que es todo lo que permite la cápsula. Volver a sentarse.", requiere: Hizo("paquete_edda"), da_ficha: None, efectos: [], fuente: Libro),
+        Descubrimiento(id: "contador_de_la_consola", zona: "capsula", que: "La consola lleva la cuenta de los días del Valle con una exactitud que empiezas a odiar. El reloj de tu padre, al lado, dice que no ha pasado ni un minuto.", requiere: Hizo("mensajes_desordenados"), da_ficha: None, efectos: [], fuente: Libro),
+        Descubrimiento(id: "formacion_nueva", zona: "capsula", que: "El ser de cubiertas oscuras apoya una extremidad sobre la meseta, con las cinco prolongaciones extendidas. La cápsula vibra. Abajo será una formación nueva que nadie vio llegar. ¿Cuántas generaciones de agricultores la anotarán?", requiere: Hizo("paquete_edda"), da_ficha: None, efectos: [], fuente: Libro),
+        Descubrimiento(id: "guerrero_bajo_el_asiento", zona: "capsula", que: "Debajo del asiento, el cuaderno de batallas y el guerrero rojo con la mano abierta. No los sacas.", requiere: Siempre, da_ficha: None, efectos: [], fuente: Nuevo),
+    ],
+
+    ramas: [
+        Rama(id: "rama_un_semestre", disparador: Hizo("volvio_en_el_proximo_paquete"), cambia: "Vuelves «en el próximo paquete», antes de que nadie arriba te vea.", precio: "De cuatro meses a dos años. Irene vio la estrella; su madre, nunca. Es un final, no una derrota.", vuelve_a: "final_un_semestre"),
+        Rama(id: "rama_antes_de_tiempo", disparador: Hizo("repitio_antes_de_tiempo"), cambia: "Repites la serie sin dejar hueco para la respuesta. La luz de arriba se apaga.", precio: "Semanas de más, y hay que volver a esperar.", vuelve_a: "algo_decidio_contestar"),
+        Rama(id: "rama_leyo_todo", disparador: Todas([Hizo("paquete_clara_sigo"), NoHizo("me_vio")]), cambia: "Lees todos los paquetes antes de mirar la pared. Arriba, la cría se aburre y se sienta.", precio: "El mensaje de Ari con la vara llega antes que el contacto: ya sabes lo que cuesta cuando empiezas a esperar.", vuelve_a: "algo_decidio_contestar"),
+        Rama(id: "rama_no_comio", disparador: Todas([Hizo("tres_destellos"), NoHizo("comio_una_racion"), Hizo("paquete_edda")]), cambia: "No contestas a tu madre de la única manera posible.", precio: "En el regreso, Leira pregunta «¿comió?» y el narrador tarda en contestar.", vuelve_a: "algo_decidio_contestar"),
+    ],
+
+    enlaces: [
+        Enlace(a: "eran_ropa", b: "bandas_455", deduce: "El agricultor dibujó las bandas más altas cada temporada. Alguien se estaba acomodando una bufanda. Las dos cosas son ciertas y duran lo mismo."),
+        Enlace(a: "eran_ropa", b: "como_dientes", deduce: "Se cubren con telas y se sientan en muebles que se pliegan. Todo lo que medimos como paisaje era de alguien."),
+        Enlace(a: "como_dientes", b: "soportes_en_serie", deduce: "Bordes rectos, secciones repetidas. Le dije a Emil que parecían hechos con intención. Eran asientos."),
+        Enlace(a: "abrio_la_puerta", b: "lindero_391", deduce: "En el 391 anotaron que estaba, junto al lindero, inclinado. Estaba esperando junto a una puerta a que terminara algo."),
+        Enlace(a: "abrio_la_puerta", b: "ya_no_esta_cansado", deduce: "Yo lo vi enderezarse en un momento. Mi madre lo ve un poco más derecho que el año pasado. Ari ya le encontró una razón."),
+        Enlace(a: "solo_escucha", b: "que_estas_viendo", deduce: "Emil pregunta qué estoy viendo. Es la única pregunta que podría contestar entera, y no tengo por dónde."),
+        Enlace(a: "solo_escucha", b: "pregunta_de_edda", deduce: "No puedo transmitir. Mi madre pregunta si comí. Comer es lo único que puedo hacer que se parezca a contestar."),
+        Enlace(a: "nudo_veinte", b: "pasaron_los_cuatro", deduce: "Veinte: tres desde que me fui. Faltaba uno. En el paquete siguiente ya no faltaba ninguno."),
+        Enlace(a: "pasaron_los_cuatro", b: "tres_condiciones", deduce: "Cuatro semanas, dijo Clara. No reprochar si vuelvo tarde, dijo también. Está cumpliendo su parte."),
+        Enlace(a: "pasaron_los_cuatro", b: "los_hago_yo", deduce: "Ari dijo que si eran más los hacía él. Los está haciendo. No dice nada porque ya lo había dicho."),
+        Enlace(a: "nudo_veinte", b: "la_vara", deduce: "Del nudo veinte a un cordel que se acabó. Mi hijo cambió de instrumento de medida y yo no estaba para calibrarlo."),
+        Enlace(a: "crece_igual", b: "la_vara", deduce: "No quería ir porque el árbol crece igual sin él. Volvió a ir con una vara que le hizo Joel. Alguien le dio una razón que no era yo."),
+        Enlace(a: "noa_camina", b: "las_dos_cosas", deduce: "Cuatro pasos hacia Orla. Sigo aquí, sigo viviendo. Clara me manda lo que pasa, no lo que falta."),
+        Enlace(a: "crece_igual", b: "las_dos_cosas", deduce: "El árbol crece igual sin Ari. Clara vive igual sin mí, y me lo dice sin quitar el «sigo aquí»."),
+        Enlace(a: "que_estas_viendo", b: "ciudad_en_la_pared", deduce: "Emil ve desde abajo que la señal se rompió en muchas voces. Yo veo desde arriba nuestra ciudad en una pared. Ninguno de los dos puede enseñárselo al otro."),
+        Enlace(a: "ciudad_en_la_pared", b: "un_gesto", deduce: "La cicatriz de la máquina de corte, ampliada. La rama se retiró de ahí. Lo que para nosotros fue una temporada cabe en una mancha de su mesa."),
+        Enlace(a: "ciudad_en_la_pared", b: "estrella_que_respira", deduce: "Nuestra ciudad entera en la pared y, en una esquina, la baliza. De todo lo que somos, lo único que desde ahí parece vivo es una luz."),
+        Enlace(a: "senalo_la_meseta", b: "algo_en_la_mesa", deduce: "La primera vez se volvió a mirar sin saber qué. Esta vez corrió y señaló. Va sabiendo antes que los mayores."),
+        Enlace(a: "senalo_la_meseta", b: "es_un_reflejo", deduce: "Yo vi que el grande miraba y se la llevaba. Del otro lado eso tiene palabras: es un reflejo."),
+        Enlace(a: "es_un_reflejo", b: "tres_veces", deduce: "A la primera no le hicieron caso. A la segunda tampoco. A la tercera dejó de pedirlo y se quedó."),
+        Enlace(a: "estrella_que_respira", b: "tres_veces", deduce: "Niko hizo la baliza para que nos encontraran los nuestros. La encontró una cría del otro lado, y tuvo que enseñarla tres veces."),
+        Enlace(a: "estrella_que_respira", b: "era_yo", deduce: "Siguieron la luz hasta la cápsula. Detrás de la cubierta había una forma oscura. Nunca me había visto desde afuera."),
+        Enlace(a: "era_yo", b: "tres_y_tres", deduce: "Me vio y después contestó. No contestó a una luz: contestó a alguien."),
+        Enlace(a: "tres_y_tres", b: "primero_esperar", deduce: "Niko: primero trata de saber si te están respondiendo. Mandé primos, esperé cuatro segundos nuestros y volvieron tres y tres. Están respondiendo."),
+        Enlace(a: "tres_y_tres", b: "tres_veces", deduce: "Tres veces lo enseñó ella. Tres destellos devolvió la grande. No sé si arriba lo saben, pero vienen de la misma mano."),
+    ],
+
+    fallos: [
+        Fallo(tipo: SinRelacion, lineas: [
+            Linea(quien: "narrador", texto: "Una llegó de abajo y la otra la vi arriba. Que estén en el mismo cuaderno no las une.", fuente: Nuevo),
+            Linea(quien: "narrador", texto: "No encajan. Pensarlo no me cuesta nada; lo que cuesta es mirar.", fuente: Nuevo),
+        ]),
+        Fallo(tipo: FaltaPuente, lineas: [
+            Linea(quien: "narrador", texto: "Entre estas dos falta algo que pasó del otro lado de la cubierta, donde yo no oigo.", fuente: Nuevo),
+        ]),
+    ],
+
+    objetivos: [
+        Objetivo(faltan: 3, texto: "Faltan tres cabos: que alguien de allá mire hacia aquí, que me vea, y que conteste."),
+        Objetivo(faltan: 2, texto: "Faltan dos cabos para saber si alguien de allá sabe que estoy aquí."),
+        Objetivo(faltan: 1, texto: "Falta un cabo. Lo que falta no depende de insistir."),
+        Objetivo(faltan: 0, texto: "Me vio y contestó. Todavía puedo elegir."),
+    ],
+
+    fin_de_tramo: [
+        Linea(quien: "narrador", texto: "Miré el contador. Los paquetes se acumulaban en la baliza más rápido de lo que era capaz de leerlos. Cada mensaje que leía ya era viejo cuando lo leía.", fuente: Libro),
+        Linea(quien: "narrador", texto: "Esta vez no me dije nada.", fuente: Libro),
+    ],
+
+    llave: Llave(
+        fichas_valle: ["era_yo", "tres_y_tres"],
+        fichas_sala: ["tres_veces"],
+        nota: "Alguien de allá miró porque una niña se quedó, vio a alguien dentro de la luz y contestó con tres destellos. Subir al círculo 4 exige seguir enviando señales; volver sigue siendo posible hasta que te ven.",
+        abre: 4,
+    ),
+)
