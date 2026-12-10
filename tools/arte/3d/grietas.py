@@ -1,7 +1,7 @@
 """Región de muestra de perfil (#69): las grietas del norte, en tres capas (fondo, plano de juego, primer plano)
 con terrazas, pasarelas de cuerda, poleas de Mara y la bomba vieja. Arriba se ve la boca, el mismo umbral
 que en el mapa cenital (anillo de piedras y banderola roja), con la cuerda que baja.
-Uso: python3 grietas.py [--con-figura]  ->  /tmp/grietas_{fondo,juego,frente,torno}.png (con alfa)
+Uso: python3 grietas.py [--con-figura]  ->  /tmp/grietas_{fondo,juego,frente,torno,lianas}.png (con alfa)
 La capa de juego sale sin narrador (el juego pone el suyo); --con-figura lo pinta para láminas.
 La cuerda del torno de la derecha va en su propia capa (torno), alineada con las demás, para moverla aparte.
 """
@@ -51,20 +51,20 @@ def escena_grietas():
     escena(1920, 1080, linea=0)
     sc = bpy.context.scene; sc.render.film_transparent = True
     rnd = random.Random(8)
-    piedra = m('piedra', '#a9a6a0'); piedra2 = m('piedra2', '#7d8a96'); lejos = m('lejos', '#c9ccd2'); musgo = m('musgo', '#9cb48e')
+    piedra = m('piedra', '#b8977a'); piedra2 = m('piedra2', '#a07e66'); lejos = m('lejos', '#dcc6a6'); musgo = m('musgo', '#9cb48e')
     canamo = m('canamo', '#c9b07a'); oxido = m('oxido', '#b8704e'); madera = m('madera', '#a08060')
-    fondo, juego, frente, torno = [], [], [], []
+    fondo, juego, frente, torno, lianas = [], [], [], [], []
     # ---- fondo: la pared lejana de la grieta y la luz que cae
     fondo.append(roca('pared_lejana', [(-17, -1), (17, -1), (17, 18), (-17, 18)], 12, 1, lejos))
     for i in range(6):
         z = 2 + i * 2.6; x0 = rnd.uniform(-15, 5)
-        fondo.append(caja('terraza_lejana', (x0 + 4, 10.5, z), (rnd.uniform(4, 9), 1.5, 0.35), m('lejos2', '#b5b8c0'), 0.1))
-    fondo.append(caja('luz', (0.5, 9, 9), (3.2, 0.1, 22), plano('g_luz', '#eee3c8'), rot=(0, 0.1, 0)))
+        fondo.append(caja('terraza_lejana', (x0 + 4, 10.5, z), (rnd.uniform(4, 9), 1.5, 0.35), m('lejos2', '#cdb595'), 0.1))
+    fondo.append(caja('luz', (0.5, 9, 9), (3.2, 0.1, 22), plano('g_luz', '#f6e2b0'), rot=(0, 0.1, 0)))
     # ---- plano de juego (y=0): dos paredes con terrazas, pasarelas, poleas, bomba vieja
     izq = ruido_contorno([(-17, -1), (-7, -1), (-7.5, 2.2), (-5, 2.4), (-5.3, 6.4), (-8.6, 6.6), (-8.2, 10.2), (-4.6, 10.4), (-5.0, 14.6), (-7, 15.0), (-6.4, 18), (-17, 18)], rnd, 0.2)
     der = ruido_contorno([(17, -1), (6.8, -1), (7.3, 3.8), (4.4, 4.0), (4.8, 8.2), (8.4, 8.4), (7.6, 12.4), (4.2, 12.6), (4.8, 16.2), (6.5, 16.4), (6.2, 18), (17, 18)], rnd, 0.2)
     juego.append(roca('pared_izq', izq, 0, 3, piedra)); juego.append(roca('pared_der', der, 0, 3, piedra2))
-    juego.append(caja('suelo', (0, 0, -1.2), (40, 3, 0.6), m('suelo', '#8a7e70'), 0.1))
+    juego.append(caja('suelo', (0, 0, -1.2), (40, 3, 0.6), m('suelo', '#8e7460'), 0.1))
     for x, z, w in ((-6.2, 2.3, 2.6), (-6.9, 6.5, 3.4), (-6.4, 10.3, 3.6), (5.8, 3.9, 2.8), (6.6, 8.3, 3.6), (5.9, 12.5, 3.4)):
         juego.append(caja('repisa', (x, -0.2, z), (w, 3.0, 0.5), m('repisa', '#d8c8a8'), 0.1))
         for k in range(3):
@@ -73,7 +73,7 @@ def escena_grietas():
     for k in range(26):
         lado = -1 if k % 2 else 1; z = rnd.uniform(0, 17.5)
         x = lado * rnd.uniform(9, 15)
-        juego.append(caja('estrato', (x, -1.55, z), (rnd.uniform(1.5, 5), 0.1, rnd.uniform(0.12, 0.3)), m('estrato', '#8f8c88' if lado < 0 else '#6c7884'), 0.04))
+        juego.append(caja('estrato', (x, -1.55, z), (rnd.uniform(1.5, 5), 0.1, rnd.uniform(0.12, 0.3)), m('estrato' + str(lado), '#a4836a' if lado < 0 else '#8c6e5a'), 0.04))
     for k in range(0):
         juego.append(esfera('musgo_pared', (rnd.choice([-1, 1]) * rnd.uniform(7.5, 12), -1.6, rnd.uniform(1, 17)), rnd.uniform(0.3, 0.6), musgo, esc=(1.5, 0.3, 1)))
     # pasarelas de cuerda de Joel entre terrazas
@@ -106,14 +106,40 @@ def escena_grietas():
     if '--con-figura' in sys.argv:
         juego.append(narrador(loc=(-1.5, -0.3, 6.5), rotz=math.pi / 2))
     # ---- primer plano: rocas oscuras y cuerdas que cuelgan cerca de la cámara
-    frente.append(roca('roca_frente_izq', ruido_contorno([(-17, -1.5), (-11, -1.5), (-12.5, 3.5), (-10.6, 8), (-13, 18.5), (-17, 18.5)], rnd, 0.3), -6, 1, m('frente', '#6d6a72')))
-    frente.append(roca('roca_frente_der', ruido_contorno([(17, -1.5), (11.5, -1.5), (12.2, 5), (10.8, 11), (12.5, 18.5), (17, 18.5)], rnd, 0.3), -6, 1, m('frente2', '#5e6470')))
+    frente.append(roca('roca_frente_izq', ruido_contorno([(-17, -1.5), (-11, -1.5), (-12.5, 3.5), (-10.6, 8), (-13, 18.5), (-17, 18.5)], rnd, 0.3), -6, 1, m('frente', '#7a5e4e')))
+    frente.append(roca('roca_frente_der', ruido_contorno([(17, -1.5), (11.5, -1.5), (12.2, 5), (10.8, 11), (12.5, 18.5), (17, 18.5)], rnd, 0.3), -6, 1, m('frente2', '#6c5446')))
     for x in (-10.2, 9.8, 10.6):
         frente += cuerda((x, -6.5, 18.5), (x + 0.2, -6.5, rnd.uniform(9, 13)), comba=0.0, r=0.05, mat=m('canamo_osc', '#8a7a5a'))
-    capas = dict(fondo=capa(fondo, 'fondo'), juego=capa(juego, 'juego'), frente=capa(frente, 'frente'), torno=capa(torno, 'torno'))
+    # ---- vida: agua que baja por la pared del fondo (estática), helechos en las repisas y lianas en capa propia
+    v = random.Random(81)
+    agua = m('agua', '#a9cbd6'); hoja = m('hoja', '#94b47c'); hoja2 = m('hoja2', '#b3c98f')
+    for k in range(3):   # hilo de agua en la pared lejana, con su poza abajo
+        fondo.append(caja('agua', (-2.2 + k * 0.18, 11.3, 9.0), (0.12, 0.1, 18), agua))
+    fondo.append(esfera('poza', (-2.0, 11.2, 0.0), 1.6, agua, esc=(1.6, 0.4, 0.25)))
+    for x, z, w in ((-6.2, 2.3, 2.6), (-6.9, 6.5, 3.4), (-6.4, 10.3, 3.6), (5.8, 3.9, 2.8), (6.6, 8.3, 3.6), (5.9, 12.5, 3.4)):
+        for k in range(2):   # helechos en el borde de la repisa
+            cx = x + (w / 2 - 0.3) * (1 if x < 0 else -1) * v.uniform(0.4, 1.0); base = Vector((cx, -1.5, z + 0.25))
+            for h in range(5):
+                a = -0.9 + h * 0.45
+                o = esfera('fronda', base + Vector((math.sin(a) * 0.3, 0, 0.25 + 0.1 * math.cos(a))), 0.09, hoja if h % 2 else hoja2, esc=(0.8, 0.5, 3.2))
+                o.rotation_euler = (0, a, 0); juego.append(o)
+        # lianas: cuelgan del borde de cada repisa (capa propia para que el juego las mezca)
+        for k in range(v.randint(1, 2)):
+            x0 = x + v.uniform(-w / 2 + 0.3, w / 2 - 0.3); largo = v.uniform(1.6, 3.4)
+            pts = [Vector((x0 + 0.15 * math.sin(t * 1.3), -1.85, z - 0.25 - largo * t / 10)) for t in range(11)]
+            cu = bpy.data.curves.new('liana', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 0.03
+            sp = cu.splines.new('POLY'); sp.points.add(10)
+            for i, p in enumerate(pts): sp.points[i].co = (*p, 1)
+            o = bpy.data.objects.new('liana', cu); link(o); cu.materials.append(m('tallo', '#7f9a68')); lianas.append(o)
+            for i, p in enumerate(pts[1:], 1):
+                lado = 1 if i % 2 else -1
+                hj = esfera('hoja_liana', p + Vector((0.14 * lado, -0.05, 0)), 0.09, hoja if i % 3 else hoja2, esc=(1.6, 0.4, 0.8))
+                hj.rotation_euler = (0, 0.5 * lado, 0); lianas.append(hj)
+    capas = dict(fondo=capa(fondo, 'fondo'), juego=capa(juego, 'juego'), frente=capa(frente, 'frente'), torno=capa(torno, 'torno'),
+                 lianas=capa(lianas, 'lianas'))
     sol((-0.35, 0.25, -0.9), 3.4); relleno(0.5)
     camara((0, -40, 9.4), (0, 0, 9.4), orto=35)
-    for nom in ('fondo', 'juego', 'frente', 'torno'):
+    for nom in ('fondo', 'juego', 'frente', 'torno', 'lianas'):
         for k, c in capas.items(): c.hide_render = (k != nom)
         render(f'/tmp/grietas_{nom}.png')
 

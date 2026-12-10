@@ -16,7 +16,8 @@ COL = dict(piel='#d9a582', ropa='#c19a5b', solapa='#d2ad70', camisa='#efdcae', p
            iris='#6a4a2c', labio='#b06a5a')
 
 def _mats():
-    return {k: toon('n_' + k, v) for k, v in COL.items()}
+    # pelo y barba con poca luz: si no, la cara iluminada se blanquea y desde arriba parece calvo
+    return {k: toon('n_' + k, v, luz_f=0.2 if k in ('pelo', 'barba') else 0.5) for k, v in COL.items()}
 
 def _cabeza(M, col):
     objs = []
@@ -38,7 +39,7 @@ def _cabeza(M, col):
     # barba: casco sobre la mitad baja y la cara inferior
     b = h.copy(); b.data = h.data.copy(); link(b); b.name = 'barba'
     bm = bmesh.new(); bm.from_mesh(b.data)
-    kill = [v for v in bm.verts if v.co.z > 0.012 or (v.co.y < -0.05 and v.co.z > -0.045) or (v.co.y > 0.03 and v.co.z > -0.07)]
+    kill = [v for v in bm.verts if v.co.z > 0.012 or (v.co.y < -0.05 and v.co.z > -0.045) or v.co.y > 0.02]   # la barba no rodea la nuca
     for v in bm.verts:
         v.co *= 1.06
     bmesh.ops.delete(bm, geom=kill, context='VERTS'); bm.to_mesh(b.data); bm.free()
@@ -53,7 +54,7 @@ def _cabeza(M, col):
     p = h.copy(); p.data = h.data.copy(); link(p); p.name = 'pelo'
     bm = bmesh.new(); bm.from_mesh(p.data)
     lim = lambda v: 0.06 - 1.0 * max(0.0, v.co.y) - 0.25 * max(0.0, abs(v.co.x) - 0.06)
-    kill = [v for v in bm.verts if v.co.z < lim(v) and not (v.co.y > 0.0 and v.co.z > -0.02)]
+    kill = [v for v in bm.verts if v.co.z < lim(v) and not (v.co.y > 0.0 and v.co.z > -0.07)]   # el pelo cubre la nuca (vista de espaldas)
     for v in bm.verts:
         v.co *= 1.07 + 0.025 * max(0.0, v.co.z) / 0.128
     bmesh.ops.delete(bm, geom=kill, context='VERTS'); bm.to_mesh(p.data); bm.free()
@@ -100,6 +101,8 @@ def _cabeza(M, col):
 
 POSE = None
 NODOS = []
+CABEZA = (0.0, 0.0, 0.0)   # cabeceo, giro (rad) y subida (m) de la cabeza
+RELOJ = False
 
 def _cuerpo(M):
     # esqueleto en el plano del dibujo; prof = profundidad (negativo = hacia la cámara)
@@ -125,7 +128,11 @@ def _cuerpo(M):
     if POSE is not None:   # pose de juego: brazo derecho suelto (simétrico al izquierdo) y desplazamientos por nodo
         for a, b in ((8, 5), (9, 6), (14, 11), (15, 12)):
             n[a] = (-n[b][0], n[b][1], n[b][2], *n[b][3:])
-        n = [(x + POSE.get(i, (0, 0, 0))[0], y + POSE.get(i, (0, 0, 0))[1], z + POSE.get(i, (0, 0, 0))[2], *r) for i, (x, y, z, *r) in enumerate(n)]
+        def _ap(i, nd):
+            x, y, z, *r = nd; p = tuple(POSE.get(i, (0, 0, 0))) + (1.0,)
+            k = p[3] if len(p) > 4 else 1.0
+            return (x + p[0], y + p[1], z + p[2], *[v * k for v in r])
+        n = [_ap(i, nd) for i, nd in enumerate(n)]
     NODOS[:] = n
     zh = P(0, 1664)[2]; zb = P(0, 1540)[2]; zp = P(0, 1580)[2]; zcu = P(0, 800)[2]; z1110 = P(0, 1110)[2]
     zonas = [
@@ -145,6 +152,10 @@ def _manos(M):
     if POSE is not None:   # puños sencillos en las muñecas; el reloj va en el bolsillo
         for i in (6, 9):
             objs.append(esfera('mano', Vector(NODOS[i][:3]) + Vector((0, 0, -0.06)), 0.045, M['piel'], esc=(0.75, 0.9, 1.15)))
+        if RELOJ:   # el reloj de bolsillo en la mano derecha, con la esfera hacia la cara
+            c = Vector(NODOS[9][:3]) + Vector((0, -0.03, -0.02))
+            objs.append(cilindro('reloj', c, 0.03, 0.014, M['oro'], rot=(math.radians(-50), 0, 0)))
+            objs.append(cilindro('esfera', c + Vector((0, -0.006, 0.006)), 0.024, 0.004, plano('n_esfera', COL['esfera']), rot=(math.radians(-50), 0, 0)))
         return objs
     # mano izquierda colgando: palma y dedos algo curvos
     w = Vector(P(478, 1560))
@@ -199,9 +210,13 @@ def _pies(M):
 
 def narrador(loc=(0, 0, 0), rotz=0.0, escala=1.0):
     M = _mats()
-    objs = _cabeza(M, COL) + _cuerpo(M) + _manos(M) + _pies(M)
-    # la base del pie a z=0
+    cab = _cabeza(M, COL)
+    objs = _cuerpo(M) + _manos(M) + _pies(M)
     raiz = bpy.data.objects.new('narrador', None); link(raiz)
+    piv = bpy.data.objects.new('cuello', None); link(piv); piv.location = Vector(P(700, 700)) + Vector((0, 0, CABEZA[2]))
+    piv.rotation_euler = (CABEZA[0], 0, CABEZA[1]); piv.parent = raiz
+    for o in cab:
+        o.parent = piv; o.location = o.location - Vector(P(700, 700))
     for o in objs:
         o.parent = raiz
     raiz.location = loc; raiz.rotation_euler = (0, 0, rotz); raiz.scale = (escala,) * 3

@@ -78,7 +78,7 @@ def toon(nombre, base, zonas=(), umbral=UMBRAL, luz_f=0.5):
     Las zonas no necesitan cortar la malla: los bordes salen limpios aunque la malla sea gruesa."""
     if nombre in bpy.data.materials:
         return bpy.data.materials[nombre]
-    m = bpy.data.materials.new(nombre); m.use_nodes = True
+    m = bpy.data.materials.new(nombre); m.use_nodes = True; m['base'] = base   # para exportar a glTF
     nt = m.node_tree; N = nt.nodes; Lk = nt.links
     for n in list(N): N.remove(n)
     def rgb(c):
@@ -128,7 +128,7 @@ def plano(nombre, color):
     """material sin sombreado (ojos, cejas, detalles pintados)"""
     m = bpy.data.materials.get(nombre)
     if m: return m
-    m = bpy.data.materials.new(nombre); m.use_nodes = True
+    m = bpy.data.materials.new(nombre); m.use_nodes = True; m['base'] = color; m['sin_luz'] = True
     N = m.node_tree.nodes
     for n in list(N): N.remove(n)
     out = N.new('ShaderNodeOutputMaterial'); em = N.new('ShaderNodeEmission'); em.inputs[0].default_value = lin(color)
@@ -243,7 +243,7 @@ def render(ruta):
     bpy.ops.render.render(write_still=True)
 
 def cabeza(nombre, hc, piel_hex, pelo_hex, rnd, ojo='#4a3424', estilo='corto', ancho=1.0, largo=1.0,
-           mandibula=0.30, nariz=1.0, labio='#b8756a'):
+           mandibula=0.30, nariz=1.0, labio='#b8756a', lados=False, pestanas=False, mono=False, ojos=1.0):
     """Cabeza con forma definida (no balón): sienes planas, pómulos, mandíbula que se cierra,
     mentón, nuca; arco de las cejas que hace sombra sobre los ojos, nariz con aletas, párpado
     superior (mirada neutra), labios, orejas y pelo en casco con mechones. Devuelve la lista de objetos.
@@ -277,10 +277,10 @@ def cabeza(nombre, hc, piel_hex, pelo_hex, rnd, ojo='#4a3424', estilo='corto', a
     # ojos hundidos bajo el arco: blanco pequeño, iris, párpado superior
     for s in (-1, 1):
         c = hc + Vector((s * 0.031 * ancho, fy + 0.012, 0.008))
-        objs.append(esfera(nombre + '_ojo', c, 0.013, plano(nombre + '_blanco', '#f4ece0'), esc=(1.35, 0.5, 0.75)))
-        objs.append(esfera(nombre + '_iris', c + Vector((0, -0.006, -0.001)), 0.0075, plano(nombre + '_iris', ojo), esc=(1, 0.5, 1.1)))
-        pa = esfera(nombre + '_parpado', c + Vector((0, -0.002, 0.007)), 0.0145, mso, esc=(1.4, 0.6, 0.45)); objs.append(pa)
-        ce = esfera(nombre + '_ceja', c + Vector((s * 0.002, -0.006, 0.024)), 0.019, plano(nombre + '_ceja', darken(pelo_hex, 0.8)), esc=(1.3, 0.3, 0.22))
+        objs.append(esfera(nombre + '_ojo', c, 0.013 * ojos, plano(nombre + '_blanco', '#f4ece0'), esc=(1.35, 0.5, 0.75)))
+        objs.append(esfera(nombre + '_iris', c + Vector((0, -0.006, -0.001)), 0.0075 * ojos, plano(nombre + '_iris', ojo), esc=(1, 0.5, 1.1)))
+        pa = esfera(nombre + '_parpado', c + Vector((0, -0.002, 0.0085 * ojos)), 0.0145 * ojos, mso, esc=(1.4, 0.6, 0.45)); objs.append(pa)
+        ce = esfera(nombre + '_ceja', c + Vector((s * 0.002, -0.006, 0.029)), 0.019, plano(nombre + '_ceja', darken(pelo_hex, 0.8)), esc=(1.3, 0.3, 0.22))
         ce.rotation_euler = (0, s * -0.15, 0); objs.append(ce)
         objs.append(esfera(nombre + '_oreja', hc + Vector((s * 0.079 * ancho, 0.006, -0.008)), 0.026, mp, esc=(0.4, 0.75, 1.2)))
     # nariz: puente, punta y aletas
@@ -310,8 +310,16 @@ def cabeza(nombre, hc, piel_hex, pelo_hex, rnd, ojo='#4a3424', estilo='corto', a
     objs.append(p)
     if estilo == 'largo':   # melena que cae por detrás de los hombros
         objs.append(esfera(nombre + '_melena', hc + Vector((0, 0.035, -0.1)), 0.09, mpe, esc=(1.05, 0.7, 1.5)))
-    if estilo == 'recogido':
-        objs.append(esfera(nombre + '_mono', hc + Vector((0, 0.09, 0.06)), 0.045, mpe))
+    if estilo == 'recogido' or mono:
+        objs.append(esfera(nombre + '_mono', hc + Vector((0, 0.1, 0.05)), 0.05, mpe, esc=(1.1, 1, 0.95)))
+    if lados:   # mechones que enmarcan la cara
+        for s_ in (-1, 1):
+            o = esfera(nombre + '_lado', hc + Vector((s_ * 0.064 * ancho, -0.05, -0.03)), 0.028, mpe, esc=(0.5, 0.7, 2.9))
+            o.rotation_euler = (0.15, s_ * 0.12, 0); objs.append(o)
+    if pestanas:
+        for s_ in (-1, 1):
+            c = hc + Vector((s_ * 0.031 * ancho, fy + 0.006, 0.0135))
+            objs.append(esfera(nombre + '_pestana', c, 0.0145, plano(nombre + '_pest', darken(pelo_hex, 0.6)), esc=(1.45, 0.45, 0.14)))
     for i in range(6):   # mechones del flequillo
         x = -0.05 + i * 0.02
         bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.016, radius2=0.002, depth=0.045,
@@ -319,3 +327,33 @@ def cabeza(nombre, hc, piel_hex, pelo_hex, rnd, ojo='#4a3424', estilo='corto', a
         c = bpy.context.object; c.rotation_euler = (math.radians(198 + rnd.uniform(-6, 6)), math.radians(-22 + rnd.uniform(-8, 8)), 0)
         c.scale = (1, 0.45, 1); c.data.materials.append(mpe); bpy.ops.object.shade_smooth(); objs.append(c)
     return objs
+
+
+def a_gltf(objs, ruta):
+    """Exporta objetos a .glb para el juego: cada material toon pasa a un material estándar con su color base
+    (el juego le pone su cel shading pastel encima); curvas y modificadores se aplican en malla."""
+    bpy.ops.object.select_all(action='DESELECT')
+    sel = []
+    for o in objs:
+        for x in [o] + list(o.children_recursive):
+            if x.type == 'CURVE':
+                bpy.context.view_layer.objects.active = x; x.select_set(True)
+                bpy.ops.object.convert(target='MESH'); x.select_set(False)
+            sel.append(x)
+    cache = {}
+    for x in sel:
+        if x.type != 'MESH': continue
+        for i, ms in enumerate(x.material_slots):
+            mt = ms.material
+            if mt is None or 'base' not in mt.keys(): continue
+            if mt.name not in cache:
+                g = bpy.data.materials.new('gl_' + mt.name); g.use_nodes = True
+                b = g.node_tree.nodes.get('Principled BSDF')
+                b.inputs['Base Color'].default_value = lin(mt['base']); b.inputs['Roughness'].default_value = 1.0
+                if mt.get('sin_luz'):
+                    b.inputs['Emission Color'].default_value = lin(mt['base']); b.inputs['Emission Strength'].default_value = 1.0
+                cache[mt.name] = g
+            ms.material = cache[mt.name]
+    for x in sel: x.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=ruta, export_format='GLB', use_selection=True, export_apply=True, export_yup=True)
+    bpy.ops.object.select_all(action='DESELECT')

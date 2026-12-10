@@ -56,3 +56,29 @@ Están en `tools/arte/3d/`: `lib3d.py`, `narrador3d.py`, `poses.py`, `sala.py`, 
   - `camara_natural_perfil.png` y `camara_construida_perfil.png`: a la escala de las capas de perfil (54,86 px por metro); `@2x` al doble.
   - `boca_cenital.png` (110×86, casi cenital, como el mapa) y `@4x` para acercamientos.
   - Generador: `tools/arte/3d/piezas_sueltas.py <pieza> <carpeta>`.
+
+## Galerías viejas (#69)
+
+Están en `assets/arte/valle/galerias_viejas/` y siguen el mismo esquema de tres capas que las grietas, a la misma escala (54,86 px por metro), así que el narrador mide lo mismo en todo el Valle.
+
+- **Fondo:** pared clara y cálida, el exterior arriba, manchas de humedad y las columnas de luz de las lumbreras.
+- **Juego:** cuatro bandas de roca con tres galerías entre ellas, y además:
+  - dos pozos con escala;
+  - la boca arriba a la izquierda, con su cuerda;
+  - dos tapones de roca;
+  - una puerta de paso cerrada en la galería del medio;
+  - manos de ocre y escritura en las paredes;
+  - el nivel de abajo inundado.
+- **Frente:** solo en los bordes, para no tapar el juego: marcos de entibado, roca oscura en las esquinas y estalactitas.
+
+`geometria.json` trae, en px de la imagen, los contornos de la roca maciza para las colisiones, las escalas, la cuerda de la boca, la puerta y la superficie del agua.
+
+## Vida en las grietas
+
+Las grietas pasan a paleta cálida (sienas y ocres en lugar de grises azulados), con la misma geometría, así que `grieta_norte.ron` sigue valiendo. Llevan además:
+
+- un hilo de agua con su poza en la pared del fondo;
+- helechos en el borde de las repisas;
+- lianas en capa propia, `capa_2c_lianas.png`, alineada con las demás, para que el juego las mezca; va entre juego y primer plano.
+
+`assets/arte/valle/vida/luciernaga_64.png` (y `_32`) es una tira de 4 cuadros que late. El juego las suelta en el hueco de la grieta.
