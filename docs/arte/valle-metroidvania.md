@@ -42,7 +42,7 @@ Las capas se mueven a distinto ritmo (parallax 0,5 / 1 / 1,3).
 Los fotogramas están en `assets/arte/valle/narrador_perfil/` (600×900, con alfa): reposo, caminar_1-4, saltar y trepar_1-2. Salen del mismo modelo que el narrador 3D y del dibujo cenital, con el mismo cuerpo y los mismos colores («el viajero no cambia»). Mira a la derecha; para ir a la izquierda se espeja.
 
 ## Mapa que se revela
-Lo explorado aparece como una aguada con el pigmento acumulado en la orilla. Junto a la orilla se intuye a lápiz lo que viene, y lo demás es papel en blanco. Hay tres estados de muestra en `arte/valle-metroidvania/mapa-revelado/`.
+Lo explorado aparece como una aguada con el pigmento acumulado en la orilla. Junto a la orilla se intuye a lápiz lo que viene, y lo demás es papel en blanco. Hay tres estados de muestra en `arte/valle-metroidvania/mapa-revelado/`. Las capas para el juego (`bevy/lapiz.png` y `bevy/papel.png`) y la receta de las máscaras están en `tools/arte/mapa_revelado.py`; la versión 2 de las muestras, ya con la plaza mayor, el mercado y la clínica del sur, está en `mapa-revelado/v2/`. La meseta y la cápsula van en una hoja aparte (`tools/arte/meseta.py`, `assets/mapas/meseta/`).
 
 ## Herramientas
 Están en `tools/arte/3d/`: `lib3d.py`, `narrador3d.py`, `poses.py`, `sala.py`, `objetos.py`, `grietas.py`, `regiones.py` y `mancha.py`. Necesitan Blender como módulo (`pip install bpy`) y scipy.

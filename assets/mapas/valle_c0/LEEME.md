@@ -65,3 +65,23 @@ Los nombres que ve el jugador nunca nombran el objeto humano (nudo, clavo, botó
 - `mapa_valle.ora`: todas las capas por separado, para editar en Krita o GIMP. Normalmente las capas se mezclan en multiplicar; papel, copas y etiquetas van en mezcla normal.
 - `capas/`: un PNG por capa.
 - `mapa.py` y `estilo.py`: el generador. Se usa con `python3 mapa.py salida/`.
+
+
+## Ampliación del 10 de diciembre (regiones cenitales que faltaban)
+
+- **Zonas nuevas en este mapa:** `plaza_mayor`, `mercado_sur` y `clinica_sur`.
+  - La plaza mayor es un óvalo de losas con un pozo y cuatro bancos, entre la casa del narrador y la de Edda. Se camina por toda ella y la unen dos caminitos con el viejo camino y con el del lindero.
+  - El mercado del sur son puestos con toldo, al aire libre, junto al ramal sur.
+  - La clínica del sur es una casa de techo verde pálido con huerto. Tiene puerta al norte, que es la puerta número 12.
+  - Ruta nueva: `camino_del_mercado`, del ramal sur al mercado y la clínica.
+  - Los colores de `zonas.png` se reasignan al regenerar el mapa: hay que leerlos siempre de `zonas.ron`.
+- **La meseta va en una hoja aparte:** `arte/mapa-meseta/` en project files y `assets/mapas/meseta/zonas.ron` en el repo. Mide 2048 × 1280, con la misma escala y el mismo formato.
+  - Zonas: `meseta`, que es todo lo pisable, y `capsula`, el cerco.
+  - Puertas: el montacargas, donde se llega desde el instituto, y la escotilla de la cápsula.
+  - El negro de `zonas.png` es la caída fuera de la meseta.
+  - Generador: `tools/arte/meseta.py`.
+- **Mapa que se revela:** `bevy/lapiz.png` es el mapa entero a lápiz y `bevy/papel.png` es el papel en blanco.
+  - Las capas van en este orden: papel abajo, después el lápiz con alfa = cerca de lo explorado, y arriba el fondo con alfa = explorado.
+  - Las dos máscaras salen de `zonas.png`, dilatadas con borde irregular. La receta es `mascara()` en `tools/arte/mapa_revelado.py`.
+  - Hay muestras de tres estados en `arte/valle-metroidvania/mapa-revelado/v2/`.
+- El mapa de antes de este cambio está en `arte/mapa-valle-anterior-2026-12-10/`.

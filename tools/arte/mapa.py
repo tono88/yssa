@@ -228,6 +228,11 @@ este = smooth_path([(640, 1250), (850, 1330), (1050, 1360), (1250, 1420), (1380,
 linep('caminos', este, 13, ROAD, opacity=0.55, ink=0.3, edge=0.6)
 ramal = smooth_path([(560, 1560), (800, 1720), (1000, 1950), (1150, 2150), (1500, 2110), (1680, 2080)])
 linep('caminos', ramal, 11, ROAD, opacity=0.5, ink=0.25)
+mercado = smooth_path([(1260, 2140), (1285, 2210), (1270, 2310), (1220, 2390)])
+linep('caminos', mercado, 9, ROAD, opacity=0.5, ink=0.2)
+plaza = smooth_path([(612, 1150), (660, 1142)]) + smooth_path([(765, 1205), (790, 1260), (840, 1325)])
+linep('caminos', smooth_path([(612, 1150), (660, 1142)]), 9, ROAD, opacity=0.5, ink=0.2)
+linep('caminos', smooth_path([(765, 1205), (790, 1260), (840, 1325)]), 9, ROAD, opacity=0.5, ink=0.2)
 norte = smooth_path([(1300, 760), (1500, jy(J1, 1500) + 2), (1900, jy(J1, 1900)), (2300, jy(J1, 2300)), (2580, jy(J1, 2580)), (2900, jy(J1, 2900)), (3400, jy(J1, 3400)), (3900, jy(J1, 3900))])
 linep('caminos', norte, 9, '#d9b77a', opacity=0.55, ink=0.2)
 sur = smooth_path([(1500, jy(J2, 1500)), (1800, jy(J2, 1800)), (2200, jy(J2, 2200)), (2700, jy(J2, 2700)), (3300, jy(J2, 3300))])
@@ -257,6 +262,23 @@ house(260, 2340, 140, 95, '#d9653f', rot=0.08, ink=0.75)                        
 house(1150, 1880, 140, 90, '#7f9a4e', rot=-0.12, ink=0.75); ellp('edificios', (1225, 1930), 16, 16, '#9aa3ae', opacity=0.6)  # taller (Bruno)
 house(600, 960, 120, 80, '#e6b05a', ink=0.7); ellp('edificios', (680, 1000), 20, 20, '#d9653f', opacity=0.6)     # comedor del viejo camino
 house(1700, jy(J2, 1700) - 30, 160, 80, '#8fc7e8', ink=0.8)                                                       # estacion de bombeo (en la grieta)
+# plaza mayor: losas claras en óvalo, el pozo en medio y bancos alrededor (pisable)
+ellp('caminos', (740, 1140), 92, 64, '#eadcc0', opacity=0.75, ink=0.45, edge=0.6, bloom=0.2)
+for q in range(10):
+    a_ = q / 10 * 2 * math.pi
+    ellp('caminos', (740 + 62 * math.cos(a_), 1140 + 42 * math.sin(a_)), 14, 10, '#dccba8', opacity=0.5, pad=4, bloom=0)
+ellp('rincones', (740, 1140), 20, 16, '#7fa8c2', opacity=0.75, ink=0.7); ellp('rincones', (740, 1140), 9, 7, '#3e5a70', opacity=0.7)   # el pozo
+for (bx_, by_, br_) in ((680, 1085, 0.3), (805, 1090, -0.3), (675, 1195, -0.3), (808, 1192, 0.3)):
+    house(bx_, by_, 34, 10, '#b08a5a', rot=br_, ink=0.4)                                                          # bancos
+# mercado del sur: puestos con toldo a rayas, al aire libre
+for q, (mx_, my_) in enumerate(((1235, 2255), (1295, 2245), (1350, 2275), (1225, 2320), (1290, 2335))):
+    tol_ = ['#d9653f', '#e6b05a', '#7f9a4e', '#4f93c2', '#c4503a'][q]
+    house(mx_, my_, 40, 26, tol_, rot=0.05 * (q - 2), ink=0.5)
+    for k_ in range(3): linep('edificios', [(mx_ - 16 + k_ * 14, my_ - 12), (mx_ - 16 + k_ * 14, my_)], 4, '#fbf0d6', opacity=0.7, pad=3, bloom=0)
+ellp('cultivos', (1265, 2295), 30, 14, '#e6b05a', opacity=0.35)                                                    # cestos en el suelo
+# clínica del sur: casa de techo verde pálido con huerto de hierbas
+house(1205, 2445, 130, 80, '#9ac2a8', rot=0.04, ink=0.75)
+polyp('cultivos', [(1120, 2500), (1290, 2500), (1290, 2530), (1120, 2530)], '#c6e07a', opacity=0.4)
 ellp('rincones', (1790, jy(J2, 1790) + 20), 26, 26, '#4f93c2', opacity=0.6, ink=0.6)
 # terrazas que bajan a la grieta de la bomba
 for q in range(5):
@@ -356,6 +378,9 @@ zone('grieta_bomba', 'Grieta de la bomba (terrazas)', 'rect', [2360, J2 - 140, 2
 zone('grietas_norte', 'Grietas del norte', 'rect', [1400, J1 - 80, 4096, J1 + 80])
 zone('terreno', 'Terreno', 'rect', [2250, 1120, 2700, 1640])
 zone('terreno_base_arbol', 'Terreno · base del gran árbol', 'ellipse', [2800, 1500, 110, 140])
+zone('plaza_mayor', 'Plaza mayor', 'ellipse', [740, 1140, 95, 68], nota='donde se cruzan el viejo camino y el del lindero')
+zone('mercado_sur', 'Mercado del sur', 'ellipse', [1285, 2290, 85, 58], nota='puestos al aire libre, a un lado del ramal sur')
+zone('clinica_sur', 'Clínica del sur', 'ellipse', [1205, 2445, 80, 55])
 zone('salon', 'Salón', 'fondo', [], nota='todo el piso de vetas que no es otra zona')
 zone('piedra_poniente', 'Piedra del Valle viejo', 'fondo', [], nota='la piedra porosa al poniente del lindero que no es otra zona')
 
@@ -363,6 +388,7 @@ RUTAS = [
     dict(id='viejo_camino', nombre='El viejo camino', puntos=viejo[::4], nota='une la casa de Orla con las galerías'),
     dict(id='camino_del_lindero', nombre='Camino del lindero', puntos=este[::4], nota='de la casa del narrador al terreno, pasando por el lindero'),
     dict(id='ramal_sur', nombre='Ramal sur', puntos=ramal[::4], nota='del archivo a la carpintería y la estación de bombeo'),
+    dict(id='camino_del_mercado', nombre='Camino del mercado', puntos=mercado[::4], nota='del ramal sur al mercado y la clínica del sur'),
     dict(id='camino_grieta_norte', nombre='Por la grieta del norte', puntos=norte[::4], nota='va por el fondo de la grieta'),
     dict(id='camino_grieta_sur', nombre='Por la grieta sur', puntos=sur[::4], nota='va por el fondo de la grieta'),
     dict(id='tunel_galerias', nombre='Túnel de las galerías (secreto)', puntos=[[700, 520], [820, 760], [900, 1000], [960, 1260]], nota='bajo la piedra: no hay colisión de superficie'),
@@ -430,9 +456,10 @@ DOOR_SPECS = [
     ('casa_orla', (260, 2340, 140, 95, 0.08), 'N', None),
     ('taller', (1150, 1880, 140, 90, -0.12), 'O', None),
     ('estacion_bombeo', (1700, jy(J2, 1700) - 30, 160, 80, 0.0), 'N', None),
+    ('clinica_sur', (1205, 2445, 130, 80, 0.04), 'N', None),
 ]
 SIDE = {'N': (0, -1), 'S': (0, 1), 'E': (1, 0), 'O': (-1, 0)}
-ROUTE_PTS = np.array([p for r_ in (viejo, este, ramal, norte, sur) for p in r_], np.float32)
+ROUTE_PTS = np.array([p for r_ in (viejo, este, ramal, norte, sur, mercado) for p in r_], np.float32)
 def in_zone(z, x, y):
     d = z['datos']
     if z['forma'] == 'rect': return d[0] <= x <= d[2] and d[1] <= y <= d[3]
