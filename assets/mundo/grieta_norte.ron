@@ -29,6 +29,13 @@
     // la liana que cuelga en x 1320-1380 (que taparía a quien se le acerque).
     oficio: Some("rutas_y_cuerdas"),
     maestro: Some((quien: "joel", espera: (1330.0, 720.0), despues: (1292.0, 490.0))),
+    // Secretos de sala (#76, guion circulo_1.ron). El rincón del perro está
+    // al fondo de la terraza del torno, detrás de Joel: nadie pasa por ahí
+    // para llegar a la cámara. PROVISIONAL: sin dibujo todavía; «cordel_de_otro»
+    // espera a que arte dibuje su repisa.
+    secretos: [
+        (id: "rincon_del_perro", sitio: (1362.0, 720.0)),
+    ],
     // La pasarela de abajo, la que lleva a la cámara, está caída: quedan
     // dos mitades colgando y un hueco que se salta. Cuando el narrador
     // vuelve de la cámara, la gente de Joel la ha rehecho. Medidas de arte

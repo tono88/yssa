@@ -99,6 +99,18 @@ pub fn leer(texto: &str) -> Result<Nivel, ron::error::SpannedError> {
     ron::from_str(texto)
 }
 
+/// Un secreto de sala y dónde hay que ponerse para verlo.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Secreto {
+    /// El id del descubrimiento del guion.
+    pub id: String,
+    /// Los pies de quien lo mira, en px del dibujo.
+    pub sitio: (f32, f32),
+}
+
+/// Hay que estar casi encima de un secreto para verlo.
+const CERCA_DE_UN_SECRETO: f32 = 22.0;
+
 /// Una región de perfil lista para jugar: el nivel, por dónde se entra y
 /// se sale, y dónde está su cámara.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -132,6 +144,10 @@ pub struct Escenario {
     /// adónde se va cuando el narrador ya ha mirado por la cámara.
     #[serde(default)]
     pub maestro: Option<Maestro>,
+    /// Secretos de sala (#76): rincones fuera del camino con algo pequeño
+    /// que encontrar. Son descubrimientos del guion; aquí solo va el sitio.
+    #[serde(default)]
+    pub secretos: Vec<Secreto>,
     /// Un puente que está partido hasta que alguien lo rehace: cuál es (su
     /// puesto en `nivel.puentes`) y las dos mitades que quedan colgando.
     #[serde(default)]
@@ -181,6 +197,15 @@ impl Escenario {
     /// ¿Está a mano un sitio? De pie en la misma terraza y a dos pasos.
     pub fn a_mano(&self, c: &Cuerpo, (x, y): (f32, f32)) -> bool {
         (c.x - x).abs() <= 80.0 && (c.y - y).abs() <= 24.0
+    }
+
+    /// El secreto que el cuerpo tiene delante, si está de pie junto a uno.
+    pub fn secreto_a_mano(&self, c: &Cuerpo) -> Option<&Secreto> {
+        self.secretos.iter().find(|s| {
+            c.en_suelo
+                && (c.x - s.sitio.0).abs() <= CERCA_DE_UN_SECRETO
+                && (c.y - s.sitio.1).abs() <= 24.0
+        })
     }
 
     /// ¿Hay junto al cuerpo una cuerda de oficio?
@@ -494,6 +519,41 @@ mod tests {
             }
         }
         assert!(c.y > 500.0 && c.x > 600.0, "{c:?}");
+    }
+
+    #[test]
+    fn los_secretos_estan_en_suelo_firme_y_fuera_del_camino() {
+        let e = leer_escenario(include_str!("../../../assets/mundo/grieta_norte.ron")).unwrap();
+        let guion =
+            crate::guion::leer(include_str!("../../../assets/guion/circulo_1.ron")).unwrap();
+        assert!(!e.secretos.is_empty());
+        let n = e.nivel_para(true, true);
+        for s in &e.secretos {
+            assert!(
+                guion.descubrimientos.iter().any(|d| d.id == s.id),
+                "{} no está en el guion",
+                s.id
+            );
+            let mut c = Cuerpo::en(s.sitio.0, s.sitio.1);
+            c.en_suelo = true;
+            assert!(n.suelo_firme(&c, &e.andar).is_some(), "{}", s.id);
+            assert_eq!(e.secreto_a_mano(&c).map(|x| &x.id), Some(&s.id));
+            // Fuera del camino: ni cuerdas ni cámara al lado, y quien va
+            // de la pasarela al torno no lo pisa.
+            for q in &e.nivel.cuerdas {
+                c.x = q.x;
+                assert!(
+                    e.secreto_a_mano(&c).is_none(),
+                    "{} junto a una cuerda",
+                    s.id
+                );
+            }
+            if let Some((x, y)) = e.camara {
+                let mut c = Cuerpo::en(x, y);
+                c.en_suelo = true;
+                assert!(e.secreto_a_mano(&c).is_none());
+            }
+        }
     }
 
     #[test]

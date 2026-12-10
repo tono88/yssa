@@ -21,6 +21,7 @@ impl Plugin for GrietaPlugin {
             .add_systems(
                 Update,
                 (
+                    aviso_del_tramo,
                     pasar_por_la_boca,
                     aguada,
                     mover,
@@ -126,8 +127,17 @@ impl Perfil {
     }
 
     /// De pie junto a quien enseña el saber de la región.
+    /// El secreto de sala que el narrador tiene delante.
+    pub fn secreto_a_mano(&self) -> Option<&str> {
+        (self.activo && !self.en_camara)
+            .then(|| self.escenario.secreto_a_mano(&self.cuerpo))
+            .flatten()
+            .map(|s| s.id.as_str())
+    }
+
     pub fn junto_al_maestro(&self, ya_miro: bool) -> bool {
-        self.activo
+        self.secreto_a_mano().is_none()
+            && self.activo
             && !self.en_camara
             && self.cuerpo.en_suelo
             && self
@@ -197,6 +207,48 @@ struct TrasLaVuelta(bool);
 /// el recorrido entero sin el modo de pruebas.
 pub fn tramo_de_la_terraza() -> bool {
     crate::valle::parametro("tramo").as_deref() == Some("terraza")
+}
+
+/// El aviso de Emil (círculo 1) abre el tramo de la terraza. Se dice cuando
+/// la apertura del círculo ya se cerró y el jugador tiene el mando: antes,
+/// la apertura se lo llevaba por delante y nadie lo leía.
+fn aviso_del_tramo(
+    vista: Res<crate::valle::Vista>,
+    paneles: Res<crate::valle::Paneles>,
+    mut dialogo: ResMut<crate::valle::Dialogo>,
+    mut cuadros: Local<u32>,
+    mut dicho: Local<bool>,
+) {
+    if *dicho || !tramo_de_la_terraza() {
+        return;
+    }
+    *cuadros += 1;
+    if *cuadros < 10 || crate::valle::leyendo_balance(&vista, &paneles) {
+        return;
+    }
+    *dicho = true;
+    dialogo.decir_primero(
+        "Emil",
+        "Llegó un árbol nuevo al borde norte. Solo. Grande. Avisa a Joel.",
+    );
+}
+
+/// Los guiones donde viven los secretos de sala de las regiones de perfil.
+const GUIONES_CON_SECRETOS: [&str; 2] = [
+    include_str!("../../../assets/guion/circulo_0.ron"),
+    include_str!("../../../assets/guion/circulo_1.ron"),
+];
+
+/// Lo que se ve en un secreto de sala: el texto del guion.
+fn texto_del_secreto(id: &str) -> Option<String> {
+    GUIONES_CON_SECRETOS.iter().find_map(|texto| {
+        yssa_core::guion::leer(texto)
+            .ok()?
+            .descubrimientos
+            .into_iter()
+            .find(|d| d.id == id)
+            .map(|d| d.que)
+    })
 }
 
 /// Lo que dice Joel, según lo que ya pasó. Líneas del guion (fuente Nuevo,
@@ -271,14 +323,8 @@ fn crear(
     mut atlas: ResMut<Assets<TextureAtlasLayout>>,
     mut juego: ResMut<crate::valle::Juego>,
     mut bitacora: ResMut<crate::valle::Bitacora>,
-    mut dialogo: ResMut<crate::valle::Dialogo>,
 ) {
     if tramo_de_la_terraza() {
-        // El aviso de Emil (círculo 1) abre el tramo, a la vista.
-        dialogo.decir(
-            "Emil",
-            "Llegó un árbol nuevo al borde norte. Solo. Grande. Avisa a Joel.",
-        );
         let m = &mut juego.partida.mundo;
         m.habilidades.insert("captador".into());
         m.hechos.insert("ev_arbol_solitario".into());
@@ -726,6 +772,15 @@ fn hablar_con_el_maestro(
             dibujo.flip_x = a_la_izquierda;
         }
     }
+    // Un secreto de sala: se mira y queda anotado; nada depende de él.
+    if pulsadas.una(KeyCode::KeyE)
+        && let Some(id) = perfil.secreto_a_mano().map(str::to_owned)
+        && let Some(texto) = texto_del_secreto(&id)
+    {
+        juego.partida.mundo.hechos.insert(id);
+        bitacora.anotar(texto);
+        return;
+    }
     if !pulsadas.una(KeyCode::KeyE) || !perfil.junto_al_maestro(ya_miro) {
         return;
     }
@@ -886,6 +941,17 @@ fn dibujar(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cada_secreto_de_la_grieta_tiene_su_texto_en_el_guion() {
+        let p = Perfil::nuevo();
+        assert!(!p.escenario.secretos.is_empty());
+        for s in &p.escenario.secretos {
+            let texto = texto_del_secreto(&s.id).unwrap_or_else(|| panic!("{}", s.id));
+            assert!(texto.len() > 20, "{texto}");
+        }
+        assert_eq!(texto_del_secreto("no_existe"), None);
+    }
 
     #[test]
     fn la_aguada_cubre_la_pantalla_justo_al_cambiar() {

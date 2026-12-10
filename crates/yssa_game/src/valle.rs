@@ -467,6 +467,11 @@ impl Dialogo {
     pub(crate) fn decir(&mut self, quien: &str, texto: &str) {
         self.cola.push((quien.to_owned(), texto.to_owned()));
     }
+
+    /// Una línea que no puede esperar a que acaben las demás.
+    pub(crate) fn decir_primero(&mut self, quien: &str, texto: &str) {
+        self.cola.insert(0, (quien.to_owned(), texto.to_owned()));
+    }
 }
 
 #[derive(Resource, Default)]
@@ -2664,7 +2669,9 @@ fn pintar_interfaz(
         }
         if perfil.activo {
             s = String::from("A D  andar     W S  cuerdas     Espacio  saltar     ");
-            s += if perfil.junto_al_maestro(terraza.visitada()) {
+            s += if perfil.secreto_a_mano().is_some() {
+                "E  mirar de cerca"
+            } else if perfil.junto_al_maestro(terraza.visitada()) {
                 "E  hablar con Joel"
             } else if perfil.junto_a_la_camara() && terraza.recien_vuelto() {
                 "Para volver a mirar, apártate y regresa"
