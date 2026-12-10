@@ -130,6 +130,11 @@ impl Terraza {
         self.vista
     }
 
+    /// Acaba de volver y sigue en el zócalo: quieto ya no cruza.
+    pub fn recien_vuelto(&self) -> bool {
+        self.recien_vuelto
+    }
+
     /// Para las pruebas: lo que pasa dentro, como JSON.
     pub fn estado(&self) -> Option<String> {
         if !self.dentro {

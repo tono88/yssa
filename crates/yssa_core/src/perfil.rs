@@ -331,6 +331,22 @@ impl Nivel {
         }
     }
 
+    /// Si el cuerpo pisa roca (no tablas), el sitio donde está: ahí se
+    /// vuelve a poner a quien se cae. Un poco hacia dentro de la losa, para
+    /// no reaparecer en el canto.
+    pub fn suelo_firme(&self, c: &Cuerpo, a: &Andar) -> Option<(f32, f32)> {
+        if !c.en_suelo {
+            return None;
+        }
+        self.macizos
+            .iter()
+            .find(|m| (c.y - m.arriba()).abs() < 1.0 && c.x >= m.x && c.x <= m.derecha())
+            .map(|m| {
+                let dentro = a.ancho.min(m.ancho / 2.0);
+                (c.x.clamp(m.x + dentro, m.derecha() - dentro), m.arriba())
+            })
+    }
+
     fn paso(&self, c: &mut Cuerpo, mando: Mando, a: &Andar, h: f32) {
         // Cuerdas: se agarran pidiendo subir o bajar junto a una.
         let colgaba = c.en_cuerda;
@@ -385,11 +401,16 @@ impl Nivel {
                     c.vy = 0.0;
                     continue;
                 }
-                if c.vx > 0.0 {
-                    c.x = m.x - a.ancho / 2.0;
-                } else if c.vx < 0.0 {
-                    c.x = m.derecha() + a.ancho / 2.0;
-                }
+                // Se sale por el lado por el que menos se ha metido, no por
+                // el que dice la velocidad: quien pisa el borde de una losa
+                // con un pie y echa a andar hacia fuera no la atraviesa.
+                let por_la_izquierda = caja.derecha() - m.x;
+                let por_la_derecha = m.derecha() - caja.x;
+                c.x = if por_la_izquierda < por_la_derecha {
+                    m.x - a.ancho / 2.0
+                } else {
+                    m.derecha() + a.ancho / 2.0
+                };
                 c.vx = 0.0;
             }
         }
@@ -447,6 +468,50 @@ impl Nivel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Hallazgo del tester 1: de pie en la pasarela de arriba, junto a la
+    /// terraza izquierda, derecha + abajo + salto mandaba el cuerpo a
+    /// (489, −295), dentro de la pared.
+    #[test]
+    fn saltar_pisando_el_canto_de_una_losa_no_atraviesa_la_roca() {
+        let e = leer_escenario(include_str!("../../../assets/mundo/grieta_norte.ron")).unwrap();
+        let n = e.nivel_para(false, false);
+        let mut c = Cuerpo::en(e.entrada.0, e.entrada.1);
+        let pasos = [
+            (8, -1.0, 0.0, false),
+            (53, -1.0, -1.0, false),
+            (1, 1.0, -1.0, true),
+            (40, 0.0, 0.0, false),
+        ];
+        for (veces, lado, alto, saltar) in pasos {
+            for _ in 0..veces {
+                let antes = c;
+                n.avanzar(&mut c, Mando { lado, alto, saltar }, &e.andar, 1.0 / 60.0);
+                assert!(
+                    (c.x - antes.x).abs() < 30.0 && (c.y - antes.y).abs() < 30.0,
+                    "de {antes:?} a {c:?}"
+                );
+            }
+        }
+        assert!(c.y > 500.0 && c.x > 600.0, "{c:?}");
+    }
+
+    #[test]
+    fn el_suelo_firme_es_la_roca_y_no_las_tablas() {
+        let e = leer_escenario(include_str!("../../../assets/mundo/grieta_norte.ron")).unwrap();
+        let n = e.nivel_para(true, false);
+        // En la terraza del torno, sí; y nunca en el mismo canto.
+        let mut c = Cuerpo::en(1195.0, 720.0);
+        c.en_suelo = true;
+        let (x, y) = n.suelo_firme(&c, &e.andar).unwrap();
+        assert!(x >= 1193.0 + e.andar.ancho && y == 720.0, "{x} {y}");
+        // En mitad de la pasarela, no.
+        let mut c = Cuerpo::en(900.0, 640.0);
+        c.en_suelo = true;
+        assert_eq!(n.suelo_firme(&c, &e.andar), None);
+        // En el aire, tampoco.
+        assert_eq!(n.suelo_firme(&Cuerpo::en(1250.0, 720.0), &e.andar), None);
+    }
 
     #[test]
     fn sin_el_saber_de_joel_no_se_baja_por_el_torno() {

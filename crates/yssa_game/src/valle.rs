@@ -2662,6 +2662,8 @@ fn pintar_interfaz(
             s = String::from("A D  andar     W S  cuerdas     Espacio  saltar     ");
             s += if perfil.junto_al_maestro(terraza.visitada()) {
                 "E  hablar con Joel"
+            } else if perfil.junto_a_la_camara() && terraza.recien_vuelto() {
+                "Para volver a mirar, apártate y regresa"
             } else if perfil.junto_a_la_camara() {
                 "Quédate quieto junto a la cámara"
             } else if perfil.en_la_boca() {

@@ -76,6 +76,8 @@ pub struct Perfil {
     reloj: f32,
     /// Segundos que lleva de pie sin moverse: pasado un rato, reposa.
     quieto_s: f32,
+    /// El último sitio de roca que pisó: ahí vuelve si se cae.
+    ultimo_firme: Option<(f32, f32)>,
     /// Ya se soltó de la cuerda de la boca o bajó un trecho: desde
     /// entonces, trepar hasta arriba es salir. Antes no, para que una W
     /// recién llegado no eche a nadie.
@@ -100,6 +102,7 @@ impl Perfil {
             a_la_izquierda: false,
             reloj: 0.0,
             quieto_s: 0.0,
+            ultimo_firme: None,
             ha_bajado: false,
             empieza_en_la_camara: false,
             cambio: None,
@@ -619,12 +622,22 @@ fn mover(
         );
     }
     p.avisado = lo_intenta || (p.avisado && p.escenario.cuerda_de_oficio_cerca(&p.cuerpo));
-    // Nadie se pierde por abajo: la cuerda de la boca lo devuelve arriba.
+    // Nadie se pierde por abajo: quien se cae vuelve al último suelo firme
+    // que pisó (roca, no tablas), sin repetir la bajada. Si aún no pisó
+    // ninguno, la cuerda de la boca lo devuelve arriba.
+    if let Some(firme) = p.nivel.suelo_firme(&p.cuerpo, &p.escenario.andar) {
+        p.ultimo_firme = Some(firme);
+    }
     if p.cuerpo.y < -150.0 {
-        let (x, y) = p.escenario.entrada;
-        p.cuerpo = Cuerpo {
-            en_cuerda: true,
-            ..Cuerpo::en(x, y)
+        p.cuerpo = match p.ultimo_firme {
+            Some((x, y)) => Cuerpo::en(x, y),
+            None => {
+                let (x, y) = p.escenario.entrada;
+                Cuerpo {
+                    en_cuerda: true,
+                    ..Cuerpo::en(x, y)
+                }
+            }
         };
     }
     if mando.lado != 0.0 {
