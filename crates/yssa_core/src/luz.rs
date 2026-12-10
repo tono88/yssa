@@ -26,6 +26,10 @@ pub const DIAS_DE_REGISTRO: f32 = 0.2;
 /// Cera que cuesta salir y volver (andar la galería dos veces), en días.
 pub const CERA_DE_SALIR: f32 = 0.5;
 pub const VELA: f32 = 5.0;
+/// Lo que dura una vela de cabos (desde la tercera): menos que la entera,
+/// pero lo bastante para andar la galería, esperar un ciclo y ver volver
+/// la luz una vez.
+pub const VELA_DE_CABOS: f32 = 4.5;
 /// A partir de aquí la vela avisa: le queda menos de la mitad.
 const AVISO_DE_VELA: f32 = 0.55;
 
@@ -63,6 +67,8 @@ pub struct Boveda {
     noche_vista: bool,
     /// La vela ya se encendió alguna vez (se ha estado dentro).
     encendida: bool,
+    /// Velas que Orla ha dado después de la primera.
+    pub velas_de_mas: u32,
 }
 
 impl Default for Boveda {
@@ -78,6 +84,7 @@ impl Default for Boveda {
             aviso_dado: false,
             noche_vista: false,
             encendida: false,
+            velas_de_mas: 0,
         }
     }
 }
@@ -105,13 +112,23 @@ impl Boveda {
         }
     }
 
+    /// Lo que dura la vela que arde ahora: la primera y la segunda son
+    /// enteras; desde la tercera, Orla las hace fundiendo cabos.
+    pub fn dura(&self) -> f32 {
+        if self.velas_de_mas >= 2 {
+            VELA_DE_CABOS
+        } else {
+            VELA
+        }
+    }
+
     /// Lo que queda de vela, de 1 (entera) a 0.
     pub fn vela(&self) -> f32 {
-        (1.0 - self.gastado / VELA).clamp(0.0, 1.0)
+        (1.0 - self.gastado / self.dura()).clamp(0.0, 1.0)
     }
 
     pub fn vela_gastada(&self) -> bool {
-        self.gastado >= VELA
+        self.gastado >= self.dura()
     }
 
     /// ¿Se vio ya irse la luz? Desde entonces la mano de la primera
@@ -140,6 +157,20 @@ impl Boveda {
         self.abierta.is_some()
     }
 
+    /// ¿Hace falta otra vela? Solo si se gastó sin haber visto volver la
+    /// luz: sin vela el tiempo no corre dentro y la prueba no se acabaría.
+    pub fn pide_otra_vela(&self) -> bool {
+        self.vela_gastada() && !self.resuelto
+    }
+
+    /// Orla da otra vela. Lo ya visto no se pierde: las placas guardan su
+    /// luz y, si se la vio irse, eso sigue contando.
+    pub fn vela_nueva(&mut self) {
+        self.gastado = 0.0;
+        self.aviso_dado = false;
+        self.velas_de_mas += 1;
+    }
+
     /// Salir a vivir y volver: fuera el Valle sigue y la luz cruza sin
     /// testigos. Salir cuesta cera: tras la primera visita la vela también
     /// se gasta al andar la galería, a la ida y a la vuelta. Quien no ha
@@ -147,7 +178,7 @@ impl Boveda {
     pub fn salir_y_volver(&mut self, dias_fuera: f32) {
         self.dia += dias_fuera.max(0.0);
         if self.encendida {
-            self.gastado = (self.gastado + CERA_DE_SALIR).min(VELA);
+            self.gastado = (self.gastado + CERA_DE_SALIR).min(self.dura());
         }
     }
 
@@ -185,7 +216,7 @@ impl Boveda {
             sucesos.push(Suceso::VelaGastada);
             return;
         }
-        if self.gastado > VELA * AVISO_DE_VELA && !self.aviso_dado {
+        if self.gastado > self.dura() * AVISO_DE_VELA && !self.aviso_dado {
             self.aviso_dado = true;
             sucesos.push(Suceso::VelaAMedias);
         }
@@ -240,6 +271,112 @@ mod tests {
             todos.extend(b.pasar(0.01));
         }
         panic!("la luz no llegó a la lumbrera {i}");
+    }
+
+    /// Quien sabe lo que hay que hacer: abrir la lumbrera por donde va a
+    /// pasar la luz, verla irse y esperarla en la primera. Devuelve cuántas
+    /// velas de más pidió.
+    fn resolver_desde(b: &mut Boveda) -> u32 {
+        let antes = b.velas_de_mas;
+        for _ in 0..40_000 {
+            if b.resuelto {
+                return b.velas_de_mas - antes;
+            }
+            if b.pide_otra_vela() {
+                // Salir a por la vela es un día fuera y la cera del camino.
+                b.vela_nueva();
+                b.salir_y_volver(1.0);
+                continue;
+            }
+            let quiere = if b.se_fue() {
+                0
+            } else {
+                // La lumbrera por la que la luz pasa ahora o va a pasar.
+                let x = b.luz().unwrap_or(ENTRA_EN);
+                LUMBRERAS
+                    .iter()
+                    .position(|l| *l + ALCANCE >= x)
+                    .unwrap_or(4)
+            };
+            if b.abierta != Some(quiere) {
+                b.alternar(quiere);
+            }
+            b.pasar(0.01);
+        }
+        panic!("no se resolvió: {b:?}");
+    }
+
+    #[test]
+    fn desde_cualquier_estado_alcanzable_el_puzle_tiene_salida() {
+        // Regla del proyecto: ningún estado sin salida. Se llega a muchos
+        // estados jugando a ciegas (abrir, velar, salir, gastar la vela) y
+        // desde cada uno, quien sabe resolverlo lo resuelve, pidiendo como
+        // mucho dos velas más.
+        let mut semilla: u32 = 12_345;
+        let mut azar = move |n: u32| {
+            semilla = semilla.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (semilla >> 16) % n
+        };
+        let mut peor = 0;
+        for _ in 0..400 {
+            let mut b = Boveda::default();
+            for _ in 0..azar(40) {
+                match azar(4) {
+                    0 => {
+                        b.alternar(azar(5) as usize);
+                    }
+                    1 => {
+                        b.pasar(azar(200) as f32 / 100.0);
+                    }
+                    2 => b.salir_y_volver(azar(900) as f32 / 100.0),
+                    _ => {
+                        if b.pide_otra_vela() {
+                            b.vela_nueva();
+                        }
+                    }
+                }
+            }
+            // Sin vela y sin resolver, dentro no corre el tiempo: ese era
+            // el estado sin salida.
+            if b.pide_otra_vela() {
+                let dia = b.dia;
+                b.pasar(1.0);
+                assert_eq!(b.dia, dia);
+            }
+            peor = peor.max(resolver_desde(&mut b));
+        }
+        assert!(peor <= 2, "hicieron falta {peor} velas de más");
+    }
+
+    #[test]
+    fn la_vela_nueva_no_borra_lo_ya_visto() {
+        let mut b = Boveda::default();
+        b.alternar(4);
+        hasta_la_lumbrera(&mut b, 4);
+        b.pasar(0.4);
+        assert!(b.se_fue());
+        b.pasar(VELA);
+        assert!(b.pide_otra_vela());
+        b.vela_nueva();
+        assert!(!b.vela_gastada() && b.se_fue() && b.registro[4] >= 1.0);
+        assert_eq!(b.velas_de_mas, 1);
+        assert_eq!(b.dura(), VELA);
+        // Resuelto, ya no se pide vela aunque se gaste.
+        assert_eq!(resolver_desde(&mut b), 0);
+        b.pasar(VELA);
+        assert!(b.vela_gastada() && !b.pide_otra_vela());
+    }
+
+    #[test]
+    fn una_vela_de_cabos_dura_menos_pero_alcanza_para_un_ciclo() {
+        let mut b = Boveda {
+            velas_de_mas: 2,
+            ..Default::default()
+        };
+        assert!(b.dura() < VELA);
+        assert!(b.dura() >= CERA_DE_SALIR + CICLO + 2.0 * DIAS_DE_REGISTRO);
+        b.pasar(VELA_DE_CABOS);
+        assert!(b.vela_gastada());
     }
 
     #[test]

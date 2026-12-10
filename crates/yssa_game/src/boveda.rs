@@ -51,7 +51,9 @@ const SEGUNDOS_POR_DIA: f32 = 10.0;
 /// Hasta dónde se puede andar (x y z de la sala).
 const SALA_MIN: Vec2 = Vec2::new(-11.6, -3.4);
 const SALA_MAX: Vec2 = Vec2::new(11.6, 6.0);
-const ENTRADA: Vec2 = Vec2::new(-8.4, 4.7);
+/// Se aparece junto al aro de la salida: lo primero que se lee es que por
+/// ahí se vuelve.
+const ENTRADA: Vec2 = Vec2::new(-9.1, 4.3);
 const SALIDA: Vec2 = Vec2::new(-10.0, 4.0);
 /// Los postes con la perilla de cada lumbrera están un paso por delante.
 const Z_DE_LOS_POSTES: f32 = 1.6;
@@ -91,6 +93,10 @@ pub struct MirarLaLuz {
     pub velo_de_fuera: f32,
     /// Vio volver la luz esperando dentro: lo dice la nota de la vuelta.
     velada: bool,
+    /// Vio apagarse la luz en esta misma estancia, sin salir desde entonces.
+    a_oscuras_desde_dentro: bool,
+    /// Cuándo entró esta vez, en segundos de la partida.
+    entro_en: f64,
 }
 
 impl MirarLaLuz {
@@ -155,7 +161,9 @@ fn encuadre(pos: Vec2) -> (Vec3, Vec3) {
     let x = pos.x.clamp(-9.0, 9.0) * 0.85;
     (
         Vec3::new(x - 1.0, 4.6, 12.0 + pos.y * 0.3),
-        Vec3::new(x + 0.2, 2.5, 0.0),
+        // Cerca de la entrada se mira más abajo: que el rótulo no tape
+        // los pies ni el aro de la salida.
+        Vec3::new(x + 0.2, 2.5 - 0.3 * (pos.y - Z_DE_LOS_POSTES).max(0.0), 0.0),
     )
 }
 
@@ -182,9 +190,11 @@ fn pista(b: &MirarLaLuz) -> String {
 }
 
 /// Lo que el narrador anota al volver. Sin cifras: lo que sabe ahora.
-fn nota_de_vuelta(l: &Boveda, primera_vuelta: bool, velada: bool) -> String {
-    let mut nota = String::from(if velada {
+fn nota_de_vuelta(l: &Boveda, primera_vuelta: bool, velada: Option<bool>) -> String {
+    let mut nota = String::from(if velada == Some(true) {
         "Velé la oscuridad entera. Afuera pasó el domingo: en casa de Edda sirvieron sin mí."
+    } else if velada == Some(false) {
+        "Velé la oscuridad entera. La vi irse por la última y la vi volver por la primera."
     } else if l.resuelto {
         "Vuelvo. La vi irse por la última y la vi volver por la primera."
     } else if l.se_fue() {
@@ -201,13 +211,31 @@ fn nota_de_vuelta(l: &Boveda, primera_vuelta: bool, velada: bool) -> String {
     nota
 }
 
+/// Lo que cuesta que Orla dé otra vela: un día entero del Valle con ella
+/// (guion, cámara mano_ocre). Lo que ese día rompa lo cobra el calendario.
+/// La escena ocurre fuera de plano mientras Orla no tenga figura.
+const DIAS_POR_OTRA_VELA: f64 = 1.0;
+const OTRA_VELA: &str = "Orla me dio la vela de sus cuentas. Me costó el día entero en su cocina. Esa noche sumó a oscuras, de memoria.";
+const VELA_DE_CABOS: &str = "No quedaban velas enteras. Orla fundió cabos y salió a vender con una olla menos. No me lo cobró. Lo anotó.";
+const OTRA_DE_CABOS: &str =
+    "Otra vela de cabos. Otro día en la cocina de Orla. Dura menos: hay que mirar más rápido.";
+
+/// ¿Cayó algún domingo entre dos momentos de la partida? La partida
+/// empieza en lunes; el domingo es el séptimo día de cada semana.
+fn paso_un_domingo(desde: f64, hasta: f64) -> bool {
+    let dia = |s: f64| (s / 86_400.0).floor() as i64;
+    (dia(desde)..=dia(hasta)).any(|d| d.rem_euclid(7) == 6)
+}
+
 /// Lo que se dice cuando pasa algo con la luz.
 fn rotulo_de(suceso: Suceso) -> &'static str {
     match suceso {
         Suceso::Registrada(_) => "La placa todavía guarda la luz de esta lumbrera.",
         Suceso::VelaAMedias => "La vela de Orla va por la mitad.",
         Suceso::SeApago => "Se apagó. No entra por ninguna.",
-        Suceso::Volvio => "Volvió. Por la primera, como si nada.",
+        Suceso::Volvio => {
+            "Volvió. Por la primera, como si nada.\nNo fue una vez. Es un ritmo: se va por la última y vuelve por la primera."
+        }
         Suceso::VelaGastada => "Queda un dedo de vela.",
     }
 }
@@ -248,6 +276,7 @@ fn cruzar(
             perfil.en_camara = destino;
             if destino {
                 b.pos = ENTRADA;
+                b.entro_en = juego.partida.segundos;
                 b.a_la_izquierda = false;
                 b.andando = false;
                 // Lo que se vivió fuera: la luz cruzó sin testigos y andar
@@ -285,8 +314,41 @@ fn cruzar(
                 b.fuera_desde = Some(juego.partida.segundos);
                 paneles.entregar(std::mem::take(&mut b.pendientes));
                 let primera = galerias.volver_de_la_boveda();
-                let velada = std::mem::take(&mut b.velada);
+                // Solo se dice que se veló si se vio apagarse y volver la
+                // luz sin salir; y el domingo, solo si de verdad pasó.
+                let velada = std::mem::take(&mut b.velada)
+                    .then(|| paso_un_domingo(b.entro_en, juego.partida.segundos));
+                b.a_oscuras_desde_dentro = false;
                 bitacora.anotar(nota_de_vuelta(&b.luz, primera, velada));
+                // Sin vela y sin la prueba no habría forma de acabar: Orla
+                // da otra, y eso cuesta un día con ella.
+                if b.luz.pide_otra_vela() {
+                    b.luz.vela_nueva();
+                    let m = &mut juego.partida.mundo;
+                    m.hechos.insert("se_acabo_la_vela".into());
+                    let (hecho, nota) = match b.luz.velas_de_mas {
+                        1 => ("otra_vela_de_orla", OTRA_VELA),
+                        2 => {
+                            // Fundir cabos le cuesta a Orla una olla de
+                            // venta: lo anota, una sola vez.
+                            *m.vinculos.entry("orla".into()).or_insert(0) -= 1;
+                            ("vela_de_cabos", VELA_DE_CABOS)
+                        }
+                        _ => ("vela_de_cabos", OTRA_DE_CABOS),
+                    };
+                    m.hechos.insert(hecho.into());
+                    let sucesos = juego.partida.avanzar(DIAS_POR_OTRA_VELA * 86_400.0);
+                    crate::valle::contar(
+                        &juego.partida,
+                        &mapa.0,
+                        sucesos,
+                        &mut bitacora,
+                        &mut dialogo,
+                        Some(&mut paneles),
+                    );
+                    bitacora.anotar(nota.into());
+                    b.velo_de_fuera = 0.9;
+                }
             }
         }
         b.cambio = (t < PAPEL_S).then_some((t, destino));
@@ -387,8 +449,16 @@ fn actuar(
         if let Some(i) = poste_a_mano(b.pos)
             && !b.luz.vela_gastada()
         {
+            let otra = b.luz.abierta.filter(|a| *a != i);
             b.rotulo = if b.luz.alternar(i) {
-                format!("Corro la tapa de la {} lumbrera.", NOMBRES[i])
+                match otra {
+                    // Solo cabe una abierta: las cuerdas van juntas.
+                    Some(a) => format!(
+                        "Corro la tapa de la {} lumbrera. La de la {} se cierra sola: las cuerdas van atadas.",
+                        NOMBRES[i], NOMBRES[a]
+                    ),
+                    None => format!("Corro la tapa de la {} lumbrera.", NOMBRES[i]),
+                }
             } else {
                 format!("Cierro la {} lumbrera.", NOMBRES[i])
             };
@@ -401,16 +471,28 @@ fn actuar(
     }
     let dias = dt / SEGUNDOS_POR_DIA;
     let antes = b.luz.dia;
-    for suceso in b.luz.pasar(dias) {
+    let sucesos = b.luz.pasar(dias);
+    // Si en la misma tanda la placa guarda la luz y la luz vuelve, lo que
+    // se dice es lo importante: que volvió.
+    let manda = sucesos.iter().copied().max_by_key(|s| match s {
+        Suceso::Volvio => 3,
+        Suceso::VelaGastada => 2,
+        Suceso::SeApago => 1,
+        _ => 0,
+    });
+    if let Some(suceso) = manda {
         b.rotulo = rotulo_de(suceso).into();
+    }
+    for suceso in sucesos {
         match suceso {
             Suceso::VelaAMedias => bitacora.anotar("La vela de Orla va por la mitad.".into()),
+            Suceso::SeApago => b.a_oscuras_desde_dentro = true,
             Suceso::Volvio => {
                 // El premio de la cámara: la prueba, apuntada. (La ficha
                 // la_luz_cruza es del círculo 1; cuando su guion esté
                 // cargado, entra en el cuaderno.)
                 juego.partida.mundo.hechos.insert("mano_ocre".into());
-                b.velada = true;
+                b.velada = b.a_oscuras_desde_dentro;
                 bitacora.anotar(
                     "La luz entró por la primera lumbrera y se fue por la última. Se apagó. Cuando volví a mirar, estaba otra vez en la primera."
                         .into(),
@@ -585,7 +667,9 @@ fn crear(
             display: Display::None,
             ..default()
         },
-        ImageNode::new(imagenes.add(paño(&[0; (SOMBRA.0 * SOMBRA.1 * 4) as usize]))),
+        // Estirada: el paño cubre la pantalla entera sea cual sea su forma.
+        ImageNode::new(imagenes.add(paño(&[0; (SOMBRA.0 * SOMBRA.1 * 4) as usize])))
+            .with_mode(bevy::ui::widget::NodeImageMode::Stretch),
         GlobalZIndex(-1),
         Sombra,
     ));
@@ -624,7 +708,9 @@ fn crear(
             },
             CajaDelRotulo,
         ))
-        .with_child(piezas.fondo(&assets, "rotulo_camara"))
+        // Papel cálido, como el resto: el lila del rótulo de cámara era
+        // lo único frío de la sala.
+        .with_child(piezas.fondo(&assets, "barra_ayuda"))
         .add_child(texto);
 }
 
@@ -807,10 +893,17 @@ fn vestir(
     >,
     mut planos: ResMut<Assets<StandardMaterial>>,
     mut pasteles: ResMut<Assets<MaterialPastel>>,
+    mut boveda: ResMut<MirarLaLuz>,
 ) {
     let Ok(sala) = sala.single() else {
         return;
     };
+    // Las piezas de arte pueden llegar cuando la sala ya se pintó a
+    // escondidas: con cada tanda nueva se vuelve a pintar, o el primer
+    // cruce pagaría el parón de preparar sus sombreados.
+    if !nuevas.is_empty() && !boveda.dentro {
+        boveda.calentando = 0;
+    }
     let capa = RenderLayers::layer(CAPA);
     // La luz viene de arriba y un poco de la derecha, como en la galería.
     let luz = Vec4::new(0.45, 0.8, -0.15, 1.0);
@@ -990,7 +1083,9 @@ fn dibujar(
                 tr.translation.x = abierta - de_arte;
             }
             Pieza::Haz(i) => {
-                let quiere = if l.abierta == Some(i) && l.entra_luz() {
+                // Mientras se pinta a escondidas, también los haces: que
+                // su sombreado esté listo antes de abrir una lumbrera.
+                let quiere = if !dentro || (l.abierta == Some(i) && l.entra_luz()) {
                     Visibility::Inherited
                 } else {
                     Visibility::Hidden
@@ -1052,7 +1147,8 @@ mod tests {
         }
         assert_eq!(poste_a_mano(Vec2::new(-6.0, 1.6)), None);
         // Se entra a un paso del aro de salida, pero fuera de él.
-        assert!(!en_la_salida(ENTRADA));
+        // Se aparece junto al aro: lo primero que se lee es por dónde se vuelve.
+        assert!(en_la_salida(ENTRADA));
         assert!(en_la_salida(SALIDA));
         assert!(ENTRADA.distance(SALIDA) < 2.5);
     }
@@ -1127,6 +1223,19 @@ mod tests {
     }
 
     #[test]
+    fn solo_se_dice_que_paso_el_domingo_si_paso() {
+        let dia = 86_400.0;
+        // De lunes a viernes no hay domingo; de viernes a lunes, sí.
+        assert!(!paso_un_domingo(0.0, 4.9 * dia));
+        assert!(paso_un_domingo(4.0 * dia, 7.2 * dia));
+        assert!(paso_un_domingo(6.5 * dia, 6.6 * dia));
+        let l = Boveda::default();
+        assert!(nota_de_vuelta(&l, false, Some(true)).contains("domingo"));
+        assert!(!nota_de_vuelta(&l, false, Some(false)).contains("domingo"));
+        assert!(!nota_de_vuelta(&l, false, None).contains("Velé"));
+    }
+
+    #[test]
     fn la_pista_dice_que_hace_e_y_la_nota_de_vuelta_no_lleva_cifras() {
         let mut b = MirarLaLuz {
             pos: Vec2::new(0.0, 1.6),
@@ -1140,7 +1249,7 @@ mod tests {
         b.pos = Vec2::new(-6.0, 4.0);
         assert!(pista(&b).contains("Espacio  esperar"));
         for primera in [false, true] {
-            let nota = nota_de_vuelta(&b.luz, primera, false);
+            let nota = nota_de_vuelta(&b.luz, primera, None);
             assert!(!nota.chars().any(|c| c.is_ascii_digit()), "{nota}");
             assert_eq!(nota.contains("condensación"), primera);
         }

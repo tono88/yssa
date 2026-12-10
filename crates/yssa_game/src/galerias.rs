@@ -30,6 +30,14 @@ impl Plugin for GaleriasPlugin {
 
 /// Lo que tarda el agua en subir o bajar del todo, en segundos.
 const TARDA_EL_AGUA: f32 = 8.0;
+/// Cada golpe de palanca baja el agua un tercio.
+const GOLPES_DE_BOMBA: f32 = 3.0;
+/// Lo que el agua se queda donde la deja la bomba antes de volver a subir,
+/// y lo que tarda luego en subir del todo, en segundos.
+const AGUANTA_EL_AGUA: f32 = 45.0;
+const TARDA_EN_VOLVER: f32 = 40.0;
+/// Lo que dura el vaivén de la palanca con cada golpe.
+const VAIVEN_S: f32 = 0.45;
 /// Lo que tarda la balsa en cruzar, en segundos.
 const TARDA_LA_BALSA: f32 = 5.0;
 /// Sin lámpara no se pasa de aquí en la galería de arriba (px del dibujo).
@@ -58,6 +66,10 @@ pub struct Galerias {
     pub visitas: u32,
     sin_luz_dicho: bool,
     bomba_dicho: bool,
+    /// Segundos que le quedan al agua antes de empezar a subir sola.
+    quieta: f32,
+    /// Lo que queda del vaivén de la palanca tras un golpe.
+    golpe: f32,
     /// Cuántas veces se ha mirado cada cosa de las paredes.
     leidas: Vec<u32>,
 }
@@ -73,6 +85,8 @@ impl Default for Galerias {
             visitas: 0,
             sin_luz_dicho: false,
             bomba_dicho: false,
+            quieta: 0.0,
+            golpe: 0.0,
             leidas: Vec::new(),
         }
     }
@@ -92,8 +106,8 @@ impl Gesto {
     pub fn pista(self, agua_alta: bool) -> &'static str {
         match self {
             Gesto::AprenderDeMara | Gesto::HablarConMara => "E  hablar con Mara",
-            Gesto::Bomba if agua_alta => "E  bajar el agua con la bomba vieja",
-            Gesto::Bomba => "E  subir el agua con la bomba vieja",
+            Gesto::Bomba if agua_alta => "E  dar a la bomba vieja",
+            Gesto::Bomba => "E  dar otra vez a la bomba vieja",
             Gesto::BombaSinSaber => "E  mirar la bomba vieja",
             Gesto::Cruzar => "E  cruzar en la balsa",
         }
@@ -166,9 +180,30 @@ impl Galerias {
         None
     }
 
+    /// Un golpe de palanca: el agua baja un tercio y se queda ahí un rato.
+    /// Con tres golpes queda baja del todo. Nunca vuelve a subirla un
+    /// golpe: la bomba solo saca.
+    fn bombear(&mut self) {
+        let meta = self.meta - 1.0 / GOLPES_DE_BOMBA;
+        self.meta = if meta < 0.01 { 0.0 } else { meta };
+        self.quieta = AGUANTA_EL_AGUA;
+        self.golpe = VAIVEN_S;
+    }
+
+    /// Cuánto se aparta la palanca de su sitio con el golpe, en radianes.
+    fn vaiven(&self) -> f32 {
+        0.4 * (std::f32::consts::PI * self.golpe / VAIVEN_S).sin()
+    }
+
     /// Pasa el tiempo: el agua va a su nivel y la balsa a su orilla.
     /// Devuelve si la balsa acaba de llegar con el narrador a bordo.
     fn pasar(&mut self, dt: f32) -> bool {
+        self.golpe = (self.golpe - dt).max(0.0);
+        // Pasado el rato, el agua vuelve sola hacia la mancha, despacio.
+        self.quieta = (self.quieta - dt).max(0.0);
+        if self.quieta <= 0.0 && self.meta < 1.0 {
+            self.meta = (self.meta + dt / TARDA_EN_VOLVER).min(1.0);
+        }
         let paso = dt / TARDA_EL_AGUA;
         self.agua = if self.agua < self.meta {
             (self.agua + paso).min(self.meta)
@@ -194,6 +229,7 @@ impl Galerias {
         self.visitas += 1;
         self.agua = 1.0;
         self.meta = 1.0;
+        self.quieta = 0.0;
         self.balsa = 1.0;
         self.balsa_meta = 1.0;
         self.a_bordo = false;
@@ -245,6 +281,14 @@ fn reglas(
         let x = centro_de_la_balsa(&agua, &balsa, galerias.balsa);
         perfil.llevar_a(x, agua.superficie(galerias.agua) + 6.0);
         return;
+    }
+    // Con el narrador metido en el agua, el agua no empieza a subir: que
+    // nadie se empape por ir despacio.
+    if perfil.cuerpo.x > agua.x0 - 20.0
+        && perfil.cuerpo.x < agua.x1 + 20.0
+        && (perfil.cuerpo.y - bomba.y).abs() < 120.0
+    {
+        galerias.quieta = galerias.quieta.max(4.0);
     }
     let habilidades = &juego.partida.mundo.habilidades;
     let sabe = habilidades.contains(LEER_EL_AGUA);
@@ -323,14 +367,14 @@ fn reglas(
             let linea = if galerias.visitas > 0 {
                 "Ya empezó la condensación. Con el agua así, la balsa cruza. Súbete y empuja."
             } else if galerias.agua_alta() {
-                "Dale a la bomba y espera. Lo que tarda te lo dice la mancha."
+                "Dale a la bomba, las veces que haga falta. Lo que aguanta te lo dice la mancha."
             } else {
                 "Ya baja. Cruza cuando no te pase de la rodilla."
             };
             dialogo.decir("Mara", linea);
         }
         Some(Gesto::Bomba) => {
-            galerias.meta = if galerias.agua_alta() { 0.0 } else { 1.0 };
+            galerias.bombear();
         }
         Some(Gesto::BombaSinSaber) => {
             if !galerias.bomba_dicho {
@@ -612,7 +656,7 @@ fn dibujar(
     // arte, con la y de la imagen hacia abajo: aquí cambia el signo).
     if let Ok(mut t) = palanca.single_mut() {
         let eje = Vec2::new(bomba.eje.0 - e.ancho / 2.0, bomba.eje.1 - e.alto / 2.0);
-        *t = girada_sobre(eje, -(galerias.agua * 1.8 - 0.9), 2.2);
+        *t = girada_sobre(eje, -(galerias.agua * 1.8 - 0.9) + galerias.vaiven(), 2.2);
     }
     // La balsa está dibujada amarrada sobre el agua alta: se mueve a lo
     // largo y baja con el agua.
@@ -697,12 +741,31 @@ mod tests {
     fn el_agua_baja_con_la_bomba_y_tarda() {
         let mut g = Galerias::default();
         assert!(g.agua_alta());
-        g.meta = 0.0;
-        g.pasar(TARDA_EL_AGUA / 2.0);
-        assert!((g.agua - 0.5).abs() < 1e-4);
+        // Un golpe la baja un tercio y ahí se queda; otro golpe no la sube.
+        g.bombear();
+        assert!(g.vaiven().abs() < 1e-4);
+        g.pasar(VAIVEN_S / 2.0);
+        assert!(g.vaiven() > 0.3);
+        g.pasar(TARDA_EL_AGUA);
+        assert!((g.agua - 2.0 / 3.0).abs() < 1e-3);
+        g.pasar(AGUANTA_EL_AGUA / 2.0);
+        assert!((g.agua - 2.0 / 3.0).abs() < 1e-3);
+        g.bombear();
+        g.bombear();
         g.pasar(TARDA_EL_AGUA);
         assert_eq!(g.agua, 0.0);
         assert!(!g.agua_alta());
+        // Un golpe de más no hace nada raro.
+        g.bombear();
+        g.pasar(1.0);
+        assert_eq!(g.agua, 0.0);
+        // Pasado el rato vuelve a subir sola, despacio, hasta la mancha.
+        g.pasar(AGUANTA_EL_AGUA + 1.0);
+        for _ in 0..((TARDA_EN_VOLVER + TARDA_EL_AGUA) as usize + 2) {
+            g.pasar(1.0);
+        }
+        assert_eq!(g.agua, 1.0);
+        assert!(g.agua_alta());
     }
 
     #[test]
