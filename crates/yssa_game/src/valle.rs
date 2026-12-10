@@ -441,6 +441,14 @@ pub(crate) struct Dialogo {
     restante: f32,
 }
 
+impl Paneles {
+    /// Semanas que se cerraron mientras el narrador estaba en una cámara:
+    /// se leen juntas, en un solo cierre, al volver.
+    pub(crate) fn entregar(&mut self, balances: Vec<Balance>) {
+        self.balances.extend(balances);
+    }
+}
+
 impl Dialogo {
     /// Una línea que no viene del guion (alguien habla en una grieta).
     pub(crate) fn decir(&mut self, quien: &str, texto: &str) {
@@ -2581,6 +2589,8 @@ fn pintar_interfaz(
                 "Quédate quieto junto a la cámara"
             } else if perfil.en_la_boca() {
                 "E o seguir subiendo  salir por la boca"
+            } else if perfil.escenario.cerca_de_la_camara(&perfil.cuerpo) {
+                "Ponte delante del hueco de la cámara"
             } else {
                 "La cámara está al otro lado, abajo"
             };

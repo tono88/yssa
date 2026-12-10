@@ -163,10 +163,17 @@ impl Escenario {
         })
     }
 
-    /// ¿Está a mano la cámara? Hay que estar de pie junto a ella.
+    /// ¿Está en el zócalo de la cámara? Hay que estar de pie justo delante
+    /// de su hueco: pararse cerca no basta.
     pub fn junto_a_la_camara(&self, c: &Cuerpo) -> bool {
         self.camara
-            .is_some_and(|(x, y)| (c.x - x).abs() <= 48.0 && (c.y - y).abs() <= 24.0)
+            .is_some_and(|(x, y)| (c.x - x).abs() <= 26.0 && (c.y - y).abs() <= 24.0)
+    }
+
+    /// ¿Está en la terraza de la cámara, a unos pasos de ella?
+    pub fn cerca_de_la_camara(&self, c: &Cuerpo) -> bool {
+        self.camara
+            .is_some_and(|(x, y)| (c.x - x).abs() <= 150.0 && (c.y - y).abs() <= 24.0)
     }
 }
 

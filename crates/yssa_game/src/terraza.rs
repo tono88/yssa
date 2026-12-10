@@ -63,6 +63,10 @@ const CERCA_DE_LA_SALIDA: f32 = 1.3;
 /// Lo que se apartan de la tela los que oyen su alarma.
 const HUIDA: f32 = 3.6;
 const INSECTOS_POR_RUTA: usize = 18;
+/// En qué punto de la bajada ya se levantó del todo y no queda qué mirar.
+const FIN_DE_LA_VISITA: f32 = 1.5;
+/// Cuadros que se pinta la escena a escondidas al entrar en la grieta.
+const CUADROS_DE_CALENTAR: u8 = 4;
 
 const CAPA: usize = 5;
 const PAPEL: Color = Color::srgb(0.992, 0.933, 0.867);
@@ -106,6 +110,11 @@ pub struct Terraza {
     /// Cuánto se ha apartado ya la gente de cada ruta, de 0 a 1.
     huida: [f32; 5],
     rotulo: String,
+    /// Semanas del Valle que se cerraron estando dentro: esperan a la vuelta.
+    pendientes: Vec<yssa_core::partida::Balance>,
+    /// Cuadros que faltan de pintar la escena a escondidas, para que el
+    /// primer cruce no dé un parón (0: sin empezar; 1: hecho).
+    calentando: u8,
     dias_al_entrar: f32,
     vista: bool,
 }
@@ -298,6 +307,8 @@ fn cruzar(
                 }
             } else {
                 terraza.armada = false;
+                let pendientes = std::mem::take(&mut terraza.pendientes);
+                paneles.entregar(pendientes);
                 let nota =
                     nota_de_vuelta(&terraza.trapo, terraza.trapo.dias - terraza.dias_al_entrar);
                 bitacora.anotar(nota);
@@ -357,11 +368,14 @@ fn actuar(
     mut terraza: ResMut<Terraza>,
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
-    mut paneles: ResMut<Paneles>,
+    paneles: Res<Paneles>,
 ) {
     if !terraza.dentro || terraza.cambio.is_some() || paneles.cuaderno {
         return;
     }
+    // Cuando aquello ya se apoyó y se fue, aquí no queda nada que mover:
+    // andar deja de costar. Así nadie gasta el círculo entero paseando.
+    let acabado = terraza.trapo.avance() >= FIN_DE_LA_VISITA;
     let dt = time.delta_secs().min(0.1);
     let eje = |menos: [KeyCode; 2], mas: [KeyCode; 2]| {
         f32::from(u8::from(teclado.any_pressed(mas)))
@@ -386,7 +400,9 @@ fn actuar(
             t.a_la_izquierda = hacia.x < 0.0;
         }
         t.reloj += dt;
-        dias += dt / SEGUNDOS_POR_DIA;
+        if !acabado {
+            dias += dt / SEGUNDOS_POR_DIA;
+        }
     } else {
         t.reloj = 0.0;
     }
@@ -417,14 +433,23 @@ fn actuar(
     if let Some(r) = t.trapo.pasar(dias) {
         t.rotulo = format!("Se apoya. {}", r.texto());
     }
+    if juego.partida.terminada() {
+        return;
+    }
     let sucesos = juego.partida.avanzar(f64::from(dias) * 86_400.0);
+    // Dentro no se abre ningún balance: las semanas que se cierren esperan
+    // a la vuelta, todas juntas.
+    t.pendientes.extend(sucesos.iter().filter_map(|s| match s {
+        yssa_core::partida::Suceso::SemanaCerrada(b) => Some(b.clone()),
+        _ => None,
+    }));
     crate::valle::contar(
         &juego.partida,
         &mapa.0,
         sucesos,
         &mut bitacora,
         &mut dialogo,
-        Some(&mut paneles),
+        None,
     );
 }
 
@@ -446,8 +471,11 @@ struct NarradorDentro;
 enum Pieza {
     Tela,
     Sombra,
-    Mano,
-    Brazo,
+    /// El bulto liso en que acaba la extremidad.
+    Bulto,
+    Extremidad,
+    /// Una banda de la extremidad: a qué altura de ella va.
+    BandaDeLaExtremidad(f32),
     /// Una banda de un tronco: su altura de reposo y su desfase.
     Banda(f32, f32),
     /// Uno de la gente del Valle, visto de lejos: ruta, sitio y desfase.
@@ -838,15 +866,25 @@ fn crear(
             n.spawn((
                 Mesh3d(esfera.clone()),
                 MeshMaterial3d(extremidad.clone()),
-                Pieza::Mano,
+                Pieza::Bulto,
                 capa.clone(),
             ));
+            // Nada humano a la vista: la extremidad es un tronco más, de
+            // corteza y con bandas, que acaba en un bulto liso.
             n.spawn((
-                Mesh3d(mallas.add(Cylinder::new(1.05, 1.0))),
+                Mesh3d(cilindro.clone()),
                 MeshMaterial3d(extremidad),
-                Pieza::Brazo,
+                Pieza::Extremidad,
                 capa.clone(),
             ));
+            for (a, c) in [(0.16, [201, 176, 238]), (0.27, [246, 176, 112])] {
+                n.spawn((
+                    Mesh3d(cilindro.clone()),
+                    MeshMaterial3d(pastel(color(c).into())),
+                    Pieza::BandaDeLaExtremidad(a),
+                    capa.clone(),
+                ));
+            }
             // Los árboles: troncos con bandas, sin copa a la vista.
             let troncos: [(f32, f32, f32, [[u8; 3]; 3]); 3] = [
                 (
@@ -961,7 +999,8 @@ fn uv_del_cuadro(cuadro: usize) -> Affine2 {
 }
 
 fn dibujar(
-    terraza: Res<Terraza>,
+    mut terraza: ResMut<Terraza>,
+    perfil: Res<Perfil>,
     mut planos: ResMut<Assets<StandardMaterial>>,
     mut escena: Query<&mut Visibility, (With<Escena>, Without<Pieza>)>,
     mut camara: Query<
@@ -983,9 +1022,18 @@ fn dibujar(
             color.0 = quiere;
         }
     }
+    // Al entrar en la grieta, con la aguada tapando, la escena se pinta unos
+    // cuadros debajo del perfil: así sus mallas y sombreadores ya están
+    // listos cuando se cruza.
+    if perfil.activo && terraza.calentando == 0 {
+        terraza.calentando = CUADROS_DE_CALENTAR + 1;
+    } else if terraza.calentando > 1 {
+        terraza.calentando -= 1;
+    }
     let dentro = terraza.dentro;
+    let pintar = dentro || terraza.calentando > 1;
     if let Ok(mut v) = escena.single_mut() {
-        let quiere = if dentro {
+        let quiere = if pintar {
             Visibility::Visible
         } else {
             Visibility::Hidden
@@ -1009,10 +1057,10 @@ fn dibujar(
     let Ok((mut cam, mut donde)) = camara.single_mut() else {
         return;
     };
-    if cam.is_active != dentro {
-        cam.is_active = dentro;
+    if cam.is_active != pintar {
+        cam.is_active = pintar;
     }
-    if !dentro {
+    if !pintar {
         return;
     }
     let (ojo, mira) = encuadre(terraza.pos);
@@ -1039,6 +1087,9 @@ fn dibujar(
     let p = terraza.trapo.postura();
     let centro = Vec3::new(p.x, p.altura + 1.5, p.z);
     let apoyo = Vec2::from(trapo::APOYO);
+    // La extremidad baja casi a plomo desde muy arriba, como un tronco.
+    let pie = centro + Vec3::Y * 0.6;
+    let largo = Vec3::new(-3.0, 46.0, -7.0);
     for (pieza, mut tr, mut visible) in &mut piezas {
         match *pieza {
             Pieza::Tela => tr.translation = centro,
@@ -1048,18 +1099,18 @@ fn dibujar(
                 tr.translation = Vec3::new(p.x, 0.03, p.z);
                 tr.scale = Vec3::splat(1.0 + lejos * 0.25);
             }
-            Pieza::Mano => {
-                tr.translation = centro + Vec3::Y * 0.35;
-                tr.scale = Vec3::new(1.5, 0.55, 1.9);
+            Pieza::Bulto => {
+                tr.translation = centro + Vec3::Y * 0.5;
+                tr.scale = Vec3::new(2.5, 1.0, 2.5);
             }
-            Pieza::Brazo => {
-                let (de, a) = (
-                    centro + Vec3::Y * 0.5,
-                    centro + Vec3::new(-8.0, 34.0, -24.0),
-                );
-                let largo = a - de;
-                tr.translation = de + largo / 2.0;
-                tr.scale = Vec3::new(1.0, largo.length(), 1.0);
+            Pieza::Extremidad => {
+                tr.translation = pie + largo / 2.0;
+                tr.scale = Vec3::new(1.8, largo.length(), 1.8);
+                tr.rotation = Quat::from_rotation_arc(Vec3::Y, largo.normalize());
+            }
+            Pieza::BandaDeLaExtremidad(a) => {
+                tr.translation = pie + largo * a;
+                tr.scale = Vec3::new(2.0, 1.3, 2.0);
                 tr.rotation = Quat::from_rotation_arc(Vec3::Y, largo.normalize());
             }
             Pieza::Banda(y, fase) => tr.translation.y = y + (dias * 1.3 + fase).sin() * 1.2,
