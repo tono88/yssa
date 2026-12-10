@@ -227,14 +227,15 @@ pub fn sitio_de_relleno(i: usize, separacion: f32) -> Vec2 {
 fn animar(
     time: Res<Time>,
     reposos: Res<Reposos>,
-    mut gente: Query<(&mut EnReposo, &mut Sprite, &InheritedVisibility)>,
+    mut gente: Query<(&mut EnReposo, &mut Sprite, &ViewVisibility)>,
 ) {
     if reposos.quieto {
         return;
     }
     let dt = time.delta_secs().min(0.25);
     for (mut r, mut sprite, visible) in &mut gente {
-        // Lo que no se ve no se anima: ni cuesta ni gasta sus gestos.
+        // Lo que no cae en cuadro no se anima: ni cuesta ni gasta sus
+        // gestos (es lo que la cámara vio en el cuadro anterior).
         if !visible.get() {
             continue;
         }

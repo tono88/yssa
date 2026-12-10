@@ -348,18 +348,19 @@ fn cruzar(
                 paneles.entregar(pendientes);
                 let nota =
                     nota_de_vuelta(&terraza.trapo, terraza.trapo.dias - terraza.dias_al_entrar);
-                bitacora.anotar(nota);
                 // Antes de la primera escena del terreno no hay medición que
-                // perder (regla del guion).
+                // perder (regla del guion). Si la hay, se lee con lo demás:
+                // una línea tras otra, en la misma nota.
                 let mide = juego.partida.mundo.promesas.contains_key("sabado_medir");
-                if mide
-                    && let Some(sabado) = nota_del_sabado(mediciones_perdidas(
-                        terraza.segundos_al_entrar,
-                        juego.partida.segundos,
-                    ))
-                {
-                    bitacora.anotar(sabado.to_string());
-                }
+                let sabado = nota_del_sabado(mediciones_perdidas(
+                    terraza.segundos_al_entrar,
+                    juego.partida.segundos,
+                ))
+                .filter(|_| mide);
+                bitacora.anotar(match sabado {
+                    Some(sabado) => format!("{nota}\n{sabado}"),
+                    None => nota,
+                });
             }
         }
         terraza.cambio = (t < PAPEL_S).then_some((t, destino));

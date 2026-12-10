@@ -174,6 +174,8 @@ struct NarradorDePerfil;
 /// mismos en todas partes.
 #[derive(Component)]
 struct NarradorEnReposo;
+/// Lo más cerca que se le habla al maestro, en px del dibujo.
+const DISTANCIA_DE_HABLAR: f32 = 46.0;
 /// Cuánto tarda en pasar de la pose de la hoja a reposar.
 const TARDA_EN_REPOSAR: f32 = 0.6;
 /// Una capa que se mueve a otro ritmo que el plano de juego.
@@ -280,6 +282,12 @@ fn crear(
         let m = &mut juego.partida.mundo;
         m.habilidades.insert("captador".into());
         m.hechos.insert("ev_arbol_solitario".into());
+        // A estas alturas la medición de los sábados con Ari ya existe: si
+        // el narrador se queda mirando, la paga.
+        m.promesas.insert(
+            "sabado_medir".into(),
+            "Sábado, terreno, medición (cada semana)".into(),
+        );
         bitacora.anotar("Joel está abajo, en la grieta. La boca queda a un paso.".into());
     }
     let e = &perfil.escenario;
@@ -688,11 +696,11 @@ fn dar_vida(
 fn hablar_con_el_maestro(
     pulsadas: Res<crate::teclas::Pulsadas>,
     terraza: Res<crate::terraza::Terraza>,
-    perfil: Res<Perfil>,
+    mut perfil: ResMut<Perfil>,
     mut juego: ResMut<crate::valle::Juego>,
     mut bitacora: ResMut<crate::valle::Bitacora>,
     mut dialogo: ResMut<crate::valle::Dialogo>,
-    mut maestro: Query<&mut Transform, With<MaestroDePerfil>>,
+    mut maestro: Query<(&mut Transform, &mut Sprite), With<MaestroDePerfil>>,
     mut capas: Query<(&mut Visibility, &TrasLaVuelta)>,
 ) {
     let ya_miro = terraza.visitada();
@@ -707,13 +715,26 @@ fn hablar_con_el_maestro(
         }
     }
     // Cuando el narrador ya miró, Joel ha bajado a la terraza de enfrente.
-    if let (Some((x, y)), Ok(mut tr)) = (perfil.sitio_del_maestro(ya_miro), maestro.single_mut()) {
+    let sitio = perfil.sitio_del_maestro(ya_miro);
+    if let (Some((x, y)), Ok((mut tr, mut dibujo))) = (sitio, maestro.single_mut()) {
         let e = &perfil.escenario;
         tr.translation.x = x - e.ancho / 2.0;
         tr.translation.y = y - e.alto / 2.0;
+        // Mira hacia donde esté el narrador.
+        let a_la_izquierda = perfil.cuerpo.x <= x;
+        if dibujo.flip_x != a_la_izquierda {
+            dibujo.flip_x = a_la_izquierda;
+        }
     }
     if !pulsadas.una(KeyCode::KeyE) || !perfil.junto_al_maestro(ya_miro) {
         return;
+    }
+    // Para hablar no se le pone encima: un paso atrás, de cara a él.
+    if let Some((x, _)) = sitio
+        && (perfil.cuerpo.x - x).abs() < DISTANCIA_DE_HABLAR
+    {
+        perfil.cuerpo.x = x - DISTANCIA_DE_HABLAR;
+        perfil.a_la_izquierda = false;
     }
     let (Some(m), Some(oficio)) = (&perfil.escenario.maestro, &perfil.escenario.oficio) else {
         return;

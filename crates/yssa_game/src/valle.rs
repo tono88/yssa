@@ -1703,7 +1703,9 @@ fn pasar_dialogo(
     if *vista != Vista::Valle {
         return;
     }
-    if dialogo.cola.is_empty() {
+    // Con la apertura o un balance delante nadie lee globos: lo que se
+    // diga espera a que el jugador vuelva a tener el mando.
+    if dialogo.cola.is_empty() || leyendo_balance(&vista, &paneles) {
         dialogo.restante = SEGUNDOS_POR_LINEA;
         return;
     }
