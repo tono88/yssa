@@ -37,7 +37,7 @@ impl Plugin for BovedaPlugin {
             .add_systems(Startup, crear)
             .add_systems(
                 Update,
-                (cruzar, actuar, vestir, dibujar)
+                (cruzar, actuar, vestir, dibujar, oscurecer)
                     .chain()
                     .after(crate::valle::seguir_al_narrador),
             );
@@ -461,6 +461,10 @@ struct NarradorDentro;
 /// Una malla de arte que ya lleva su material y su capa.
 #[derive(Component)]
 struct Vestida;
+/// La penumbra de la sala: un paño sobre el 3D con los claros de lo que
+/// alumbra (la vela, la lumbrera abierta, las placas que guardan luz).
+#[derive(Component)]
+struct Sombra;
 
 /// Lo que cambia con la luz y con la vela.
 #[derive(Component, Clone, Copy)]
@@ -518,6 +522,7 @@ fn crear(
     piezas: Res<crate::interfaz::Piezas>,
     mut mallas: ResMut<Assets<Mesh>>,
     mut planos: ResMut<Assets<StandardMaterial>>,
+    mut imagenes: ResMut<Assets<Image>>,
 ) {
     let capa = RenderLayers::layer(CAPA);
     commands.spawn((
@@ -571,6 +576,19 @@ fn crear(
                 capa.clone(),
             ));
         });
+    // La penumbra, entre la sala y la interfaz.
+    commands.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            display: Display::None,
+            ..default()
+        },
+        ImageNode::new(imagenes.add(paño(&[0; (SOMBRA.0 * SOMBRA.1 * 4) as usize]))),
+        GlobalZIndex(-1),
+        Sombra,
+    ));
     // El papel en blanco, por encima de todo.
     commands.spawn((
         Node {
@@ -608,6 +626,167 @@ fn crear(
         ))
         .with_child(piezas.fondo(&assets, "rotulo_camara"))
         .add_child(texto);
+}
+
+// --- la penumbra -----------------------------------------------------------
+
+/// El paño de la penumbra es pequeño y se estira a toda la pantalla: los
+/// claros son manchas blandas y no piden más.
+const SOMBRA: (u32, u32) = (64, 40);
+/// Lo oscura que está la sala lejos de toda luz, con vela y sin ella.
+const NEGRURA_CON_VELA: f32 = 0.8;
+const NEGRURA_A_TIENTAS: f32 = 0.9;
+/// Dónde arde la vela de Orla (la llama, con la vela entera).
+const VELA_DE_ORLA: Vec3 = Vec3::new(-11.2, 1.0, 3.0);
+
+/// Algo que alumbra, visto en la pantalla: un tramo (un punto si empieza y
+/// acaba en el mismo sitio), hasta dónde llega y cuánta negrura quita.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Claro {
+    a: Vec2,
+    b: Vec2,
+    radio: f32,
+    fuerza: f32,
+}
+
+/// Lo que alumbra en la sala, en metros: (desde, hasta, alcance, fuerza).
+fn luces(b: &MirarLaLuz) -> Vec<(Vec3, Vec3, f32, f32)> {
+    let l = &b.luz;
+    let narrador = Vec3::new(b.pos.x, 1.0, b.pos.y);
+    // Al narrador siempre se le adivina: va a tientas, pero va.
+    let mut todas = vec![(narrador, narrador, 2.4, 0.45)];
+    if !l.vela_gastada() {
+        // La vela alumbra menos según se gasta.
+        let alcance = 4.5 + 4.5 * l.vela();
+        todas.push((VELA_DE_ORLA, VELA_DE_ORLA, alcance, 0.92));
+    }
+    if let Some(i) = l.abierta
+        && l.entra_luz()
+    {
+        let x = -8.0 + 4.0 * i as f32;
+        todas.push((Vec3::new(x, 0.0, 0.0), Vec3::new(x, 6.5, 0.0), 4.2, 1.0));
+    }
+    // Las placas que guardan luz se ven solas en lo oscuro.
+    for (i, guarda) in l.registro.iter().enumerate() {
+        if *guarda > 0.0 {
+            let sitio = Vec3::new(-8.0 + 4.0 * i as f32, 0.1, 0.0);
+            todas.push((sitio, sitio, 1.9, 0.75 * guarda.clamp(0.0, 1.0)));
+        }
+    }
+    todas
+}
+
+/// La negrura (de 0 a 1) en un punto de la pantalla.
+fn negrura_en(p: Vec2, fondo: f32, claros: &[Claro]) -> f32 {
+    claros.iter().fold(fondo, |negrura, c| {
+        let tramo = c.b - c.a;
+        let largo = tramo.length_squared();
+        let t = if largo > 0.0 {
+            ((p - c.a).dot(tramo) / largo).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let d = (p - (c.a + tramo * t)).length() / c.radio.max(1.0);
+        let u = ((d - 0.3) / 0.7).clamp(0.0, 1.0);
+        let fuera = u * u * (3.0 - 2.0 * u);
+        negrura * (1.0 - c.fuerza * (1.0 - fuera))
+    })
+}
+
+/// Los puntos del paño para una pantalla de ese tamaño.
+fn pintar_la_penumbra(pantalla: Vec2, fondo: f32, claros: &[Claro]) -> Vec<u8> {
+    let (ancho, alto) = SOMBRA;
+    let mut datos = Vec::with_capacity((ancho * alto * 4) as usize);
+    for y in 0..alto {
+        for x in 0..ancho {
+            let p = Vec2::new(
+                (x as f32 + 0.5) / ancho as f32 * pantalla.x,
+                (y as f32 + 0.5) / alto as f32 * pantalla.y,
+            );
+            let alfa = negrura_en(p, fondo, claros);
+            datos.extend_from_slice(&[26, 18, 14, (alfa * 255.0).round() as u8]);
+        }
+    }
+    datos
+}
+
+fn paño(datos: &[u8]) -> Image {
+    use bevy::asset::RenderAssetUsages;
+    use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+    let mut imagen = Image::new(
+        Extent3d {
+            width: SOMBRA.0,
+            height: SOMBRA.1,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        datos.to_vec(),
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    );
+    imagen.sampler = bevy::image::ImageSampler::linear();
+    imagen
+}
+
+/// Pone la penumbra: se repinta solo cuando cambia lo que alumbra o desde
+/// dónde se mira.
+fn oscurecer(
+    boveda: Res<MirarLaLuz>,
+    camara: Query<(&Camera, &Transform), With<CamaraDeLaBoveda>>,
+    mut sombra: Query<(&mut Node, &ImageNode), With<Sombra>>,
+    mut imagenes: ResMut<Assets<Image>>,
+    mut pintado: Local<Vec<u8>>,
+) {
+    let Ok((mut nodo, imagen)) = sombra.single_mut() else {
+        return;
+    };
+    let quiere = if boveda.dentro {
+        Display::Flex
+    } else {
+        Display::None
+    };
+    if nodo.display != quiere {
+        nodo.display = quiere;
+    }
+    let Ok((camara, donde)) = camara.single() else {
+        return;
+    };
+    let Some(pantalla) = camara.logical_viewport_size() else {
+        return;
+    };
+    if !boveda.dentro {
+        return;
+    }
+    // La cámara acaba de moverse en este cuadro: se proyecta con su sitio
+    // nuevo, no con el del cuadro anterior.
+    let desde = GlobalTransform::from(*donde);
+    let a_un_lado = donde.right().as_vec3();
+    let claros: Vec<Claro> = luces(&boveda)
+        .into_iter()
+        .filter_map(|(a, b, alcance, fuerza)| {
+            let pa = camara.world_to_viewport(&desde, a).ok()?;
+            let pb = camara.world_to_viewport(&desde, b).ok()?;
+            let borde = camara
+                .world_to_viewport(&desde, a + a_un_lado * alcance)
+                .ok()?;
+            Some(Claro {
+                a: pa,
+                b: pb,
+                radio: (borde - pa).length(),
+                fuerza,
+            })
+        })
+        .collect();
+    let fondo = if boveda.luz.vela_gastada() {
+        NEGRURA_A_TIENTAS
+    } else {
+        NEGRURA_CON_VELA
+    };
+    let datos = pintar_la_penumbra(pantalla, fondo, &claros);
+    if *pintado != datos {
+        imagenes.insert(&imagen.image, paño(&datos)).ok();
+        *pintado = datos;
+    }
 }
 
 /// Viste las mallas de arte según llegan: capa de la bóveda, sombreado
@@ -902,6 +1081,49 @@ mod tests {
             );
             assert!(std::path::Path::new(&ruta).exists(), "{ruta}");
         }
+    }
+
+    #[test]
+    fn la_penumbra_deja_ver_lo_que_alumbra_y_poco_mas() {
+        let vela = Claro {
+            a: Vec2::new(100.0, 400.0),
+            b: Vec2::new(100.0, 400.0),
+            radio: 200.0,
+            fuerza: 0.92,
+        };
+        let haz = Claro {
+            a: Vec2::new(700.0, 100.0),
+            b: Vec2::new(700.0, 600.0),
+            radio: 120.0,
+            fuerza: 1.0,
+        };
+        let claros = [vela, haz];
+        let en = |x, y| negrura_en(Vec2::new(x, y), NEGRURA_CON_VELA, &claros);
+        // Junto a la vela se ve casi todo; bajo el haz, todo, a lo largo.
+        assert!(en(100.0, 400.0) < 0.1);
+        assert!(en(700.0, 120.0) < 0.01 && en(700.0, 580.0) < 0.01);
+        // Lejos de las dos, la sala está a oscuras.
+        assert!((en(400.0, 300.0) - NEGRURA_CON_VELA).abs() < 0.01);
+        // El borde es blando: a medio camino, a medias.
+        let medio = en(100.0 + 130.0, 400.0);
+        assert!(medio > 0.1 && medio < NEGRURA_CON_VELA);
+        assert_eq!(
+            pintar_la_penumbra(Vec2::new(1280.0, 800.0), 0.8, &claros).len(),
+            (SOMBRA.0 * SOMBRA.1 * 4) as usize
+        );
+    }
+
+    #[test]
+    fn alumbran_la_vela_la_lumbrera_abierta_y_las_placas_con_luz() {
+        let mut b = MirarLaLuz::default();
+        // Recién entrado: el narrador y la vela.
+        assert_eq!(luces(&b).len(), 2);
+        b.luz.registro[2] = 1.0;
+        assert_eq!(luces(&b).len(), 3);
+        // La vela alumbra menos según se gasta.
+        let entera = luces(&b)[1].2;
+        b.luz.pasar(1.0);
+        assert!(luces(&b)[1].2 < entera);
     }
 
     #[test]
