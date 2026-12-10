@@ -102,3 +102,21 @@ Las grietas pasan a paleta cálida (sienas y ocres en lugar de grises azulados),
 | `escalas` | Las escaleras de mano |
 | `puertas` | Las dos puertas |
 | `montacargas` | El hueco del montacargas |
+
+## Borde norte (#69, perfil)
+
+`assets/arte/valle/borde_norte/` muestra la roca, que sube en escalones hacia la derecha; cada escalón es una cornisa. Por debajo se vacía sobre una neblina sin fondo: no se ve qué hay abajo, y nunca aparece el borde de la mesa.
+
+- **Simas:** dos, con argollas a cada lado y una cuerda vieja rota. Se cruzan tendiendo cuerda (`rutas_y_cuerdas`).
+- **Refugios:** tres nichos al pie de los escalones, donde esperar a que pase.
+- **Poste de las pasadas:** marcas en grupos de cinco.
+- **`capa_2b_sombra.png`:** la sombra que barre la pared («llega, ocurre, se va»). Es una franja oblicua; el juego la desplaza de izquierda a derecha con poca opacidad (35 % en la lámina).
+
+Escala: 54,86 px por metro, con el centro de cámara en z = 9 m. `geometria.json` trae:
+
+| Clave | Qué es |
+|---|---|
+| `macizo` | La roca |
+| `tramos_rotos` | Las simas |
+| `refugios` | Los tres nichos |
+| `argollas` | Las argollas a cada lado de las simas |
