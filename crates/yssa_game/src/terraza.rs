@@ -33,13 +33,71 @@ pub struct TerrazaPlugin;
 impl Plugin for TerrazaPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Terraza>()
-            .add_systems(Startup, crear)
+            .add_systems(Startup, (crear, crear_el_rotulo))
+            .add_systems(Update, mostrar_la_caja_del_rotulo)
             .add_systems(
                 Update,
                 (cruzar, actuar, dibujar)
                     .chain()
                     .after(crate::valle::seguir_al_narrador),
             );
+    }
+}
+
+/// El papel del rótulo de dentro de la cámara.
+#[derive(Component)]
+struct CajaDelRotulo;
+
+/// Una sola línea de texto abajo, sobre el papel del diseñador: ni reloj
+/// ni contadores.
+fn crear_el_rotulo(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    piezas: Res<crate::interfaz::Piezas>,
+) {
+    let texto = commands
+        .spawn((
+            Node {
+                display: Display::None,
+                ..default()
+            },
+            Text::new(""),
+            TextColor(piezas.tinta()),
+            piezas.letra(&assets, crate::interfaz::Letra::Cursiva, 20.0),
+            Rotulo,
+        ))
+        .id();
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Percent(20.0),
+                right: Val::Percent(20.0),
+                bottom: Val::Px(26.0),
+                padding: UiRect::axes(Val::Px(34.0), Val::Px(18.0)),
+                justify_content: JustifyContent::Center,
+                display: Display::None,
+                ..default()
+            },
+            CajaDelRotulo,
+        ))
+        .with_child(piezas.fondo(&assets, "rotulo_camara"))
+        .add_child(texto);
+}
+
+fn mostrar_la_caja_del_rotulo(
+    terraza: Res<Terraza>,
+    mut caja: Query<&mut Node, With<CajaDelRotulo>>,
+) {
+    let quiere = if terraza.dentro {
+        Display::Flex
+    } else {
+        Display::None
+    };
+    if let Ok(mut n) = caja.single_mut()
+        && n.display != quiere
+    {
+        n.display = quiere;
     }
 }
 
@@ -73,7 +131,6 @@ const CAPA: usize = 5;
 const LETRERO_A_LA_VISTA: f32 = 4.5;
 const PAPEL: Color = Color::srgb(0.992, 0.933, 0.867);
 const TINTA: Color = Color::srgb(0.22, 0.16, 0.12);
-const FONDO: Color = Color::srgba(0.99, 0.96, 0.90, 0.92);
 /// Un color por ruta, para su aro y su camino pintado.
 const COLORES: [[u8; 3]; 5] = [
     [90, 167, 200],
@@ -288,6 +345,13 @@ fn pista(t: &Terraza) -> String {
 
 // --- el cruce --------------------------------------------------------------
 
+/// ¿Sigue «recién vuelto»? Solo deja de estarlo al apartarse del zócalo.
+/// Con el juego en pausa el tiempo no corre y la física no dice dónde pisa:
+/// entonces no cambia nada (si no, Esc y Esc rearmaban el cruce).
+fn sigue_recien_vuelto(recien_vuelto: bool, junto_a_la_camara: bool, en_pausa: bool) -> bool {
+    recien_vuelto && (junto_a_la_camara || en_pausa)
+}
+
 fn cruzar(
     time: Res<Time>,
     teclado: Res<ButtonInput<KeyCode>>,
@@ -380,7 +444,11 @@ fn cruzar(
     // Tras volver, el cruce solo se rearma al apartarse del zócalo: ni una
     // tecla sin moverse ni abrir el cuaderno o un balance vuelven a meter
     // al narrador.
-    terraza.recien_vuelto &= perfil.junto_a_la_camara();
+    terraza.recien_vuelto = sigue_recien_vuelto(
+        terraza.recien_vuelto,
+        perfil.junto_a_la_camara(),
+        time.delta_secs() == 0.0,
+    );
     let quieto = teclado.get_pressed().next().is_none();
     if !junto || !quieto {
         terraza.quieto = 0.0;
@@ -1035,30 +1103,6 @@ fn crear(
         GlobalZIndex(60),
         Velo,
     ));
-    // Una sola línea de texto abajo: ni reloj ni contadores.
-    commands.spawn((
-        Node {
-            position_type: PositionType::Absolute,
-            left: Val::Percent(20.0),
-            right: Val::Percent(20.0),
-            bottom: Val::Px(28.0),
-            padding: UiRect::axes(Val::Px(14.0), Val::Px(9.0)),
-            border_radius: BorderRadius::all(Val::Px(6.0)),
-            display: Display::None,
-            ..default()
-        },
-        BackgroundColor(FONDO),
-        Text::new(""),
-        TextColor(TINTA),
-        TextFont {
-            font: assets
-                .load::<Font>("fuentes/Fraunces-Text-Italic.ttf")
-                .into(),
-            font_size: FontSize::Px(20.0),
-            ..default()
-        },
-        Rotulo,
-    ));
     for (i, ruta) in RUTAS.iter().enumerate() {
         commands.spawn((
             Node {
@@ -1283,6 +1327,19 @@ fn dibujar(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pausar_junto_a_la_camara_no_rearma_el_cruce() {
+        // Recién vuelto y quieto en el zócalo: sigue sin poder cruzar.
+        assert!(sigue_recien_vuelto(true, true, false));
+        // En pausa la física no corre y «junto a la cámara» sale falso:
+        // no cuenta como haberse apartado.
+        assert!(sigue_recien_vuelto(true, false, true));
+        // Apartarse de verdad sí rearma.
+        assert!(!sigue_recien_vuelto(true, false, false));
+        // Y nada lo vuelve a poner salvo volver de dentro.
+        assert!(!sigue_recien_vuelto(false, true, true));
+    }
 
     #[test]
     fn un_sabado_solo_se_pierde_cuando_pasa_su_mediodia() {

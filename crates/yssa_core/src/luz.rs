@@ -23,6 +23,8 @@ pub const ALCANCE: f32 = 1.7;
 /// Lo que tarda una placa en guardar la luz, en días.
 pub const DIAS_DE_REGISTRO: f32 = 0.2;
 /// Lo que dura la vela de Orla, en días.
+/// Cera que cuesta salir y volver (andar la galería dos veces), en días.
+pub const CERA_DE_SALIR: f32 = 0.5;
 pub const VELA: f32 = 5.0;
 /// A partir de aquí la vela avisa: le queda menos de la mitad.
 const AVISO_DE_VELA: f32 = 0.55;
@@ -59,6 +61,8 @@ pub struct Boveda {
     pub gastado: f32,
     aviso_dado: bool,
     noche_vista: bool,
+    /// La vela ya se encendió alguna vez (se ha estado dentro).
+    encendida: bool,
 }
 
 impl Default for Boveda {
@@ -73,6 +77,7 @@ impl Default for Boveda {
             gastado: 0.0,
             aviso_dado: false,
             noche_vista: false,
+            encendida: false,
         }
     }
 }
@@ -135,12 +140,14 @@ impl Boveda {
         self.abierta.is_some()
     }
 
-    /// Fuera de la bóveda el Valle sigue: la luz cruza sin testigos. La cera
-    /// solo se gasta si se anda la galería con la vela encendida.
-    pub fn pasar_fuera(&mut self, dias: f32, con_la_vela: bool) {
-        self.dia += dias.max(0.0);
-        if con_la_vela {
-            self.gastado = (self.gastado + dias.max(0.0)).min(VELA);
+    /// Salir a vivir y volver: fuera el Valle sigue y la luz cruza sin
+    /// testigos. Salir cuesta cera: tras la primera visita la vela también
+    /// se gasta al andar la galería, a la ida y a la vuelta. Quien no ha
+    /// encendido aún la vela (no ha entrado nunca) no gasta nada.
+    pub fn salir_y_volver(&mut self, dias_fuera: f32) {
+        self.dia += dias_fuera.max(0.0);
+        if self.encendida {
+            self.gastado = (self.gastado + CERA_DE_SALIR).min(VELA);
         }
     }
 
@@ -162,6 +169,7 @@ impl Boveda {
         let (ciclo_antes, _) = self.ciclo();
         self.dia += dd;
         self.gastado += dd;
+        self.encendida = true;
         let luz = self.luz();
         let (ciclo, _) = self.ciclo();
         // La luz se va: si ya había alguna placa con luz guardada, eso es
@@ -238,11 +246,11 @@ mod tests {
     fn la_luz_cruza_la_boveda_y_luego_es_de_noche() {
         let mut b = Boveda::default();
         assert_eq!(b.luz(), Some(-10.0));
-        b.pasar_fuera(1.0, false);
+        b.salir_y_volver(1.0);
         assert_eq!(b.luz(), Some(0.0));
-        b.pasar_fuera(1.2, false);
+        b.salir_y_volver(1.2);
         assert_eq!(b.luz(), None, "tras dos días es la noche de ellos");
-        b.pasar_fuera(CICLO - 2.2, false);
+        b.salir_y_volver(CICLO - 2.2);
         assert_eq!(b.luz(), Some(-10.0), "y vuelve por el mismo lado");
     }
 
@@ -286,10 +294,11 @@ mod tests {
         assert!(!b.resuelto);
         // Ahora late la mano de la primera lumbrera, cuando la luz ronda.
         b.alternar(0);
-        // Salir a vivir: fuera no se gasta cera si no se anda con la vela.
+        // Salir a vivir: velar costaría el domingo; salir cuesta cera, la
+        // de andar la galería, y no los días que se pasen fuera.
         let cera = b.gastado;
-        b.pasar_fuera(1.5, false);
-        assert_eq!(b.gastado, cera);
+        b.salir_y_volver(1.5);
+        assert!((b.gastado - cera - CERA_DE_SALIR).abs() < 1e-6);
         let mut s = hasta_la_lumbrera(&mut b, 0);
         assert_eq!(b.mano_que_late(), Some(0));
         s.extend(b.pasar(0.4));
@@ -342,10 +351,40 @@ mod tests {
         let dia = b.dia;
         assert!(b.pasar(1.0).is_empty());
         assert_eq!(b.dia, dia);
-        // Andar la galería con la vela también la gasta, sin pasarse.
+        // Salir y volver muchas veces también la acaba, sin pasarse.
         let mut b = Boveda::default();
-        b.pasar_fuera(9.0, true);
+        b.pasar(0.1);
+        for _ in 0..40 {
+            b.salir_y_volver(0.1);
+        }
         assert_eq!(b.vela(), 0.0);
+        // Antes de entrar por primera vez no hay vela que gastar.
+        let mut b = Boveda::default();
+        b.salir_y_volver(3.0);
+        assert_eq!(b.gastado, 0.0);
+    }
+
+    #[test]
+    fn ver_apagarse_la_luz_con_una_lumbrera_registrada_cuenta() {
+        // No hace falta registrar la última: basta haber guardado la luz en
+        // alguna placa y estar dentro cuando se apaga.
+        let mut b = Boveda::default();
+        b.alternar(1);
+        let mut s = hasta_la_lumbrera(&mut b, 1);
+        s.extend(b.pasar(0.4));
+        assert!(s.contains(&Suceso::Registrada(1)), "{s:?}");
+        assert!(!b.se_fue(), "mientras hay luz no se ha ido");
+        while b.luz().is_some() {
+            s.extend(b.pasar(0.05));
+        }
+        assert!(s.contains(&Suceso::SeApago), "{s:?}");
+        assert!(b.se_fue());
+        // Sin ninguna placa con luz, verla apagarse no prueba nada.
+        let mut b = Boveda::default();
+        while b.luz().is_some() {
+            b.pasar(0.05);
+        }
+        assert!(!b.se_fue());
     }
 
     #[test]

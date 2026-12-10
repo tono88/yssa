@@ -42,7 +42,8 @@ impl Plugin for VallePlugin {
                 Startup,
                 (crear_mapa, crear_interfaz, poner_gente_de_relleno),
             )
-            .add_systems(Update, (mover_el_reloj, montar_la_ayuda))
+            .init_resource::<AyudaALaVista>()
+            .add_systems(Update, (mover_el_reloj, montar_la_ayuda, recoger_la_ayuda))
             .add_systems(
                 Update,
                 (
@@ -551,6 +552,15 @@ impl Figura {
         let fila = self.direccion * 2 + usize::from(self.andando);
         let (cuadros, fps) = if self.andando { (4, 8.0) } else { (2, 2.0) };
         fila * 4 + (self.reloj * fps) as usize % cuadros
+    }
+
+    /// El cuadro con «reducir movimiento»: de pie no alterna poses.
+    fn cuadro_sin_vaiven(&self) -> usize {
+        if self.andando {
+            self.cuadro()
+        } else {
+            self.direccion * 2 * 4
+        }
     }
 }
 
@@ -2117,6 +2127,41 @@ fn texto_apertura(p: &Partida, sucesos: &[Suceso]) -> String {
 const FICHAS_A_LA_VISTA: usize = 4;
 
 /// Una ficha con todo su texto, quién la dio y en qué estado está.
+/// Renglones que caben en una página del cuaderno y letras que entran, por
+/// lo bajo, en cada uno (la letra a mano no es de ancho fijo).
+const RENGLONES_DE_PAGINA: usize = 17;
+const LETRAS_POR_RENGLON: usize = 46;
+
+/// Cuántos renglones ocupa un texto en la página, partiendo las líneas largas.
+fn renglones(texto: &str) -> usize {
+    texto
+        .trim_start_matches('\n')
+        .lines()
+        .map(|l| l.chars().count().div_ceil(LETRAS_POR_RENGLON).max(1))
+        .sum()
+}
+
+/// Qué fichas se enseñan (`desde..hasta`) para que quepan en `libres`
+/// renglones: la del cursor siempre, la anterior si cabe, y las siguientes
+/// mientras quepan. Se guardan dos renglones para «hay más».
+fn ventana_de_fichas(altos: &[usize], cursor: usize, libres: usize) -> (usize, usize) {
+    let libres = libres.saturating_sub(2);
+    let mut desde = cursor.saturating_sub(1);
+    if desde < cursor && altos[desde] + altos[cursor] > libres {
+        desde = cursor;
+    }
+    let mut hasta = desde;
+    let mut usados = 0;
+    while hasta < altos.len()
+        && hasta - desde < FICHAS_A_LA_VISTA
+        && (hasta <= cursor || usados + altos[hasta] <= libres)
+    {
+        usados += altos[hasta];
+        hasta += 1;
+    }
+    (desde, hasta)
+}
+
 fn ficha_entera(p: &Partida, f: &guion::Ficha) -> String {
     let anio = f.anio.map(|a| format!(", año {a}")).unwrap_or_default();
     let mut s = format!("{} ({}{anio})", f.texto, f.observador);
@@ -2177,37 +2222,43 @@ fn paginas_del_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> 
             );
         }
         let cursor = paneles.cursor.min(fichas.len() - 1);
-        let desde = cursor
-            .saturating_sub(1)
-            .min(fichas.len().saturating_sub(FICHAS_A_LA_VISTA));
+        // Cada ficha con lo suyo, y solo las que quepan en la página: el
+        // texto no puede salirse por abajo.
+        let bloques: Vec<String> = fichas
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                let cabo = paneles.cabo.as_deref() == Some(f.id.as_str());
+                let marca = match (i == cursor, cabo) {
+                    (true, _) => "»",
+                    (false, true) => "~",
+                    _ => "·",
+                };
+                if cabo {
+                    // Ya está entera arriba: aquí basta con señalarla.
+                    return format!(
+                        "\n{marca} (el cabo que tienes en la mano; Enter para soltarlo)"
+                    );
+                }
+                let mut b = format!("\n{marca} {}", ficha_entera(p, f));
+                for otra in p.mundo.atadas_a(&f.id) {
+                    if let Some(o) = ficha(otra) {
+                        b += &format!("\n      atada con «{}»", recortar(&o.texto, 70));
+                    }
+                }
+                b
+            })
+            .collect();
+        let altos: Vec<usize> = bloques.iter().map(|b| renglones(b)).collect();
+        let libres = RENGLONES_DE_PAGINA.saturating_sub(renglones(&s));
+        let (desde, hasta) = ventana_de_fichas(&altos, cursor, libres);
         if desde > 0 {
             s += "\n      (hay más arriba)";
         }
-        for (i, f) in fichas
-            .iter()
-            .enumerate()
-            .skip(desde)
-            .take(FICHAS_A_LA_VISTA)
-        {
-            let cabo = paneles.cabo.as_deref() == Some(f.id.as_str());
-            let marca = match (i == cursor, cabo) {
-                (true, _) => "»",
-                (false, true) => "~",
-                _ => "·",
-            };
-            if cabo {
-                // Ya está entera arriba: aquí basta con señalarla.
-                s += &format!("\n{marca} (el cabo que tienes en la mano; Enter para soltarlo)");
-                continue;
-            }
-            s += &format!("\n{marca} {}", ficha_entera(p, f));
-            for otra in p.mundo.atadas_a(&f.id) {
-                if let Some(o) = ficha(otra) {
-                    s += &format!("\n      atada con «{}»", recortar(&o.texto, 70));
-                }
-            }
+        for b in &bloques[desde..hasta] {
+            s += b;
         }
-        if fichas.len().saturating_sub(desde + FICHAS_A_LA_VISTA) > 0 {
+        if hasta < fichas.len() {
             s += "\n      (hay más abajo)";
         }
         if !paneles.aviso.is_empty() {
@@ -2226,8 +2277,9 @@ fn paginas_del_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> 
     // que aquí va también la más nueva (si no, la última se perdía).
     if !bitacora.notas.is_empty() {
         d += "Notas";
-        for n in bitacora.notas.iter().take(4) {
-            d += &format!("\n· {}", recortar(&n.replace('\n', " "), 110));
+        // Enteras: una nota cortada con puntos suspensivos no se entiende.
+        for n in bitacora.notas.iter().take(3) {
+            d += &format!("\n· {}", n.replace('\n', " "));
         }
         d += "\n\n";
     }
@@ -2307,7 +2359,11 @@ pub fn animar_narrador(
         return;
     };
     if let Some(atlas) = &mut sprite.texture_atlas {
-        atlas.index = figura.cuadro();
+        atlas.index = if reposos.parado() {
+            figura.cuadro_sin_vaiven()
+        } else {
+            figura.cuadro()
+        };
     }
     // Tras un momento quieto pasa a sus tiras de reposo, las de la dirección
     // en que mira. Llevan la misma transparencia que el dibujo de siempre
@@ -2344,6 +2400,7 @@ fn acercarse_a_la_gente(
     mut cercania: ResMut<Cercania>,
     narrador: Query<(&Figura, &Transform), With<Narrador>>,
     gente: Query<&GlobalTransform, (With<crate::reposo::EnReposo>, Without<NarradorQuieto>)>,
+    movimiento: Res<crate::interfaz::Movimiento>,
     mut espera: Local<Option<f32>>,
 ) {
     let espera = *espera.get_or_insert_with(quieto_para_acercar);
@@ -2355,11 +2412,25 @@ fn acercarse_a_la_gente(
         && gente
             .iter()
             .any(|g| g.translation().truncate().distance(aqui) <= JUNTO_A_ALGUIEN_PX);
-    let meta = if junto { CERCANIA_JUNTO_A_ALGUIEN } else { 1.0 };
-    let k = (2.5 * time.delta_secs()).min(1.0);
+    // Con «reducir movimiento» la cámara no se acerca sola (y si estaba
+    // cerca, vuelve de golpe, sin viaje).
+    let meta = meta_de_cercania(junto, movimiento.reducido);
+    let k = if movimiento.reducido {
+        1.0
+    } else {
+        (2.5 * time.delta_secs()).min(1.0)
+    };
     let nueva = cercania.0 + (meta - cercania.0) * k;
     if (nueva - cercania.0).abs() > 1e-4 {
         cercania.0 = nueva;
+    }
+}
+
+fn meta_de_cercania(junto_a_alguien: bool, movimiento_reducido: bool) -> f32 {
+    if junto_a_alguien && !movimiento_reducido {
+        CERCANIA_JUNTO_A_ALGUIEN
+    } else {
+        1.0
     }
 }
 
@@ -2443,8 +2514,25 @@ struct Escrito(Entity);
 struct RelojDelValle;
 #[derive(Component)]
 struct LuzDelReloj;
+/// El centro del reloj: una tira de ocho cuadros por círculo.
 #[derive(Component)]
-struct AgujaDeLaSala;
+struct CentroDelReloj {
+    sombra: Handle<Image>,
+    banda: Handle<Image>,
+}
+/// La marca del día presente sobre el anillo.
+#[derive(Component)]
+struct HoyDelReloj;
+/// Lado de la marca de hoy y radio de los puntos del anillo, a escala 1
+/// (anillo de 256 px).
+const HOY_PX: f32 = 48.0;
+const RADIO_DE_LOS_DIAS: f32 = 92.0;
+
+/// Qué cuadro de la tira del centro toca: de 0 a 7 según avanza el día.
+fn cuadro_del_centro(hora: u32, minuto: u32) -> usize {
+    let avance = (hora * 60 + minuto) as f32 / 1440.0;
+    (avance.clamp(0.0, 1.0) * 7.0).round() as usize
+}
 /// El cuaderno abierto, con sus dos páginas (0 izquierda, 1 derecha).
 #[derive(Component)]
 struct Cuaderno;
@@ -2459,6 +2547,66 @@ struct NombreDelGlobo(Entity);
 struct AyudaPedida(String);
 #[derive(Component)]
 struct FilasDeAyuda;
+/// La esquina con «?» que queda cuando la barra de ayuda se recoge.
+#[derive(Component)]
+struct AyudaRecogida;
+/// Segundos que le quedan a la barra de ayuda a la vista.
+#[derive(Resource, Default)]
+struct AyudaALaVista(f32);
+const DURA_LA_AYUDA: f32 = 5.0;
+
+/// Cuánto le queda a la barra tras este cuadro: «?» la saca o la recoge,
+/// una acción nueva la saca, y si no, se va gastando.
+fn ayuda_tras(resta: f32, dt: f32, accion_nueva: bool, pedida: bool) -> f32 {
+    if pedida {
+        if resta > 0.0 { 0.0 } else { DURA_LA_AYUDA }
+    } else if accion_nueva {
+        DURA_LA_AYUDA
+    } else {
+        (resta - dt).max(0.0)
+    }
+}
+
+fn recoger_la_ayuda(
+    time: Res<Time<Real>>,
+    mut teclas: MessageReader<bevy::input::keyboard::KeyboardInput>,
+    paneles: Res<Paneles>,
+    mut resta: ResMut<AyudaALaVista>,
+    pedida: Query<Ref<AyudaPedida>>,
+    mut barra: Query<&mut Visibility, (With<TextoAyuda>, Without<AyudaRecogida>)>,
+    mut esquina: Query<&mut Visibility, (With<AyudaRecogida>, Without<TextoAyuda>)>,
+) {
+    use bevy::input::keyboard::Key;
+    let con_tecla = teclas.read().any(|e| {
+        e.state.is_pressed()
+            && !e.repeat
+            && matches!(&e.logical_key, Key::Character(c) if c.as_str() == "?")
+    });
+    let nueva = pedida.single().is_ok_and(|p| p.is_changed());
+    let queda = ayuda_tras(resta.0, time.delta_secs().min(0.25), nueva, con_tecla);
+    if queda != resta.0 {
+        resta.0 = queda;
+    }
+    // Con el cuaderno abierto sus teclas se quedan a la vista.
+    let abierta = queda > 0.0 || paneles.cuaderno;
+    let ver = |si: bool| {
+        if si {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        }
+    };
+    if let Ok(mut v) = barra.single_mut()
+        && *v != ver(abierta)
+    {
+        *v = ver(abierta);
+    }
+    if let Ok(mut v) = esquina.single_mut()
+        && *v != ver(!abierta)
+    {
+        *v = ver(!abierta);
+    }
+}
 
 /// Parte la tira de ayuda en filas de pares (tecla, acción). Lo que no
 /// lleva tecla es solo una frase.
@@ -2582,8 +2730,8 @@ fn crear_interfaz(
     };
 
     // El reloj del Valle, por partes: el anillo de los siete días, la luz
-    // que da una vuelta por semana, el sábado teñido y, en el centro, la
-    // esfera de ellos, cuya aguja solo se mueve cuando se mira.
+    // que señala el día, el sábado teñido, la marca de hoy y, en el centro,
+    // el avance del día.
     let lado = RELOJ_PX;
     let parte = |pieza: &str, centro: Vec2, tam: Vec2| {
         (
@@ -2600,7 +2748,7 @@ fn crear_interfaz(
     };
     let k = lado / 256.0;
     let centro = Vec2::splat(lado / 2.0);
-    let sabado = centro + sitio_del_dia(Dia::Sabado) * 92.0 * k;
+    let sabado = centro + sitio_del_dia(Dia::Sabado) * RADIO_DE_LOS_DIAS * k;
     let esfera = Vec2::splat(160.0 * 0.9 * k);
     commands
         .spawn((
@@ -2623,36 +2771,29 @@ fn crear_interfaz(
                 LuzDelReloj,
             ));
             reloj.spawn(parte("valle_dia_marcado", sabado, Vec2::splat(32.0 * k)));
-            reloj.spawn(parte("sala_esfera", centro, esfera));
-            // La aguja gira alrededor de su pivote, que cae en el centro de
-            // la esfera: se rota el cuadro entero que la contiene.
-            reloj
-                .spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: Val::Px(centro.x - esfera.x / 2.0),
-                        top: Val::Px(centro.y - esfera.y / 2.0),
-                        width: Val::Px(esfera.x),
-                        height: Val::Px(esfera.y),
-                        ..default()
-                    },
-                    UiTransform::IDENTITY,
-                    AgujaDeLaSala,
-                ))
-                .with_children(|cuadro| {
-                    let e = esfera.x / 160.0;
-                    cuadro.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: Val::Px(72.0 * e),
-                            top: Val::Px(24.0 * e),
-                            width: Val::Px(16.0 * e),
-                            height: Val::Px(64.0 * e),
-                            ..default()
-                        },
-                        ImageNode::new(piezas.imagen(&assets, "sala_aguja")),
-                    ));
-                });
+            // En el centro, lo que se ve moverse en un día del Valle: la
+            // sombra de una copa (círculo 0) o una banda que sube por la
+            // corteza (después). Nada que parezca un reloj de ellos.
+            let sombra = piezas.imagen(&assets, "centro_c0_sombra");
+            let banda = piezas.imagen(&assets, "centro_c1_banda");
+            reloj.spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(centro.x - esfera.x / 2.0),
+                    top: Val::Px(centro.y - esfera.y / 2.0),
+                    width: Val::Px(esfera.x),
+                    height: Val::Px(esfera.y),
+                    ..default()
+                },
+                ImageNode::new(sombra.clone()).with_rect(Rect::new(0.0, 0.0, 160.0, 160.0)),
+                CentroDelReloj { sombra, banda },
+            ));
+            reloj.spawn(parte("centro_marco", centro, esfera));
+            // El día de hoy, marcado sobre su punto del anillo.
+            reloj.spawn((
+                parte("valle_hoy", centro, Vec2::splat(HOY_PX * k)),
+                HoyDelReloj,
+            ));
         });
 
     let reloj = papel(
@@ -2733,9 +2874,46 @@ fn crear_interfaz(
             TextoAyuda,
             AyudaPedida(String::new()),
             SoloValle,
+            // Por encima del cuaderno, que si no la tapa.
+            GlobalZIndex(12),
         ))
         .with_child(piezas.fondo(&assets, "barra_ayuda"))
         .add_child(filas);
+    // Recogida, la ayuda es solo una esquina con «?»: la barra sale unos
+    // segundos cuando hay una acción nueva o al pulsar «?».
+    let esquina = piezas.tam("ayuda_recogida");
+    let interrogacion = commands
+        .spawn((
+            Text::new("?"),
+            piezas.letra(&assets, Letra::Normal, 14.0),
+            TextColor(piezas.tinta()),
+        ))
+        .id();
+    let pastilla = commands
+        .spawn(Node {
+            padding: UiRect::axes(Val::Px(9.0), Val::Px(3.0)),
+            ..default()
+        })
+        .with_child(piezas.fondo(&assets, "pastilla_tecla"))
+        .add_child(interrogacion)
+        .id();
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(20.0),
+                bottom: Val::Px(12.0),
+                width: Val::Px(esquina.x),
+                height: Val::Px(esquina.y),
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                ..default()
+            },
+            AyudaRecogida,
+            SoloValle,
+        ))
+        .with_child(piezas.fondo(&assets, "ayuda_recogida"))
+        .add_child(pastilla);
     let central = papel(
         &mut commands,
         "panel_pausa",
@@ -2817,23 +2995,45 @@ fn sitio_del_dia(dia: Dia) -> Vec2 {
     Vec2::new(a.cos(), a.sin())
 }
 
-/// El reloj por partes: la luz da una vuelta por semana del Valle; la aguja
-/// del centro, una por minuto de ellos.
+/// El reloj por partes: la luz y la marca de hoy señalan el día de la
+/// semana; el centro enseña cuánto lleva el día.
 fn mover_el_reloj(
     juego: Res<Juego>,
-    reloj: Res<crate::reloj::Reloj>,
-    mut luz: Query<&mut UiTransform, (With<LuzDelReloj>, Without<AgujaDeLaSala>)>,
-    mut aguja: Query<&mut UiTransform, (With<AgujaDeLaSala>, Without<LuzDelReloj>)>,
+    mut luz: Query<&mut UiTransform, With<LuzDelReloj>>,
+    mut hoy: Query<&mut Node, With<HoyDelReloj>>,
+    mut centro: Query<(&mut ImageNode, &CentroDelReloj)>,
 ) {
     let i = juego.partida.instante_visible();
-    let giro =
-        yssa_core::interfaz::giro_de_la_semana(i.dia as u32, i.hora.0.into(), i.hora.1.into());
     if let Ok(mut t) = luz.single_mut() {
-        t.rotation = Rot2::radians(giro * std::f32::consts::TAU);
+        let giro = Rot2::radians(i.dia as u32 as f32 * std::f32::consts::TAU / 7.0);
+        if t.rotation != giro {
+            t.rotation = giro;
+        }
     }
-    if let Ok(mut t) = aguja.single_mut() {
-        let vuelta = (reloj.tiempo.humano / 60.0).fract() as f32;
-        t.rotation = Rot2::radians(vuelta * std::f32::consts::TAU);
+    let k = RELOJ_PX / 256.0;
+    if let Ok(mut n) = hoy.single_mut() {
+        let sitio = Vec2::splat(RELOJ_PX / 2.0) + sitio_del_dia(i.dia) * RADIO_DE_LOS_DIAS * k
+            - Vec2::splat(HOY_PX * k / 2.0);
+        let (izquierda, arriba) = (Val::Px(sitio.x), Val::Px(sitio.y));
+        if n.left != izquierda || n.top != arriba {
+            n.left = izquierda;
+            n.top = arriba;
+        }
+    }
+    if let Ok((mut imagen, tiras)) = centro.single_mut() {
+        let tira = if juego.partida.mundo.circulo_abierto == 0 {
+            &tiras.sombra
+        } else {
+            &tiras.banda
+        };
+        if imagen.image != *tira {
+            imagen.image = tira.clone();
+        }
+        let x = cuadro_del_centro(i.hora.0.into(), i.hora.1.into()) as f32 * 160.0;
+        let recorte = Some(Rect::new(x, 0.0, x + 160.0, 160.0));
+        if imagen.rect != recorte {
+            imagen.rect = recorte;
+        }
     }
 }
 
@@ -3232,7 +3432,7 @@ fn pintar_interfaz(
                 )
             };
         } else if !perfil.en_camara {
-            s += "     Esc  pausa";
+            s += "     Esc  pausa     ?  recoger";
         }
         if pedida.0 != s {
             pedida.0 = s;
@@ -3286,15 +3486,8 @@ fn mostrar_segun_vista(
     >,
     mut camara_3d: Query<(Entity, &mut Camera), With<crate::camara::CamaraNarrador>>,
     perfil: Res<crate::grieta::Perfil>,
-    terraza: Res<crate::terraza::Terraza>,
     mut solo_valle: Query<
-        (
-            &mut Node,
-            Has<PanelCentral>,
-            Has<TextoReloj>,
-            Has<RelojDelValle>,
-            Has<Cuaderno>,
-        ),
+        (&mut Node, Has<PanelCentral>, Has<Cuaderno>),
         (With<SoloValle>, Without<SoloAcoplado>),
     >,
     mut solo_acoplado: Query<&mut Node, (With<SoloAcoplado>, Without<SoloValle>)>,
@@ -3339,14 +3532,12 @@ fn mostrar_segun_vista(
     }
     let en_valle = *vista == Vista::Valle;
     let mostrar = |si: bool| if si { Display::Flex } else { Display::None };
-    for (mut n, central, texto_reloj, esfera, cuaderno) in &mut solo_valle {
-        let (central, reloj) = (central || cuaderno, texto_reloj || esfera);
-        // Dentro de una cámara no hay contadores ni notas: solo el cuaderno.
-        // Y quien ha cruzado no vuelve a ver cifras del tiempo en la grieta:
-        // lo que pasó se nota en la gente.
-        let sin_cifras = reloj
-            && (crate::grieta::tramo_de_la_terraza() || (perfil.activo && terraza.visitada()));
-        n.display = mostrar(en_valle && !sin_cifras && (central || !perfil.en_camara));
+    for (mut n, central, cuaderno) in &mut solo_valle {
+        let central = central || cuaderno;
+        // Dentro de una cámara no hay reloj ni notas: solo el cuaderno.
+        // Fuera, el reloj del Valle (sin cifras) se ve siempre, también en
+        // la grieta: quien entra a la cámara sabe qué día deja atrás.
+        n.display = mostrar(en_valle && (central || !perfil.en_camara));
     }
     for mut n in &mut solo_acoplado {
         n.display = mostrar(!en_valle);
@@ -3414,6 +3605,23 @@ mod tests {
         assert_eq!(texto_plazo(180), "hoy");
         // El lunes cae arriba del anillo y el sábado, a la izquierda.
         assert!(sitio_del_dia(Dia::Lunes).y < -0.99);
+        // La ayuda: sale con una acción nueva, se gasta y «?» la alterna.
+        assert_eq!(ayuda_tras(0.0, 0.1, true, false), DURA_LA_AYUDA);
+        assert!((ayuda_tras(5.0, 0.5, false, false) - 4.5).abs() < 1e-6);
+        assert_eq!(ayuda_tras(0.2, 0.5, false, false), 0.0);
+        assert_eq!(ayuda_tras(0.0, 0.1, false, true), DURA_LA_AYUDA);
+        assert_eq!(ayuda_tras(3.0, 0.1, true, true), 0.0);
+        assert_eq!(cuadro_del_centro(0, 0), 0);
+        // El cuaderno no se desborda: con poco sitio enseña menos fichas,
+        // pero siempre la del cursor.
+        assert_eq!(renglones("\n» corta"), 1);
+        assert_eq!(renglones(&"x".repeat(LETRAS_POR_RENGLON + 1)), 2);
+        assert_eq!(ventana_de_fichas(&[2, 2, 2, 2, 2], 0, 15), (0, 4));
+        assert_eq!(ventana_de_fichas(&[3, 3, 3, 3, 3], 2, 9), (1, 3));
+        assert_eq!(ventana_de_fichas(&[5, 5, 5], 1, 7), (1, 2));
+        assert_eq!(ventana_de_fichas(&[9, 9], 1, 3), (1, 2));
+        assert_eq!(cuadro_del_centro(12, 0), 4);
+        assert_eq!(cuadro_del_centro(23, 59), 7);
         let s = sitio_del_dia(Dia::Sabado);
         assert!(s.x < -0.9 && s.y > 0.0, "{s}");
     }
@@ -3729,6 +3937,14 @@ mod tests {
         // Los índices son los de assets/arte/sprites/personajes_64.ron.
         let mut f = Figura::default();
         assert_eq!(f.cuadro(), 0); // reposo_abajo
+        // Con «reducir movimiento», de pie no alterna entre sus dos poses.
+        f.reloj = 0.6;
+        assert_eq!(f.cuadro(), 1);
+        assert_eq!(f.cuadro_sin_vaiven(), 0);
+        f.reloj = 0.0;
+        assert_eq!(meta_de_cercania(true, false), CERCANIA_JUNTO_A_ALGUIEN);
+        assert_eq!(meta_de_cercania(true, true), 1.0);
+        assert_eq!(meta_de_cercania(false, false), 1.0);
         f.andando = true;
         assert_eq!(f.cuadro(), 4); // caminar_abajo
         f.direccion = 3;

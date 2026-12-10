@@ -160,10 +160,14 @@
         // velo_pausa: Se estira a pantalla completa debajo del panel de pausa
         "velo_pausa": (grupo: "menus", archivo: "menus/velo_pausa.png", archivo_2x: Some("menus/velo_pausa@2x.png"), archivo_web: Some("menus/velo_pausa_web.png"), tam: (480, 270), nueve_cortes: None, pivote: None, ancla: None, 
             areas: {}, medidas: {}, animacion: None),
-        "sala_aguja": (grupo: "relojes", archivo: "relojes/sala_aguja.png", archivo_2x: Some("relojes/sala_aguja@2x.png"), archivo_web: None, tam: (16, 64), nueve_cortes: None, pivote: Some((8.0, 56.0)), ancla: None, 
-            areas: {}, medidas: {}, animacion: None),
-        // sala_esfera: Segundos de la sala; va en el centro del anillo del Valle (escala 0.9)
-        "sala_esfera": (grupo: "relojes", archivo: "relojes/sala_esfera.png", archivo_2x: Some("relojes/sala_esfera@2x.png"), archivo_web: None, tam: (160, 160), nueve_cortes: None, pivote: Some((80.0, 80.0)), ancla: None, 
+        // centro_c0_sombra: Centro del reloj (sustituye a sala_esfera y sala_aguja). Cuadro = avance del día del Valle, de 0 a 7. Va dentro de centro_marco. Círculo 0: la sombra de una copa se corre sobre el suelo
+        "centro_c0_sombra": (grupo: "relojes", archivo: "relojes/centro_c0_sombra.png", archivo_2x: None, archivo_web: None, tam: (1280, 160), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: Some((columnas: 8, celda: (160, 160), filas: [(nombre: "avance", fila: 0, cuadros: 8, fps: 0.0, bucle: false)]))),
+        // centro_c1_banda: Centro del reloj (sustituye a sala_esfera y sala_aguja). Cuadro = avance del día del Valle, de 0 a 7. Va dentro de centro_marco. Círculos 1 a 5: una banda de color sube por la corteza
+        "centro_c1_banda": (grupo: "relojes", archivo: "relojes/centro_c1_banda.png", archivo_2x: None, archivo_web: None, tam: (1280, 160), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: Some((columnas: 8, celda: (160, 160), filas: [(nombre: "avance", fila: 0, cuadros: 8, fps: 0.0, bucle: false)]))),
+        // centro_marco: Borde de papel del centro; encima de centro_c*
+        "centro_marco": (grupo: "relojes", archivo: "relojes/centro_marco.png", archivo_2x: Some("relojes/centro_marco@2x.png"), archivo_web: None, tam: (160, 160), nueve_cortes: None, pivote: Some((80.0, 80.0)), ancla: None, 
             areas: {}, medidas: {}, animacion: None),
         "valle_aguja_dia": (grupo: "relojes", archivo: "relojes/valle_aguja_dia.png", archivo_2x: Some("relojes/valle_aguja_dia@2x.png"), archivo_web: None, tam: (24, 120), nueve_cortes: None, pivote: Some((12.0, 108.0)), ancla: None, 
             areas: {}, medidas: {}, animacion: None),
@@ -171,6 +175,9 @@
         "valle_anillo": (grupo: "relojes", archivo: "relojes/valle_anillo.png", archivo_2x: Some("relojes/valle_anillo@2x.png"), archivo_web: None, tam: (256, 256), nueve_cortes: None, pivote: Some((128.0, 128.0)), ancla: None, 
             areas: {}, medidas: {}, animacion: None),
         "valle_dia_marcado": (grupo: "relojes", archivo: "relojes/valle_dia_marcado.png", archivo_2x: Some("relojes/valle_dia_marcado@2x.png"), archivo_web: None, tam: (32, 32), nueve_cortes: None, pivote: None, ancla: Some((16.0, 16.0)), 
+            areas: {}, medidas: {}, animacion: None),
+        // valle_hoy: Marca del día presente: va encima del punto del día en el anillo (radio 0.84 del anillo); los días pasados de la semana usan valle_dia_marcado
+        "valle_hoy": (grupo: "relojes", archivo: "relojes/valle_hoy.png", archivo_2x: Some("relojes/valle_hoy@2x.png"), archivo_web: None, tam: (48, 48), nueve_cortes: None, pivote: None, ancla: Some((24.0, 24.0)), 
             areas: {}, medidas: {}, animacion: None),
         // valle_luz: Gira con el día del Valle (una vuelta por semana); con cuerpo para leerse a 160 px sobre papel claro
         "valle_luz": (grupo: "relojes", archivo: "relojes/valle_luz.png", archivo_2x: Some("relojes/valle_luz@2x.png"), archivo_web: None, tam: (256, 256), nueve_cortes: None, pivote: Some((128.0, 128.0)), ancla: None, 
@@ -184,6 +191,9 @@
         // retrato_narrador: Arte, desde el modelo 3D en mancha suelta. En reposo, respirar siempre; cada 6-12 s al azar, gesto_mirar_reloj una vez y vuelve a respirar. Saca el reloj de su padre, lo mira y lo guarda sin darle cuerda.
         "retrato_narrador": (grupo: "retratos", archivo: "retratos/retrato_narrador.png", archivo_2x: None, archivo_web: Some("retratos/retrato_narrador_web.png"), tam: (1024, 640), nueve_cortes: None, pivote: None, ancla: None, 
             areas: {}, medidas: {}, animacion: Some((columnas: 4, celda: (256, 320), filas: [(nombre: "respirar", fila: 0, cuadros: 4, fps: 3.0, bucle: true), (nombre: "gesto_mirar_reloj", fila: 1, cuadros: 4, fps: 4.0, bucle: false)]))),
+        // ayuda_recogida: Ayuda recogida: solo una esquina con la pastilla «?» (o el botón del mando). Se despliega en barra_ayuda unos 5 s cuando aparece una acción nueva o al pulsar ?, y se vuelve a recoger. Con «Reducir movimiento», sin animar el despliegue
+        "ayuda_recogida": (grupo: "textos", archivo: "textos/ayuda_recogida.png", archivo_2x: Some("textos/ayuda_recogida@2x.png"), archivo_web: None, tam: (112, 62), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {"texto": (20, 10, 60, 40)}, medidas: {}, animacion: None),
         // barra_ayuda: Ayuda de teclas abajo a la izquierda; cada tecla en pastilla_tecla y la acción en Fraunces cursiva 22
         "barra_ayuda": (grupo: "textos", archivo: "textos/barra_ayuda.png", archivo_2x: Some("textos/barra_ayuda@2x.png"), archivo_web: None, tam: (480, 56), nueve_cortes: Some((18, 24, 18, 24)), pivote: None, ancla: None, 
             areas: {"texto": (24, 12, 432, 32)}, medidas: {}, animacion: None),

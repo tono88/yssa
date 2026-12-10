@@ -3,11 +3,11 @@
 Reposo(
     personaje: "ilse",
     anims: [
-        Anim(nombre: "respirar", vista: "perfil", archivo: "perfil_respirar.png", fotogramas: 8, ancho: 75, alto: 263, ancla: (37, 258), bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
-        Anim(nombre: "respirar", vista: "cenital", archivo: "cenital_respirar.png", fotogramas: 8, ancho: 61, alto: 186, ancla: (30, 181), bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
-        Anim(nombre: "cuadrar_legajos", vista: "perfil", archivo: "perfil_cuadrar_legajos.png", fotogramas: 8, ancho: 75, alto: 263, ancla: (37, 258), bucle: false, dur: [0.3, 0.3, 0.4, 0.2, 0.3, 0.2, 0.4, 0.3]),
-        Anim(nombre: "cuadrar_legajos", vista: "cenital", archivo: "cenital_cuadrar_legajos.png", fotogramas: 8, ancho: 61, alto: 186, ancla: (30, 181), bucle: false, dur: [0.3, 0.3, 0.4, 0.2, 0.3, 0.2, 0.4, 0.3]),
-        Anim(nombre: "subir_mangas", vista: "perfil", archivo: "perfil_subir_mangas.png", fotogramas: 8, ancho: 75, alto: 263, ancla: (37, 258), bucle: false, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
-        Anim(nombre: "subir_mangas", vista: "cenital", archivo: "cenital_subir_mangas.png", fotogramas: 8, ancho: 61, alto: 186, ancla: (30, 181), bucle: false, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
+        Anim(nombre: "respirar", vista: "perfil", archivo: "perfil_respirar.png", fotogramas: 8, ancho: 78, alto: 263, ancla: (39, 258), bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+        Anim(nombre: "respirar", vista: "cenital", archivo: "cenital_respirar.png", fotogramas: 8, ancho: 56, alto: 181, ancla: (28, 176), bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+        Anim(nombre: "cuadrar_legajos", vista: "perfil", archivo: "perfil_cuadrar_legajos.png", fotogramas: 8, ancho: 78, alto: 263, ancla: (39, 258), bucle: false, dur: [0.3, 0.3, 0.4, 0.2, 0.3, 0.2, 0.4, 0.3]),
+        Anim(nombre: "cuadrar_legajos", vista: "cenital", archivo: "cenital_cuadrar_legajos.png", fotogramas: 8, ancho: 56, alto: 181, ancla: (28, 176), bucle: false, dur: [0.3, 0.3, 0.4, 0.2, 0.3, 0.2, 0.4, 0.3]),
+        Anim(nombre: "subir_mangas", vista: "perfil", archivo: "perfil_subir_mangas.png", fotogramas: 8, ancho: 78, alto: 263, ancla: (39, 258), bucle: false, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
+        Anim(nombre: "subir_mangas", vista: "cenital", archivo: "cenital_subir_mangas.png", fotogramas: 8, ancho: 56, alto: 181, ancla: (28, 176), bucle: false, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
     ],
 )
