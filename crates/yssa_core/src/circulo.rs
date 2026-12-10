@@ -13,7 +13,7 @@ pub enum Circulo {
     Valle,
     /// 1. Los relojes: 2.5D, aparecen los apoyos y las bandas.
     Relojes,
-    /// 2. El aplauso: 3D bajo, volúmenes, la mano se abre, parpadean.
+    /// 2. El aplauso: 3D a 45°, volúmenes, la mano se abre, parpadean.
     Aplauso,
     /// 3. Tres destellos.
     TresDestellos,
@@ -74,36 +74,48 @@ impl Circulo {
                 inclinacion_grados: 0.0,
                 perspectiva: 0.0,
                 revelacion: 0.0,
+                abstraccion: 1.0,
+                encuadre_metros: 7.5,
                 factor_acoplamiento: 1.0,
             },
             Circulo::Relojes => Parametros {
                 inclinacion_grados: 20.0,
                 perspectiva: 0.35,
                 revelacion: 0.33,
+                abstraccion: 0.7,
+                encuadre_metros: 10.0,
                 factor_acoplamiento: 12.0,
             },
             Circulo::Aplauso => Parametros {
-                inclinacion_grados: 40.0,
+                inclinacion_grados: 45.0,
                 perspectiva: 0.7,
                 revelacion: 0.6,
+                abstraccion: 0.0,
+                encuadre_metros: 8.0,
                 factor_acoplamiento: ACOPLAMIENTO_PLENO,
             },
             Circulo::TresDestellos => Parametros {
                 inclinacion_grados: 60.0,
                 perspectiva: 0.85,
                 revelacion: 0.8,
+                abstraccion: 0.0,
+                encuadre_metros: 7.0,
                 factor_acoplamiento: ACOPLAMIENTO_PLENO,
             },
             Circulo::Mesa => Parametros {
                 inclinacion_grados: 70.0,
                 perspectiva: 1.0,
                 revelacion: 1.0,
+                abstraccion: 0.0,
+                encuadre_metros: 9.0,
                 factor_acoplamiento: ACOPLAMIENTO_PLENO,
             },
             Circulo::ArbolesDeLosOtros => Parametros {
                 inclinacion_grados: 75.0,
                 perspectiva: 1.0,
                 revelacion: 1.0,
+                abstraccion: 0.0,
+                encuadre_metros: 14.0,
                 factor_acoplamiento: ACOPLAMIENTO_PLENO,
             },
         }
@@ -128,12 +140,25 @@ pub struct Parametros {
     pub perspectiva: f32,
     /// Cuánto de la persona se deja ver: 0 = copa (silueta), 1 = cara completa.
     pub revelacion: f32,
+    /// Cuánto parece una formación natural: 1 = árbol y roca (follaje, corteza,
+    /// piedra), 0 = persona y mueble. El modelo es el mismo; cambia el disfraz.
+    pub abstraccion: f32,
+    /// Alto de lo que abarca la cámara, en metros. El Valle mira de cerca:
+    /// en el círculo 0 solo caben la meseta y los árboles del borde.
+    pub encuadre_metros: f32,
     /// Factor de acoplamiento del libro: cuántas veces se ralentiza el Valle
     /// respecto a su tiempo propio. 1 = tiempo del Valle.
     pub factor_acoplamiento: f64,
 }
 
 impl Parametros {
+    /// Elevación de la cámara sobre el suelo, la convención que usa el arte:
+    /// 90° es cenital (círculo 0), 70° el círculo 1 y 45° el círculo 2.
+    /// Es el complemento de `inclinacion_grados`.
+    pub fn elevacion_grados(&self) -> f32 {
+        90.0 - self.inclinacion_grados
+    }
+
     /// Velocidad aparente de los humanos para el jugador acoplado:
     /// segundos humanos que pasan por cada segundo vivido.
     pub fn velocidad_humana(&self) -> f64 {
@@ -162,6 +187,8 @@ impl Parametros {
             inclinacion_grados: lerp(a.inclinacion_grados, b.inclinacion_grados),
             perspectiva: lerp(a.perspectiva, b.perspectiva),
             revelacion: lerp(a.revelacion, b.revelacion),
+            abstraccion: lerp(a.abstraccion, b.abstraccion),
+            encuadre_metros: lerp(a.encuadre_metros, b.encuadre_metros),
             factor_acoplamiento: (la + (lb - la) * t as f64).exp(),
         }
     }
@@ -170,7 +197,12 @@ impl Parametros {
     /// (0.0 = Valle, 1.5 = a medio camino entre Relojes y Aplauso).
     pub fn en_posicion(posicion: f32) -> Parametros {
         let max = (Circulo::TODOS.len() - 1) as f32;
-        let p = posicion.clamp(0.0, max);
+        // Una posición no numérica vuelve al Valle en vez de propagarse.
+        let p = if posicion.is_nan() {
+            0.0
+        } else {
+            posicion.clamp(0.0, max)
+        };
         let i = p.floor() as usize;
         let a = Circulo::TODOS[i].parametros();
         match Circulo::desde_indice(i + 1) {
@@ -190,7 +222,25 @@ mod tests {
         assert_eq!(p.inclinacion_grados, 0.0);
         assert_eq!(p.perspectiva, 0.0);
         assert_eq!(p.revelacion, 0.0);
+        assert_eq!(p.abstraccion, 1.0);
         assert_eq!(p.velocidad_animacion(), 0.0);
+    }
+
+    #[test]
+    fn la_elevacion_sigue_la_convencion_del_arte() {
+        let e: Vec<f32> = Circulo::PROTOTIPO
+            .iter()
+            .map(|c| c.parametros().elevacion_grados())
+            .collect();
+        assert_eq!(e, [90.0, 70.0, 45.0]);
+    }
+
+    #[test]
+    fn el_giro_no_se_destapa_antes_del_aplauso() {
+        // En el Valle todo parece árbol y roca; en los relojes sigue ambiguo.
+        assert_eq!(Circulo::Valle.parametros().abstraccion, 1.0);
+        assert!(Circulo::Relojes.parametros().abstraccion >= 0.5);
+        assert_eq!(Circulo::Aplauso.parametros().abstraccion, 0.0);
     }
 
     #[test]
@@ -200,6 +250,7 @@ mod tests {
             assert!(b.inclinacion_grados > a.inclinacion_grados, "{par:?}");
             assert!(b.perspectiva >= a.perspectiva, "{par:?}");
             assert!(b.revelacion >= a.revelacion, "{par:?}");
+            assert!(b.abstraccion <= a.abstraccion, "{par:?}");
             assert!(b.factor_acoplamiento >= a.factor_acoplamiento, "{par:?}");
         }
     }
@@ -239,6 +290,14 @@ mod tests {
                 par[1].parametros().factor_acoplamiento > par[0].parametros().factor_acoplamiento
             );
         }
+    }
+
+    #[test]
+    fn una_posicion_no_numerica_vuelve_al_valle() {
+        assert_eq!(
+            Parametros::en_posicion(f32::NAN),
+            Circulo::Valle.parametros()
+        );
     }
 
     #[test]

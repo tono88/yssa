@@ -1,4 +1,30 @@
-//! «¿Y si fuéramos árboles?»: punto de entrada del juego.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+//! «¿Y si fuéramos árboles?»: prototipo de la cámara por círculos (0 a 2).
+//!
+//! Teclas:
+//! - `0`, `1`, `2`: ir a ese círculo (la cámara se levanta poco a poco).
+//! - `3`: vista previa del círculo 3, para ver los rostros.
+//! - `←` / `→`: ajuste fino entre círculos.
+//! - `Espacio`: pausar el reloj.
+
+mod auditorio;
+mod boveda;
+mod camara;
+#[cfg(not(target_arch = "wasm32"))]
+mod capturas;
+mod cel;
+mod galerias;
+mod grieta;
+mod hud;
+mod interfaz;
+mod persona;
+mod reloj;
+mod reposo;
+mod teclas;
+mod terraza;
+mod valle;
+mod viajero;
 
 use bevy::prelude::*;
 
@@ -6,14 +32,47 @@ use bevy::prelude::*;
 pub const PAPEL: Color = Color::srgb(0.93, 0.88, 0.78);
 
 fn main() {
-    App::new()
-        .insert_resource(ClearColor(PAPEL))
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "¿Y si fuéramos árboles?".into(),
-                ..default()
-            }),
-            ..default()
-        }))
-        .run();
+    let mut app = App::new();
+    app.insert_resource(ClearColor(PAPEL))
+        .add_plugins(
+            DefaultPlugins
+                .set(WindowPlugin {
+                    primary_window: Some(Window {
+                        title: "¿Y si fuéramos árboles? · prototipo de cámara".into(),
+                        resolution: (1280, 800).into(),
+                        // En la web, el juego ocupa el lienzo de la página.
+                        canvas: Some("#yssa".into()),
+                        fit_canvas_to_parent: true,
+                        ..default()
+                    }),
+                    ..default()
+                })
+                // No usamos archivos .meta; sin esto la web los pide y recibe 404.
+                .set(AssetPlugin {
+                    meta_check: bevy::asset::AssetMetaCheck::Never,
+                    ..default()
+                }),
+        )
+        .add_plugins((
+            camara::CamaraPlugin,
+            reloj::RelojPlugin,
+            teclas::TeclasPlugin,
+            auditorio::AuditorioPlugin,
+            persona::PersonaPlugin,
+            hud::HudPlugin,
+            valle::VallePlugin,
+            viajero::ViajeroPlugin,
+        ));
+    app.add_plugins((
+        cel::CelPlugin,
+        grieta::GrietaPlugin,
+        galerias::GaleriasPlugin,
+        boveda::BovedaPlugin,
+        terraza::TerrazaPlugin,
+        reposo::ReposoPlugin,
+        interfaz::InterfazPlugin,
+    ));
+    #[cfg(not(target_arch = "wasm32"))]
+    app.add_plugins(capturas::CapturasPlugin);
+    app.run();
 }

@@ -1,0 +1,63 @@
+# Mapa explorable del Valle · círculo 0 (issues #27 y #45)
+
+Este es el primer mapa jugable del Valle, visto desde arriba a la escala del Valle y en la acuarela de la guía de estilo. Está pensado para explorar, no para elegir diálogos (#45): las rutas secretas y los rincones se descubren caminando.
+
+- **Tamaño:** 4096 × 2560 px.
+- **Escala:** 1 px son 0,2 mm del salón, así que el mapa cubre 82 × 51 cm de piso.
+- **Oeste:** la piedra porosa del Valle viejo, con las galerías, las casas de los personajes, la escuela, el archivo y la carpintería.
+- **El lindero:** la piedra de la frontera; el mirador está encima.
+- **Este, el salón:** vetas paralelas y dos grietas habitadas, que son las juntas de los tablones.
+  - Los soportes en serie son las patas de las sillas, siempre a la misma distancia.
+  - El gran árbol tiene raíces, un tronco con una banda de color y una copa.
+  - Al pie del árbol está el terreno de la familia.
+
+## Para programación (Bevy)
+
+En la carpeta `bevy/` está lo que se carga directamente. Todas las imágenes miden lo mismo, tienen el origen arriba a la izquierda y la y crece hacia abajo.
+
+| Archivo | Uso |
+| --- | --- |
+| `fondo.png` | Todo lo estático ya compuesto: suelo, grietas, cultivos, caminos, sombras, rincones, edificios, soportes, gran árbol y tinta. Es un sprite de fondo. |
+| `luz.png` | La franja de luz, con mezcla normal. Se desplaza hacia el poniente con el reloj del Valle (columna de la luz). |
+| `copas.png` | Las copas del gran árbol, encima del jugador. Hay que bajarles el alfa cuando el jugador entra debajo. |
+| `salpicaduras.png` | Decoración de los bordes. |
+| `etiquetas.png` | Nombres de zonas y rincones, para depurar o para el mapa del cuaderno. |
+
+En la carpeta principal están los datos:
+
+| Archivo | Uso |
+| --- | --- |
+| `zonas.png` | Un color plano por zona, sin suavizado. Se consulta el píxel bajo el jugador para disparar `EnZona`. El gris (40, 40, 40) es `salon`. |
+| `zonas.ron` | Las 23 zonas (las 22 del guion más el taller de Bruno) con su forma (Rect o Elipse), su color en `zonas.png`, las rutas con sus puntos y la lista de capas. Los ids son los de `assets/guion/circulo_0.ron`. |
+| `rincones.ron` | Los rincones que se descubren: id, posición, zona, texto y la ruta que abren. |
+| `colision.png` | Blanco se camina y negro está bloqueado. Bloquean los soportes, las raíces del gran árbol, las casas, los poros hondos y los bordes de las grietas. |
+
+En `colision.png`, las grietas solo se cruzan por:
+- el puente azul;
+- las terrazas de la bomba;
+- la junta de cabeza;
+- las rampas junto al lindero;
+- el paso del matorral gris.
+
+Para pasar de píxeles a coordenadas de mundo, con el mapa centrado: `x_mundo = x - 2048` y `y_mundo = 1280 - y`. Los PNG grandes deberían ir por Git LFS si se suben a `assets/`.
+
+## Rutas
+
+- **Visibles:** el viejo camino, el camino del lindero, el ramal sur y los caminos por el fondo de cada grieta.
+- **Secretas (punteadas):**
+  - el túnel de las galerías, bajo la piedra, hasta el fondo de la casa de Edda;
+  - el rastro de piedras doradas hasta las terrazas;
+  - el paso del matorral gris;
+  - el puente azul sobre la grieta norte.
+
+## Rincones
+
+El remolino, la cúpula fría, la cúpula rosa, el puente azul, el matorral gris, las piedras doradas, el tronco negro, la pared pintada de la grieta norte, el túnel viejo y la mano ocre.
+
+Los nombres que ve el jugador nunca nombran el objeto humano (nudo, clavo, botón, hilo, pelusa, migas): eso destaparía la mesa. Los ids sí los usan, para el equipo. Los textos tienen el visto bueno del guionista. La mano ocre no lleva texto en `rincones.ron`, porque el juego lo toma del guion (`circulo_0.ron`) y así no hay dos fuentes.
+
+## Fuentes
+
+- `mapa_valle.ora`: todas las capas por separado, para editar en Krita o GIMP. Normalmente las capas se mezclan en multiplicar; papel, copas y etiquetas van en mezcla normal.
+- `capas/`: un PNG por capa.
+- `mapa.py` y `estilo.py`: el generador. Se usa con `python3 mapa.py salida/`.

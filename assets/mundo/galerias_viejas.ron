@@ -1,0 +1,111 @@
+// Las galerías viejas, de perfil: el segundo tramo jugable.
+// Las medidas salen de assets/arte/valle/galerias_viejas/geometria.json
+// (dibujo de 1920×1080). Unidades: px del dibujo, con la y hacia arriba y el
+// origen abajo a la izquierda (y = 1080 - y de la imagen). Cada banda de roca
+// es una caja con el techo a la altura media de su contorno.
+//
+// Recorrido: se baja por la cuerda de la boca a la galería de arriba; al
+// fondo a la derecha, el pozo de la escala baja a la del medio; de vuelta a
+// la izquierda, el otro pozo baja a la galería inundada, donde están la
+// bomba vieja, el agua, la balsa de Mara y, en la orilla seca de la derecha,
+// la cámara de la mano ocre. Se vuelve por donde se vino.
+//
+// La región, la puerta y la cámara son las de assets/progresion/valle.ron.
+// PROVISIONAL: las escalas del dibujo acaban a metro y medio del suelo; aquí
+// llegan hasta él para que se pueda volver a subir. El hueco estrecho de la
+// galería de arriba (x 735-801) lleva una tabla, para que nadie caiga al
+// volver.
+(
+    region: "galerias_viejas",
+    puerta: "boca_del_tunel",
+    camara_id: Some("mano_ocre"),
+    ancho: 1920.0,
+    alto: 1080.0,
+    boca_en_el_mapa: (820.0, 760.0),
+    entrada: (225.0, 965.0),
+    boca: (x: 165.0, y: 900.0, ancho: 120.0, alto: 200.0),
+    // Los pies delante del hueco oscuro, en la orilla seca.
+    camara: Some((1695.0, 46.0)),
+    andar: (velocidad: 210.0, trepar: 170.0, ancho: 26.0, alto: 95.0),
+    // El agua del nivel de abajo: sube hasta la mancha de la pared y baja
+    // con la bomba. Con el agua alta cubre a quien entra andando.
+    agua: Some((x0: 878.0, x1: 1607.0, alta: 151.0, baja: 71.0, mancha: 164.0)),
+    bomba: Some((x: 784.0, y: 46.0, eje: (784.0, 118.0))),
+    balsa: Some((x: 1097.0, ancho: 132.0)),
+    // El atril del guion, en el rincón del fondo de la galería del medio.
+    secretos: [
+        (id: "atril_de_piedra", sitio: (250.0, 343.0)),
+    ],
+    // Lo que hay en las paredes y se mira de cerca. Las líneas son del
+    // guion; la puerta azul nunca se nombra por lo que es.
+    lecturas: [
+        (id: "puntos_arriba", sitio: (440.0, 639.0), lineas: [
+            "Puntos en grupos, a la altura de los ojos. No es adorno. Alguien contaba algo.",
+            "Hay grupos que se repiten, como una frase.",
+        ]),
+        (id: "mano_arriba", sitio: (540.0, 639.0), lineas: [
+            "Una mano en ocre. Ya es más pintura nueva que vieja: la repasan en cada generación.",
+            "Puse la mía encima. Es casi del mismo tamaño.",
+        ]),
+        (id: "puntos_del_fondo", sitio: (1120.0, 639.0), lineas: [
+            "Puntos en grupos, a la altura de los ojos. No es adorno. Alguien contaba algo.",
+            "Hay grupos que se repiten, como una frase.",
+        ]),
+        (id: "mano_del_medio", sitio: (355.0, 343.0), lineas: [
+            "Una mano en ocre. Ya es más pintura nueva que vieja: la repasan en cada generación.",
+            "Puse la mía encima. Es casi del mismo tamaño.",
+        ]),
+        (id: "puntos_del_medio", sitio: (570.0, 343.0), lineas: [
+            "Hay grupos que se repiten, como una frase.",
+            "Puntos en grupos, a la altura de los ojos. No es adorno. Alguien contaba algo.",
+        ]),
+        (id: "puerta_azul", sitio: (1640.0, 343.0), lineas: [
+            "Una puerta redonda, azul, de un material que aquí nadie sabe hacer. El borde tiene estrías, todas iguales.",
+            "Ningún herrero la reclama. La usan de puerta porque ya estaba.",
+        ]),
+        (id: "marcas_del_agua", sitio: (940.0, 46.0), con_agua_baja: true, lineas: [
+            "Rayas a distintas alturas, cada una con su fecha. Alguien llevó la cuenta de hasta dónde subió.",
+            "La más alta queda por encima de mi cabeza. No tiene fecha. Tiene un nombre.",
+        ]),
+    ],
+    nivel: (
+        macizos: [
+            // Los bordes del dibujo.
+            (x: -200.0, y: -200.0, ancho: 204.0, alto: 1500.0),
+            (x: 1916.0, y: -200.0, ancho: 204.0, alto: 1500.0),
+            // El suelo de la galería inundada.
+            (x: -55.0, y: -118.0, ancho: 2030.0, alto: 164.0),
+            // El suelo de la galería del medio, con el pozo de la izquierda.
+            (x: -55.0, y: 222.0, ancho: 477.0, alto: 121.0),
+            (x: 510.0, y: 222.0, ancho: 1465.0, alto: 121.0),
+            // El suelo de la galería de arriba, con el hueco y el pozo.
+            (x: -55.0, y: 518.0, ancho: 790.0, alto: 121.0),
+            (x: 801.0, y: 518.0, ancho: 581.0, alto: 121.0),
+            (x: 1470.0, y: 518.0, ancho: 505.0, alto: 121.0),
+            // El techo, con el pozo de la boca y una lumbrera.
+            (x: -55.0, y: 797.0, ancho: 231.0, alto: 182.0),
+            (x: 274.0, y: 808.0, ancho: 982.0, alto: 171.0),
+            (x: 1322.0, y: 802.0, ancho: 653.0, alto: 177.0),
+            // Por encima del techo solo existe el pozo de la boca: sin
+            // estas paredes, un salto desde la cuerda dejaba al narrador
+            // andando sobre el techo.
+            (x: -55.0, y: 979.0, ancho: 231.0, alto: 500.0),
+            (x: 274.0, y: 979.0, ancho: 1701.0, alto: 500.0),
+            // Los dos tapones de roca: uno cierra la galería de arriba por la
+            // izquierda y el otro la del medio por la derecha.
+            (x: 29.0, y: 634.0, ancho: 162.0, alto: 185.0),
+            (x: 1698.0, y: 338.0, ancho: 129.0, alto: 181.0),
+        ],
+        pasarelas: [
+            // La tabla sobre el hueco estrecho de la galería de arriba.
+            (x: 731.0, y: 631.0, ancho: 74.0, alto: 8.0),
+        ],
+        cuerdas: [
+            // La de la boca.
+            (x: 225.0, abajo: 639.0, arriba: 995.0),
+            // Las dos escalas de los pozos.
+            (x: 1426.0, abajo: 343.0, arriba: 694.0),
+            (x: 466.0, abajo: 46.0, arriba: 397.0),
+        ],
+    ),
+)

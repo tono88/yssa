@@ -1,0 +1,78 @@
+name: Builds para testers
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Versión web: se descarga como artefacto en cada PR y, en main, se publica
+  # en GitHub Pages.
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Rust (versión de rust-toolchain.toml)
+        run: rustup toolchain install || rustup show
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: web
+      - name: Compilar a wasm
+        run: cargo build -p yssa_game --profile web --target wasm32-unknown-unknown
+      - name: Instalar wasm-bindgen (la versión de Cargo.lock)
+        run: |
+          version=$(cargo metadata --format-version 1 --locked \
+            | jq -r '.packages[] | select(.name == "wasm-bindgen") | .version')
+          cargo install wasm-bindgen-cli --version "$version" --locked
+      - name: Empaquetar
+        run: |
+          mkdir -p sitio
+          wasm-bindgen --target web --no-typescript --remove-name-section --remove-producers-section --out-dir sitio --out-name yssa \
+            target/wasm32-unknown-unknown/web/yssa.wasm
+          cp web/index.html sitio/
+          cp -r assets sitio/assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yssa-web
+          path: sitio
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: sitio
+
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pagina.outputs.page_url }}
+    steps:
+      - id: pagina
+        uses: actions/deploy-pages@v4
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Rust (versión de rust-toolchain.toml)
+        run: rustup toolchain install || rustup show
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p yssa_game --release
+      - name: Empaquetar
+        shell: bash
+        run: |
+          mkdir -p paquete
+          cp target/release/yssa.exe paquete/
+          cp -r assets paquete/assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yssa-windows
+          path: paquete

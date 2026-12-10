@@ -1,0 +1,13 @@
+// Animaciones de reposo de «mara» (#77). Tiras horizontales de fotogramas con alfa;
+// el personaje mide 256 px; ancla = pies, en px desde arriba a la izquierda del fotograma. dur en segundos por fotograma. Generado por tools/arte/3d/anim.py.
+Reposo(
+    personaje: "mara",
+    anims: [
+        Anim(nombre: "respirar", vista: "perfil", archivo: "perfil_respirar.png", fotogramas: 8, ancho: 81, alto: 257, ancla: (40, 253), bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+        Anim(nombre: "respirar", vista: "cenital", archivo: "cenital_respirar.png", fotogramas: 8, ancho: 102, alto: 185, ancla: (51, 180), bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+        Anim(nombre: "escuchar_pared", vista: "perfil", archivo: "perfil_escuchar_pared.png", fotogramas: 8, ancho: 81, alto: 257, ancla: (40, 253), bucle: false, dur: [0.3, 0.3, 0.6, 0.6, 0.6, 0.5, 0.4, 0.3]),
+        Anim(nombre: "escuchar_pared", vista: "cenital", archivo: "cenital_escuchar_pared.png", fotogramas: 8, ancho: 102, alto: 185, ancla: (51, 180), bucle: false, dur: [0.3, 0.3, 0.6, 0.6, 0.6, 0.5, 0.4, 0.3]),
+        Anim(nombre: "brazos_cruzados", vista: "perfil", archivo: "perfil_brazos_cruzados.png", fotogramas: 7, ancho: 81, alto: 257, ancla: (40, 253), bucle: false, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
+        Anim(nombre: "brazos_cruzados", vista: "cenital", archivo: "cenital_brazos_cruzados.png", fotogramas: 7, ancho: 102, alto: 185, ancla: (51, 180), bucle: false, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
+    ],
+)

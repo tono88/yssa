@@ -1,0 +1,638 @@
+{
+ "imagen": "personajes_64.png",
+ "cuadro": [
+  64,
+  64
+ ],
+ "ancla_pies": [
+  32,
+  62
+ ],
+ "columnas": 4,
+ "filas": 25,
+ "animaciones": [
+  {
+   "personaje": "narrador",
+   "nombre": "reposo_abajo",
+   "fila": 0,
+   "primer_indice": 0,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     0,
+     64,
+     64
+    ],
+    [
+     64,
+     0,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "narrador",
+   "nombre": "caminar_abajo",
+   "fila": 1,
+   "primer_indice": 4,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     64,
+     64,
+     64
+    ],
+    [
+     64,
+     64,
+     64,
+     64
+    ],
+    [
+     128,
+     64,
+     64,
+     64
+    ],
+    [
+     192,
+     64,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "narrador",
+   "nombre": "reposo_arriba",
+   "fila": 2,
+   "primer_indice": 8,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     128,
+     64,
+     64
+    ],
+    [
+     64,
+     128,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "narrador",
+   "nombre": "caminar_arriba",
+   "fila": 3,
+   "primer_indice": 12,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     192,
+     64,
+     64
+    ],
+    [
+     64,
+     192,
+     64,
+     64
+    ],
+    [
+     128,
+     192,
+     64,
+     64
+    ],
+    [
+     192,
+     192,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "narrador",
+   "nombre": "reposo_izquierda",
+   "fila": 4,
+   "primer_indice": 16,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     256,
+     64,
+     64
+    ],
+    [
+     64,
+     256,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "narrador",
+   "nombre": "caminar_izquierda",
+   "fila": 5,
+   "primer_indice": 20,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     320,
+     64,
+     64
+    ],
+    [
+     64,
+     320,
+     64,
+     64
+    ],
+    [
+     128,
+     320,
+     64,
+     64
+    ],
+    [
+     192,
+     320,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "narrador",
+   "nombre": "reposo_derecha",
+   "fila": 6,
+   "primer_indice": 24,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     384,
+     64,
+     64
+    ],
+    [
+     64,
+     384,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "narrador",
+   "nombre": "caminar_derecha",
+   "fila": 7,
+   "primer_indice": 28,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     448,
+     64,
+     64
+    ],
+    [
+     64,
+     448,
+     64,
+     64
+    ],
+    [
+     128,
+     448,
+     64,
+     64
+    ],
+    [
+     192,
+     448,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "narrador",
+   "nombre": "gesto_mira_reloj",
+   "fila": 8,
+   "primer_indice": 32,
+   "cuadros": 2,
+   "fps": 3,
+   "bucle": false,
+   "rects": [
+    [
+     0,
+     512,
+     64,
+     64
+    ],
+    [
+     64,
+     512,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "clara",
+   "nombre": "reposo_abajo",
+   "fila": 9,
+   "primer_indice": 36,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     576,
+     64,
+     64
+    ],
+    [
+     64,
+     576,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "clara",
+   "nombre": "gesto_saluda",
+   "fila": 10,
+   "primer_indice": 40,
+   "cuadros": 2,
+   "fps": 3,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     640,
+     64,
+     64
+    ],
+    [
+     64,
+     640,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "ari",
+   "nombre": "reposo_abajo",
+   "fila": 11,
+   "primer_indice": 44,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     704,
+     64,
+     64
+    ],
+    [
+     64,
+     704,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "ari",
+   "nombre": "gesto_estira_cordel",
+   "fila": 12,
+   "primer_indice": 48,
+   "cuadros": 2,
+   "fps": 3,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     768,
+     64,
+     64
+    ],
+    [
+     64,
+     768,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "edda",
+   "nombre": "reposo_abajo",
+   "fila": 13,
+   "primer_indice": 52,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     832,
+     64,
+     64
+    ],
+    [
+     64,
+     832,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "edda",
+   "nombre": "gesto_en_jarras",
+   "fila": 14,
+   "primer_indice": 56,
+   "cuadros": 2,
+   "fps": 3,
+   "bucle": false,
+   "rects": [
+    [
+     0,
+     896,
+     64,
+     64
+    ],
+    [
+     64,
+     896,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "ilse",
+   "nombre": "reposo_abajo",
+   "fila": 15,
+   "primer_indice": 60,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     960,
+     64,
+     64
+    ],
+    [
+     64,
+     960,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "ilse",
+   "nombre": "gesto_acomoda_lentes",
+   "fila": 16,
+   "primer_indice": 64,
+   "cuadros": 2,
+   "fps": 3,
+   "bucle": false,
+   "rects": [
+    [
+     0,
+     1024,
+     64,
+     64
+    ],
+    [
+     64,
+     1024,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "emil",
+   "nombre": "reposo_abajo",
+   "fila": 17,
+   "primer_indice": 68,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     1088,
+     64,
+     64
+    ],
+    [
+     64,
+     1088,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "emil",
+   "nombre": "gesto_bebe",
+   "fila": 18,
+   "primer_indice": 72,
+   "cuadros": 2,
+   "fps": 3,
+   "bucle": false,
+   "rects": [
+    [
+     0,
+     1152,
+     64,
+     64
+    ],
+    [
+     64,
+     1152,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "mara",
+   "nombre": "reposo_abajo",
+   "fila": 19,
+   "primer_indice": 76,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     1216,
+     64,
+     64
+    ],
+    [
+     64,
+     1216,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "mara",
+   "nombre": "gesto_brazos_cruzados",
+   "fila": 20,
+   "primer_indice": 80,
+   "cuadros": 2,
+   "fps": 3,
+   "bucle": false,
+   "rects": [
+    [
+     0,
+     1280,
+     64,
+     64
+    ],
+    [
+     64,
+     1280,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "joel",
+   "nombre": "reposo_abajo",
+   "fila": 21,
+   "primer_indice": 84,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     1344,
+     64,
+     64
+    ],
+    [
+     64,
+     1344,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "joel",
+   "nombre": "gesto_hombros",
+   "fila": 22,
+   "primer_indice": 88,
+   "cuadros": 2,
+   "fps": 3,
+   "bucle": false,
+   "rects": [
+    [
+     0,
+     1408,
+     64,
+     64
+    ],
+    [
+     64,
+     1408,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "bruno",
+   "nombre": "reposo_abajo",
+   "fila": 23,
+   "primer_indice": 92,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true,
+   "rects": [
+    [
+     0,
+     1472,
+     64,
+     64
+    ],
+    [
+     64,
+     1472,
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "personaje": "bruno",
+   "nombre": "gesto_senala_lista",
+   "fila": 24,
+   "primer_indice": 96,
+   "cuadros": 2,
+   "fps": 3,
+   "bucle": false,
+   "rects": [
+    [
+     0,
+     1536,
+     64,
+     64
+    ],
+    [
+     64,
+     1536,
+     64,
+     64
+    ]
+   ]
+  }
+ ]
+}

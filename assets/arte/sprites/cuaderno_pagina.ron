@@ -1,0 +1,2 @@
+// Pagina del cuaderno de Ilse (fondo de las fichas). Renglones cada 46 px desde y=210; margen rojo en x=150.
+Pagina(imagen: "cuaderno_pagina.png", tamano: (1024, 1448), area_fichas: (176, 200, 984, 1368), renglon: 46, primer_renglon: 210, margen_x: 150)

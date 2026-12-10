@@ -26,8 +26,18 @@ impl RelojDoble {
     }
 
     /// Avanza `dt` segundos vividos con el factor de acoplamiento dado.
+    ///
+    /// El tiempo nunca retrocede: un `dt` negativo o no finito se ignora, y un
+    /// factor no finito cuenta como 1 (sin acoplar).
     pub fn avanzar(&mut self, dt: f64, factor_acoplamiento: f64) {
-        let f = factor_acoplamiento.max(1.0);
+        if !dt.is_finite() || dt <= 0.0 {
+            return;
+        }
+        let f = if factor_acoplamiento.is_finite() {
+            factor_acoplamiento.max(1.0)
+        } else {
+            1.0
+        };
         self.vividos += dt;
         self.valle += dt * f;
         self.humano += dt * f / SEGUNDOS_VALLE_POR_SEGUNDO_HUMANO;
@@ -54,7 +64,14 @@ impl RelojDoble {
 
 /// Duración legible en español, con las dos unidades más grandes.
 pub fn texto_duracion(segundos: f64) -> String {
-    let s = segundos.max(0.0);
+    // Por debajo del minuto se muestran centésimas; se redondea antes de partir
+    // en unidades para que 59,999 s no aparezca como «60,00 s».
+    let s = if segundos.is_finite() {
+        segundos.max(0.0)
+    } else {
+        0.0
+    };
+    let s = if s < 59.995 { s } else { (s + 0.005).floor() };
     let anios = (s / (365.0 * SEGUNDOS_POR_DIA)).floor();
     let resto = s - anios * 365.0 * SEGUNDOS_POR_DIA;
     let dias = (resto / SEGUNDOS_POR_DIA).floor();
@@ -78,7 +95,8 @@ pub fn texto_duracion(segundos: f64) -> String {
     } else if minutos > 0.0 {
         format!("{} min {} s", minutos as u64, seg as u64)
     } else {
-        format!("{seg:.2} s")
+        // Coma decimal: la interfaz está en español.
+        format!("{seg:.2} s").replace('.', ",")
     }
 }
 
@@ -92,6 +110,20 @@ mod tests {
         r.avanzar(60.0, 1.0);
         assert_eq!(r.valle, 60.0);
         assert!(r.humano < 1e-3);
+    }
+
+    #[test]
+    fn el_tiempo_nunca_retrocede_ni_se_rompe() {
+        let mut r = RelojDoble::nuevo();
+        r.avanzar(10.0, 12.0);
+        let antes = r;
+        r.avanzar(-5.0, 12.0);
+        r.avanzar(f64::NAN, 12.0);
+        r.avanzar(f64::INFINITY, 12.0);
+        assert_eq!(r, antes);
+        r.avanzar(1.0, f64::NAN);
+        assert!((r.valle - antes.valle - 1.0).abs() < 1e-9);
+        assert!(r.valle.is_finite() && r.humano.is_finite());
     }
 
     #[test]
@@ -112,7 +144,10 @@ mod tests {
 
     #[test]
     fn textos_de_duracion() {
-        assert_eq!(texto_duracion(0.5), "0.50 s");
+        assert_eq!(texto_duracion(0.5), "0,50 s");
+        assert_eq!(texto_duracion(59.999), "1 min 0 s");
+        assert_eq!(texto_duracion(59.99), "59,99 s");
+        assert_eq!(texto_duracion(f64::NAN), "0,00 s");
         assert_eq!(texto_duracion(125.0), "2 min 5 s");
         assert_eq!(texto_duracion(3.0 * 3600.0 + 60.0), "3 h 1 min");
         assert_eq!(texto_duracion(86400.0 * 1.5), "1 día, 12 h");

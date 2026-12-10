@@ -5,6 +5,7 @@ members = ["crates/yssa_core", "crates/yssa_game"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.97.1"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
@@ -18,3 +19,15 @@ opt-level = 1
 
 [profile.dev.package."*"]
 opt-level = 3
+
+# Las consultas de Bevy tienen tipos largos por naturaleza.
+[workspace.lints.clippy]
+type_complexity = "allow"
+too_many_arguments = "allow"
+
+# Build web: prioriza el tamaño de la descarga.
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = "thin"
+strip = "debuginfo"

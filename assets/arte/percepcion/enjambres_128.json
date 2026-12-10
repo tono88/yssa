@@ -1,0 +1,68 @@
+{
+ "celda": [
+  128,
+  128
+ ],
+ "ancla": [
+  64,
+  100
+ ],
+ "columnas": 4,
+ "animaciones": {
+  "vecino_c1": {
+   "fila": 0,
+   "cuadros": 4,
+   "fps": 10,
+   "bucle": true
+  },
+  "grupo_c1": {
+   "fila": 1,
+   "cuadros": 4,
+   "fps": 10,
+   "bucle": true
+  },
+  "multitud_c1": {
+   "fila": 2,
+   "cuadros": 4,
+   "fps": 10,
+   "bucle": true
+  },
+  "vecino_c2": {
+   "fila": 3,
+   "cuadros": 4,
+   "fps": 6,
+   "bucle": true
+  },
+  "grupo_c2": {
+   "fila": 4,
+   "cuadros": 4,
+   "fps": 6,
+   "bucle": true
+  },
+  "multitud_c2": {
+   "fila": 5,
+   "cuadros": 4,
+   "fps": 6,
+   "bucle": true
+  },
+  "vecino_c3": {
+   "fila": 6,
+   "cuadros": 4,
+   "fps": 12,
+   "bucle": true
+  },
+  "grupo_c3": {
+   "fila": 7,
+   "cuadros": 4,
+   "fps": 12,
+   "bucle": true
+  },
+  "multitud_c3": {
+   "fila": 8,
+   "cuadros": 4,
+   "fps": 12,
+   "bucle": true
+  }
+ },
+ "nota": "Opción B para extraños y multitudes lejanas (Ana: fantasmas cerca, insectos lejos), desde el modelo 3D. c1: personas pequeñas y nerviosas con dobles cortados; c2: luciérnagas que avanzan a tirones hacia la derecha (voltear en x para la izquierda; mover el sprite un paso por ciclo); c3: nube que tiembla sobre la luz más cercana (el ancla es el suelo bajo la nube). Nada en el círculo 0."
+}

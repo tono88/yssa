@@ -1,0 +1,216 @@
+// Manifiesto de la interfaz (#72), v1.2. Generado por generador/a_ron.py desde interfaz.json.
+// Rutas relativas a assets/arte/interfaz/. Escritorio: archivo_2x desde 2560 px de ancho. Web: archivo_web si existe, si no archivo (@1x); nunca @2x.
+// Animación en rejilla: índice = fila * columnas + columna; celda en px @1x. nueve_cortes = (arriba, derecha, abajo, izquierda) en px @1x.
+// pivote y ancla en px @1x desde la esquina superior izquierda de la pieza. areas = (x, y, ancho, alto) en px @1x. Lado máximo 4096.
+(
+    version: "1.2",
+    referencia: (1920, 1080),
+    fuentes: (normal: "Fraunces-Text.ttf", cursiva: "Fraunces-Text-Italic.ttf", mano: "Caveat-Medium.ttf"),
+    colores: {"tinta": "#3d2618", "mano": "#5a3420", "tinta_pastel": "#6d5d90", "papel": "#f8efdc"},
+    piezas: {
+        // indicador_camara: lejos: hay una cámara en la región; cerca: a pocos pasos; lista: se puede acoplar (tecla en pastilla_tecla)
+        "indicador_camara": (grupo: "camara", archivo: "camara/indicador_camara.png", archivo_2x: Some("camara/indicador_camara@2x.png"), archivo_web: Some("camara/indicador_camara_web.png"), tam: (512, 384), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: Some((columnas: 4, celda: (128, 128), filas: [(nombre: "lejos", fila: 0, cuadros: 4, fps: 3.0, bucle: true), (nombre: "cerca", fila: 1, cuadros: 4, fps: 5.0, bucle: true), (nombre: "lista", fila: 2, cuadros: 4, fps: 7.0, bucle: true)]))),
+        // pastilla_tecla: Fondo para la tecla o botón del mando (texto Fraunces)
+        "pastilla_tecla": (grupo: "camara", archivo: "camara/pastilla_tecla.png", archivo_2x: Some("camara/pastilla_tecla@2x.png"), archivo_web: None, tam: (96, 64), nueve_cortes: Some((20, 20, 20, 20)), pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // umbral_blanco: Transición única de cámara: cubre la pantalla a blanco de papel; para salir se reproduce al revés
+        "umbral_blanco": (grupo: "camara", archivo: "camara/umbral_blanco.png", archivo_2x: None, archivo_web: Some("camara/umbral_blanco_web.png"), tam: (960, 2160), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: Some((columnas: 1, celda: (960, 540), filas: [(nombre: "entrar", fila: 0, cuadros: 4, fps: 8.0, bucle: false)]))),
+        // cordel_tramo: Se repite en horizontal y se rota hacia la ficha destino
+        // cordel_tramo: repetir en x
+        "cordel_tramo": (grupo: "cuaderno", archivo: "cuaderno/cordel_tramo.png", archivo_2x: Some("cuaderno/cordel_tramo@2x.png"), archivo_web: None, tam: (256, 24), nueve_cortes: None, pivote: None, ancla: Some((0.0, 12.0)), 
+            areas: {}, medidas: {}, animacion: None),
+        "cuaderno_doble": (grupo: "cuaderno", archivo: "cuaderno/cuaderno_doble.png", archivo_2x: None, archivo_web: Some("cuaderno/cuaderno_doble_web.png"), tam: (1600, 980), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {"fichas": (80, 100, 620, 800), "notas": (920, 128, 600, 782)}, medidas: {"renglon_y0": 150.0, "renglon_paso": 46.0, "lomo_x": 800.0}, animacion: None),
+        "ficha_1": (grupo: "cuaderno", archivo: "cuaderno/ficha_1.png", archivo_2x: Some("cuaderno/ficha_1@2x.png"), archivo_web: None, tam: (300, 200), nueve_cortes: Some((24, 24, 24, 24)), pivote: None, ancla: None, 
+            areas: {"texto": (28, 64, 244, 116), "titulo": (28, 22, 244, 34)}, medidas: {}, animacion: None),
+        "ficha_2": (grupo: "cuaderno", archivo: "cuaderno/ficha_2.png", archivo_2x: Some("cuaderno/ficha_2@2x.png"), archivo_web: None, tam: (300, 200), nueve_cortes: Some((24, 24, 24, 24)), pivote: None, ancla: None, 
+            areas: {"texto": (28, 64, 244, 116), "titulo": (28, 22, 244, 34)}, medidas: {}, animacion: None),
+        "ficha_3": (grupo: "cuaderno", archivo: "cuaderno/ficha_3.png", archivo_2x: Some("cuaderno/ficha_3@2x.png"), archivo_web: None, tam: (300, 200), nueve_cortes: Some((24, 24, 24, 24)), pivote: None, ancla: None, 
+            areas: {"texto": (28, 64, 244, 116), "titulo": (28, 22, 244, 34)}, medidas: {}, animacion: None),
+        // ficha_atada_marca: Se pone encima de la ficha cuando forma parte de una llave
+        "ficha_atada_marca": (grupo: "cuaderno", archivo: "cuaderno/ficha_atada_marca.png", archivo_2x: Some("cuaderno/ficha_atada_marca@2x.png"), archivo_web: None, tam: (300, 200), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // ficha_foco: Va debajo de la ficha, centrado; respirar escala 0.98-1.02
+        "ficha_foco": (grupo: "cuaderno", archivo: "cuaderno/ficha_foco.png", archivo_2x: Some("cuaderno/ficha_foco@2x.png"), archivo_web: None, tam: (340, 240), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // marco_retrato: El retrato de 256×320 va en area_retrato, escalado 0.92
+        "marco_retrato": (grupo: "cuaderno", archivo: "cuaderno/marco_retrato.png", archivo_2x: Some("cuaderno/marco_retrato@2x.png"), archivo_web: None, tam: (280, 340), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {"retrato": (22, 30, 236, 290)}, medidas: {}, animacion: None),
+        "nudo": (grupo: "cuaderno", archivo: "cuaderno/nudo.png", archivo_2x: Some("cuaderno/nudo@2x.png"), archivo_web: None, tam: (48, 48), nueve_cortes: None, pivote: None, ancla: Some((24.0, 20.0)), 
+            areas: {}, medidas: {}, animacion: None),
+        // pestana_fichas_activa: Texto con Caveat, color tinta #5a3420
+        "pestana_fichas_activa": (grupo: "cuaderno", archivo: "cuaderno/pestana_fichas_activa.png", archivo_2x: Some("cuaderno/pestana_fichas_activa@2x.png"), archivo_web: None, tam: (180, 64), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {"texto": (30, 14, 130, 44)}, medidas: {}, animacion: None),
+        // pestana_fichas_normal: Texto con Caveat, color tinta #5a3420
+        "pestana_fichas_normal": (grupo: "cuaderno", archivo: "cuaderno/pestana_fichas_normal.png", archivo_2x: Some("cuaderno/pestana_fichas_normal@2x.png"), archivo_web: None, tam: (180, 64), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {"texto": (30, 24, 130, 44)}, medidas: {}, animacion: None),
+        // pestana_mapa_activa: Texto con Caveat, color tinta #5a3420
+        "pestana_mapa_activa": (grupo: "cuaderno", archivo: "cuaderno/pestana_mapa_activa.png", archivo_2x: Some("cuaderno/pestana_mapa_activa@2x.png"), archivo_web: None, tam: (180, 64), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {"texto": (30, 14, 130, 44)}, medidas: {}, animacion: None),
+        // pestana_mapa_normal: Texto con Caveat, color tinta #5a3420
+        "pestana_mapa_normal": (grupo: "cuaderno", archivo: "cuaderno/pestana_mapa_normal.png", archivo_2x: Some("cuaderno/pestana_mapa_normal@2x.png"), archivo_web: None, tam: (180, 64), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {"texto": (30, 24, 130, 44)}, medidas: {}, animacion: None),
+        // pestana_notas_activa: Texto con Caveat, color tinta #5a3420
+        "pestana_notas_activa": (grupo: "cuaderno", archivo: "cuaderno/pestana_notas_activa.png", archivo_2x: Some("cuaderno/pestana_notas_activa@2x.png"), archivo_web: None, tam: (180, 64), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {"texto": (30, 14, 130, 44)}, medidas: {}, animacion: None),
+        // pestana_notas_normal: Texto con Caveat, color tinta #5a3420
+        "pestana_notas_normal": (grupo: "cuaderno", archivo: "cuaderno/pestana_notas_normal.png", archivo_2x: Some("cuaderno/pestana_notas_normal@2x.png"), archivo_web: None, tam: (180, 64), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {"texto": (30, 24, 130, 44)}, medidas: {}, animacion: None),
+        // pestana_personas_activa: Texto con Caveat, color tinta #5a3420
+        "pestana_personas_activa": (grupo: "cuaderno", archivo: "cuaderno/pestana_personas_activa.png", archivo_2x: Some("cuaderno/pestana_personas_activa@2x.png"), archivo_web: None, tam: (180, 64), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {"texto": (30, 14, 130, 44)}, medidas: {}, animacion: None),
+        // pestana_personas_normal: Texto con Caveat, color tinta #5a3420
+        "pestana_personas_normal": (grupo: "cuaderno", archivo: "cuaderno/pestana_personas_normal.png", archivo_2x: Some("cuaderno/pestana_personas_normal@2x.png"), archivo_web: None, tam: (180, 64), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {"texto": (30, 24, 130, 44)}, medidas: {}, animacion: None),
+        // icono_aviso: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle
+        "icono_aviso": (grupo: "iconos", archivo: "iconos/icono_aviso.png", archivo_2x: Some("iconos/icono_aviso@2x.png"), archivo_web: None, tam: (128, 128), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // icono_aviso_32: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle
+        "icono_aviso_32": (grupo: "iconos", archivo: "iconos/icono_aviso_32.png", archivo_2x: None, archivo_web: None, tam: (32, 32), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // icono_aviso_64: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle
+        "icono_aviso_64": (grupo: "iconos", archivo: "iconos/icono_aviso_64.png", archivo_2x: None, archivo_web: None, tam: (64, 64), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // icono_ficha: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle
+        "icono_ficha": (grupo: "iconos", archivo: "iconos/icono_ficha.png", archivo_2x: Some("iconos/icono_ficha@2x.png"), archivo_web: None, tam: (128, 128), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // icono_ficha_32: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle
+        "icono_ficha_32": (grupo: "iconos", archivo: "iconos/icono_ficha_32.png", archivo_2x: None, archivo_web: None, tam: (32, 32), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // icono_ficha_64: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle
+        "icono_ficha_64": (grupo: "iconos", archivo: "iconos/icono_ficha_64.png", archivo_2x: None, archivo_web: None, tam: (64, 64), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // icono_nudo: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle
+        "icono_nudo": (grupo: "iconos", archivo: "iconos/icono_nudo.png", archivo_2x: Some("iconos/icono_nudo@2x.png"), archivo_web: None, tam: (128, 128), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // icono_nudo_32: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle
+        "icono_nudo_32": (grupo: "iconos", archivo: "iconos/icono_nudo_32.png", archivo_2x: None, archivo_web: None, tam: (32, 32), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // icono_nudo_64: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle
+        "icono_nudo_64": (grupo: "iconos", archivo: "iconos/icono_nudo_64.png", archivo_2x: None, archivo_web: None, tam: (64, 64), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // icono_reloj_humano: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle. Es el reloj del padre (atrasa nueve minutos)
+        "icono_reloj_humano": (grupo: "iconos", archivo: "iconos/icono_reloj_humano.png", archivo_2x: Some("iconos/icono_reloj_humano@2x.png"), archivo_web: None, tam: (128, 128), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // icono_reloj_humano_32: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle. Es el reloj del padre (atrasa nueve minutos)
+        "icono_reloj_humano_32": (grupo: "iconos", archivo: "iconos/icono_reloj_humano_32.png", archivo_2x: None, archivo_web: None, tam: (32, 32), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // icono_reloj_humano_64: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle. Es el reloj del padre (atrasa nueve minutos)
+        "icono_reloj_humano_64": (grupo: "iconos", archivo: "iconos/icono_reloj_humano_64.png", archivo_2x: None, archivo_web: None, tam: (64, 64), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // icono_reloj_valle: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle. La columna de luz que se corre sobre el anillo de las generaciones
+        "icono_reloj_valle": (grupo: "iconos", archivo: "iconos/icono_reloj_valle.png", archivo_2x: Some("iconos/icono_reloj_valle@2x.png"), archivo_web: None, tam: (128, 128), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // icono_reloj_valle_32: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle. La columna de luz que se corre sobre el anillo de las generaciones
+        "icono_reloj_valle_32": (grupo: "iconos", archivo: "iconos/icono_reloj_valle_32.png", archivo_2x: None, archivo_web: None, tam: (32, 32), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // icono_reloj_valle_64: También en 64 y 32 (icono_<n>_64/_32) y en tiras iconos_<tam> en este orden: ficha, nudo, aviso, reloj_humano, reloj_valle. La columna de luz que se corre sobre el anillo de las generaciones
+        "icono_reloj_valle_64": (grupo: "iconos", archivo: "iconos/icono_reloj_valle_64.png", archivo_2x: None, archivo_web: None, tam: (64, 64), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // iconos_128: Tira con los cinco iconos, mismo orden que iconos.ron de arte
+        // iconos_128: orden: ficha, nudo, aviso, reloj_humano, reloj_valle
+        "iconos_128": (grupo: "iconos", archivo: "iconos/iconos_128.png", archivo_2x: None, archivo_web: None, tam: (640, 128), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: Some((columnas: 5, celda: (128, 128), filas: [(nombre: "iconos", fila: 0, cuadros: 5, fps: 0.0, bucle: false)]))),
+        // iconos_32: Tira con los cinco iconos, mismo orden que iconos.ron de arte
+        // iconos_32: orden: ficha, nudo, aviso, reloj_humano, reloj_valle
+        "iconos_32": (grupo: "iconos", archivo: "iconos/iconos_32.png", archivo_2x: None, archivo_web: None, tam: (160, 32), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: Some((columnas: 5, celda: (32, 32), filas: [(nombre: "iconos", fila: 0, cuadros: 5, fps: 0.0, bucle: false)]))),
+        // iconos_64: Tira con los cinco iconos, mismo orden que iconos.ron de arte
+        // iconos_64: orden: ficha, nudo, aviso, reloj_humano, reloj_valle
+        "iconos_64": (grupo: "iconos", archivo: "iconos/iconos_64.png", archivo_2x: None, archivo_web: None, tam: (320, 64), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: Some((columnas: 5, celda: (64, 64), filas: [(nombre: "iconos", fila: 0, cuadros: 5, fps: 0.0, bucle: false)]))),
+        "marcador_camara": (grupo: "mapa", archivo: "mapa/marcador_camara.png", archivo_2x: Some("mapa/marcador_camara@2x.png"), archivo_web: None, tam: (384, 96), nueve_cortes: None, pivote: None, ancla: Some((48.0, 48.0)), 
+            areas: {}, medidas: {}, animacion: Some((columnas: 4, celda: (96, 96), filas: [(nombre: "respirar", fila: 0, cuadros: 4, fps: 4.0, bucle: true)]))),
+        "marcador_narrador": (grupo: "mapa", archivo: "mapa/marcador_narrador.png", archivo_2x: Some("mapa/marcador_narrador@2x.png"), archivo_web: None, tam: (384, 96), nueve_cortes: None, pivote: None, ancla: Some((48.0, 48.0)), 
+            areas: {}, medidas: {}, animacion: Some((columnas: 4, celda: (96, 96), filas: [(nombre: "respirar", fila: 0, cuadros: 4, fps: 4.0, bucle: true)]))),
+        "marcador_nota": (grupo: "mapa", archivo: "mapa/marcador_nota.png", archivo_2x: Some("mapa/marcador_nota@2x.png"), archivo_web: None, tam: (64, 64), nueve_cortes: None, pivote: None, ancla: Some((33.0, 60.0)), 
+            areas: {}, medidas: {}, animacion: None),
+        // marcador_puerta_recordada: Sala cerrada que el narrador recuerda; lleva al lado la nota a mano (Caveat)
+        "marcador_puerta_recordada": (grupo: "mapa", archivo: "mapa/marcador_puerta_recordada.png", archivo_2x: Some("mapa/marcador_puerta_recordada@2x.png"), archivo_web: None, tam: (96, 96), nueve_cortes: None, pivote: None, ancla: Some((48.0, 78.0)), 
+            areas: {}, medidas: {}, animacion: None),
+        // marco_mapa: El contenido es mapa_revelado de arte; niebla por sala encima
+        "marco_mapa": (grupo: "mapa", archivo: "mapa/marco_mapa.png", archivo_2x: None, archivo_web: Some("mapa/marco_mapa_web.png"), tam: (1400, 900), nueve_cortes: Some((90, 90, 90, 90)), pivote: None, ancla: None, 
+            areas: {"contenido": (70, 70, 1260, 760)}, medidas: {}, animacion: None),
+        // niebla_sala: Un sello por celda de sala no vista; se escala a la sala. Al verla, se reproduce revelar y se quita
+        "niebla_sala": (grupo: "mapa", archivo: "mapa/niebla_sala.png", archivo_2x: Some("mapa/niebla_sala@2x.png"), archivo_web: Some("mapa/niebla_sala_web.png"), tam: (1024, 256), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: Some((columnas: 4, celda: (256, 256), filas: [(nombre: "revelar", fila: 0, cuadros: 4, fps: 6.0, bucle: false)]))),
+        // boton_foco: Texto Fraunces 30 px, tinta #3d2618; en foco la hoja marca la opción
+        "boton_foco": (grupo: "menus", archivo: "menus/boton_foco.png", archivo_2x: Some("menus/boton_foco@2x.png"), archivo_web: None, tam: (420, 84), nueve_cortes: Some((30, 40, 30, 40)), pivote: None, ancla: None, 
+            areas: {"texto": (70, 16, 320, 52)}, medidas: {}, animacion: None),
+        // boton_inactivo: Texto Fraunces 30 px, tinta #3d2618; en foco la hoja marca la opción
+        "boton_inactivo": (grupo: "menus", archivo: "menus/boton_inactivo.png", archivo_2x: Some("menus/boton_inactivo@2x.png"), archivo_web: None, tam: (420, 84), nueve_cortes: Some((30, 40, 30, 40)), pivote: None, ancla: None, 
+            areas: {"texto": (70, 16, 320, 52)}, medidas: {}, animacion: None),
+        // boton_normal: Texto Fraunces 30 px, tinta #3d2618; en foco la hoja marca la opción
+        "boton_normal": (grupo: "menus", archivo: "menus/boton_normal.png", archivo_2x: Some("menus/boton_normal@2x.png"), archivo_web: None, tam: (420, 84), nueve_cortes: Some((30, 40, 30, 40)), pivote: None, ancla: None, 
+            areas: {"texto": (70, 16, 320, 52)}, medidas: {}, animacion: None),
+        // boton_pulsado: Texto Fraunces 30 px, tinta #3d2618; en foco la hoja marca la opción
+        "boton_pulsado": (grupo: "menus", archivo: "menus/boton_pulsado.png", archivo_2x: Some("menus/boton_pulsado@2x.png"), archivo_web: None, tam: (420, 84), nueve_cortes: Some((30, 40, 30, 40)), pivote: None, ancla: None, 
+            areas: {"texto": (70, 16, 320, 52)}, medidas: {}, animacion: None),
+        // deslizador_nudo: El nudo del cordel es el tirador de volumen y brillo
+        "deslizador_nudo": (grupo: "menus", archivo: "menus/deslizador_nudo.png", archivo_2x: Some("menus/deslizador_nudo@2x.png"), archivo_web: None, tam: (40, 40), nueve_cortes: None, pivote: None, ancla: Some((20.0, 16.0)), 
+            areas: {}, medidas: {}, animacion: None),
+        "deslizador_riel": (grupo: "menus", archivo: "menus/deslizador_riel.png", archivo_2x: Some("menus/deslizador_riel@2x.png"), archivo_web: None, tam: (400, 32), nueve_cortes: Some((0, 16, 0, 16)), pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        "panel_pausa": (grupo: "menus", archivo: "menus/panel_pausa.png", archivo_2x: Some("menus/panel_pausa@2x.png"), archivo_web: Some("menus/panel_pausa_web.png"), tam: (720, 820), nueve_cortes: Some((80, 80, 80, 80)), pivote: None, ancla: None, 
+            areas: {"contenido": (80, 90, 560, 640)}, medidas: {}, animacion: None),
+        "separador": (grupo: "menus", archivo: "menus/separador.png", archivo_2x: Some("menus/separador@2x.png"), archivo_web: None, tam: (400, 24), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // velo_pausa: Se estira a pantalla completa debajo del panel de pausa
+        "velo_pausa": (grupo: "menus", archivo: "menus/velo_pausa.png", archivo_2x: Some("menus/velo_pausa@2x.png"), archivo_web: Some("menus/velo_pausa_web.png"), tam: (480, 270), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // centro_c0_sombra: Centro del reloj (sustituye a sala_esfera y sala_aguja). Cuadro = avance del día del Valle, de 0 a 7. Va dentro de centro_marco. Círculo 0: la sombra de una copa se corre sobre el suelo
+        "centro_c0_sombra": (grupo: "relojes", archivo: "relojes/centro_c0_sombra.png", archivo_2x: None, archivo_web: None, tam: (1280, 160), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: Some((columnas: 8, celda: (160, 160), filas: [(nombre: "avance", fila: 0, cuadros: 8, fps: 0.0, bucle: false)]))),
+        // centro_c1_banda: Centro del reloj (sustituye a sala_esfera y sala_aguja). Cuadro = avance del día del Valle, de 0 a 7. Va dentro de centro_marco. Círculos 1 a 5: una banda de color sube por la corteza
+        "centro_c1_banda": (grupo: "relojes", archivo: "relojes/centro_c1_banda.png", archivo_2x: None, archivo_web: None, tam: (1280, 160), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: Some((columnas: 8, celda: (160, 160), filas: [(nombre: "avance", fila: 0, cuadros: 8, fps: 0.0, bucle: false)]))),
+        // centro_marco: Borde de papel del centro; encima de centro_c*
+        "centro_marco": (grupo: "relojes", archivo: "relojes/centro_marco.png", archivo_2x: Some("relojes/centro_marco@2x.png"), archivo_web: None, tam: (160, 160), nueve_cortes: None, pivote: Some((80.0, 80.0)), ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        "valle_aguja_dia": (grupo: "relojes", archivo: "relojes/valle_aguja_dia.png", archivo_2x: Some("relojes/valle_aguja_dia@2x.png"), archivo_web: None, tam: (24, 120), nueve_cortes: None, pivote: Some((12.0, 108.0)), ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // valle_anillo: Un punto por día de la semana del Valle; el sábado se tiñe con valle_dia_marcado
+        "valle_anillo": (grupo: "relojes", archivo: "relojes/valle_anillo.png", archivo_2x: Some("relojes/valle_anillo@2x.png"), archivo_web: None, tam: (256, 256), nueve_cortes: None, pivote: Some((128.0, 128.0)), ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        "valle_dia_marcado": (grupo: "relojes", archivo: "relojes/valle_dia_marcado.png", archivo_2x: Some("relojes/valle_dia_marcado@2x.png"), archivo_web: None, tam: (32, 32), nueve_cortes: None, pivote: None, ancla: Some((16.0, 16.0)), 
+            areas: {}, medidas: {}, animacion: None),
+        // valle_hoy: Marca del día presente: va encima del punto del día en el anillo (radio 0.84 del anillo); los días pasados de la semana usan valle_dia_marcado
+        "valle_hoy": (grupo: "relojes", archivo: "relojes/valle_hoy.png", archivo_2x: Some("relojes/valle_hoy@2x.png"), archivo_web: None, tam: (48, 48), nueve_cortes: None, pivote: None, ancla: Some((24.0, 24.0)), 
+            areas: {}, medidas: {}, animacion: None),
+        // valle_luz: Gira con el día del Valle (una vuelta por semana); con cuerpo para leerse a 160 px sobre papel claro
+        "valle_luz": (grupo: "relojes", archivo: "relojes/valle_luz.png", archivo_2x: Some("relojes/valle_luz@2x.png"), archivo_web: None, tam: (256, 256), nueve_cortes: None, pivote: Some((128.0, 128.0)), ancla: None, 
+            areas: {}, medidas: {}, animacion: None),
+        // retrato_ari: Arte, desde el modelo 3D en mancha suelta. En reposo, respirar siempre; cada 6-12 s al azar, gesto_cordel una vez y vuelve a respirar. Enrolla el cordel y cuenta los nudos con el pulgar.
+        "retrato_ari": (grupo: "retratos", archivo: "retratos/retrato_ari.png", archivo_2x: None, archivo_web: Some("retratos/retrato_ari_web.png"), tam: (1024, 640), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: Some((columnas: 4, celda: (256, 320), filas: [(nombre: "respirar", fila: 0, cuadros: 4, fps: 3.0, bucle: true), (nombre: "gesto_cordel", fila: 1, cuadros: 4, fps: 4.0, bucle: false)]))),
+        // retrato_clara: Arte, desde el modelo 3D en mancha suelta. En reposo, respirar siempre; cada 6-12 s al azar, gesto_mecer_a_compas una vez y vuelve a respirar. Mece a Noa a su compás de cuatro tiempos.
+        "retrato_clara": (grupo: "retratos", archivo: "retratos/retrato_clara.png", archivo_2x: None, archivo_web: Some("retratos/retrato_clara_web.png"), tam: (1024, 640), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: Some((columnas: 4, celda: (256, 320), filas: [(nombre: "respirar", fila: 0, cuadros: 4, fps: 3.0, bucle: true), (nombre: "gesto_mecer_a_compas", fila: 1, cuadros: 4, fps: 4.0, bucle: false)]))),
+        // retrato_narrador: Arte, desde el modelo 3D en mancha suelta. En reposo, respirar siempre; cada 6-12 s al azar, gesto_mirar_reloj una vez y vuelve a respirar. Saca el reloj de su padre, lo mira y lo guarda sin darle cuerda.
+        "retrato_narrador": (grupo: "retratos", archivo: "retratos/retrato_narrador.png", archivo_2x: None, archivo_web: Some("retratos/retrato_narrador_web.png"), tam: (1024, 640), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {}, medidas: {}, animacion: Some((columnas: 4, celda: (256, 320), filas: [(nombre: "respirar", fila: 0, cuadros: 4, fps: 3.0, bucle: true), (nombre: "gesto_mirar_reloj", fila: 1, cuadros: 4, fps: 4.0, bucle: false)]))),
+        // ayuda_recogida: Ayuda recogida: solo una esquina con la pastilla «?» (o el botón del mando). Se despliega en barra_ayuda unos 5 s cuando aparece una acción nueva o al pulsar ?, y se vuelve a recoger. Con «Reducir movimiento», sin animar el despliegue
+        "ayuda_recogida": (grupo: "textos", archivo: "textos/ayuda_recogida.png", archivo_2x: Some("textos/ayuda_recogida@2x.png"), archivo_web: None, tam: (112, 62), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {"texto": (20, 10, 60, 40)}, medidas: {}, animacion: None),
+        // barra_ayuda: Ayuda de teclas abajo a la izquierda; cada tecla en pastilla_tecla y la acción en Fraunces cursiva 22
+        "barra_ayuda": (grupo: "textos", archivo: "textos/barra_ayuda.png", archivo_2x: Some("textos/barra_ayuda@2x.png"), archivo_web: None, tam: (480, 56), nueve_cortes: Some((18, 24, 18, 24)), pivote: None, ancla: None, 
+            areas: {"texto": (24, 12, 432, 32)}, medidas: {}, animacion: None),
+        // globo_dialogo: Diálogo: el nombre va aparte en area_nombre (Caveat 26, mano) y el texto en Fraunces 28, tinta; sin «Nombre:» dentro del texto
+        "globo_dialogo": (grupo: "textos", archivo: "textos/globo_dialogo.png", archivo_2x: Some("textos/globo_dialogo@2x.png"), archivo_web: None, tam: (640, 170), nueve_cortes: Some((60, 34, 34, 34)), pivote: None, ancla: None, 
+            areas: {"texto": (44, 64, 552, 80), "nombre": (44, 24, 300, 34)}, medidas: {}, animacion: None),
+        // nota_margen: Nota del cuaderno en pantalla (lo que el narrador apunta); Caveat 30, mano
+        "nota_margen": (grupo: "textos", archivo: "textos/nota_margen.png", archivo_2x: Some("textos/nota_margen@2x.png"), archivo_web: None, tam: (600, 150), nueve_cortes: Some((36, 34, 34, 34)), pivote: None, ancla: None, 
+            areas: {"texto": (40, 40, 520, 84)}, medidas: {}, animacion: None),
+        // pagina_fin_tramo: Fin de tramo: arriba el cordel de Ari con un nudo por semana (cordel_tramo + nudo, sin números); en area_texto las líneas fin_de_tramo del guion en Caveat sobre los renglones (cada 46 px desde y=330); abajo dos botones. Sin pantalla de derrota ni cifras
+        "pagina_fin_tramo": (grupo: "textos", archivo: "textos/pagina_fin_tramo.png", archivo_2x: Some("textos/pagina_fin_tramo@2x.png"), archivo_web: Some("textos/pagina_fin_tramo_web.png"), tam: (1100, 960), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {"cordel": (110, 110, 880, 90), "texto": (170, 300, 820, 460), "botones": (170, 790, 820, 100)}, medidas: {}, animacion: None),
+        // rotulo_camara: Rótulo dentro de la cámara (círculo de los árboles): Fraunces cursiva 34 en tinta_pastel #6d5d90; aparece con fundido lento y se va solo. Sin cifras de tiempo
+        "rotulo_camara": (grupo: "textos", archivo: "textos/rotulo_camara.png", archivo_2x: Some("textos/rotulo_camara@2x.png"), archivo_web: None, tam: (540, 128), nueve_cortes: Some((40, 60, 40, 60)), pivote: None, ancla: None, 
+            areas: {"texto": (60, 30, 420, 60)}, medidas: {}, animacion: None),
+        // rotulo_zona: Nombre de la zona del Valle junto al reloj; Caveat 30
+        "rotulo_zona": (grupo: "textos", archivo: "textos/rotulo_zona.png", archivo_2x: Some("textos/rotulo_zona@2x.png"), archivo_web: None, tam: (360, 64), nueve_cortes: Some((20, 24, 20, 24)), pivote: None, ancla: None, 
+            areas: {"texto": (22, 12, 316, 40)}, medidas: {}, animacion: None),
+    },
+)
