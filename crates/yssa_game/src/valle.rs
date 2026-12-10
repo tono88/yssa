@@ -2199,10 +2199,11 @@ fn texto_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> String
             s += &format!("\n· {}", texto_nota(n));
         }
     }
-    // Las notas al margen que ya no están a la vista.
-    if bitacora.notas.len() > 1 {
-        s += "\n\nNotas anteriores";
-        for n in bitacora.notas.iter().skip(1).take(3) {
+    // Las notas al margen: con el cuaderno abierto el margen se aparta, así
+    // que aquí va también la más nueva (si no, la última se perdía).
+    if !bitacora.notas.is_empty() {
+        s += "\n\nNotas";
+        for n in bitacora.notas.iter().take(4) {
             s += &format!("\n· {}", recortar(&n.replace('\n', " "), 110));
         }
     }
