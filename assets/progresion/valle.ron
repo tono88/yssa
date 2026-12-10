@@ -121,4 +121,28 @@ Progresion(
         Puzle(id: "la_ventana", circulo: 5, fuente: "Tomo II, XI", hace: "Seguir la mirada de Nora hasta el verde de fuera.", coste: "Ciento ochenta años."),
         Puzle(id: "el_anillo_otra_vez", circulo: 5, fuente: "Tomo II, XIII y XIV", hace: "Dibujar con Ada círculos dentro de círculos hasta el límite de los radios.", coste: "La última hora."),
     ],
+
+    // Orden querido (lo lee y lo comprueba el motor): sin la habilidad, lo que nombra `abre`
+    // (una región, una puerta o una cámara) tiene que seguir cerrado. Si se borra un requisito
+    // por descuido, `cargo test -p yssa_core progresion` lo dice.
+    orden_querido: [
+        Antes(habilidad: "registrador", abre: "tablero_de_la_estacion"),
+        Antes(habilidad: "lampara", abre: "galeria_oscura"),
+        Antes(habilidad: "lampara", abre: "nivel_inundado"),
+        Antes(habilidad: "leer_el_agua", abre: "nivel_inundado"),
+        Antes(habilidad: "leer_legajos", abre: "nivel_inundado"),
+        Antes(habilidad: "leer_el_agua", abre: "pozo_de_la_bomba_vieja"),
+        Antes(habilidad: "leer_legajos", abre: "escalera_del_archivo"),
+        Antes(habilidad: "rutas_y_cuerdas", abre: "terrazas_altas"),
+        Antes(habilidad: "rutas_y_cuerdas", abre: "borde_norte"),
+        Antes(habilidad: "madera_y_espera", abre: "borde_poniente"),
+        Antes(habilidad: "preguntar_antes_de_cortar", abre: "linea_de_la_cuadrilla"),
+        Antes(habilidad: "madera_y_espera", abre: "hueco_del_grande"),
+        Antes(habilidad: "lampara", abre: "mano_ocre"),
+        Antes(habilidad: "leer_el_agua", abre: "mano_ocre"),
+        Antes(habilidad: "leer_legajos", abre: "mano_ocre"),
+        Antes(habilidad: "rutas_y_cuerdas", abre: "terraza_alta"),
+        Antes(habilidad: "captador", abre: "terraza_alta"),
+        Antes(habilidad: "captador", abre: "bajo_la_rama"),
+    ],
 )

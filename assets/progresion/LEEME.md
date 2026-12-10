@@ -39,3 +39,7 @@ El mirador no es una cámara: es un punto de observación del Valle 2D, con el v
 - Los cortes a la sala (Irene) son miradas del otro lado, sin viaje: siguen colgando de lo que ocurre en el Valle.
 - Del círculo 3 en adelante todo ocurre en la zona `capsula`; los puzles de `puzles` son descubrimientos con
   el mismo id en `circulo_3.ron` a `circulo_5.ron`.
+
+## Orden querido
+
+Al final de `valle.ron`, `orden_querido` lista con `Antes(habilidad, abre)` qué saber o instrumento debe tenerse antes de que se abra una región, una puerta o una cámara. El motor lo comprueba (`cargo test -p yssa_core progresion`): si alguien borra un `Tiene` por descuido, la prueba falla. La lista es del guion: cuando cambie un requisito del diseño, se cambia aquí en el mismo commit.
