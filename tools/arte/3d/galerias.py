@@ -46,12 +46,13 @@ def escena_galerias():
             xa, xb = xs[t], xs[t + 1]; n = max(2, int((xb - xa) / 1.6))
             arriba = [(xa + (xb - xa) * k / n, z1 + (rnd.uniform(-0.3, 0.3) if (0 < k < n and i < 3) else 0)) for k in range(n + 1)]
             abajo = [(xb - (xb - xa) * k / n, z0 + (rnd.uniform(-0.35, 0.15) if (0 < k < n and i) else 0)) for k in range(n + 1)]
-            juego.append(roca(f'roca_{i}_{t}', arriba + abajo, 0, 3, roca_a if i % 2 else roca_b)); SUELOS.append(('roca', arriba + abajo))
+            r_ = roca(f'roca_{i}_{t}', arriba + abajo, 0, 3, roca_a if i % 2 else roca_b); r_.modifiers['bisel'].width = 0.04   # sin canto oscuro (tester 2)
+            juego.append(r_); SUELOS.append(('roca', arriba + abajo))
         if i == 3:   # hierba y musgo en el borde de arriba
             juego.append(caja('hierba', (0, -0.2, SUELO + 0.1), (37, 3.1, 0.3), musgo, 0.1))
     for x, z0, z1 in ((14.6, 6.4, 9.6), (-15.6, 11.8, 15.0)):   # tapones de roca
         pts = ruido_contorno([(x - 1.2, z0), (x + 1.4, z0), (x + 1.2, z1), (x - 1.0, z1)], rnd, 0.2)
-        juego.append(roca('tapon', pts, 0, 3, roca_a)); SUELOS.append(('tapon', pts))
+        r_ = roca('tapon', pts, 0, 3, roca_a); r_.modifiers['bisel'].width = 0.04; juego.append(r_); SUELOS.append(('tapon', pts))
     # escalas en los pozos
     for x, z0, z1 in ((-9.0, 4.2, 6.4), (8.5, 9.6, 11.8)):
         for k in range(int((z1 - z0 + 1.6) / 0.35)):
