@@ -7,7 +7,7 @@ Los personajes nunca están quietos: respiran siempre, y de vez en cuando hacen 
 `assets/arte/personajes/<id>/reposo/` contiene:
 
 - `reposo.ron`: la lista de animaciones.
-- Una tira PNG por animación y vista: `perfil_<anim>.png` y `cenital_<anim>.png`.
+- Una tira PNG por animación y vista: `perfil_<anim>.png` y `cenital_<anim>.png`. El narrador tiene además el mapa cenital en sus cuatro direcciones: `cenital` (de frente, mirando abajo en pantalla), `cenital_arriba` (de espaldas), `cenital_izquierda` y `cenital_derecha`.
 
 Cada tira es una fila de fotogramas del mismo tamaño, con alfa. Todos los personajes están a la misma escala: el narrador (1,75 m) mide 256 px, es decir, unos 146 px por metro. Ari mide menos porque es un niño. En las capas de perfil (54,86 px por metro) hay que multiplicar por 0,375.
 
@@ -16,7 +16,7 @@ Cada `Anim` de `reposo.ron` lleva estos campos:
 | Campo | Qué es |
 |---|---|
 | `nombre` | Nombre de la animación |
-| `vista` | `perfil` o `cenital` |
+| `vista` | `perfil`, `cenital` (mirando abajo) o, solo el narrador por ahora, `cenital_arriba`, `cenital_izquierda`, `cenital_derecha` |
 | `archivo` | Tira PNG de esa animación y vista |
 | `fotogramas` | Número de fotogramas de la tira |
 | `ancho`, `alto` | Tamaño de un fotograma, en px |

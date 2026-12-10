@@ -255,7 +255,15 @@ ANIMS_DE = {
 ANIMS = ANIMS_DE['narrador']
 PERSONAJE = 'narrador'
 VISTAS = dict(perfil=dict(pos=(-6, 0, 0.98), mira=(0, 0, 0.98), orto=2.3, res=(600, 900), sol=(-0.6, -0.3, -0.75)),
-              cenital=dict(pos=(0, -4.2, 6.0), mira=(0, 0, 0.85), orto=2.3, res=(600, 900), sol=(-0.45, 0.6, -0.75)))
+              cenital=dict(pos=(0, -4.2, 6.0), mira=(0, 0, 0.85), orto=2.3, res=(600, 900), sol=(-0.45, 0.6, -0.75)),
+              # el mapa cenital en las otras tres direcciones (cenital = de frente, hacia abajo de la pantalla):
+              # la cámara gira alrededor del personaje y la luz gira con ella, para que en pantalla venga del mismo lado
+              cenital_arriba=dict(pos=(0, 4.2, 6.0), mira=(0, 0, 0.85), orto=2.3, res=(600, 900), sol=(0.45, -0.6, -0.75)),
+              cenital_izquierda=dict(pos=(4.2, 0, 6.0), mira=(0, 0, 0.85), orto=2.3, res=(600, 900), sol=(-0.6, -0.45, -0.75)),
+              cenital_derecha=dict(pos=(-4.2, 0, 6.0), mira=(0, 0, 0.85), orto=2.3, res=(600, 900), sol=(0.6, 0.45, -0.75)))
+VISTAS_BASE = ('perfil', 'cenital')
+_vs = os.environ.get('VISTAS_SOLO')
+VISTAS_A_HACER = tuple(_vs.split(',')) if _vs else VISTAS_BASE
 
 def render_frame(fr, vista, ruta):
     V = VISTAS[vista]
@@ -280,7 +288,7 @@ def hacer(personaje, salida, solo=None):
     for nombre, (fn, bucle) in ANIMS.items():
         frs = fn()
         for vista in VISTAS:
-            if solo and nombre not in solo:
+            if (solo and nombre not in solo) or vista not in VISTAS_A_HACER:
                 if not os.path.exists(os.path.join(salida, f'{vista}_{nombre}.png')): continue
                 W, H = Image.open(os.path.join(salida, f'{vista}_{nombre}.png')).size; W //= len(frs)
                 ron.append(f'        Anim(nombre: "{nombre}", vista: "{vista}", archivo: "{vista}_{nombre}.png", fotogramas: {len(frs)}, '
