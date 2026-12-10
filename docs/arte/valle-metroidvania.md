@@ -162,3 +162,19 @@ Escala: 54,86 px por metro, con el centro de cámara en z = 9 m. `geometria.json
 | `plataformas` | Pares de puntos: el piso del taller, el tejado y el andamio |
 | `escalas` | Las escaleras de mano |
 | `puertas` | El puente y la línea de la cuadrilla |
+
+## Secretos de sala (#76)
+
+`assets/arte/secretos/`, con el índice en `secretos.ron`. Son piezas pequeñas de perfil en mancha suelta, sin halo ni salpicaduras, a la escala de las capas de perfil (54,86 px por metro; también en @2x). Cada archivo lleva el id del guion. El ancla es el (0,0) del mundo: el pie de la pieza, o el clavo en las de pared. Nada se lee como objeto de la sala: todo es de la gente del Valle.
+
+| id | Región | Qué es |
+|---|---|---|
+| `cordel_de_otro` | grietas, repisa alta | Clavo con dos cordeles: uno largo con muchos nudos pequeños y otro corto con dos |
+| `rincon_del_perro` | grieta de la bomba | Manta arrugada y un zapato de niño sin par. El perro de tres patas, echado, va aparte en dos tiras: `_perro_respirar` (en bucle) y `_perro_oreja` (levanta la oreja; se lanza cada tanto) |
+| `raya_sin_nombre` | grietas | Rayas a alturas de niño, con su marca al lado, y una raya sola sobre una repisa con flores secas |
+| `vaso_boca_arriba` | grietas | Repisa con vasos boca abajo y uno boca arriba, lleno |
+| `atril_de_piedra` | galerías, en lo oscuro | Atril bajo de piedra con una hilera de puntos grabados en el canto. El juego lo oscurece hasta que llega la lámpara |
+| `frascos_de_edda` | galerías | Frascos con la fecha en la etiqueta y uno apartado. La tabla que los tapa es `tabla_suelta`, aparte, para moverla |
+| `plomada_del_borde` | borde norte, final de la cornisa | Estaca clavada y un cordel con nudos que cae por el borde, fuera del cuadro |
+| `nombres_del_archivero` | último sótano del archivo | Mesa baja con un cojín gastado y, en la pared, una columna de renglones con distinta letra y un hueco libre debajo. No se leen nombres |
+| `tablon_de_muescas` | borde poniente | Tablón apoyado con una hilera de muescas: hondas abajo y apenas rayadas arriba |
