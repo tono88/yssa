@@ -1,0 +1,362 @@
+//! El puzle de la cámara `mano_ocre`: la luz que se corre.
+//!
+//! Una bóveda con cinco lumbreras en fila. Solo una puede estar abierta. La
+//! columna de luz cruza la bóveda de un lado a otro y luego se apaga: con la
+//! lumbrera abierta bajo la luz, la placa del suelo la guarda. La prueba no
+//! es verla pasar, sino verla irse por la última y encontrarla otra vez por
+//! la primera: entonces deja de ser una vez y es un ritmo.
+//!
+//! Dentro, el tiempo solo corre al andar o al velar, y cada día que corre
+//! gasta la vela de Orla. Las reglas son las de la demo «La mano ocre».
+
+/// Dónde está cada lumbrera a lo largo de la bóveda, en metros.
+pub const LUMBRERAS: [f32; 5] = [-8.0, -4.0, 0.0, 4.0, 8.0];
+/// Lo que tarda en repetirse la luz, en días del Valle.
+pub const CICLO: f32 = 3.5;
+/// De cada ciclo, lo que dura la luz cruzando la bóveda. El resto es noche.
+pub const DIAS_DE_LUZ: f32 = 2.0;
+/// Por dónde entra la luz y cuánto avanza por día.
+const ENTRA_EN: f32 = -10.0;
+const METROS_POR_DIA: f32 = 10.0;
+/// A qué distancia de la lumbrera cae la luz dentro del hueco.
+pub const ALCANCE: f32 = 1.7;
+/// Lo que tarda una placa en guardar la luz, en días.
+pub const DIAS_DE_REGISTRO: f32 = 0.2;
+/// Lo que dura la vela de Orla, en días.
+pub const VELA: f32 = 5.0;
+/// A partir de aquí la vela avisa: le queda menos de la mitad.
+const AVISO_DE_VELA: f32 = 0.55;
+
+/// Lo que ocurre al pasar el tiempo dentro. El juego lo convierte en notas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Suceso {
+    /// Una placa terminó de guardar la luz de su lumbrera.
+    Registrada(usize),
+    /// A la vela le queda menos de la mitad.
+    VelaAMedias,
+    /// La luz se fue por la última lumbrera, ya vista, y quedó la noche.
+    SeApago,
+    /// Se la vio irse y se la encontró otra vez: es un ritmo.
+    Volvio,
+    /// La vela se acabó: hay que salir.
+    VelaGastada,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Boveda {
+    /// Días desde la primera vez que se entró.
+    pub dia: f32,
+    /// La lumbrera abierta, si hay alguna.
+    pub abierta: Option<usize>,
+    /// Cuánto ha guardado cada placa, de 0 a 1.
+    pub registro: [f32; 5],
+    /// El ciclo en que se vio irse la luz.
+    se_fue_en: Option<i32>,
+    /// Cuánto se lleva viendo la luz de vuelta, de 0 a 1.
+    pub regreso: f32,
+    pub resuelto: bool,
+    /// Cera gastada, en días.
+    pub gastado: f32,
+    aviso_dado: bool,
+    noche_vista: bool,
+}
+
+impl Default for Boveda {
+    fn default() -> Self {
+        Boveda {
+            dia: 0.0,
+            abierta: None,
+            registro: [0.0; 5],
+            se_fue_en: None,
+            regreso: 0.0,
+            resuelto: false,
+            gastado: 0.0,
+            aviso_dado: false,
+            noche_vista: false,
+        }
+    }
+}
+
+impl Boveda {
+    /// En qué ciclo va la luz y cuánto lleva de él, en días.
+    fn ciclo(&self) -> (i32, f32) {
+        (
+            (self.dia / CICLO).floor() as i32,
+            self.dia.rem_euclid(CICLO),
+        )
+    }
+
+    /// Dónde cae la columna de luz, o `None` si es la noche de ellos.
+    pub fn luz(&self) -> Option<f32> {
+        let (_, u) = self.ciclo();
+        (u < DIAS_DE_LUZ).then_some(ENTRA_EN + u * METROS_POR_DIA)
+    }
+
+    /// ¿Cae la luz por la lumbrera abierta?
+    pub fn entra_luz(&self) -> bool {
+        match (self.abierta, self.luz()) {
+            (Some(i), Some(x)) => (x - LUMBRERAS[i]).abs() <= ALCANCE,
+            _ => false,
+        }
+    }
+
+    /// Lo que queda de vela, de 1 (entera) a 0.
+    pub fn vela(&self) -> f32 {
+        (1.0 - self.gastado / VELA).clamp(0.0, 1.0)
+    }
+
+    pub fn vela_gastada(&self) -> bool {
+        self.gastado >= VELA
+    }
+
+    /// ¿Se vio ya irse la luz? Desde entonces la mano de la primera
+    /// lumbrera es la que late.
+    pub fn se_fue(&self) -> bool {
+        self.se_fue_en.is_some()
+    }
+
+    /// La mano ocre que late como señal: la de la última lumbrera mientras
+    /// no se ha visto irse la luz, la de la primera mientras no ha vuelto.
+    /// Solo late con la luz cerca.
+    pub fn mano_que_late(&self) -> Option<usize> {
+        let x = self.luz()?;
+        let i = match (self.se_fue_en, self.resuelto) {
+            (None, _) => 4,
+            (Some(_), false) => 0,
+            (Some(_), true) => return None,
+        };
+        ((x - LUMBRERAS[i]).abs() < 2.4).then_some(i)
+    }
+
+    /// Tira de la cuerda de una lumbrera: la abre y tapa la que hubiera, o
+    /// la tapa si era la abierta. Devuelve si quedó abierta.
+    pub fn alternar(&mut self, lumbrera: usize) -> bool {
+        self.abierta = (self.abierta != Some(lumbrera)).then_some(lumbrera);
+        self.abierta.is_some()
+    }
+
+    /// Fuera de la bóveda el Valle sigue: la luz cruza sin testigos. La cera
+    /// solo se gasta si se anda la galería con la vela encendida.
+    pub fn pasar_fuera(&mut self, dias: f32, con_la_vela: bool) {
+        self.dia += dias.max(0.0);
+        if con_la_vela {
+            self.gastado = (self.gastado + dias.max(0.0)).min(VELA);
+        }
+    }
+
+    /// Pasa el tiempo dentro (andando o velando), en pasos pequeños para
+    /// no saltarse la luz.
+    pub fn pasar(&mut self, dias: f32) -> Vec<Suceso> {
+        let mut sucesos = Vec::new();
+        let mut resta = dias.max(0.0);
+        while resta > 0.0 && !self.vela_gastada() {
+            let paso = resta.min(0.02);
+            resta -= paso;
+            self.paso(paso, &mut sucesos);
+        }
+        sucesos
+    }
+
+    fn paso(&mut self, dd: f32, sucesos: &mut Vec<Suceso>) {
+        let habia_luz = self.luz().is_some();
+        let (ciclo_antes, _) = self.ciclo();
+        self.dia += dd;
+        self.gastado += dd;
+        let luz = self.luz();
+        let (ciclo, _) = self.ciclo();
+        // La luz se va: si ya había alguna placa con luz guardada, eso es
+        // haberla visto irse.
+        if habia_luz
+            && luz.is_none()
+            && self.se_fue_en.is_none()
+            && self.registro.iter().any(|r| *r >= 1.0)
+        {
+            self.se_fue_en = Some(ciclo_antes);
+        }
+        if self.vela_gastada() {
+            sucesos.push(Suceso::VelaGastada);
+            return;
+        }
+        if self.gastado > VELA * AVISO_DE_VELA && !self.aviso_dado {
+            self.aviso_dado = true;
+            sucesos.push(Suceso::VelaAMedias);
+        }
+        let Some(x) = luz else {
+            if !self.noche_vista && self.se_fue_en.is_some() {
+                self.noche_vista = true;
+                sucesos.push(Suceso::SeApago);
+            }
+            return;
+        };
+        let Some(i) = self.abierta else {
+            return;
+        };
+        if (x - LUMBRERAS[i]).abs() > ALCANCE {
+            return;
+        }
+        if let Some(se_fue) = self.se_fue_en
+            && ciclo > se_fue
+            && !self.resuelto
+        {
+            self.regreso = (self.regreso + dd / DIAS_DE_REGISTRO).min(1.0);
+            if self.regreso >= 1.0 {
+                self.resuelto = true;
+                sucesos.push(Suceso::Volvio);
+            }
+        }
+        if self.registro[i] < 1.0 {
+            self.registro[i] = (self.registro[i] + dd / DIAS_DE_REGISTRO).min(1.0);
+            if self.registro[i] >= 1.0 {
+                sucesos.push(Suceso::Registrada(i));
+                // Guardarla en la última lumbrera es verla salir.
+                if i == 4 && self.se_fue_en.is_none() {
+                    self.se_fue_en = Some(ciclo);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Lleva el reloj hasta que la luz cae en la lumbrera `i`, sin gastar
+    /// más que lo que tarda.
+    fn hasta_la_lumbrera(b: &mut Boveda, i: usize) -> Vec<Suceso> {
+        let mut todos = Vec::new();
+        for _ in 0..2000 {
+            if b.luz().is_some_and(|x| (x - LUMBRERAS[i]).abs() < 0.5) {
+                return todos;
+            }
+            todos.extend(b.pasar(0.01));
+        }
+        panic!("la luz no llegó a la lumbrera {i}");
+    }
+
+    #[test]
+    fn la_luz_cruza_la_boveda_y_luego_es_de_noche() {
+        let mut b = Boveda::default();
+        assert_eq!(b.luz(), Some(-10.0));
+        b.pasar_fuera(1.0, false);
+        assert_eq!(b.luz(), Some(0.0));
+        b.pasar_fuera(1.2, false);
+        assert_eq!(b.luz(), None, "tras dos días es la noche de ellos");
+        b.pasar_fuera(CICLO - 2.2, false);
+        assert_eq!(b.luz(), Some(-10.0), "y vuelve por el mismo lado");
+    }
+
+    #[test]
+    fn solo_una_lumbrera_abierta_a_la_vez() {
+        let mut b = Boveda::default();
+        assert!(b.alternar(1));
+        assert!(b.alternar(3));
+        assert_eq!(b.abierta, Some(3));
+        assert!(!b.alternar(3));
+        assert_eq!(b.abierta, None);
+    }
+
+    #[test]
+    fn la_placa_guarda_la_luz_solo_con_la_lumbrera_abierta() {
+        let mut b = Boveda::default();
+        hasta_la_lumbrera(&mut b, 0);
+        let antes = b.registro;
+        b.pasar(0.3);
+        assert_eq!(b.registro, antes, "cerrada no guarda nada");
+        let mut b = Boveda::default();
+        b.alternar(0);
+        let s = {
+            let mut s = hasta_la_lumbrera(&mut b, 0);
+            s.extend(b.pasar(0.3));
+            s
+        };
+        assert!(s.contains(&Suceso::Registrada(0)), "{s:?}");
+        assert!(b.entra_luz() || b.registro[0] >= 1.0);
+        assert!(!b.se_fue(), "verla entrar no es verla irse");
+    }
+
+    #[test]
+    fn verla_irse_y_encontrarla_otra_vez_es_la_prueba() {
+        let mut b = Boveda::default();
+        b.alternar(4);
+        let mut s = hasta_la_lumbrera(&mut b, 4);
+        s.extend(b.pasar(0.4));
+        assert!(s.contains(&Suceso::Registrada(4)), "{s:?}");
+        assert!(b.se_fue());
+        assert!(!b.resuelto);
+        // Ahora late la mano de la primera lumbrera, cuando la luz ronda.
+        b.alternar(0);
+        // Salir a vivir: fuera no se gasta cera si no se anda con la vela.
+        let cera = b.gastado;
+        b.pasar_fuera(1.5, false);
+        assert_eq!(b.gastado, cera);
+        let mut s = hasta_la_lumbrera(&mut b, 0);
+        assert_eq!(b.mano_que_late(), Some(0));
+        s.extend(b.pasar(0.4));
+        assert!(s.contains(&Suceso::Volvio), "{s:?}");
+        assert!(b.resuelto);
+        assert_eq!(b.mano_que_late(), None);
+    }
+
+    #[test]
+    fn en_el_mismo_ciclo_no_cuenta_como_regreso() {
+        let mut b = Boveda::default();
+        b.alternar(3);
+        hasta_la_lumbrera(&mut b, 3);
+        b.pasar(0.3);
+        b.alternar(4);
+        hasta_la_lumbrera(&mut b, 4);
+        b.pasar(0.3);
+        assert!(b.se_fue());
+        assert!(!b.resuelto, "la misma pasada no prueba que vuelve");
+        assert_eq!(b.regreso, 0.0);
+    }
+
+    #[test]
+    fn velar_la_noche_gasta_la_vela_y_avisa() {
+        let mut b = Boveda::default();
+        b.alternar(4);
+        hasta_la_lumbrera(&mut b, 4);
+        let mut s = b.pasar(0.4);
+        // Velar: quedarse hasta que vuelva.
+        b.alternar(0);
+        s.extend(b.pasar(1.0));
+        assert!(s.contains(&Suceso::SeApago), "{s:?}");
+        s.extend(hasta_la_lumbrera(&mut b, 0));
+        s.extend(b.pasar(0.4));
+        assert!(s.contains(&Suceso::VelaAMedias), "{s:?}");
+        assert!(
+            s.contains(&Suceso::Volvio),
+            "velando alcanza la vela: {s:?}"
+        );
+        assert!(b.vela() > 0.0 && b.vela() < 0.45);
+    }
+
+    #[test]
+    fn la_vela_gastada_echa_fuera_y_no_corre_mas() {
+        let mut b = Boveda::default();
+        let s = b.pasar(VELA + 1.0);
+        assert_eq!(s.last(), Some(&Suceso::VelaGastada));
+        assert_eq!(s.iter().filter(|x| **x == Suceso::VelaGastada).count(), 1);
+        assert!(b.vela_gastada());
+        let dia = b.dia;
+        assert!(b.pasar(1.0).is_empty());
+        assert_eq!(b.dia, dia);
+        // Andar la galería con la vela también la gasta, sin pasarse.
+        let mut b = Boveda::default();
+        b.pasar_fuera(9.0, true);
+        assert_eq!(b.vela(), 0.0);
+    }
+
+    #[test]
+    fn la_mano_de_la_ultima_late_hasta_verla_irse() {
+        let mut b = Boveda::default();
+        assert_eq!(
+            b.mano_que_late(),
+            None,
+            "la luz aún está lejos de la última"
+        );
+        hasta_la_lumbrera(&mut b, 4);
+        assert_eq!(b.mano_que_late(), Some(4));
+    }
+}
