@@ -35,3 +35,5 @@ Sustituyen a las de `assets/arte/percepcion/`, con el mismo formato: 2 cuadros e
 Filas 9-12 y 21-22 rehechas: Clara con falda larga y paso corto, Ari con mochila y pelo revuelto, Joel con
 sombrero, espalda cargada y hombros anchos. Fila 14 (Edda) y 22 (Joel): gestos más amplios, legibles a 75 px
 (Edda alisa el mantel en jarras; Joel aprieta el nudo de dos tirones con los codos abiertos). Mismas filas e índices.
+Filas 15-20 y 23-24 (Ilse, Emil, Mara, Bruno) también rehechas con su silueta: legajos, abrigo con manos en los
+bolsillos, chaleco abierto y tablilla. Orla no tiene filas en el atlas: su silueta (cesto) está en el perfil y el reposo.

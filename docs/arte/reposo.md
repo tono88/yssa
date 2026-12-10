@@ -69,3 +69,10 @@ fijo de nodos en `personaje3d.py`) y un objeto que cambia la silueta:
 
 Mismos ids, nombres de archivo y filas del atlas. Bustos para el diálogo: `retrato_<id>.png` (respirar + gesto),
 ahora también Joel.
+- **Orla**: más baja y ancha, espalda hacia atrás, cesto con pan colgado de la mano.
+- **Mara**: chaleco de trabajo abierto, piernas y codos abiertos, pecho adelante.
+- **Ilse**: alta y estrecha, cabeza adelantada, fajo de legajos atado contra el costado.
+- **Emil**: el más alto, abrigo largo, manos en los bolsillos, bufanda azul con las puntas largas.
+- **Bruno**: la tablilla con la lista siempre delante del pecho, hombros algo subidos.
+
+Al trepar, quien lleva algo en la mano lo guarda (el objeto no sube con el brazo).

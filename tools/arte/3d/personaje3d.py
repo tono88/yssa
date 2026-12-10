@@ -31,24 +31,30 @@ ELENCO = {
     # Orla: la madre de Clara; cocinera que calcula precios en voz alta; delantal sobre vestido verde oliva, pelo canoso recogido
     'orla': dict(altura=1.6, ancho=1.06, cadera=1.15, hombro=0.96, cabeza=1.0, ropa='#7c8a5a', pant='#6a5a48', piel='#dcae8a',
                  pelo='#9a8f86', estilo='recogido', mono=True, ojo='#4a3424', zap='#6a4a36', mandibula=0.3, nariz=0.9, labio='#c07a6e',
-                 ancho_cara=1.06, largo_cara=0.96, pestanas=True, ojos=0.95, falda='#6a5a48', delantal='#efe4cc', mayor=0.7, semilla=13),
+                 ancho_cara=1.06, largo_cara=0.96, pestanas=True, ojos=0.95, falda='#6a5a48', delantal='#efe4cc', mayor=0.7, cesto='#c49a5a',
+                 postura={0: (0, -0.02, 0), 1: (0, -0.02, 0), 2: (0, 0.02, 0), 3: (0, 0.03, 0), 5: (-0.04, 0, 0.02), 6: (-0.07, 0, 0.04)}, semilla=13),
     # Mara: unos 50 años, la más corpulenta; pelo gris muy corto, camisa verde, pantalón azul, chaleco ocre de trabajo
     'mara': dict(altura=1.7, ancho=1.16, cadera=1.08, hombro=1.08, cabeza=1.0, ropa='#6f8f6a', pant='#6f86a8', piel='#a8714f',
                  pelo='#c9c0b0', estilo='corto', ojo='#3a281c', zap='#4e3a2e', mandibula=0.36, nariz=1.0, labio='#8a5448',
-                 ancho_cara=1.06, largo_cara=1.0, pestanas=False, ojos=0.82, rapado=True, mayor=0.8, semilla=17),
+                 ancho_cara=1.06, largo_cara=1.0, pestanas=False, ojos=0.82, rapado=True, mayor=0.8, chaleco='#a87a3a',
+                 postura={2: (0, -0.02, 0.01), 4: (-0.02, 0.03, 0.01), 7: (0.02, 0.03, 0.01), 5: (-0.04, 0.02, 0), 8: (0.04, 0.02, 0), 6: (-0.05, 0, 0), 9: (0.05, 0, 0),
+                          11: (-0.03, 0, 0), 12: (-0.05, 0, 0), 14: (0.03, 0, 0), 15: (0.05, 0, 0)}, semilla=17),
 
     # Ilse: archivista; delgada y alta, cara estrecha, lentes redondos, melena oscura, blusa verde con cuello claro
     'ilse': dict(altura=1.76, ancho=0.86, cadera=1.0, hombro=0.92, cabeza=0.98, ropa='#7f9a4e', pant='#6f86a8', piel='#c99470',
                  pelo='#3a2a20', estilo='largo', lados=True, ojo='#3a281c', zap='#4e3a2e', mandibula=0.42, nariz=0.88, labio='#a86a5e',
-                 ancho_cara=0.9, largo_cara=1.06, pestanas=True, ojos=1.0, lentes='redondos', semilla=19),
+                 ancho_cara=0.9, largo_cara=1.06, pestanas=True, ojos=1.0, lentes='redondos', legajos='#e8dcc0',
+                 postura={3: (0, -0.05, -0.01), 2: (0, -0.02, 0), 4: (0.02, -0.02, -0.01), 7: (-0.02, -0.02, -0.01), 5: (0.03, 0, 0), 6: (0.04, 0, 0.02)}, semilla=19),
     # Emil: el físico, el más alto; pelo revuelto castaño claro, abrigo largo color tabaco sobre camisa clara, anillo
     'emil': dict(altura=1.88, ancho=0.92, cadera=0.98, hombro=1.0, cabeza=0.98, ropa='#c79a62', pant='#7a6a5a', piel='#f0c4a0',
                  pelo='#9a6a44', estilo='corto', revuelto=True, ojo='#4a6a7a', zap='#5a4030', mandibula=0.4, nariz=1.04, labio='#c08070',
-                 ancho_cara=0.98, largo_cara=1.04, pestanas=False, ojos=0.95, falda='#c79a62', falda_hasta=0.5, peto='#e8cf9a', semilla=23),
+                 ancho_cara=0.98, largo_cara=1.04, pestanas=False, ojos=0.95, falda='#c79a62', falda_hasta=0.5, peto='#e8cf9a', bufanda='#4a6a7a', bufanda_larga=True,
+                 postura={2: (0, 0.02, 0), 3: (0, 0.025, 0), 5: (-0.03, 0.01, 0.05), 6: (0.05, -0.02, 0.12), 8: (0.03, 0.01, 0.05), 9: (-0.05, -0.02, 0.12)}, semilla=23),
     # Bruno: el encargado que quiere aceptarlo todo; ancho, lentes cuadrados, pelo negro corto, camisa malva
     'bruno': dict(altura=1.74, ancho=1.12, cadera=1.06, hombro=1.04, cabeza=1.0, ropa='#8a6f9a', pant='#4f5a6a', piel='#e0ad86',
                   pelo='#2e2219', estilo='corto', ojo='#3b2a1e', zap='#3e3430', mandibula=0.3, nariz=1.0, labio='#b87a6a',
-                  ancho_cara=1.06, largo_cara=0.98, pestanas=False, ojos=1.0, lentes='cuadrados', semilla=29),
+                  ancho_cara=1.06, largo_cara=0.98, pestanas=False, ojos=1.0, lentes='cuadrados', tablilla=True,
+                  postura={3: (0, 0.0, 0.015), 4: (0, 0, 0.02), 7: (0, 0, 0.02), 8: (-0.02, -0.1, 0.12), 9: (-0.13, -0.2, 0.32)}, semilla=29),
 }
 
 def _nodos(p):
@@ -91,7 +97,7 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
     if POSE:
         def ap(i, nd):
             x, y, z, *r = nd; q = tuple(POSE.get(i, (0, 0, 0)))
-            if p.get('falda') and 10 <= i <= 15:   # con falda larga el paso es corto y la rodilla no sale de la tela
+            if p.get('falda') and p.get('falda_hasta', 0.3) < 0.45 and 10 <= i <= 15:   # con falda larga el paso es corto y la rodilla no sale de la tela
                 q = tuple(v * 0.45 for v in q[:3]) + tuple(q[3:])
             k = q[3] if len(q) > 3 else 1.0
             return (x + q[0], y + q[1], z + q[2], *[v * k for v in r])
@@ -129,9 +135,34 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
         mm_ = toon(pid + '_mochila', p['mochila'])
         cuerpo.append(caja('mochila', (n[2][0], n[2][1] + 0.12 * p['ancho'] + 0.05, (zcue + zcad) / 2 + 0.06), (0.2 * p['ancho'], 0.11, 0.24), mm_, 0.03))
         cuerpo.append(caja('tapa_mochila', (n[2][0], n[2][1] + 0.12 * p['ancho'] + 0.06, (zcue + zcad) / 2 + 0.16), (0.21 * p['ancho'], 0.12, 0.06), toon(pid + '_tapa_m', darken(p['mochila'], 0.85)), 0.02))
+    # objetos que cambian la silueta (tester 2: a 30-75 px el elenco se distinguía solo por el color)
+    if p.get('cesto') and n[6][2] < zcue - 0.12:   # al trepar con esa mano lo guarda   # Orla: cesto de mimbre colgado de la mano, con asa
+        h = Vector(n[6][:3]); mc = toon(pid + '_cesto', p['cesto'])
+        cuerpo.append(cilindro('cesto', h + Vector((-0.04, -0.01, -0.16)), 0.11, 0.14, mc, seg=20))
+        cuerpo.append(cilindro('cesto_borde', h + Vector((-0.04, -0.01, -0.09)), 0.118, 0.025, toon(pid + '_cesto2', darken(p['cesto'], 0.8)), seg=20))
+        bpy.ops.mesh.primitive_torus_add(location=tuple(h + Vector((-0.04, -0.01, -0.06))), major_radius=0.085, minor_radius=0.01, rotation=(math.pi / 2, 0, math.pi / 2))
+        t = bpy.context.object; t.scale = (1.0, 1.0, 1.0); t.data.materials.append(mc); cuerpo.append(t)
+        cuerpo.append(esfera('pan', h + Vector((-0.04, -0.01, -0.07)), 0.06, toon('pan_pj', '#e0b878'), esc=(1.3, 0.9, 0.6)))
+    if p.get('chaleco'):   # Mara: chaleco de trabajo grueso, abultado sobre el pecho y la espalda
+        c = (Vector(n[2][:3]) * 0.6 + Vector(n[1][:3]) * 0.4)
+        for sx in (-1, 1):   # abierto por delante: dos paneles gruesos y la camisa en medio
+            cuerpo.append(esfera('chaleco', c + Vector((sx * 0.075 * p['ancho'], 0.005, 0.02)), 0.12 * p['ancho'], toon(pid + '_chaleco', p['chaleco']), esc=(0.85, 1.02, 1.75)))
+        for sx in (-1, 1):
+            cuerpo.append(caja('bolsillo', c + Vector((sx * 0.085 * p['ancho'], -0.118 * p['ancho'], -0.08)), (0.07, 0.02, 0.07), toon(pid + '_chaleco2', darken(p['chaleco'], 0.82)), 0.01))
+    if p.get('legajos') and n[6][2] < zcue - 0.12:   # al trepar con esa mano lo guarda   # Ilse: un fajo de legajos atados, sujeto con la mano contra el costado
+        h = Vector(n[6][:3])
+        cuerpo.append(caja('legajos', h + Vector((0.0, -0.02, 0.12)), (0.05, 0.24, 0.3), toon(pid + '_legajos', p['legajos']), 0.01))
+        cuerpo.append(caja('cinta_legajos', h + Vector((0.0, -0.02, 0.12)), (0.056, 0.246, 0.02), toon('cinta_leg', '#b05a48'), 0.0))
+    if p.get('tablilla') and n[9][2] < zcue - 0.12:   # al trepar con esa mano lo guarda   # Bruno: la tablilla con la lista, siempre por delante del pecho
+        h = Vector(n[9][:3])
+        cuerpo.append(caja('tablilla', h + Vector((-0.04, -0.03, 0.06)), (0.2, 0.015, 0.27), toon('tablilla', '#a07a4e'), 0.01, rot=(-0.35, 0, 0)))
+        cuerpo.append(caja('lista', h + Vector((-0.04, -0.042, 0.05)), (0.16, 0.005, 0.2), toon('lista', '#f2ead8'), 0.0, rot=(-0.35, 0, 0)))
     if p.get('bufanda'):
         bpy.ops.mesh.primitive_torus_add(location=(0, 0.0, zcue + 0.03), major_radius=0.062 * p['ancho'], minor_radius=0.028)
         t = bpy.context.object; t.scale = (1.15, 1.05, 0.9); t.data.materials.append(toon(pid + '_bufanda', p['bufanda'])); cuerpo.append(t)
+        if p.get('bufanda_larga'):   # Emil: las dos puntas caen largas por delante
+            for sx, l in ((-1, 0.42), (1, 0.34)):
+                cuerpo.append(caja('punta_bufanda', (n[2][0] + sx * 0.04, n[2][1] - 0.1 * p['ancho'] - 0.02, zcue - l / 2), (0.06, 0.025, l), toon(pid + '_bufanda', p['bufanda']), 0.01))
     if p.get('falda'):   # falda acampanada de la cadera a media pierna, centrada entre las caderas de la pose
         W = p['ancho'] * p['cadera']; cx = (Vector(n[10][:3]) + Vector(n[13][:3])) / 2; largo = zcad - p.get('falda_hasta', 0.3) * p['altura'] / 1.75
         r_ab, r_ar = 0.21 * W, 0.135 * W
