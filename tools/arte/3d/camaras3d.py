@@ -380,7 +380,93 @@ def bajo_la_rama(out, figura):
     for nom, objs in piezas.items():
         a_gltf(objs, f'{out}/bajo_la_rama_{nom}.glb')
 
+def extremidad_con_hombro(nombre, hombro, r, largo, ang, mat, bandas, seg=48):
+    """Una extremidad-tronco con bandas, unida en una malla y con el origen en el hombro: el juego la gira en y
+    alrededor de ese punto. ang = ángulo desde la vertical hacia +x (0 = arriba, pi = colgando)."""
+    eje = Vector((math.sin(ang), 0, math.cos(ang)))
+    rot = (0, ang, 0)
+    objs = [cilindro(nombre, Vector(hombro) + eje * largo / 2, r, largo, mat, rot=rot, seg=seg)]
+    for i, (d, col) in enumerate(bandas):
+        objs.append(cilindro(f'{nombre}_banda{i}', Vector(hombro) + eje * d, r * 1.04, r * 0.4, m(f'{nombre}_b{i}', col), rot=rot, seg=seg))
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join()
+    o = bpy.context.object; o.name = nombre
+    bpy.context.scene.cursor.location = hombro; bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
+    return o
+
+
+def camara_grande(out, figura):
+    """La cámara grande (círculo 2, construida, factor 1000), en el sótano del instituto: una plataforma de tablones
+    con barandilla, el captador afinable (perilla y cinta de presión que se parte en pulsos) y, delante, las hileras.
+    Al fondo, en la plataforma alzada, uno aparte que levanta una extremidad. Círculo 2: la piel llega por grados
+    (una sola banda tibia en el de la plataforma), sin caras, sin dedos; la extremidad sale del cuadro."""
+    for k, ang in ((0, 2.75), (1, 0.55)):     # extremidad colgando y extremidad alzada
+        rnd = random.Random(81)
+        escena(1920, 1080, linea=0); M.clear()
+        piezas = dict(sala=[], captador=[], perilla=[], cinta=[], pulsos=[], hileras=[], plataforma=[], uno_aparte=[], extremidad=[], lejos=[], salida=[])
+        tabla = m('tabla', '#b89468'); tabla2 = m('tabla2', '#a3835a'); hierro = m('hierro', '#7d8a90'); laton = m('laton', '#d9a84e')
+        S = piezas['sala']
+        for i in range(11):   # tablones de la plataforma de la cámara
+            S.append(caja('tablon', (-5 + i, -1.0, -0.1), (0.96, 8, 0.2), tabla if i % 2 else tabla2, 0.02))
+        for x in (-5.4, 5.4):
+            for y in (-4.5, -2.0, 0.5, 2.9):
+                S.append(cilindro('poste_baranda', (x, y, 0.55), 0.06, 1.1, hierro))
+            S.append(cilindro('baranda', (x, -0.8, 1.1), 0.05, 7.6, hierro, rot=(math.pi / 2, 0, 0)))
+        S.append(cilindro('baranda_frente', (0, 2.95, 1.1), 0.05, 10.8, hierro, rot=(0, math.pi / 2, 0)))
+        # el captador: trípode de hierro, tubo de latón largo, caja con perilla y la cinta de presión
+        for a in (0, 2.1, 4.2):
+            piezas['captador'].append(cilindro('pie_captador', (-1.2 + 0.4 * math.cos(a), 1.2 + 0.4 * math.sin(a), 0.65), 0.04, 1.4, hierro,
+                                               rot=(0.25 * math.sin(a), -0.25 * math.cos(a), 0)))
+        piezas['captador'].append(cilindro('tubo_captador', (-1.2, 1.6, 1.45), 0.11, 1.4, laton, rot=(1.4, 0, 0)))
+        piezas['captador'].append(esfera('copa_captador', (-1.2, 2.3, 1.55), 0.3, m('metal', '#c4c9d0'), esc=(1, 0.5, 1)))
+        piezas['captador'].append(caja('caja_captador', (0.6, 0.6, 0.55), (0.9, 0.6, 1.1), m('caja_c', '#8a6e50'), 0.03))
+        piezas['captador'].append(cilindro('esfera_presion', (0.6, 0.29, 0.85), 0.2, 0.04, plano('c_esfera', '#f2ead8'), rot=(math.pi / 2, 0, 0)))
+        piezas['perilla'].append(cilindro('perilla', (0.95, 0.27, 0.45), 0.09, 0.08, laton, rot=(math.pi / 2, 0, 0)))
+        piezas['captador'] += cuerda((-1.2, 1.2, 1.3), (0.6, 0.9, 1.05), comba=0.2, r=0.02, mat=m('cable', '#4a4a52'))
+        # la cinta: sale de la caja y se apoya en una mesita; los pulsos son marcas aparte (el juego las enseña al afinar)
+        piezas['cinta'].append(caja('mesita_cinta', (2.0, 0.3, 0.45), (1.6, 0.6, 0.06), tabla2, 0.01))
+        for dx in (-0.7, 0.7):
+            piezas['cinta'].append(caja('pata_mesita', (2.0 + dx, 0.3, 0.22), (0.06, 0.5, 0.45), tabla2, 0.01))
+        piezas['cinta'].append(caja('cinta', (1.95, 0.3, 0.49), (1.7, 0.18, 0.01), plano('c_cinta', '#f5efe0')))
+        for j in range(9):
+            h = 0.03 + 0.09 * abs(math.sin(j * 1.3))
+            piezas['pulsos'].append(caja(f'pulso_{j}', (1.25 + j * 0.16, 0.3, 0.5), (0.03, 0.02 + h, 0.006), plano('c_pulso', '#4a5a7a')))
+        # las hileras: troncos con bandas a los lados, más cerca y más bajos que el de la plataforma
+        cols = ['#c7b3d6', '#a9c3d9', '#e2c79e', '#b5cfae']
+        for fila, y in enumerate((70, 130, 190)):
+            for x in (-190, -135, -80, 80, 135, 190):
+                xx = x + rnd.uniform(-10, 10) + fila * 8
+                r_ = rnd.uniform(9, 12)
+                piezas['hileras'].append(cilindro('tronco_hilera', (xx, y, 400), r_, 800, m('corteza_h', '#9c8574', 0.15), seg=40))
+                for b in range(2):
+                    piezas['hileras'].append(cilindro('banda_hilera', (xx, y, 55 + b * 30), r_ * 1.04, 6, m(f'banda_h{(fila + b) % 4}', cols[(fila + b + int(x)) % 4]), seg=40))
+        # la plataforma alzada y uno aparte
+        piezas['plataforma'].append(caja('plataforma', (0, 380, 15), (260, 110, 30), m('plataforma', '#c9b79c'), 0.5))
+        piezas['plataforma'].append(caja('frente_plataforma', (0, 324.5, 15), (260, 1, 30), m('frente_p', '#b3a184'), 0.2))
+        UA = piezas['uno_aparte']
+        UA.append(cilindro('uno_aparte', (0, 340, 30 + 400), 28, 800, m('corteza_u', '#a08a78', 0.15), seg=48))
+        for b, (z, col) in enumerate(((80, '#b5cfae'), (120, '#a9c3d9'), (175, '#e8cdb8'))):   # la última, tibia: primer grado de piel
+            UA.append(cilindro(f'banda_u{b}', (0, 340, z), 29.2, 14, m(f'banda_u{b}', col), seg=48))
+        piezas['extremidad'].append(extremidad_con_hombro('extremidad', (30, 335, 200), 11, 420, ang,
+                                                          m('corteza_x', '#a08a78', 0.15), [(40, '#a9c3d9'), (95, '#e2c79e')]))
+        # lejos: muro pálido muy alto con una franja clara (sin ventanas legibles todavía)
+        piezas['lejos'].append(caja('muro_lejos', (0, 900, 300), (3000, 10, 800), m('muro_l', '#dcd4c8', 0.3), 0.5))
+        piezas['lejos'].append(caja('suelo_lejos', (0, 400, -1.5), (3000, 1400, 2), m('suelo_l', '#d7cdbb'), 0.5))
+        piezas['salida'].append(cilindro('aro_salida', (3.5, -3.5, 0.03), 0.8, 0.06, m('aro', '#d9a84e')))
+        piezas['salida'].append(cilindro('aro_hueco', (3.5, -3.5, 0.05), 0.62, 0.06, m('tabla2', '#a3835a')))
+        if figura and k == 0:
+            import narrador3d
+            narrador3d.narrador(loc=(-2.6, -1.6, 0.0), rotz=math.pi * 0.95)
+        sol((0.3, 0.6, -0.65), 3.0); relleno(0.55)
+        cam_ = camara((0.8, -6.0, 2.0), (0, 380, 95), lente=16); cam_.data.clip_end = 6000
+        r = f'{out}/camara_grande_lamina_{k + 1}.png'; render(r); mancha(r, r, 1.0, semilla=82)
+        if k == 0:
+            for nom, objs in piezas.items():
+                if objs: a_gltf(objs, f'{out}/camara_grande_{nom}.glb')
+
+
 if __name__ == '__main__':
     cid, out = sys.argv[1], sys.argv[2]; os.makedirs(out, exist_ok=True)
     fig = '--con-figura' in sys.argv
-    dict(hueco_del_grande=hueco_del_grande, terraza_alta=terraza_alta, mano_ocre=mano_ocre, camara_del_laboratorio=camara_del_laboratorio, bajo_la_rama=bajo_la_rama)[cid](out, fig)
+    dict(hueco_del_grande=hueco_del_grande, terraza_alta=terraza_alta, mano_ocre=mano_ocre, camara_del_laboratorio=camara_del_laboratorio, bajo_la_rama=bajo_la_rama, camara_grande=camara_grande)[cid](out, fig)

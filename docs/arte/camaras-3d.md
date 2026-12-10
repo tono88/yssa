@@ -84,3 +84,21 @@ Las manos son estampas planas de la gente del Valle, no manos de los grandes: no
 | `lejos` | Tres troncos pálidos al fondo, muy altos |
 
 El eje de la rama es (sen 0,55; −0,35; −cos 0,55) y el corte está en (2, 30, 6). Para que se recoja, el juego desplaza `rama`, `bandas` y `corte` juntos a lo largo de ese eje, hacia arriba.
+
+## camara_grande (círculo 2, construida, sótano)
+
+`assets/arte/3d/camaras/camara_grande/`. Es una plataforma de tablones con barandilla en el sótano del instituto, con el captador afinable. Delante están las hileras y, al fondo, sobre una plataforma alzada, uno aparte que levanta una extremidad. Es el círculo 2, así que la piel llega por grados: el de la plataforma lleva una sola banda tibia (`#e8cdb8`) y no hay caras ni dedos. Todos los troncos y la extremidad salen del cuadro por arriba, para que no se vea ninguna punta. Hay dos láminas: la extremidad colgando y la extremidad alzada. Escala del Valle: 1 unidad = 1 m.
+
+| Pieza | Qué es |
+|---|---|
+| `sala` | Tablones, postes y barandilla de la plataforma de la cámara |
+| `captador` | Trípode de hierro, tubo de latón, copa, caja con esfera de presión y cable |
+| `perilla` | La perilla de afinar, aparte para que el juego la gire |
+| `cinta` | Mesita y cinta de papel donde salen los pulsos |
+| `pulsos` | `pulso_0` a `pulso_8`, marcas de la cinta. El juego las enseña cuando la señal está afinada |
+| `hileras` | Tres filas de troncos con dos bandas pastel, a los lados del pasillo |
+| `plataforma` | La plataforma alzada del fondo |
+| `uno_aparte` | El tronco de la plataforma con tres bandas, y la última tibia |
+| `extremidad` | Una sola malla con su origen en el hombro (30, 335, 200). Gira en y: π colgando, 0 arriba. Las láminas usan 2,75 y 0,55 |
+| `lejos` | Muro pálido del fondo y suelo lejano |
+| `salida` | Aro de salida sobre los tablones |
