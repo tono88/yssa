@@ -8,10 +8,10 @@ P=[
  t("Domingo",(11,0),(15,0),"casa_edda","Comida del domingo. Ayuda a servir y cuenta los platos sin decirlo."),
  t("Domingo",(15,0),(17,0),"casa_edda_corredor","Duerme a Noa caminando el corredor, de una punta a otra."),
  t("Lunes",(15,30),(16,30),"escuela","Espera en la puerta de la escuela con Noa. Mira hacia la esquina por donde deberías venir."),
- t(LV,(8,0),(13,0),"clinica_sur","Consulta en la clínica: la rueda de los cuatro tiempos, un paciente tras otro."),
- t(["Martes","Jueves"],(15,0),(18,0),"clinica_sur","Consulta de la tarde."),
+ t(LV,(8,0),(13,0),"fuera","Consulta en la clínica: la rueda de los cuatro tiempos, un paciente tras otro."),
+ t(["Martes","Jueves"],(15,0),(18,0),"fuera","Consulta de la tarde."),
  t(LV,(13,0),(15,0),"casa_orla","Come de pie con Noa en brazos mientras Orla sirve."),
- t("Sabado",(9,0),(12,0),"mercado_sur","Mercado del sur con Orla. Elige poco y exacto."),
+ t("Sabado",(9,0),(12,0),"fuera","Mercado del sur con Orla. Elige poco y exacto."),
  t("Sabado",(16,0),(18,0),"barrio_luz","Pasea a Noa por el barrio de la luz antes de que refresque."),
  t("Sabado",(16,0),(18,30),"casa_orla","En Condensación alta no sale: seca ropa junto a la estufa con Noa en la cadera.",None,["condensacion_alta"]),
  t(T,(19,0),(21,0),"casa_orla","Baña a Noa y acuesta a Ari. Después se sienta un rato con la luz apagada."),
@@ -39,7 +39,7 @@ P=[
  t("Domingo",(11,0),(15,0),"casa_edda","Comida del domingo. Sirve, pregunta si comiste y no se sienta hasta el final."),
  t("Domingo",(15,0),(17,0),"casa_edda_corredor","Recoge despacio. La última silla la deja donde estaba."),
  t(LS,(7,0),(9,0),"casa_edda_fondo","Riega y revisa los frascos del fondo."),
- t(["Martes","Viernes"],(10,0),(12,0),"mercado_sur","Compra en el mercado del sur. Regatea por costumbre, no por necesidad."),
+ t(["Martes","Viernes"],(10,0),(12,0),"fuera","Compra en el mercado del sur. Regatea por costumbre, no por necesidad."),
  t("Jueves",(16,0),(18,0),"casa_orla","Visita a Noa en casa de Orla. Trae algo envuelto en un trapo."),
  t(LS,(13,0),(14,0),"casa_edda","Come sola. Pone dos platos."),
  t(LS,(18,0),(20,0),"casa_edda_corredor","Se sienta en el corredor a ver correrse la luz. Tararea algo que no se acaba."),
@@ -60,7 +60,7 @@ P=[
  t("Domingo",(11,0),(15,0),"mirador","Mientras los demás comen, cuenta. Manda la cifra a quien no la pidió."),
  t(["Lunes","Miercoles","Viernes"],(21,0),(24,0),"mirador","Expone placas de noche, cuando nadie cruza la pasarela."),
  t(LV,(8,30),(9,0),"instituto_estacionamiento","Llega al instituto con la taza en la mano y el abrigo mal puesto."),
- t(LV,(9,0),(13,0),"direccion","Pelea presupuesto en la dirección o da clase; depende de quién lo encuentre primero."),
+ t(LV,(9,0),(13,0),"fuera","Pelea presupuesto en la dirección o da clase; depende de quién lo encuentre primero."),
  t(LV,(13,0),(14,0),"instituto_estacionamiento","Come de pie junto a la entrada, leyendo."),
  t(LV,(14,0),(18,0),"archivo","Revisa placas viejas en una mesa del archivo que Ilse le presta a regañadientes.",'Hizo("archivo_ilse")'),
  t("Sabado",(10,0),(13,0),"mirador","Limpia el visor y compara la placa de hoy con la de hace dos semanas."),
@@ -72,7 +72,58 @@ P=[
  t(["Martes","Jueves","Viernes"],(14,0),(18,0),"archivo","Pasa a tabla lo copiado: año, testigo, lugar. Sin adjetivos."),
  t("Sabado",(9,0),(12,0),"galerias_viejas","Calca escrituras de las paredes de las galerías, para ella."),
  t("Sabado",(9,0),(12,0),"archivo","En Condensación alta las galerías se mojan: ese sábado ventila legajos.",None,["condensacion_alta"]),
- t("Domingo",(16,0),(18,0),"plaza_mayor","Único rato sin papel: se sienta en la plaza a no leer."),
+ t("Domingo",(16,0),(18,0),"fuera","Único rato sin papel: se sienta en la plaza a no leer."),
+]),
+("orla","casa_orla","Cuenta con los dedos contra el pulgar, como sumando precios; huele lo que tiene en la olla.",[
+ t(LS,(6,0),(9,0),"casa_orla","Cocina para vender: tres ollas, una cuenta en la cabeza."),
+ t(LV,(11,0),(13,30),"barrio_luz","Vende comida desde el vehículo en el barrio de la luz. Sabe quién paga y quién no puede."),
+ t("Sabado",(9,0),(12,0),"fuera","Mercado del sur con Clara. Discute cada precio y gana casi siempre."),
+ t(LV,(8,0),(11,0),"casa_orla","Cuida a Noa mientras Clara está en la clínica."),
+ t(LV,(15,0),(18,0),"casa_orla","Lava ollas con Noa en una manta al lado. Le habla de precios."),
+ t("Domingo",(11,0),(15,0),"casa_orla","El domingo la casa se queda sola con ella. Come despacio, por una vez."),
+ t(T,(19,0),(21,0),"casa_orla","Hace las cuentas del día en la mesa, cuando los niños duermen."),
+]),
+("kai","casa_orla","Se acerca un aparato pequeño al oído y lo sacude con suavidad.",[
+ t(LV,(9,0),(13,0),"barrio_luz","Arregla aparatos a domicilio en el barrio de la luz. Escucha antes de abrir."),
+ t(LV,(15,0),(18,0),"casa_orla","En su mesa del corredor, con algo desarmado y las piezas en fila."),
+ t("Miercoles",(16,0),(18,0),"taller","Pasa por tu taller a pedir prestada una herramienta. La devuelve siempre."),
+ t("Sabado",(8,0),(12,0),"casa_orla","Revisa la caja de fusibles y lo que la casa fue rompiendo en la semana."),
+ t("Domingo",(10,0),(13,0),"barrio_luz","Camina sin rumbo por el barrio. Se para donde algo zumba mal."),
+]),
+("aron","carpinteria","Pasa la mano a favor de la veta y se queda quieto de verdad: es el único cuyo reposo casi no tiene gesto.",[
+ t(LS,(7,0),(12,0),"carpinteria","Trabaja la madera sin máquina. Mide una vez y espera antes de cortar."),
+ t(LS,(12,0),(13,0),"carpinteria_sala","La hora del silencio: sentado en la sala, sin herramienta en la mano."),
+ t(LS,(13,0),(18,0),"carpinteria","Lija, encola, deja secar. No apura nada."),
+ t("Domingo",(9,0),(11,0),"terreno_base_arbol","Se sienta al pie del grande. No hace nada que se pueda anotar."),
+ t("Domingo",(15,0),(18,0),"carpinteria_sala","Afila despacio para la semana."),
+ t(LS,(13,0),(18,0),"carpinteria_sala","En Condensación alta la madera no seca fuera: trabaja en la sala, con la puerta cerrada.",None,["condensacion_alta"]),
+]),
+("bruno","taller","Saluda con la mano a alguien que pasa, aunque no pase nadie; revisa la libreta de encargos.",[
+ t(LV,(8,0),(13,0),"taller","Atiende el mostrador del taller y acepta un encargo más de los que caben."),
+ t(LV,(13,0),(14,0),"comedor_viejo_camino","Come rápido en el Viejo Camino y vuelve con un cliente nuevo."),
+ t(LV,(14,0),(18,0),"taller","Repara lo que prometió para hoy y apunta lo que prometió para mañana."),
+ t("Sabado",(8,0),(13,0),"taller","Abre el sábado aunque nadie se lo pida."),
+ t("Viernes",(18,0),(20,0),"comedor_viejo_camino","Cierra la semana en el comedor, contando encargos en voz alta."),
+]),
+("mara","estacion_bombeo","Apoya la palma abierta en la máquina o la pared más cercana y escucha con la cabeza ladeada.",[
+ t(LS,(6,0),(14,0),"estacion_bombeo","Turno en la estación. Recorre los tableros con la mano antes de leerlos."),
+ t(LV,(14,0),(15,0),"comedor_viejo_camino","Come en el Viejo Camino, de espaldas a la conversación."),
+ t(["Martes","Jueves"],(20,0),(24,0),"estacion_bombeo","Guardia de noche. Anota lo que la máquina hace cuando nadie mira."),
+ t("Domingo",(8,0),(10,0),"estacion_bombeo","Pasa aunque no le toque, a oír cómo suena."),
+ t(LV,(15,0),(18,0),"estacion_bombeo","En Condensación alta dobla turno: el nivel sube y alguien tiene que estar.",None,["condensacion_alta"]),
+]),
+("erik","fuera","Empieza a levantar la mano para decir algo y la baja; se mira la muñeca donde ya no lleva reloj.",[
+ t(LS,(8,0),(10,0),"lindero","Camina por el lindero hasta la piedra y vuelve. Siempre el mismo trecho."),
+ t(T,(12,0),(14,0),"comedor_viejo_camino","Come en el Viejo Camino, en la mesa del fondo, hasta que cambian el turno."),
+ t("Jueves",(11,0),(12,0),"comedor_viejo_camino","Llega antes de la hora y pide dos tazas."),
+ t("Domingo",(15,0),(17,0),"lindero","El domingo camina más lejos. No pasa por la calle de Edda."),
+]),
+("vera","fuera","Muerde la tapa del lápiz, escribe dos palabras en el cuaderno y tacha una.",[
+ t("Domingo",(11,0),(15,0),"casa_edda","Comida del domingo. Llega con el cuaderno y lo deja boca abajo junto al plato."),
+ t("Domingo",(15,0),(16,30),"casa_edda_fondo","Juega con Ari en el fondo: hace de monstruo y pierde a propósito."),
+ t("Jueves",(16,0),(18,0),"mirador","Sube con Emil los jueves. Apunta lo que él dice y lo que no.",'Hizo("ev_emil_se_acerca")'),
+ t("Sabado",(10,0),(12,0),"archivo","Busca en el archivo algo que no le dice a Ilse qué es."),
+ t(LV,(8,30),(9,0),"instituto_estacionamiento","Entra al instituto leyendo, sin mirar por dónde pisa."),
 ]),
 ]
 def ron():
@@ -81,7 +132,7 @@ def ron():
 // Reglas: (1) las citas mandan: si una escena o un evento disponible lo necesita en otro sitio, está allí;
 // (2) entre los tramos que cumplen día, hora, `si` y temporada gana el que tenga temporada, y luego el primero;
 // (3) si ningún tramo aplica, está en su `casa`, en reposo; de 0:00 a 6:00 duerme en ella;
-// (4) una zona que el mapa aún no pinta deja al personaje fuera de la vista, no parado en la puerta.
+// (4) zona "fuera" = en un sitio que el mapa aún no pinta (lo dice `hace`): el personaje no se ve.
 Rutinas(
     circulo: 0,
     // Nombres de temporada de la biblia, sin validar por Ana. El motor puede ignorarlas mientras no existan.
@@ -101,7 +152,7 @@ if __name__=="__main__":
     import sys,re
     open(sys.argv[1],'w').write(ron())
     v=open(sys.argv[2]).read()
-    zonas=set(re.findall(r'"([a-z_]+)"',v))
+    zonas=set(re.findall(r'Zona\(id: "([a-z_]+)"',v))|{"fuera"}
     def en(q,dia,h):
         for qq,casa,_,tr in P:
             if qq!=q: continue
