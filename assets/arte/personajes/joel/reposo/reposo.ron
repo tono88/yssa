@@ -1,0 +1,13 @@
+// Animaciones de reposo de «joel» (#77). Tiras horizontales de fotogramas con alfa;
+// el personaje mide 256 px; ancla = pies, en px desde arriba a la izquierda del fotograma. dur en segundos por fotograma. Generado por tools/arte/3d/anim.py.
+Reposo(
+    personaje: "joel",
+    anims: [
+        Anim(nombre: "respirar", vista: "perfil", archivo: "perfil_respirar.png", fotogramas: 8, ancho: 78, alto: 275, ancla: (39, 270), bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+        Anim(nombre: "respirar", vista: "cenital", archivo: "cenital_respirar.png", fotogramas: 8, ancho: 133, alto: 198, ancla: (66, 193), bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+        Anim(nombre: "nudo", vista: "perfil", archivo: "perfil_nudo.png", fotogramas: 8, ancho: 78, alto: 275, ancla: (39, 270), bucle: false, dur: [0.35, 0.35, 0.4, 0.3, 0.4, 0.3, 0.5, 0.6]),
+        Anim(nombre: "nudo", vista: "cenital", archivo: "cenital_nudo.png", fotogramas: 8, ancho: 133, alto: 198, ancla: (66, 193), bucle: false, dur: [0.35, 0.35, 0.4, 0.3, 0.4, 0.3, 0.5, 0.6]),
+        Anim(nombre: "mirar_marcas", vista: "perfil", archivo: "perfil_mirar_marcas.png", fotogramas: 7, ancho: 78, alto: 275, ancla: (39, 270), bucle: false, dur: [0.3, 0.3, 0.6, 0.6, 0.5, 0.4, 0.3]),
+        Anim(nombre: "mirar_marcas", vista: "cenital", archivo: "cenital_mirar_marcas.png", fotogramas: 7, ancho: 133, alto: 198, ancla: (66, 193), bucle: false, dur: [0.3, 0.3, 0.6, 0.6, 0.5, 0.4, 0.3]),
+    ],
+)

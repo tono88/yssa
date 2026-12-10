@@ -1,0 +1,21 @@
+// El Valle 220 años después (círculo 6): hoja aparte, mismo formato que el mapa del Valle. NO es material público.
+// Capas vivas en bevy/: brote.png (crece a lo largo del círculo: escalar desde su centro) y sombra_tarde.png (desplazar hacia +y con la tarde).
+MapaValle(
+    tamano: (2048, 1280),
+    mm_por_px: 0.2,
+    zonas: [
+        Zona(id: "regreso", nombre: "El Valle, después", forma: Fondo, color: (80, 80, 80), nota: ""),
+        Zona(id: "patio_del_viajero", nombre: "Patio del viajero", forma: Rect(x0: 680, y0: 360, x1: 1300, y1: 690), color: (200, 160, 90), nota: ""),
+        Zona(id: "cobertizo", nombre: "Cobertizo", forma: Rect(x0: 140, y0: 880, x1: 470, y1: 1160), color: (120, 90, 160), nota: ""),
+        Zona(id: "gimnasio", nombre: "Gimnasio de Ivo", forma: Rect(x0: 1500, y0: 840, x1: 1960, y1: 1180), color: (90, 150, 190), nota: ""),
+    ],
+    rutas: [],
+    puertas: [
+        Puerta(zona: "patio_del_viajero", x: 990, y: 720, umbral: (990, 690), lado: "S", angulo: 1.571, interior: None),
+        Puerta(zona: "cobertizo", x: 305, y: 1190, umbral: (305, 1160), lado: "S", angulo: 1.571, interior: None),
+        Puerta(zona: "gimnasio", x: 1730, y: 1212, umbral: (1730, 1182), lado: "S", angulo: 1.571, interior: None),
+    ],
+    capas: [],
+)
+// Sitios: brote (860, 560); vela (814, 594); banco (990, 394); Elin (1050, 464); muchacho caído (1700, 1020); narrador en el gimnasio (1770, 1050);
+// cobertizo: vara de Joel (275, 904), caja de guerreros (210, 1000), vela en trapo (410, 990), casa torcida (370, 1080).

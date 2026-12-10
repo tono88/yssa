@@ -1,0 +1,15 @@
+// Animaciones de reposo de «clara» (#77). Tiras horizontales de fotogramas con alfa;
+// el personaje mide 256 px; ancla = pies, en px desde arriba a la izquierda del fotograma. dur en segundos por fotograma. Generado por tools/arte/3d/anim.py.
+Reposo(
+    personaje: "clara",
+    anims: [
+        Anim(nombre: "respirar", vista: "perfil", archivo: "perfil_respirar.png", fotogramas: 8, ancho: 73, alto: 253, ancla: (36, 249), bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+        Anim(nombre: "respirar", vista: "cenital", archivo: "cenital_respirar.png", fotogramas: 8, ancho: 76, alto: 190, ancla: (38, 185), bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+        Anim(nombre: "mecer_a_compas", vista: "perfil", archivo: "perfil_mecer_a_compas.png", fotogramas: 8, ancho: 73, alto: 253, ancla: (36, 249), bucle: true, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
+        Anim(nombre: "mecer_a_compas", vista: "cenital", archivo: "cenital_mecer_a_compas.png", fotogramas: 8, ancho: 76, alto: 190, ancla: (38, 185), bucle: true, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
+        Anim(nombre: "mirar_a_noa", vista: "perfil", archivo: "perfil_mirar_a_noa.png", fotogramas: 6, ancho: 73, alto: 253, ancla: (36, 249), bucle: false, dur: [0.3, 0.3, 0.8, 0.6, 0.3, 0.3]),
+        Anim(nombre: "mirar_a_noa", vista: "cenital", archivo: "cenital_mirar_a_noa.png", fotogramas: 6, ancho: 76, alto: 190, ancla: (38, 185), bucle: false, dur: [0.3, 0.3, 0.8, 0.6, 0.3, 0.3]),
+        Anim(nombre: "noa_mano", vista: "perfil", archivo: "perfil_noa_mano.png", fotogramas: 8, ancho: 73, alto: 253, ancla: (36, 249), bucle: false, dur: [0.3, 0.3, 0.35, 0.35, 0.5, 0.4, 0.5, 0.3]),
+        Anim(nombre: "noa_mano", vista: "cenital", archivo: "cenital_noa_mano.png", fotogramas: 8, ancho: 76, alto: 190, ancla: (38, 185), bucle: false, dur: [0.3, 0.3, 0.35, 0.35, 0.5, 0.4, 0.5, 0.3]),
+    ],
+)

@@ -1,0 +1,17 @@
+// Hoja de la meseta (región cenital «meseta» de valle.ron). Mismo formato que el mapa del Valle; negro en zonas.png = fuera de la meseta (caída).
+MapaValle(
+    tamano: (2048, 1280),
+    mm_por_px: 0.2,
+    zonas: [
+        Zona(id: "meseta", nombre: "La meseta", forma: Fondo, color: (120, 160, 90), nota: "toda la llanura alta"),
+        Zona(id: "capsula", nombre: "La cápsula", forma: Elipse(cx: 1480, cy: 640, rx: 195, ry: 155), color: (200, 110, 70), nota: "dentro del cerco"),
+    ],
+    rutas: [
+        Ruta(id: "camino_de_la_capsula", nombre: "Camino de la cápsula", puntos: [(290, 660), (420, 640), (640, 620), (900, 640), (1180, 650), (1380, 650)], nota: "del montacargas al cerco"),
+    ],
+    puertas: [
+        Puerta(zona: "meseta", x: 230, y: 660, umbral: (170, 660), lado: "O", angulo: 3.142, interior: None),  // montacargas: llegada desde el instituto
+        Puerta(zona: "capsula", x: 1368, y: 640, umbral: (1392, 640), lado: "O", angulo: 3.142, interior: None),  // escotilla de la cápsula
+    ],
+    capas: [],
+)
