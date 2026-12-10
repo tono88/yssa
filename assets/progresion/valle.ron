@@ -19,7 +19,7 @@ Progresion(
     inicio: "barrios",
 
     // Zonas del guion que el mapa pintado todavía no tiene.
-    zonas_pendientes_de_mapa: ["plaza_mayor", "mercado_sur", "clinica_sur", "laboratorio", "laboratorio_biologia", "sotano", "direccion", "estacion_provisional", "borde_norte", "borde_poniente", "taller_arno", "hospital", "meseta", "capsula", "sala", "cobertizo", "patio_del_viajero", "gimnasio"],
+    zonas_pendientes_de_mapa: ["plaza_mayor", "mercado_sur", "clinica_sur", "laboratorio", "laboratorio_biologia", "sotano", "direccion", "estacion_provisional", "borde_norte", "borde_poniente", "taller_arno", "hospital", "meseta", "capsula", "casa_emil", "casa_orla_entrada", "escuela_tecnica", "sala", "cobertizo", "patio_del_viajero", "gimnasio"],
 
     // Toda puerta dice desde qué región se entra (`de`). Una puerta con `de` igual a su región es interior.
     regiones: [
@@ -78,7 +78,7 @@ Progresion(
             se_gana: Todas([Tiene("lampara"), Tiene("leer_el_agua"), Tiene("leer_legajos")]),
             se_ve: "La columna de luz cruza la bóveda entera en lo que dura una vela.",
             puzle: "La luz que se corre: cinco lumbreras, solo una abierta a la vez. Se registra por dónde entra y por dónde sale la luz. Cuando se apaga hay que decidir: velar la oscuridad gastando la vela de Orla, o salir a vivir y volver a comprobar si regresó. La prueba es verla irse por la última y encontrarla otra vez. Junto a la primera y la última lumbrera hay manos ocre en el suelo que laten como señal.",
-            da_ficha: Some("la_luz_cruza"), coste: "Lo que dure la vela, que avisa al pasar de la mitad. Velar la noche entera cuesta el domingo en casa de Edda; salir y volver cuesta cera, porque tras la primera visita la vela también se gasta al andar la galería. Velar cuesta el domingo; salir cuesta cera."),
+            da_ficha: Some("la_luz_cruza"), coste: "Lo que dure la vela, que avisa al pasar de la mitad. Velar la noche entera cuesta el domingo en casa de Edda; salir y volver cuesta cera, porque tras la primera visita la vela también se gasta al andar la galería. Velar cuesta el domingo; salir cuesta cera. Si la vela se acaba sin resolver nunca queda sin salida: Orla da la vela de sus cuentas a cambio de un día entero de trabajo con ella (otra_vela_de_orla) y, desde la tercera, velas de cabos que duran menos pero siempre alcanzan para ver irse y volver la luz una vez; cada una cuesta otro día y una olla menos para Orla (vela_de_cabos, repetible). Lo ya registrado de las lumbreras se conserva entre velas. La vela de Ari no se toca: es para el árbol."),
         Camara(id: "camara_del_laboratorio", zona: "laboratorio", tipo: Construida, circulo: 1, factor: 1,
             se_gana: Circulo(1),
             se_ve: "Nada distinto. Por eso hacen falta dos relojes.",

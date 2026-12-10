@@ -228,6 +228,29 @@ Guion(
             vuelve_a: Some("escalon"),
         ),
         Escena(
+            id: "orla_da_otra_vela", lugar: "casa_orla", actividad: Pagar, cuando: Hizo("otra_vela_de_orla"),
+            lineas: [
+                Linea(quien: "orla", texto: "Una vela no se gasta sola. ¿Dónde la gastaste?", acotacion: Some("Cuenta con los dedos contra el pulgar."), fuente: Nuevo),
+                Linea(quien: "narrador", texto: "Mirando una luz que se iba.", fuente: Nuevo),
+                Linea(quien: "orla", texto: "Te doy la de mis cuentas. Hoy picas tú. Y me la devuelves con algo que se pueda contar.", fuente: Nuevo),
+                Linea(quien: "ari", texto: "Yo tengo una.", acotacion: Some("Desde la puerta, con la caja de los guerreros."), fuente: Nuevo),
+                Linea(quien: "orla", texto: "Esa no. Esa es para el árbol.", fuente: Nuevo),
+                Linea(quien: "narrador", texto: "Esa noche Orla hizo las cuentas a oscuras, de memoria. No se equivocó en ninguna.", fuente: Nuevo),
+            ],
+            efectos: [],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "orla_funde_cabos", lugar: "casa_orla", actividad: Pagar, cuando: Hizo("vela_de_cabos"),
+            lineas: [
+                Linea(quien: "orla", texto: "Enteras no quedan. Cabos siempre hay.", acotacion: Some("Vuelca el cajón sobre la mesa."), fuente: Nuevo),
+                Linea(quien: "orla", texto: "Dura menos. Mira más rápido.", fuente: Nuevo),
+                Linea(quien: "narrador", texto: "Ese día salió a vender con una olla menos. No me lo cobró. Lo anotó.", fuente: Nuevo),
+            ],
+            efectos: [],
+            vuelve_a: None,
+        ),
+        Escena(
             id: "escalon", lugar: "casa_orla_entrada", actividad: Pagar,
             cuando: Todas([Hizo("secretaria"), EnZona("casa_orla_entrada")]),
             lineas: [
@@ -820,6 +843,10 @@ Guion(
         // Cámaras naturales (assets/progresion/valle.ron). Resolverlas marca su id. Ninguna ficha de llave pasa solo por ellas.
         Descubrimiento(id: "terraza_alta", zona: "grietas_norte", que: "La terraza más alta, donde la cuerda de Joel ya no llega y el aire pesa distinto. Mirar tres veces por el captador hacia donde llegó el árbol solitario. Entre una mirada y otra no corre nada: se piensa.", requiere: Todas([Tiene("rutas_y_cuerdas"), Tiene("captador"), Hizo("ev_arbol_solitario"), NoHizo("ev_alarma")]), da_ficha: Some("baja_despacio"), efectos: [Marcar("terraza_alta"), Marcar("joel_reviso_rutas"), Sumar("tardanzas", 1)], fuente: Nuevo),
         Descubrimiento(id: "mano_ocre", zona: "galerias_viejas", que: "Detrás del nivel que se seca, una sala con una mano pintada en ocre y lumbreras en el techo. Cinco lumbreras, solo una abierta a la vez: apuntar por dónde entra la luz y por dónde sale. Cuando se apaga, velar la oscuridad con la vela de Orla o salir a vivir y volver a ver si regresó.", requiere: Todas([Tiene("lampara"), Tiene("leer_el_agua"), Tiene("leer_legajos")]), da_ficha: Some("la_luz_cruza"), efectos: [Marcar("mano_ocre")], fuente: Nuevo),
+        // Segunda vía de la mano ocre (regla: ningún estado sin salida). El motor marca se_acabo_la_vela cuando la vela se gasta sin resolver.
+        Descubrimiento(id: "se_acabo_la_vela", zona: "galerias_viejas", que: "La vela de Orla se acabó dentro de la bóveda antes de ver volver la luz. Salir a tientas, tocando la pared.", requiere: Todas([Tiene("lampara"), NoHizo("mano_ocre")]), da_ficha: None, efectos: [Marcar("se_acabo_la_vela")], fuente: Nuevo),
+        Descubrimiento(id: "otra_vela_de_orla", zona: "casa_orla", que: "Orla tiene una sola vela más: la de la mesa donde hace las cuentas de noche. Pedírsela cuesta el día entero picando, cargando ollas y vendiendo con ella.", requiere: Todas([Hizo("se_acabo_la_vela"), NoHizo("mano_ocre")]), da_ficha: None, efectos: [Marcar("otra_vela_de_orla"), Marcar("pasar_el_tiempo"), Sumar("tardanzas", 1)], fuente: Nuevo),
+        Descubrimiento(id: "vela_de_cabos", zona: "casa_orla", que: "Ya no quedan velas enteras en la cocina de Orla. Juntar con ella los cabos del cajón y fundirlos en una vela corta. Otro día entero, y una olla menos para vender.", requiere: Todas([Hizo("otra_vela_de_orla"), Hizo("orla_da_otra_vela"), NoHizo("mano_ocre")]), da_ficha: None, efectos: [Marcar("vela_de_cabos"), Marcar("pasar_el_tiempo"), Sumar("tardanzas", 1), Vinculo("orla", -1)], fuente: Nuevo),
         // Segunda vía, más cara, para lo que no se aprendió en el círculo 0.
         Descubrimiento(id: "cuerda_de_joel", zona: "grieta_bomba", que: "Joel te ata a su cuerda sin preguntar por qué no subiste antes. Subir con él las terrazas.", requiere: NoHizo("bomba_grieta"), da_ficha: None, efectos: [Marcar("cuerda_de_joel"), DarHabilidad("rutas_y_cuerdas"), Sumar("tardanzas", 1)], fuente: Nuevo),
         // Secretos de sala (issue 76): opcionales, se encuentran explorando, ninguna llave depende de ellos.
