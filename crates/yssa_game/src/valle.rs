@@ -112,7 +112,7 @@ fn camara_aqui<'a>(progresion: &'a Progresion, zona: Option<&str>) -> Option<&'a
 }
 
 /// ¿Sabe ya el narrador mirar por esta cámara? Lo dice su `se_gana`.
-fn camara_abierta(camara: &Camara, partida: &Partida) -> bool {
+pub(crate) fn camara_abierta(camara: &Camara, partida: &Partida) -> bool {
     camara
         .se_gana
         .se_cumple(&partida.mundo, &partida.guion.llave)
@@ -201,6 +201,7 @@ fn con_el_mundo(
     p: &Partida,
     progresion: &Progresion,
     de_perfil: Option<(f32, f32)>,
+    camara: Option<String>,
 ) -> String {
     let region = p
         .mundo
@@ -219,12 +220,13 @@ fn con_el_mundo(
         None => "null".into(),
     };
     format!(
-        r#"{},"region":"{}","vista_region":"{:?}","habilidades":[{}],"perfil":{}}}"#,
+        r#"{},"region":"{}","vista_region":"{:?}","habilidades":[{}],"perfil":{},"camara":{}}}"#,
         estado.strip_suffix('}').unwrap_or(&estado),
         region.map_or("", |r| r.id.as_str()),
         region.map_or(progresion::Vista::Cenital, |r| r.vista),
         lleva,
         perfil,
+        camara.as_deref().unwrap_or("null"),
     )
 }
 
@@ -234,6 +236,7 @@ fn publicar_estado(
     vista: Res<Vista>,
     mundo: Res<ProgresionDelValle>,
     perfil: Res<crate::grieta::Perfil>,
+    terraza: Res<crate::terraza::Terraza>,
     narrador: Query<&Transform, With<Narrador>>,
     mut ultimo: Local<String>,
 ) {
@@ -250,6 +253,7 @@ fn publicar_estado(
         &juego.partida,
         &mundo.0,
         perfil.activo.then_some((perfil.cuerpo.x, perfil.cuerpo.y)),
+        terraza.estado(),
     );
     if estado == *ultimo {
         return;
@@ -415,10 +419,10 @@ const AVISO_DE_FICHA: &str = "Ficha para el cuaderno";
 
 /// Las notas al margen del mapa, de la más nueva a la más vieja.
 #[derive(Resource, Default)]
-struct Bitacora(Vec<String>);
+pub(crate) struct Bitacora(Vec<String>);
 
 impl Bitacora {
-    fn anotar(&mut self, texto: String) {
+    pub(crate) fn anotar(&mut self, texto: String) {
         self.0.insert(0, texto);
         self.0.truncate(40);
     }
@@ -432,14 +436,14 @@ impl Bitacora {
 
 /// Líneas de diálogo ambiental pendientes de mostrarse.
 #[derive(Resource, Default)]
-struct Dialogo {
+pub(crate) struct Dialogo {
     cola: Vec<(String, String)>,
     restante: f32,
 }
 
 #[derive(Resource, Default)]
-struct Paneles {
-    cuaderno: bool,
+pub(crate) struct Paneles {
+    pub(crate) cuaderno: bool,
     /// Ficha sobre la que está el cursor del cuaderno (posición en la lista).
     cursor: usize,
     /// El cabo en la mano: la ficha que se va a atar con la siguiente.
@@ -628,7 +632,8 @@ fn donde_suele_estar(quien: &str) -> Option<&'static str> {
 /// Distancia, en px, a la que alguien cuenta como «cerca» para el guion.
 const CERCA_PX: f32 = 170.0;
 
-/// Hoja de personajes de arte (assets/arte/sprites/personajes_64.ron).
+/// Hoja de personajes de arte (assets/arte/sprites3d/personajes_64.png, con
+/// los índices de assets/arte/sprites/personajes_64.ron).
 const CUADRO_PX: u32 = 64;
 const FILAS_HOJA: u32 = 25;
 
@@ -816,7 +821,7 @@ fn crear_mapa(
         None,
     ));
     commands.insert_resource(HojaPersonajes {
-        imagen: assets.load("arte/sprites/personajes_64.png"),
+        imagen: assets.load("arte/sprites3d/personajes_64.png"),
         rejilla: rejilla.clone(),
     });
     commands
@@ -832,15 +837,15 @@ fn crear_mapa(
         .with_children(|n| {
             n.spawn((
                 Sprite::from_atlas_image(
-                    assets.load("arte/sprites/personajes_64.png"),
+                    assets.load("arte/sprites3d/personajes_64.png"),
                     TextureAtlas {
                         layout: rejilla,
                         index: 0,
                     },
                 ),
-                // Los pies del dibujo, en (32, 62) del cuadro, van en el punto
+                // Los pies del dibujo, en (32, 58) del cuadro, van en el punto
                 // que pisa el narrador.
-                Transform::from_xyz(0.0, CUADRO_PX as f32 / 2.0 - 2.0, 0.0),
+                Transform::from_xyz(0.0, CUADRO_PX as f32 / 2.0 - 6.0, 0.0),
                 DibujoNarrador,
             ));
         });
@@ -849,7 +854,7 @@ fn crear_mapa(
 // --- sistemas --------------------------------------------------------------
 
 /// ¿Hay un balance de semana a la vista? Solo en el Valle.
-fn leyendo_balance(vista: &Vista, paneles: &Paneles) -> bool {
+pub(crate) fn leyendo_balance(vista: &Vista, paneles: &Paneles) -> bool {
     *vista == Vista::Valle && (!paneles.balances.is_empty() || paneles.apertura.is_some())
 }
 
@@ -874,21 +879,29 @@ fn cambiar_de_vista(
     }
     match *vista {
         Vista::Valle if pulsadas.una(KeyCode::KeyQ) => {
+            // En una grieta no hay tecla para pasar: se cruza quedándose
+            // quieto junto a la cámara (ver `terraza`).
+            if perfil.activo {
+                if !perfil.en_camara {
+                    bitacora.anotar(
+                        if perfil.junto_a_la_camara() {
+                            "No hay nada que pulsar. Quédate quieto junto a ella."
+                        } else {
+                            "Desde aquí no se ve nada. La cámara está más adentro."
+                        }
+                        .into(),
+                    );
+                }
+                return;
+            }
             // Solo se pasa al círculo de los árboles desde una cámara que
-            // el narrador ya sepa usar.
-            // La cámara de una grieta está abajo: hay que llegar hasta ella
-            // de perfil. Las del Valle abierto no se usan desde abajo.
-            let camara =
-                camara_aqui(&mundo.0, juego.partida.mundo.zona.as_deref()).filter(|c| match mundo
+            // el narrador ya sepa usar. Las de las grietas están abajo.
+            let camara = camara_aqui(&mundo.0, juego.partida.mundo.zona.as_deref()).filter(|c| {
+                mundo
                     .0
                     .region_de_zona(&c.zona)
-                    .map(|r| (r.vista, &r.id))
-                {
-                    Some((progresion::Vista::Perfil, region)) => {
-                        perfil.region() == region && perfil.junto_a_la_camara()
-                    }
-                    _ => !perfil.activo,
-                });
+                    .is_none_or(|r| r.vista != progresion::Vista::Perfil)
+            });
             let abierta = camara.filter(|c| camara_abierta(c, &juego.partida));
             if let Some(cerrada) = camara.filter(|_| abierta.is_none() && !depurar.0) {
                 bitacora.anotar(format!(
@@ -918,8 +931,6 @@ fn cambiar_de_vista(
                 // En pruebas se mira por la cámara que haya, abierta o no.
                 mirada.camara = camara.map(|c| c.id.clone());
                 bitacora.anotar("Te asomas. Mirar cuesta; pensar, no.".into());
-            } else if perfil.activo {
-                bitacora.anotar("Desde aquí no se ve nada. La cámara está más adentro.".into());
             } else {
                 bitacora
                     .anotar("Desde aquí no se pasa al otro lado. Hace falta una cámara.".into());
@@ -1053,7 +1064,12 @@ fn correr_el_reloj(
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
+    perfil: Res<crate::grieta::Perfil>,
 ) {
+    // Dentro de una cámara de grieta el tiempo lo lleva ella (`terraza`).
+    if perfil.en_camara {
+        return;
+    }
     // El balance detiene el mundo hasta que el jugador lo lee.
     if reloj.en_pausa || leyendo_balance(&vista, &paneles) || juego.partida.terminada() {
         return;
@@ -1437,7 +1453,7 @@ fn poblar_el_mapa(
 }
 
 /// Convierte sucesos en notas al margen y en diálogo ambiental.
-fn contar(
+pub(crate) fn contar(
     partida: &Partida,
     mapa: &Mapa,
     sucesos: Vec<Suceso>,
@@ -1890,7 +1906,7 @@ fn texto_apertura(p: &Partida, sucesos: &[Suceso]) -> String {
     }
     if p.mundo.circulo_abierto > p.guion.circulo {
         s += &format!(
-            "\n\nSe abre el círculo {}. Desde la piedra del mirador, Q: ahora la mirada llega más cerca.",
+            "\n\nSe abre el círculo {}. Ahora, desde una cámara, la mirada llega más cerca.",
             p.mundo.circulo_abierto
         );
     }
@@ -2550,18 +2566,20 @@ fn pintar_interfaz(
             s += "     Pruebas (F1): Q desde cualquier sitio";
         }
         if perfil.activo {
-            s = String::from(
-                "A D o flechas  andar     W S  cuerdas     Espacio  saltar     Tab  cuaderno     ",
-            );
+            s = String::from("A D  andar     W S  cuerdas     Espacio  saltar     ");
             s += if perfil.junto_a_la_camara() {
-                "Q  mirar por la cámara"
+                "Quédate quieto junto a la cámara"
             } else if perfil.en_la_boca() {
                 "E o seguir subiendo  salir por la boca"
             } else {
                 "La cámara está al otro lado, abajo"
             };
         } else if perfil.boca_cerca(aqui) {
-            s = format!("E  Bajar por la boca de la grieta\n{s}");
+            // Un solo aviso de E: junto a la boca, E es bajar.
+            s = format!(
+                "E  Bajar por la boca de la grieta\n{}",
+                s.replace("E  mirar de cerca     ", "")
+            );
         } else if let Some(id) = a_mano(p, mapa, aqui) {
             let que = match mapa.rincon(id) {
                 Some(r) => r.nombre.clone(),
@@ -2608,7 +2626,8 @@ fn mostrar_segun_vista(
         (With<CamaraValle>, Without<crate::camara::CamaraNarrador>),
     >,
     mut camara_3d: Query<(Entity, &mut Camera), With<crate::camara::CamaraNarrador>>,
-    mut solo_valle: Query<&mut Node, (With<SoloValle>, Without<SoloAcoplado>)>,
+    perfil: Res<crate::grieta::Perfil>,
+    mut solo_valle: Query<(&mut Node, Has<PanelCentral>), (With<SoloValle>, Without<SoloAcoplado>)>,
     mut solo_acoplado: Query<&mut Node, (With<SoloAcoplado>, Without<SoloValle>)>,
 ) {
     let (Ok((valle, mut c2, interfaz_en_valle)), Ok((sala, mut c3))) =
@@ -2626,7 +2645,8 @@ fn mostrar_segun_vista(
     if c3.is_active != sala_activa {
         c3.is_active = sala_activa;
     }
-    let fondo = if sala_activa {
+    // Dentro de una cámara de grieta, debajo pinta la cámara de la terraza.
+    let fondo = if sala_activa || perfil.en_camara {
         ClearColorConfig::None
     } else {
         ClearColorConfig::Custom(PAPEL_MAPA)
@@ -2650,8 +2670,9 @@ fn mostrar_segun_vista(
     }
     let en_valle = *vista == Vista::Valle;
     let mostrar = |si: bool| if si { Display::Flex } else { Display::None };
-    for mut n in &mut solo_valle {
-        n.display = mostrar(en_valle);
+    for (mut n, central) in &mut solo_valle {
+        // Dentro de una cámara no hay contadores ni notas: solo el cuaderno.
+        n.display = mostrar(en_valle && (central || !perfil.en_camara));
     }
     for mut n in &mut solo_acoplado {
         n.display = mostrar(!en_valle);
@@ -2668,16 +2689,18 @@ mod tests {
         p.mundo.habilidades.insert("lampara".into());
         let mundo = progresion::leer(PROGRESION_RON).unwrap();
         let base = texto_estado(&p, (1.0, 2.0), Vista::Valle);
-        let s = con_el_mundo(base, &p, &mundo, Some((930.0, 616.0)));
+        let s = con_el_mundo(base, &p, &mundo, Some((930.0, 616.0)), None);
         assert!(
             s.contains(r#""claves":{},"region":"grietas_del_norte","vista_region":"Perfil""#),
             "{s}"
         );
         assert!(
-            s.ends_with(r#""habilidades":["lampara"],"perfil":{"x":930,"y":616}}"#),
+            s.ends_with(r#""habilidades":["lampara"],"perfil":{"x":930,"y":616},"camara":null}"#),
             "{s}"
         );
         assert_eq!(s.matches('{').count(), s.matches('}').count());
+        let dentro = con_el_mundo(s, &p, &mundo, None, Some(r#"{"id":"terraza_alta"}"#.into()));
+        assert!(dentro.ends_with(r#""perfil":null,"camara":{"id":"terraza_alta"}}"#));
     }
 
     use super::*;

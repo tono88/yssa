@@ -20,7 +20,7 @@ impl Plugin for GrietaPlugin {
             .add_systems(Startup, crear)
             .add_systems(
                 Update,
-                (pasar_por_la_boca, aguada, mover, dibujar)
+                (pasar_por_la_boca, aguada, mover, dibujar, dar_vida)
                     .chain()
                     .after(crate::valle::seguir_al_narrador),
             );
@@ -53,10 +53,16 @@ const PIES_EN_LA_HOJA: f32 = 126.0;
 #[derive(Resource)]
 pub struct Perfil {
     pub activo: bool,
+    /// Dentro de la cámara de la grieta: ni se anda ni se pinta el perfil.
+    pub en_camara: bool,
     pub cuerpo: Cuerpo,
     pub escenario: Escenario,
     a_la_izquierda: bool,
     reloj: f32,
+    /// Ya se soltó de la cuerda de la boca o bajó un trecho: desde
+    /// entonces, trepar hasta arriba es salir. Antes no, para que una W
+    /// recién llegado no eche a nadie.
+    ha_bajado: bool,
     /// La aguada en curso: segundos que lleva y a qué vista lleva.
     cambio: Option<(f32, bool)>,
 }
@@ -66,10 +72,12 @@ impl Perfil {
         let escenario = perfil::leer_escenario(ESCENARIO).expect("grieta_norte.ron debe cargar");
         Perfil {
             activo: false,
+            en_camara: false,
             cuerpo: Cuerpo::default(),
             escenario,
             a_la_izquierda: false,
             reloj: 0.0,
+            ha_bajado: false,
             cambio: None,
         }
     }
@@ -96,6 +104,7 @@ impl Perfil {
     }
 
     /// La región del mundo que se está recorriendo de perfil.
+    #[cfg(test)]
     pub fn region(&self) -> &str {
         &self.escenario.region
     }
@@ -124,6 +133,41 @@ struct NarradorDePerfil;
 struct Capa(f32);
 #[derive(Component)]
 struct Aguada;
+/// Las lianas, que se mecen.
+#[derive(Component)]
+struct Liana;
+/// Una luciérnaga del hueco: por dónde ronda (px del dibujo) y su desfase.
+#[derive(Component)]
+struct Luciernaga(Vec2, f32);
+
+/// Por dónde rondan las luciérnagas, en px del dibujo: el hueco entre las
+/// dos paredes, lejos de las cuerdas para no confundirse con ellas.
+const LUCIERNAGAS: [(f32, f32); 9] = [
+    (760.0, 880.0),
+    (1080.0, 820.0),
+    (820.0, 660.0),
+    (1130.0, 590.0),
+    (700.0, 470.0),
+    (1010.0, 430.0),
+    (860.0, 300.0),
+    (1150.0, 250.0),
+    (740.0, 170.0),
+];
+
+/// Dónde está una luciérnaga y qué cuadro enseña en un momento dado.
+fn luciernaga(base: Vec2, fase: f32, t: f32) -> (Vec2, usize) {
+    let ronda = Vec2::new(
+        (t * 0.31 + fase).sin() * 46.0 + (t * 0.83 + fase * 2.0).sin() * 9.0,
+        (t * 0.23 + fase * 1.7).cos() * 30.0,
+    );
+    (base + ronda, ((t * 2.5 + fase) as usize) % 4)
+}
+
+/// ¿Hay vida de fondo? `?reposo=0` (o YSSA_REPOSO=0) la congela, para
+/// medir y para quien pida menos movimiento.
+fn vida_pedida() -> bool {
+    crate::valle::parametro("reposo").as_deref() != Some("0")
+}
 
 fn crear(
     mut commands: Commands,
@@ -184,6 +228,33 @@ fn crear(
             ));
             // La cuerda del torno pasa por delante de quien trepa por ella.
             n.spawn((capa("capa_2b_torno"), Transform::from_xyz(0.0, 0.0, 3.5)));
+            // Vida de fondo: luciérnagas en el hueco y lianas que se mecen.
+            let latido = atlas.add(TextureAtlasLayout::from_grid(
+                UVec2::splat(64),
+                4,
+                1,
+                None,
+                None,
+            ));
+            for (i, (x, y)) in LUCIERNAGAS.into_iter().enumerate() {
+                n.spawn((
+                    Sprite::from_atlas_image(
+                        assets.load("arte/valle/vida/luciernaga_64.png"),
+                        TextureAtlas {
+                            layout: latido.clone(),
+                            index: i % 4,
+                        },
+                    ),
+                    Transform::from_translation(sitio(x, y, 2.6)).with_scale(Vec3::splat(0.6)),
+                    Luciernaga(Vec2::new(x, y), i as f32 * 1.9),
+                ));
+            }
+            n.spawn((
+                capa("capa_2c_lianas"),
+                Transform::from_xyz(0.0, 0.0, 3.8),
+                Capa(1.12),
+                Liana,
+            ));
             n.spawn((
                 capa("capa_3_frente"),
                 Transform::from_xyz(0.0, 0.0, 4.0),
@@ -253,12 +324,13 @@ fn pasar_por_la_boca(
             return;
         }
     }
-    if *vista != Vista::Valle || altura.s > 0.0 || perfil.cambio.is_some() {
+    if *vista != Vista::Valle || altura.s > 0.0 || perfil.cambio.is_some() || perfil.en_camara {
         return;
     }
     let accion = pulsadas.una(KeyCode::KeyE);
     if perfil.activo {
-        let arriba_del_todo = perfil.cuerpo.en_cuerda
+        let arriba_del_todo = perfil.ha_bajado
+            && perfil.cuerpo.en_cuerda
             && perfil.en_la_boca()
             && perfil.cuerpo.y >= perfil.escenario.entrada.1 + 24.0
             && teclado.any_pressed([KeyCode::KeyW, KeyCode::ArrowUp]);
@@ -294,6 +366,7 @@ fn aguada(
                 ..Cuerpo::en(x, y)
             };
             perfil.a_la_izquierda = false;
+            perfil.ha_bajado = false;
         }
     }
     perfil.cambio = (t < AGUADA_S).then_some((t, destino));
@@ -316,7 +389,7 @@ fn mover(
     altura: Res<Altura>,
     mut perfil: ResMut<Perfil>,
 ) {
-    if !perfil.activo || *vista != Vista::Valle || altura.s > 0.0 {
+    if !perfil.activo || perfil.en_camara || *vista != Vista::Valle || altura.s > 0.0 {
         return;
     }
     let eje = |menos: [KeyCode; 2], mas: [KeyCode; 2]| {
@@ -350,9 +423,43 @@ fn mover(
     if mando.lado != 0.0 {
         p.a_la_izquierda = mando.lado < 0.0;
     }
+    p.ha_bajado |= !p.cuerpo.en_cuerda || p.cuerpo.y < p.escenario.entrada.1 - 80.0;
     let quieto = p.cuerpo.en_suelo && p.cuerpo.vx.abs() <= 1.0;
     let colgado = p.cuerpo.en_cuerda && mando.alto == 0.0;
     p.reloj = if quieto || colgado { 0.0 } else { p.reloj + dt };
+}
+
+/// La vida de fondo de la grieta. Tiene su propio reloj, que se para
+/// mientras se está dentro de la cámara o si se pidió sin reposo.
+fn dar_vida(
+    time: Res<Time>,
+    perfil: Res<Perfil>,
+    mut lianas: Query<&mut Transform, With<Liana>>,
+    mut bichos: Query<(&mut Transform, &mut Sprite, &Luciernaga), Without<Liana>>,
+    mut reloj: Local<f32>,
+    mut viva: Local<Option<bool>>,
+) {
+    if !perfil.activo || perfil.en_camara {
+        return;
+    }
+    if *viva.get_or_insert_with(vida_pedida) {
+        *reloj += time.delta_secs().min(0.1);
+    }
+    let t = *reloj;
+    let e = &perfil.escenario;
+    for mut tr in &mut lianas {
+        // Encima del paralaje que ya puso `dibujar`.
+        tr.translation.x += (t * 0.7).sin() * 5.0;
+        tr.rotation = Quat::from_rotation_z((t * 0.7).sin() * 0.004);
+    }
+    for (mut tr, mut sprite, l) in &mut bichos {
+        let (donde, cuadro) = luciernaga(l.0, l.1, t);
+        tr.translation.x = donde.x - e.ancho / 2.0;
+        tr.translation.y = donde.y - e.alto / 2.0;
+        if let Some(atlas) = &mut sprite.texture_atlas {
+            atlas.index = cuadro;
+        }
+    }
 }
 
 /// Hasta dónde puede ir el centro de la cámara sin enseñar más allá del
@@ -386,7 +493,14 @@ fn dibujar(
         return;
     };
     // Mientras se mira por la cámara, lo que hay bajo la mirada es el mapa.
-    let se_ve = perfil.activo && altura.s <= 0.0;
+    // Dentro de la cámara pinta la terraza: la cámara del mapa se va a un
+    // sitio vacío para no tapar nada (la interfaz sigue colgando de ella).
+    if perfil.en_camara
+        && let Ok((mut cam, _)) = camara.single_mut()
+    {
+        cam.translation.x = -LEJOS_DEL_MAPA.x;
+    }
+    let se_ve = perfil.activo && !perfil.en_camara && altura.s <= 0.0;
     let quiere = if se_ve {
         Visibility::Visible
     } else {
@@ -472,6 +586,27 @@ mod tests {
         );
         assert!(p.boca_cerca((x + 30.0, y)));
         assert!(!p.boca_cerca((x + 300.0, y)));
+    }
+
+    #[test]
+    fn las_luciernagas_rondan_el_hueco_sin_meterse_en_la_roca() {
+        let p = Perfil::nuevo();
+        for (i, (x, y)) in LUCIERNAGAS.into_iter().enumerate() {
+            let mut cuadros = std::collections::HashSet::new();
+            for paso in 0..400 {
+                let (d, cuadro) = luciernaga(Vec2::new(x, y), i as f32 * 1.9, paso as f32 * 0.25);
+                cuadros.insert(cuadro);
+                assert!(cuadro < 4);
+                // Entre las dos paredes y dentro del dibujo.
+                assert!(d.x > 520.0 && d.x < 1380.0, "{i}: x={}", d.x);
+                assert!(
+                    d.y > 60.0 && d.y < p.escenario.alto - 60.0,
+                    "{i}: y={}",
+                    d.y
+                );
+            }
+            assert_eq!(cuadros.len(), 4, "late con sus cuatro cuadros");
+        }
     }
 
     #[test]

@@ -153,7 +153,7 @@ fn crear(
         )
     };
     let personajes = hoja(
-        "arte/sprites/personajes_64.png",
+        "arte/sprites3d/personajes_64.png",
         UVec2::splat(64),
         25,
         &mut atlas,
@@ -173,7 +173,7 @@ fn crear(
     // El marco es el narrador de espaldas pintado en grande por arte: de
     // cerca se le ve nítido.
     let grande = (
-        assets.load::<Image>("arte/percepcion/narrador_espaldas_512.png"),
+        assets.load::<Image>("arte/sprites3d/narrador_espaldas_512.png"),
         atlas.add(TextureAtlasLayout::from_grid(
             UVec2::splat(512),
             2,

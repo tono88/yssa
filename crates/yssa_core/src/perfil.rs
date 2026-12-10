@@ -246,8 +246,21 @@ impl Nivel {
         }
     }
 
+    /// Una cuerda puede atravesar una losa. Quien la suelta con el cuerpo
+    /// dentro de la roca sale por el lado más cercano: de pie encima si ya
+    /// tenía los pies dentro, o colgando justo debajo si solo asomaba la
+    /// cabeza. Sin esto, la roca lo escupía de lado hasta la pared.
+    fn sacar_de_la_roca(&self, c: &mut Cuerpo, a: &Andar) {
+        for m in &self.macizos {
+            if c.caja(a).toca(m) {
+                c.y = if c.y >= m.y { m.arriba() } else { m.y - a.alto };
+            }
+        }
+    }
+
     fn paso(&self, c: &mut Cuerpo, mando: Mando, a: &Andar, h: f32) {
         // Cuerdas: se agarran pidiendo subir o bajar junto a una.
+        let colgaba = c.en_cuerda;
         if let Some(cuerda) = self.cuerda_en(c, a) {
             let quiere = mando.alto.abs() > 0.3;
             // En los extremos, pidiendo seguir, se suelta y pisa como
@@ -274,6 +287,9 @@ impl Nivel {
             c.en_cuerda = false;
         } else {
             c.en_cuerda = false;
+        }
+        if colgaba {
+            self.sacar_de_la_roca(c, a);
         }
 
         c.vx = mando.lado.clamp(-1.0, 1.0) * a.velocidad;
@@ -355,6 +371,38 @@ impl Nivel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn soltar_la_cuerda_dentro_de_una_losa_no_expulsa_del_nivel() {
+        let e = leer_escenario(include_str!("../../../assets/mundo/grieta_norte.ron")).unwrap();
+        let torno = e.nivel.cuerdas.iter().find(|c| c.x > 1200.0).unwrap();
+        // A cada altura de la cuerda, se suelta de lado o saltando.
+        let mut y = torno.abajo + 2.0;
+        while y < torno.arriba {
+            for (lado, saltar) in [(-1.0, false), (1.0, false), (-1.0, true), (1.0, true)] {
+                let mut c = Cuerpo {
+                    en_cuerda: true,
+                    ..Cuerpo::en(torno.x, y)
+                };
+                let mut mando = Mando {
+                    lado,
+                    alto: 0.0,
+                    saltar,
+                };
+                for _ in 0..240 {
+                    e.nivel.avanzar(&mut c, mando, &e.andar, 1.0 / 60.0);
+                    mando.saltar = false;
+                    assert!(
+                        (480.0..=1420.0).contains(&c.x) && (-10.0..=1000.0).contains(&c.y),
+                        "desde y={y} con lado={lado} y salto={saltar} acaba en ({}, {})",
+                        c.x,
+                        c.y
+                    );
+                }
+            }
+            y += 7.0;
+        }
+    }
 
     fn nivel() -> Nivel {
         Nivel {
