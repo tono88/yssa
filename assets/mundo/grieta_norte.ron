@@ -25,9 +25,21 @@
     andar: (velocidad: 210.0, trepar: 170.0, ancho: 26.0, alto: 95.0),
     // El torno es de la gente de la grieta: hay que saber de rutas y cuerdas.
     // Joel espera junto a él, en la terraza de arriba; cuando el narrador
-    // ya ha mirado por la cámara, baja a la de enfrente.
+    // ya ha mirado por la cámara, baja a la de enfrente, entre la cuerda y
+    // la liana que cuelga en x 1320-1380 (que taparía a quien se le acerque).
     oficio: Some("rutas_y_cuerdas"),
-    maestro: Some((quien: "joel", espera: (1330.0, 720.0), despues: (1340.0, 490.0))),
+    maestro: Some((quien: "joel", espera: (1330.0, 720.0), despues: (1292.0, 490.0))),
+    // La pasarela de abajo, la que lleva a la cámara, está caída: quedan
+    // dos mitades colgando y un hueco que se salta. Cuando el narrador
+    // vuelve de la cámara, la gente de Joel la ha rehecho. Medidas de arte
+    // (assets/arte/valle/grietas_del_norte/pasarela.json).
+    rota: Some((
+        puente: 1,
+        mitades: [
+            (de: (677.0, 390.0), a: (892.0, 371.4), comba: 0.0),
+            (de: (995.1, 394.4), a: (1222.0, 490.0), comba: 0.0),
+        ],
+    )),
     nivel: (
         macizos: [
             // Las dos paredes.

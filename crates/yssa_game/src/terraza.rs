@@ -69,6 +69,8 @@ const FIN_DE_LA_VISITA: f32 = 1.5;
 const CUADROS_DE_CALENTAR: u8 = 4;
 
 const CAPA: usize = 5;
+/// Desde qué distancia se lee el letrero de un poste.
+const LETRERO_A_LA_VISTA: f32 = 4.5;
 const PAPEL: Color = Color::srgb(0.992, 0.933, 0.867);
 const TINTA: Color = Color::srgb(0.22, 0.16, 0.12);
 const FONDO: Color = Color::srgba(0.99, 0.96, 0.90, 0.92);
@@ -95,7 +97,7 @@ pub struct Terraza {
     /// Segundos que lleva quieto junto a la cámara.
     quieto: f32,
     /// Hay que haberse movido antes de poder cruzar otra vez.
-    armada: bool,
+    recien_vuelto: bool,
     /// Ya se dijo que esta cámara está cerrada.
     avisada: bool,
     /// El papel en blanco en curso: segundos que lleva y hacia dónde.
@@ -116,6 +118,9 @@ pub struct Terraza {
     /// primer cruce no dé un parón (0: sin empezar; 1: hecho).
     calentando: u8,
     dias_al_entrar: f32,
+    /// El momento del Valle en que se cruzó, para saber qué sábados
+    /// empezaron mientras se miraba.
+    segundos_al_entrar: f64,
     vista: bool,
 }
 
@@ -201,6 +206,25 @@ fn nota_de_vuelta(t: &Trapo, dias_dentro: f32) -> String {
     format!("{paso} {rutas}")
 }
 
+/// Sábados cuya medición (de 8 a 12) se acabó entre dos momentos del Valle.
+/// Un sábado que solo ha empezado no cuenta: aún se llega.
+fn mediciones_perdidas(desde: f64, ahora: f64) -> u64 {
+    const MEDIODIA: f64 = 12.0 * 3600.0;
+    crate::valle::sabados_pasados(desde - MEDIODIA, ahora - MEDIODIA)
+}
+
+/// Lo que se pagó en casa: los sábados de Ari que empezaron mientras se
+/// miraba. Sin cifras.
+fn nota_del_sabado(sabados: u64) -> Option<&'static str> {
+    match sabados {
+        0 => None,
+        1 => Some("Mientras mirabas pasó el sábado. Ari midió en el terreno sin ti."),
+        _ => Some(
+            "Mientras mirabas pasó más de un sábado. Ari midió en el terreno sin ti, cada vez.",
+        ),
+    }
+}
+
 /// Un paso por la mesa, sin salirse de ella.
 fn paso(pos: Vec2, hacia: Vec2, dt: f32) -> Vec2 {
     (pos + hacia.normalize_or_zero() * PASO * dt).clamp(-BORDE, BORDE)
@@ -284,6 +308,7 @@ fn cruzar(
                 terraza.a_la_izquierda = false;
                 terraza.andando = false;
                 terraza.dias_al_entrar = terraza.trapo.dias;
+                terraza.segundos_al_entrar = juego.partida.segundos;
                 // Sugerir sin describir: lo que baja, que lo vea.
                 terraza.rotulo = if terraza.vista {
                     "Todo sigue donde lo dejaste.".into()
@@ -306,12 +331,18 @@ fn cruzar(
                     }
                 }
             } else {
-                terraza.armada = false;
+                terraza.recien_vuelto = true;
                 let pendientes = std::mem::take(&mut terraza.pendientes);
                 paneles.entregar(pendientes);
                 let nota =
                     nota_de_vuelta(&terraza.trapo, terraza.trapo.dias - terraza.dias_al_entrar);
                 bitacora.anotar(nota);
+                if let Some(sabado) = nota_del_sabado(mediciones_perdidas(
+                    terraza.segundos_al_entrar,
+                    juego.partida.segundos,
+                )) {
+                    bitacora.anotar(sabado.to_string());
+                }
             }
         }
         terraza.cambio = (t < PAPEL_S).then_some((t, destino));
@@ -327,15 +358,18 @@ fn cruzar(
         && altura.s <= 0.0
         && !paneles.cuaderno
         && !crate::valle::leyendo_balance(&vista, &paneles);
+    // Tras volver, el cruce solo se rearma al apartarse del zócalo: ni una
+    // tecla sin moverse ni abrir el cuaderno o un balance vuelven a meter
+    // al narrador.
+    terraza.recien_vuelto &= perfil.junto_a_la_camara();
     let quieto = teclado.get_pressed().next().is_none();
     if !junto || !quieto {
         terraza.quieto = 0.0;
         terraza.velo = 0.0;
-        terraza.armada = true;
         terraza.avisada &= junto;
         return;
     }
-    if !terraza.armada {
+    if terraza.recien_vuelto {
         return;
     }
     let abierta =
@@ -431,7 +465,12 @@ fn actuar(
         *huida = (*huida + hacia * dias * 2.0).clamp(0.0, 1.0);
     }
     if let Some(r) = t.trapo.pasar(dias) {
-        t.rotulo = format!("Se apoya. {}", r.texto());
+        t.rotulo = if trapo::bajo_la_tela(t.pos.into()) {
+            // Sin describir qué es: solo lo que se siente debajo.
+            format!("Se apoya, y tú debajo. No pesa: tarda. {}", r.texto())
+        } else {
+            format!("Se apoya. {}", r.texto())
+        };
     }
     if juego.partida.terminada() {
         return;
@@ -465,6 +504,10 @@ struct Velo;
 struct Rotulo;
 #[derive(Component)]
 struct NarradorDentro;
+/// El nombre de una ruta, escrito sobre su poste cuando el narrador anda
+/// cerca: se lee sin tocar nada.
+#[derive(Component)]
+struct Letrero(usize);
 
 /// Lo que se mueve cuando pasa el tiempo.
 #[derive(Component)]
@@ -986,6 +1029,30 @@ fn crear(
         },
         Rotulo,
     ));
+    for (i, ruta) in RUTAS.iter().enumerate() {
+        commands.spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                display: Display::None,
+                ..default()
+            },
+            Text::new(ruta.nombre),
+            TextColor(TINTA),
+            TextFont {
+                font: assets
+                    .load::<Font>("fuentes/LiberationSerif-Italic.ttf")
+                    .into(),
+                font_size: FontSize::Px(16.0),
+                ..default()
+            },
+            Letrero(i),
+        ));
+    }
+}
+
+/// Si el letrero de un poste se lee desde donde está el narrador.
+fn se_lee_el_letrero(pos: Vec2, ruta: usize) -> bool {
+    pos.distance(Vec2::from(RUTAS[ruta].poste)) <= LETRERO_A_LA_VISTA
 }
 
 /// La parte de la hoja que toca a un cuadro.
@@ -1014,6 +1081,7 @@ fn dibujar(
     >,
     mut velo: Query<&mut BackgroundColor, With<Velo>>,
     mut rotulo: Query<(&mut Text, &mut Node), With<Rotulo>>,
+    mut letreros: Query<(&Letrero, &mut Node), Without<Rotulo>>,
     mut cuadro_puesto: Local<usize>,
 ) {
     if let Ok(mut color) = velo.single_mut() {
@@ -1061,10 +1129,31 @@ fn dibujar(
         cam.is_active = pintar;
     }
     if !pintar {
+        for (_, mut nodo) in &mut letreros {
+            if nodo.display != Display::None {
+                nodo.display = Display::None;
+            }
+        }
         return;
     }
     let (ojo, mira) = encuadre(terraza.pos);
     *donde = Transform::from_translation(ojo).looking_at(mira, Vec3::Y);
+    let desde = GlobalTransform::from(*donde);
+    for (letrero, mut nodo) in &mut letreros {
+        let (x, z) = RUTAS[letrero.0].poste;
+        let sitio = (dentro && se_lee_el_letrero(terraza.pos, letrero.0))
+            .then(|| cam.world_to_viewport(&desde, Vec3::new(x, 2.3, z)).ok())
+            .flatten();
+        match sitio {
+            Some(s) => {
+                nodo.display = Display::Flex;
+                nodo.left = Val::Px(s.x - 60.0);
+                nodo.top = Val::Px(s.y - 20.0);
+            }
+            None if nodo.display != Display::None => nodo.display = Display::None,
+            None => {}
+        }
+    }
 
     if let Ok((mut tr, material)) = narrador.single_mut() {
         let alto = ALTO_NARRADOR * 300.0 / 224.0;
@@ -1140,6 +1229,36 @@ fn dibujar(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn un_sabado_solo_se_pierde_cuando_pasa_su_mediodia() {
+        let dia = 86_400.0;
+        // Se entra el lunes; el sábado empieza a los cinco días.
+        assert_eq!(mediciones_perdidas(0.4 * dia, 5.02 * dia), 0);
+        assert_eq!(mediciones_perdidas(0.4 * dia, 5.49 * dia), 0);
+        assert_eq!(mediciones_perdidas(0.4 * dia, 5.51 * dia), 1);
+        assert_eq!(mediciones_perdidas(5.6 * dia, 6.5 * dia), 0);
+        assert_eq!(mediciones_perdidas(0.4 * dia, 12.6 * dia), 2);
+    }
+
+    #[test]
+    fn el_sabado_de_ari_se_cuenta_sin_cifras() {
+        assert_eq!(nota_del_sabado(0), None);
+        for n in [1, 2, 5] {
+            let nota = nota_del_sabado(n).unwrap();
+            assert!(nota.contains("Ari"), "{nota}");
+            assert!(!nota.chars().any(|c| c.is_ascii_digit()), "{nota}");
+        }
+    }
+
+    #[test]
+    fn el_letrero_se_lee_antes_de_tener_el_poste_a_mano() {
+        let poste = Vec2::from(RUTAS[2].poste);
+        let cerca = poste + Vec2::X * (CERCA_DE_UN_POSTE + 1.0);
+        assert!(poste_a_mano(cerca).is_none());
+        assert!(se_lee_el_letrero(cerca, 2));
+        assert!(!se_lee_el_letrero(poste + Vec2::X * 6.0, 2));
+    }
 
     #[test]
     fn el_papel_se_aclara_al_esperar_y_cubre_todo_al_cruzar() {

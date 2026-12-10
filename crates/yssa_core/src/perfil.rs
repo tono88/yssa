@@ -132,7 +132,17 @@ pub struct Escenario {
     /// adónde se va cuando el narrador ya ha mirado por la cámara.
     #[serde(default)]
     pub maestro: Option<Maestro>,
+    /// Un puente que está partido hasta que alguien lo rehace: cuál es (su
+    /// puesto en `nivel.puentes`) y las dos mitades que quedan colgando.
+    #[serde(default)]
+    pub rota: Option<Rota>,
     pub nivel: Nivel,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Rota {
+    pub puente: usize,
+    pub mitades: Vec<Puente>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -149,6 +159,23 @@ pub fn leer_escenario(texto: &str) -> Result<Escenario, ron::error::SpannedError
 impl Escenario {
     pub fn en_la_boca(&self, c: &Cuerpo) -> bool {
         self.boca.toca(&Caja::nueva(c.x - 1.0, c.y, 2.0, 2.0))
+    }
+
+    /// El nivel tal como está para el narrador: sin las cuerdas de oficio
+    /// si no tiene el saber, y con el puente partido si nadie lo ha rehecho.
+    pub fn nivel_para(&self, sabe: bool, rehecha: bool) -> Nivel {
+        let mut nivel = if sabe {
+            self.nivel.clone()
+        } else {
+            self.nivel.sin_oficio()
+        };
+        if let Some(rota) = self.rota.as_ref().filter(|_| !rehecha)
+            && rota.puente < nivel.puentes.len()
+        {
+            nivel.puentes.remove(rota.puente);
+            nivel.puentes.extend(rota.mitades.iter().copied());
+        }
+        nivel
     }
 
     /// ¿Está a mano un sitio? De pie en la misma terraza y a dos pasos.
@@ -399,8 +426,11 @@ impl Nivel {
         // Puentes: sostienen a quien viene de arriba o los va andando.
         if c.vy <= 0.0 {
             for p in &self.puentes {
+                // Quien ya pisaba sigue pegado a las tablas cuesta abajo:
+                // no va dando saltitos, y puede saltar desde el borde.
+                let pegado = c.en_suelo && c.y - ESCALON <= p.altura(c.x).unwrap_or(f32::MIN);
                 if let Some(tablas) = p.altura(c.x)
-                    && c.y <= tablas
+                    && (c.y <= tablas || pegado)
                     && antes >= tablas - ESCALON
                 {
                     c.y = tablas;
@@ -448,6 +478,56 @@ mod tests {
         assert!((m.espera.1 - torno.arriba).abs() < 1.0);
         assert!(e.a_mano(&Cuerpo::en(torno.x, torno.arriba), m.espera));
         assert!((m.despues.1 - torno.abajo).abs() < 1.0);
+    }
+
+    #[test]
+    fn la_pasarela_rota_se_cruza_saltando_y_rehecha_andando() {
+        let e = leer_escenario(include_str!("../../../assets/mundo/grieta_norte.ron")).unwrap();
+        let rota = e.rota.clone().expect("la grieta tiene su pasarela rota");
+        let (izquierda, derecha) = (rota.mitades[0], rota.mitades[1]);
+        let hueco = (izquierda.a.0, derecha.de.0);
+        assert!(hueco.1 - hueco.0 > 80.0 && hueco.1 - hueco.0 < 130.0);
+        let partido = e.nivel_para(true, false);
+        assert_eq!(partido.puentes.len(), e.nivel.puentes.len() + 1);
+        let camara = e.camara.unwrap();
+        // Anda hacia un lado y, si se le pide, salta al llegar al borde.
+        let cruzar = |nivel: &Nivel, desde: f32, lado: f32, salta: bool| {
+            let mut c = Cuerpo::en(desde, 600.0);
+            let mut saltado = false;
+            for _ in 0..600 {
+                let al_borde = if lado < 0.0 {
+                    c.x <= hueco.1 + 6.0
+                } else {
+                    c.x >= hueco.0 - 6.0
+                };
+                let saltar = salta && !saltado && c.en_suelo && al_borde;
+                saltado |= saltar;
+                let mando = Mando {
+                    lado,
+                    alto: 0.0,
+                    saltar,
+                };
+                nivel.avanzar(&mut c, mando, &e.andar, 1.0 / 60.0);
+            }
+            c
+        };
+        // Desde la terraza del torno hacia la cámara.
+        let sin_saltar = cruzar(&partido, 1150.0, -1.0, false);
+        assert!(sin_saltar.y < 300.0, "sin saltar se cae: {sin_saltar:?}");
+        let saltando = cruzar(&partido, 1150.0, -1.0, true);
+        assert!(
+            saltando.en_suelo && (saltando.y - camara.1).abs() < 2.0 && saltando.x < 560.0,
+            "saltando se llega a la cámara: {saltando:?}"
+        );
+        // Y de vuelta, que nadie se quede encerrado del lado de la cámara.
+        let de_vuelta = cruzar(&partido, 760.0, 1.0, true);
+        assert!(
+            de_vuelta.en_suelo && de_vuelta.x > 1200.0 && de_vuelta.y > 470.0,
+            "se vuelve saltando: {de_vuelta:?}"
+        );
+        // Rehecha, se cruza andando.
+        let andando = cruzar(&e.nivel_para(true, true), 1150.0, -1.0, false);
+        assert!(andando.en_suelo && (andando.y - camara.1).abs() < 2.0);
     }
 
     #[test]

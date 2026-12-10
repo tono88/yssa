@@ -64,8 +64,10 @@ pub struct Perfil {
     pub en_camara: bool,
     pub cuerpo: Cuerpo,
     pub escenario: Escenario,
-    /// El mismo nivel sin las cuerdas de oficio, para quien no sabe.
-    nivel_sin_oficio: perfil::Nivel,
+    /// El nivel tal como está ahora: con o sin las cuerdas de oficio, con
+    /// la pasarela rota o rehecha (`sabe`, `rehecha`).
+    nivel: perfil::Nivel,
+    rehecha: bool,
     /// El narrador ya tiene el saber de esta región (o se está probando).
     sabe: bool,
     /// Ya se dijo que por esa cuerda no sabe bajar.
@@ -85,7 +87,8 @@ impl Perfil {
     fn nuevo() -> Perfil {
         let escenario = perfil::leer_escenario(ESCENARIO).expect("grieta_norte.ron debe cargar");
         Perfil {
-            nivel_sin_oficio: escenario.nivel.sin_oficio(),
+            nivel: escenario.nivel_para(false, false),
+            rehecha: false,
             sabe: false,
             avisado: false,
             activo: false,
@@ -169,6 +172,10 @@ struct Aguada;
 /// Quien enseña el saber de la región (Joel, en las grietas del norte).
 #[derive(Component)]
 struct MaestroDePerfil;
+/// Una capa que solo se ve antes (false) o después (true) de que el
+/// narrador vuelva de la cámara: la pasarela rota, la rehecha, las huellas.
+#[derive(Component)]
+struct TrasLaVuelta(bool);
 
 /// ¿Se pidió el tramo de la terraza? `?tramo=terraza` empieza junto a la
 /// boca con lo que el narrador llevaría a esas alturas del círculo 1 (el
@@ -197,6 +204,11 @@ fn dice_el_maestro(
         (true, Some(r)) if r.atrapados == 0 => vec![
             "Salieron todos. Algunos dejaron la olla en el fuego por nada. Mañana me lo cobran a mí.",
         ],
+        // PROVISIONAL, pendiente del guion: si no sonó ninguna alarma no
+        // «faltó una ruta».
+        (true, Some(r)) if r.avisadas == 0 => {
+            vec!["Los sacamos uno por uno. Están vivos. No sonó ni una alarma."]
+        }
         (true, Some(_)) => {
             vec!["Los sacamos uno por uno. Están vivos. Faltó una ruta por avisar."]
         }
@@ -286,6 +298,25 @@ fn crear(
                 Capa(0.5),
             ));
             n.spawn((capa("capa_2_juego"), Transform::from_xyz(0.0, 0.0, 2.0)));
+            // La pasarela de la cámara, rota al llegar; al volver, rehecha y
+            // con las huellas de quien pasó mientras tanto.
+            for (nombre, despues) in [
+                ("capa_2d_pasarela_rota", false),
+                ("capa_2d_pasarela_rehecha", true),
+                ("capa_2d_huella_nudo", true),
+                ("capa_2d_huella_marcas", true),
+            ] {
+                n.spawn((
+                    capa(nombre),
+                    Transform::from_xyz(0.0, 0.0, 2.1),
+                    if despues {
+                        Visibility::Hidden
+                    } else {
+                        Visibility::Inherited
+                    },
+                    TrasLaVuelta(despues),
+                ));
+            }
             // La cámara, con el ancla abajo al centro, junto a donde se
             // para quien mira por ella.
             if let Some((cx, cy)) = e.camara {
@@ -510,18 +541,26 @@ fn mover(
     altura: Res<Altura>,
     juego: Res<crate::valle::Juego>,
     depurar: Res<crate::valle::Depurar>,
+    terraza: Res<crate::terraza::Terraza>,
     mut bitacora: ResMut<crate::valle::Bitacora>,
     mut perfil: ResMut<Perfil>,
 ) {
     if !perfil.activo || perfil.en_camara || *vista != Vista::Valle || altura.s > 0.0 {
         return;
     }
-    perfil.sabe = depurar.0
+    let sabe = depurar.0
         || perfil
             .escenario
             .oficio
             .as_ref()
             .is_none_or(|o| juego.partida.mundo.habilidades.contains(o));
+    // Quien vuelve de la cámara encuentra la pasarela rehecha.
+    let rehecha = terraza.visitada();
+    if (sabe, rehecha) != (perfil.sabe, perfil.rehecha) {
+        perfil.sabe = sabe;
+        perfil.rehecha = rehecha;
+        perfil.nivel = perfil.escenario.nivel_para(sabe, rehecha);
+    }
     let eje = |menos: [KeyCode; 2], mas: [KeyCode; 2]| {
         f32::from(u8::from(teclado.any_pressed(mas)))
             - f32::from(u8::from(teclado.any_pressed(menos)))
@@ -539,12 +578,8 @@ fn mover(
     };
     let dt = time.delta_secs().min(0.1);
     let p = &mut *perfil;
-    let nivel = if p.sabe {
-        &p.escenario.nivel
-    } else {
-        &p.nivel_sin_oficio
-    };
-    nivel.avanzar(&mut p.cuerpo, mando, &p.escenario.andar, dt);
+    p.nivel
+        .avanzar(&mut p.cuerpo, mando, &p.escenario.andar, dt);
     // Quien no sabe y lo intenta, se entera de por qué no puede.
     let lo_intenta = !p.sabe && mando.alto != 0.0 && p.escenario.cuerda_de_oficio_cerca(&p.cuerpo);
     if lo_intenta && !p.avisado {
@@ -614,8 +649,19 @@ fn hablar_con_el_maestro(
     mut bitacora: ResMut<crate::valle::Bitacora>,
     mut dialogo: ResMut<crate::valle::Dialogo>,
     mut maestro: Query<&mut Transform, With<MaestroDePerfil>>,
+    mut capas: Query<(&mut Visibility, &TrasLaVuelta)>,
 ) {
     let ya_miro = terraza.visitada();
+    for (mut v, capa) in &mut capas {
+        let quiere = if capa.0 == ya_miro {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        if *v != quiere {
+            *v = quiere;
+        }
+    }
     // Cuando el narrador ya miró, Joel ha bajado a la terraza de enfrente.
     if let (Some((x, y)), Ok(mut tr)) = (perfil.sitio_del_maestro(ya_miro), maestro.single_mut()) {
         let e = &perfil.escenario;
