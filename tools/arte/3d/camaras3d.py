@@ -466,7 +466,121 @@ def camara_grande(out, figura):
                 if objs: a_gltf(objs, f'{out}/camara_grande_{nom}.glb')
 
 
+def _descendientes(o):
+    out = [o]
+    for c in o.children: out += _descendientes(c)
+    return out
+
+
+GRANDES = [   # los de la sala para la cápsula: base del elenco, otros colores; nada que los confunda con la gente del Valle
+    ('emil', dict(ropa='#5f7a9a', pant='#3e4652', pelo='#8a8a86', semilla=301)),
+    ('edda', dict(ropa='#c9a36a', pant='#5a4a3a', pelo='#2e2018', semilla=302)),
+    ('bruno', dict(ropa='#7a8f7a', pant='#3e3a36', pelo='#6a4a30', semilla=303)),
+    ('ilse', dict(ropa='#b8616a', pant='#4f4a5a', pelo='#c9a46a', semilla=304)),
+    ('mara', dict(ropa='#d8d0c0', pant='#5a6a7a', pelo='#1e1a18', semilla=305)),
+    ('joel', dict(ropa='#4f6a8a', pant='#3a3a40', pelo='#3a2818', semilla=306)),
+]
+
+
+def capsula(out, figura):
+    """La cápsula (círculos 2 a 5, construida, factor un millón), en la meseta. El interior es fijo; por la portilla
+    se ve la sala, y lo que se ve cambia por círculo, por grados:
+      2: troncos con una banda tibia;  3: troncos que se abren en dos ramas, dos bandas tibias, copas oscuras;
+      4: los de la sala ya se leen como gente, de lejos y en sombra, sin rasgos;  5: todo: caras, manos, nombres, la ventana.
+    Antes del 4 nada humano se lee. Una lámina y un juego de .glb de fuera por círculo."""
+    import personaje3d
+    ESC = 110.0                      # un grande mide unos 190 m del Valle
+    filas = [(200, -1), (290, 1), (380, -1)]
+    for circ in (2, 3, 4, 5):
+        rnd = random.Random(90 + circ)
+        escena(1920, 1080, linea=0); M.clear()
+        piezas = dict(casco=[], portilla=[], asiento=[], mandos=[], meseta=[], fuera=[])
+        chapa = m('chapa_c', '#cdd6cf', 0.7); laton = m('laton', '#d9a84e'); hierro = m('hierro', '#7d8a90')
+        # el casco: esfera de chapa con la portilla recortada hacia +y; solo se ve el borde por dentro
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=2.2, segments=48, ring_count=24, location=(0, 0, 1.6))
+        cas = bpy.context.object; cas.name = 'casco'
+        so = cas.modifiers.new('grosor', 'SOLIDIFY'); so.thickness = 0.1
+        bpy.ops.mesh.primitive_cylinder_add(radius=1.25, depth=3, location=(0, 1.8, 1.9), rotation=(math.pi / 2, 0, 0))
+        hueco = bpy.context.object; bo = cas.modifiers.new('portilla', 'BOOLEAN'); bo.object = hueco; bo.operation = 'DIFFERENCE'
+        bpy.context.view_layer.objects.active = cas
+        for md in list(cas.modifiers): bpy.ops.object.modifier_apply(modifier=md.name)
+        bpy.data.objects.remove(hueco); cas.data.materials.append(chapa); bpy.ops.object.shade_smooth(); piezas['casco'].append(cas)
+        bpy.ops.mesh.primitive_torus_add(location=(0, 2.0, 1.9), major_radius=1.3, minor_radius=0.09, rotation=(math.pi / 2, 0, 0), major_segments=64)
+        t = bpy.context.object; t.name = 'aro_portilla'; t.data.materials.append(laton); piezas['portilla'].append(t)
+        for k in range(12):
+            a = k / 12 * 2 * math.pi
+            piezas['portilla'].append(esfera('remache_p', (1.42 * math.cos(a), 1.98, 1.9 + 1.42 * math.sin(a)), 0.05, hierro))
+        piezas['casco'].append(caja('piso_capsula', (0, 0, 0.05), (3.4, 3.4, 0.1), m('piso_c', '#8c7a64'), 0.02))
+        # asiento y mandos: banco, palanca del tiempo, el reloj del padre en su soporte
+        piezas['asiento'].append(caja('banco', (0, -1.3, 0.45), (1.2, 0.5, 0.1), m('tabla', '#b89468'), 0.02))
+        for dx in (-0.5, 0.5):
+            piezas['asiento'].append(caja('pata_banco', (dx, -1.3, 0.22), (0.08, 0.4, 0.44), m('tabla', '#b89468'), 0.01))
+        piezas['mandos'].append(caja('consola', (0, 1.1, 0.75), (1.6, 0.4, 0.12), m('consola', '#8a6e50'), 0.03, rot=(-0.4, 0, 0)))
+        piezas['mandos'].append(cilindro('palanca', (0.55, 1.1, 0.95), 0.03, 0.4, laton, rot=(0.4, 0, 0)))
+        piezas['mandos'].append(esfera('pomo_palanca', (0.55, 1.02, 1.14), 0.06, m('pomo', '#c8463a')))
+        piezas['mandos'].append(cilindro('reloj_consola', (-0.45, 1.08, 0.84), 0.13, 0.04, plano('c_esfera', '#f2ead8'), rot=(math.pi / 2 - 0.4, 0, 0)))
+        # la meseta bajo la cápsula, y la llanura de la sala más allá
+        piezas['meseta'].append(caja('meseta', (0, 20, -0.5), (60, 60, 1), m('meseta', '#c9b79c'), 0.3))
+        piezas['meseta'].append(caja('llanura_sala', (0, 600, -30), (4000, 2000, 2), m('llanura', '#d7cdbb'), 0.5))
+        F = piezas['fuera']
+        tibia = '#e8cdb8'; cols = ['#c7b3d6', '#a9c3d9', '#e2c79e', '#b5cfae']
+        if circ <= 3:
+            for fila, (y, s_) in enumerate(filas):
+                for j in range(7):
+                    x = (j - 3) * 95 + s_ * 25 + rnd.uniform(-10, 10); r_ = rnd.uniform(16, 22)
+                    F.append(cilindro('tronco_sala', (x, y, 400), r_, 860, m('corteza_s', '#a08a78', 0.15), seg=40))
+                    F.append(cilindro('banda_sala', (x, y, 120 + rnd.uniform(-10, 10)), r_ * 1.04, 14, m(f'banda_s{j % 4}', cols[(j + fila) % 4]), seg=40))
+                    F.append(cilindro('banda_tibia', (x, y, 175), r_ * 1.04, 12, m('tibia', tibia), seg=40))
+                    if circ == 3:   # segundo grado: otra banda tibia más ancha, más arriba
+                        F.append(cilindro('banda_tibia2', (x, y, 222), r_ * 1.05, 22, m('tibia2', '#e9c4a6'), seg=40))
+        else:
+            for fila, (y, s_) in enumerate(filas):
+                for j in range(5):
+                    base, cambios = GRANDES[(j + fila * 2) % len(GRANDES)]
+                    gid = f'grande_{fila}_{j}'
+                    personaje3d.ELENCO[gid] = dict(personaje3d.ELENCO[base], **cambios)
+                    personaje3d.ELENCO[gid].pop('brazos', None)
+                    x = (j - 2) * 120 + s_ * 30 + rnd.uniform(-12, 12)
+                    antes = set(bpy.data.objects)
+                    raiz = personaje3d.personaje(gid, loc=(0, 0, 0), rotz=rnd.uniform(-0.3, 0.3))
+                    raiz.scale = (ESC, ESC, ESC); raiz.location = (x, y, -30)
+                    nuevos = [o for o in bpy.data.objects if o not in antes]
+                    if circ == 4:   # de lejos y en sombra: todo el cuerpo en un solo tono, sin rasgos
+                        sombra = m(f'sombra_{j % 3}', ['#8f8a96', '#9a8f86', '#868f94'][j % 3], 0.2)
+                        for o in nuevos:
+                            if o.type in ('MESH', 'CURVE') and o.data.materials:
+                                for i_ in range(len(o.data.materials)): o.data.materials[i_] = sombra
+                    else:           # el 5: la etiqueta con el nombre en el pecho (sin letra legible: renglón)
+                        F.append(caja('etiqueta', (x + 8, y - 17, -30 + 1.3 * ESC * personaje3d.ELENCO[gid]['altura'] / 1.75), (22, 1, 12), plano('c_etiqueta', '#f8f4ea')))
+                        F.append(caja('renglon', (x + 8, y - 17.6, -30 + 1.3 * ESC * personaje3d.ELENCO[gid]['altura'] / 1.75), (16, 0.5, 2), plano('c_renglon', '#4a5a7a')))
+                    F += [o for o in nuevos if o.type in ('MESH', 'CURVE')]
+                F.append(caja('respaldo_fila', (0, y - 28, -30 + 0.4 * ESC), (900, 14, 0.8 * ESC), m('respaldo', '#9a6a5a' if circ == 5 else '#7f7a80'), 0.5))
+            if circ == 5:   # la ventana, al fondo
+                F.append(caja('muro_sala', (0, 900, 300), (3000, 10, 900), m('muro_s', '#e6ddd0', 0.3), 0.5))
+                F.append(caja('ventana_sala', (380, 893, 330), (420, 4, 260), plano('c_ventana_s', '#f6efd2')))
+                F.append(caja('parteluz', (380, 890, 330), (12, 4, 260), m('marco_s', '#9a8a74')))
+        if figura and circ == 2:
+            import narrador3d
+            narrador3d.narrador(loc=(-0.6, 0.2, 0.1), rotz=math.pi * 0.95)
+        sol((0.3, 0.6, -0.65), 3.0); relleno(0.6)
+        if circ == 2:   # la lámina de dentro: el casco, los mandos y la portilla
+            cam_ = camara((0.0, -0.9, 1.55), (0, 2.0, 1.6), lente=16); cam_.data.clip_end = 6000
+            r = f'{out}/capsula_lamina_dentro.png'; render(r); mancha(r, r, 1.0, semilla=91)
+            bpy.data.objects.remove(cam_)
+        for o in piezas['casco'] + piezas['portilla'] + piezas['mandos'] + piezas['asiento']: o.hide_render = True
+        cam_ = camara((0.0, 1.9, 1.9), (0, 290, 105 if circ <= 3 else 165), lente=22); cam_.data.clip_end = 6000
+        r = f'{out}/capsula_lamina_c{circ}.png'; render(r); mancha(r, r, 1.0, semilla=91)
+        for o in piezas['casco'] + piezas['portilla'] + piezas['mandos'] + piezas['asiento']: o.hide_render = False
+        nombres = ('casco', 'portilla', 'asiento', 'mandos', 'meseta') if circ == 2 else ()
+        for nom in nombres: a_gltf(piezas[nom], f'{out}/capsula_{nom}.glb')
+        if circ >= 4:   # de lejos no hace falta tanta malla: se aligera antes de exportar
+            for o in piezas['fuera']:
+                if o.type == 'MESH' and len(o.data.polygons) > 400:
+                    d_ = o.modifiers.new('aligerar', 'DECIMATE'); d_.ratio = 0.08
+        a_gltf(piezas['fuera'], f'{out}/capsula_fuera_c{circ}.glb')
+
+
 if __name__ == '__main__':
     cid, out = sys.argv[1], sys.argv[2]; os.makedirs(out, exist_ok=True)
     fig = '--con-figura' in sys.argv
-    dict(hueco_del_grande=hueco_del_grande, terraza_alta=terraza_alta, mano_ocre=mano_ocre, camara_del_laboratorio=camara_del_laboratorio, bajo_la_rama=bajo_la_rama, camara_grande=camara_grande)[cid](out, fig)
+    dict(hueco_del_grande=hueco_del_grande, terraza_alta=terraza_alta, mano_ocre=mano_ocre, camara_del_laboratorio=camara_del_laboratorio, bajo_la_rama=bajo_la_rama, camara_grande=camara_grande, capsula=capsula)[cid](out, fig)

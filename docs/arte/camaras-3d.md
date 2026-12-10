@@ -102,3 +102,26 @@ El eje de la rama es (sen 0,55; −0,35; −cos 0,55) y el corte está en (2, 30
 | `extremidad` | Una sola malla con su origen en el hombro (30, 335, 200). Gira en y: π colgando, 0 arriba. Las láminas usan 2,75 y 0,55 |
 | `lejos` | Muro pálido del fondo y suelo lejano |
 | `salida` | Aro de salida sobre los tablones |
+
+## capsula (círculos 2 a 5, construida, meseta)
+
+`assets/arte/3d/camaras/capsula/`. El interior es fijo: un casco de chapa con la portilla hacia +y, el banco, la consola con la palanca del tiempo y el reloj. Lo que se ve por la portilla cambia por círculo, por grados, y hay un `.glb` de fuera para cada uno:
+
+| Círculo | `capsula_fuera_cN.glb` | Qué se ve |
+|---|---|---|
+| 2 | `fuera_c2` | Filas de troncos con bandas pastel y una banda tibia (`#e8cdb8`) a la misma altura en todos |
+| 3 | `fuera_c3` | Lo mismo, con una segunda banda tibia más ancha y más arriba |
+| 4 | `fuera_c4` | Ya se lee gente, sentada tras respaldos corridos, pero en sombra: cada uno en un solo tono y sin rasgos |
+| 5 | `fuera_c5` | Todo: caras, manos, la etiqueta con el nombre en el pecho (un renglón sin letra legible), respaldos tibios y la ventana al fondo |
+
+Antes del círculo 4 no se lee nada humano. Los de la sala se hacen con el modelo del elenco, con otros colores y a escala ×110 (un grande mide unos 190 m del Valle). Las mallas están aligeradas para el juego, porque se ven de lejos.
+
+| Pieza | Qué es |
+|---|---|
+| `casco` | Esfera de chapa con la portilla recortada y el piso |
+| `portilla` | Aro de latón y remaches |
+| `asiento` | Banco |
+| `mandos` | Consola, palanca con pomo rojo y reloj |
+| `meseta` | La meseta bajo la cápsula y la llanura de la sala |
+
+Láminas en `arte/camaras-3d/capsula/` de project files: `capsula_lamina_dentro.png` y `capsula_lamina_c2.png` a `capsula_lamina_c5.png`. Estas láminas enseñan el giro, así que no van a material público.
