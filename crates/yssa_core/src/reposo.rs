@@ -92,6 +92,73 @@ impl Reposo {
     }
 }
 
+/// Una pieza suelta de arte (assets/arte/secretos/secretos.ron): un dibujo
+/// fijo o, si trae fotogramas, una tira animada.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Pieza {
+    pub id: String,
+    pub archivo: String,
+    pub ancho: u32,
+    pub alto: u32,
+    /// El (0,0) del mundo en px desde arriba a la izquierda; puede caer
+    /// fuera del recorte.
+    pub ancla: (i32, i32),
+    #[serde(default)]
+    pub fotogramas: usize,
+    #[serde(default)]
+    pub bucle: bool,
+    #[serde(default)]
+    pub dur: Vec<f32>,
+}
+
+impl Pieza {
+    fn tira(&self) -> Option<Anim> {
+        (self.fotogramas > 0 && self.dur.len() == self.fotogramas).then(|| Anim {
+            nombre: self.id.clone(),
+            vista: "perfil".into(),
+            archivo: self.archivo.clone(),
+            fotogramas: self.fotogramas,
+            ancho: self.ancho,
+            alto: self.alto,
+            ancla: (self.ancla.0.max(0) as u32, self.ancla.1.max(0) as u32),
+            bucle: self.bucle,
+            dur: self.dur.clone(),
+        })
+    }
+}
+
+/// El índice de las piezas de los secretos de sala.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Secretos {
+    pub piezas: Vec<Pieza>,
+}
+
+impl Secretos {
+    pub fn leer(texto: &str) -> Result<Self, String> {
+        ron::from_str(texto).map_err(|e| e.to_string())
+    }
+
+    /// El dibujo fijo de un secreto.
+    pub fn pieza(&self, id: &str) -> Option<&Pieza> {
+        self.piezas.iter().find(|p| p.id == id && p.fotogramas == 0)
+    }
+
+    /// Lo que se mueve en un secreto (las tiras `<id>_…`): un bucle y, si
+    /// los hay, gestos que se lanzan de vez en cuando.
+    pub fn vida(&self, id: &str) -> Option<Hoja> {
+        let suyas = || {
+            self.piezas
+                .iter()
+                .filter(|p| p.id.strip_prefix(id).is_some_and(|r| r.starts_with('_')))
+                .filter_map(Pieza::tira)
+        };
+        Some(Hoja {
+            base: suyas().find(|a| a.bucle)?,
+            gestos: suyas().filter(|a| !a.bucle).collect(),
+        })
+    }
+}
+
 /// El bucle de base y los gestos de un personaje en una vista.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Hoja {
@@ -241,6 +308,24 @@ mod tests {
             de_arte("joel").hoja("perfil").unwrap().gestos[0].nombre,
             "nudo"
         );
+    }
+
+    #[test]
+    fn los_secretos_de_arte_traen_su_pieza_y_el_perro_su_vida() {
+        let ruta = format!(
+            "{}/../../assets/arte/secretos/secretos.ron",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let s = Secretos::leer(&std::fs::read_to_string(ruta).unwrap()).unwrap();
+        for id in ["cordel_de_otro", "rincon_del_perro", "vaso_boca_arriba"] {
+            assert!(s.pieza(id).is_some(), "{id}");
+        }
+        let perro = s.vida("rincon_del_perro").unwrap();
+        assert!(perro.base.bucle && perro.base.fotogramas == 8);
+        assert_eq!(perro.gestos.len(), 1);
+        assert!(s.vida("cordel_de_otro").is_none());
+        // Una tira no se confunde con el dibujo fijo.
+        assert_eq!(s.pieza("rincon_del_perro_perro_oreja"), None);
     }
 
     #[test]

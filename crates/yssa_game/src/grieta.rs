@@ -340,6 +340,10 @@ fn crear(
         bitacora.anotar("Joel está abajo, en la grieta. La boca queda a un paso.".into());
     }
     let e = &perfil.escenario;
+    let piezas = yssa_core::reposo::Secretos::leer(include_str!(
+        "../../../assets/arte/secretos/secretos.ron"
+    ))
+    .expect("secretos.ron de arte");
     // El dibujo va lejos del mapa, fuera de su encuadre: así, mientras se
     // está abajo, el motor no pinta las capas del mapa que no se ven.
     let centro = LEJOS_DEL_MAPA;
@@ -396,6 +400,28 @@ fn crear(
                     bevy::sprite::Anchor::BOTTOM_CENTER,
                     Transform::from_translation(sitio(cx - 4.0, cy - 3.0, 2.2)),
                 ));
+            }
+            // Los secretos de sala, con el dibujo de arte: la pieza fija y,
+            // si la tiene, su vida (el perro respira y levanta la oreja).
+            for s in &e.secretos {
+                let (x, y) = s.pieza.unwrap_or(s.sitio);
+                if let Some(p) = piezas.pieza(&s.id) {
+                    n.spawn((
+                        Sprite::from_image(assets.load(format!("arte/secretos/{}", p.archivo))),
+                        bevy::sprite::Anchor(Vec2::new(
+                            p.ancla.0 as f32 / p.ancho as f32 - 0.5,
+                            0.5 - p.ancla.1 as f32 / p.alto as f32,
+                        )),
+                        Transform::from_translation(sitio(x, y, 2.45)),
+                    ));
+                }
+                if let Some(vida) = piezas.vida(&s.id) {
+                    let clave: &'static str = Box::leak(s.id.clone().into_boxed_str());
+                    n.spawn((
+                        reposos.dibujo_de_hoja(&assets, clave, "arte/secretos", vida),
+                        Transform::from_translation(sitio(x, y, 2.5)),
+                    ));
+                }
             }
             n.spawn((
                 Sprite::from_atlas_image(

@@ -133,24 +133,47 @@ impl Reposos {
         quien: &str,
         vista: Vista,
     ) -> Option<(Sprite, Anchor, EnReposo)> {
+        let (quien, _) = self.hoja(quien, vista)?;
+        Some(self.montar(
+            assets,
+            quien,
+            vista,
+            &format!("arte/personajes/{quien}/reposo"),
+        ))
+    }
+
+    /// Lo mismo para algo que no es del elenco (el perro de un secreto):
+    /// se da su hoja y la carpeta de sus tiras.
+    pub fn dibujo_de_hoja(
+        &mut self,
+        assets: &AssetServer,
+        clave: &'static str,
+        carpeta: &str,
+        hoja: Hoja,
+    ) -> (Sprite, Anchor, EnReposo) {
+        self.hojas.insert((clave, Vista::Perfil), hoja);
+        self.montar(assets, clave, Vista::Perfil, carpeta)
+    }
+
+    fn montar(
+        &mut self,
+        assets: &AssetServer,
+        quien: &'static str,
+        vista: Vista,
+        carpeta: &str,
+    ) -> (Sprite, Anchor, EnReposo) {
         self.cuenta += 1;
-        let semilla = self.cuenta;
-        let (quien, hoja) = self.hoja(quien, vista)?;
+        let hoja = &self.hojas[&(quien, vista)];
         let tiras = (0..=hoja.gestos.len())
-            .map(|i| {
-                assets.load(format!(
-                    "arte/personajes/{quien}/reposo/{}",
-                    hoja.tira(i).archivo
-                ))
-            })
+            .map(|i| assets.load(format!("{carpeta}/{}", hoja.tira(i).archivo)))
             .collect::<Vec<Handle<Image>>>();
-        let animador = Animador::nuevo(semilla, hoja);
+        let animador = Animador::nuevo(self.cuenta, hoja);
         let (tira, cuadro) = if self.quieto {
             (0, 0)
         } else {
             animador.cuadro(hoja)
         };
-        Some((
+        (
             Sprite {
                 image: tiras[tira].clone(),
                 rect: Some(recorte(hoja, tira, cuadro)),
@@ -165,7 +188,7 @@ impl Reposos {
                 puesto: (tira, cuadro),
                 pide: None,
             },
-        ))
+        )
     }
 }
 

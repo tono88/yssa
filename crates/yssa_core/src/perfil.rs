@@ -106,10 +106,14 @@ pub struct Secreto {
     pub id: String,
     /// Los pies de quien lo mira, en px del dibujo.
     pub sitio: (f32, f32),
+    /// Dónde va el ancla de su dibujo, si no es en el mismo sitio (por
+    /// ejemplo, un clavo en la pared).
+    #[serde(default)]
+    pub pieza: Option<(f32, f32)>,
 }
 
 /// Hay que estar casi encima de un secreto para verlo.
-const CERCA_DE_UN_SECRETO: f32 = 22.0;
+const CERCA_DE_UN_SECRETO: f32 = 30.0;
 
 /// Una región de perfil lista para jugar: el nivel, por dónde se entra y
 /// se sale, y dónde está su cámara.
