@@ -135,3 +135,10 @@ Láminas en `arte/camaras-3d/capsula/` de project files: `capsula_lamina_dentro.
   - En la cápsula, los troncos son más finos: seis por fila en vez de siete.
 - No cambian ids, nombres de archivo, piezas jugables ni coordenadas: perilla, pulsos, extremidad y su hombro, agujas, tapas y haces siguen igual.
 - Las versiones anteriores están en project files, en `arte/anterior-2026-12-10-coherencia/`.
+
+## Segunda pasada, tras el tester 2 (10 de diciembre)
+
+- **Cápsula, círculos 2 y 3:** ya no hay filas. Son troncos sueltos con separaciones y grosores distintos, con las bandas pastel y tibias a alturas distintas, y tres troncos cercanos que tapan parte del fondo. Así nada se lee como público sentado.
+- **camara_grande:** la extremidad es más gruesa (radio 18) y más larga (750). Sale del cuadro, lleva una sola banda junto al hombro y tiene siete ramitas cortas, para que se lea rama y no brazo. El origen en el hombro y el giro en y no cambian.
+- **Pieza nueva `escala`** en camara_del_laboratorio y camara_grande; en la cápsula va dentro de `asiento`. Es la referencia de escala del Valle junto a los bancos: una tabla apoyada, un rollo de cordel y un cabo. Regla del tester: los muebles del Valle siempre llevan cordel, tabla o persona cerca, y nunca se ven sus cuatro patas desde abajo.
+- Las otras cámaras ya tienen su referencia del Valle: postes y cuerdas en la terraza, trípodes de los captadores bajo la rama, la vela y los postes en mano_ocre, y el cordel en el hueco del grande.

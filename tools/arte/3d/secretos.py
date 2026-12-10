@@ -27,16 +27,18 @@ def raya(c, largo, grueso=0.035, ang=0.0, col=TRAZO, n='raya'):
 
 
 def cordel_de_otro():
-    o = [cilindro('clavo', (0, -0.05, 0), 0.018, 0.12, t('hierro', '#6e6a66'), rot=(math.pi / 2, 0, 0)),
-         esfera('cabeza_clavo', (0, -0.11, 0), 0.03, t('hierro', '#6e6a66'), esc=(1, 0.4, 1))]
-    # el largo, con muchos nudos pequeños; el corto, con dos
-    o += cuerda((0.0, -0.08, -0.01), (0.05, -0.08, -1.15), comba=0.0, r=0.012, mat=t('canamo', CANAMO))
+    """en la repisa alta: un clavo grande en la roca y dos cordeles oscuros (uno largo con muchos nudos pequeños y
+    otro corto) que destacan sobre la pared clara; la repisa de piedra debajo y una sombra que los separa del fondo"""
+    o = [caja('repisa_c', (0.0, -0.06, -1.22), (0.75, 0.22, 0.09), t('piedra2', PIEDRA2), 0.03),
+         cilindro('clavo', (0, -0.06, 0), 0.03, 0.14, t('hierro', '#4e4a46'), rot=(math.pi / 2, 0, 0)),
+         esfera('cabeza_clavo', (0, -0.13, 0), 0.05, t('hierro', '#4e4a46'), esc=(1, 0.4, 1))]
+    o += cuerda((0.0, -0.09, -0.02), (0.05, -0.09, -1.12), comba=0.0, r=0.02, mat=t('cordel_osc', '#8a5a2e'))
     for k in range(14):
-        o.append(esfera('nudo', (0.004 * k, -0.08, -0.12 - k * 0.072), 0.022, t('nudo', '#b88f4a')))
-    o += cuerda((0.02, -0.07, -0.01), (-0.06, -0.07, -0.42), comba=0.0, r=0.012, mat=t('canamo2', '#cfa860'))
+        o.append(esfera('nudo', (0.004 * k, -0.09, -0.12 - k * 0.07), 0.032, t('nudo_osc', '#6e4424')))
+    o += cuerda((0.03, -0.08, -0.02), (-0.08, -0.08, -0.45), comba=0.0, r=0.02, mat=t('cordel_rojo', '#a8503a'))
     for z in (-0.2, -0.36):
-        o.append(esfera('nudo_c', (-0.03 + z * 0.08, -0.07, z), 0.024, t('nudo', '#b88f4a')))
-    return o, (-0.4, -1.3, 0.4, 0.15)
+        o.append(esfera('nudo_c', (-0.035 + z * 0.1, -0.08, z), 0.034, t('nudo_rojo', '#7e3426')))
+    return o, (-0.45, -1.35, 0.45, 0.15)
 
 
 def perro(fase=0.0, oreja=0.0):

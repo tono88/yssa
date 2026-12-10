@@ -257,13 +257,24 @@ def reloj_pared(pref, c, r, piezas, nom_mat):
     piezas['agujas'].append(caja(f'{pref}_aguja_hora', (c[0], c[1] - 0.1, c[2] + r * 0.22), (0.05, 0.01, r * 0.44), plano('c_aguja', '#3a2e28')))
     piezas['agujas'].append(caja(f'{pref}_aguja_minuto', (c[0] + r * 0.32, c[1] - 0.11, c[2]), (r * 0.64, 0.01, 0.035), plano('c_aguja', '#3a2e28')))
 
+
+def escala_valle(c, giro=0.0):
+    """Referencia de escala del Valle junto a un mueble (regla del tester 2): una tabla apoyada, un rollo de cordel y un
+    cordel con nudos colgando. Así el mueble se lee del Valle, no de la sala."""
+    x, y, z = c; o = []
+    t = caja('tabla_escala', (x, y, z + 0.55), (0.28, 0.04, 1.1), m('tabla_e', '#b08a5a'), 0.01, rot=(0.25, 0, giro)); o.append(t)
+    bpy.ops.mesh.primitive_torus_add(location=(x + 0.45, y - 0.1, z + 0.07), major_radius=0.2, minor_radius=0.06, major_segments=32, minor_segments=8)
+    r = bpy.context.object; r.name = 'rollo_cordel'; r.data.materials.append(m('canamo', '#d9b26a')); o.append(r)
+    o += cuerda((x + 0.45, y - 0.1, z + 0.12), (x + 0.75, y - 0.35, z + 0.02), comba=0.02, r=0.015, mat=m('canamo', '#d9b26a'))
+    return o
+
 def camara_del_laboratorio(out, figura):
     """La cámara del laboratorio (círculo 1, construida, factor 1): una cabina de acoplamiento en el laboratorio de Emil.
     Dentro y fuera, los gemelos: reloj, reacción y levadura. Se descartan cable, humedad y enchufe.
     Por dentro no se ve nada distinto: por eso hacen falta dos relojes. Todo es de la gente del Valle."""
     rnd = random.Random(61)
     escena(1920, 1080, linea=0); M.clear()
-    piezas = dict(sala=[], cabina=[], puerta=[], mesas=[], relojes=[], agujas=[], reacciones=[], levaduras=[], masas=[], cable=[], higrometros=[], enchufe=[])
+    piezas = dict(sala=[], cabina=[], puerta=[], mesas=[], relojes=[], agujas=[], reacciones=[], levaduras=[], masas=[], cable=[], higrometros=[], enchufe=[], escala=[])
     S = piezas['sala']
     S.append(caja('suelo', (0, -3, -0.1), (14, 16, 0.2), m('suelo_lab', '#d9c4a0'), 0.02))
     S.append(caja('pared_fondo', (0, 5.0, 2.0), (14, 0.2, 4.0), m('pared_lab', '#f0e2c6'), 0.02))
@@ -309,6 +320,7 @@ def camara_del_laboratorio(out, figura):
         piezas['levaduras'].append(cilindro(f'cuenco_{pref}', (mx + 0.55, my, 1.0), 0.2, 0.14, m('cuenco', '#c98a5a')))
         piezas['masas'].append(esfera(f'masa_{pref}', (mx + 0.55, my, 1.08), 0.17, m('masa', '#f0dcb4'), esc=(1, 1, 0.55)))
         piezas['higrometros'].append(cilindro(f'higrometro_{pref}', (mx + 0.95, my + 0.25, 1.06), 0.09, 0.05, m('laton', '#d9a84e'), rot=(1.2, 0, 0)))
+    piezas['escala'] += escala_valle((-1.2, 1.1, 0.0))
     # el cable: de la cabina al enchufe de la pared (lo que se descarta)
     piezas['enchufe'].append(caja('enchufe', (-0.6, 4.88, 0.45), (0.22, 0.06, 0.3), m('enchufe', '#efe9dc'), 0.02))
     piezas['cable'] += cuerda((C[0] - 0.6, C[1] + 1.4, 0.05), (-0.6, 4.84, 0.4), comba=-0.05, r=0.025, mat=m('cable', '#4a4a52'))
@@ -380,7 +392,7 @@ def bajo_la_rama(out, figura):
     for nom, objs in piezas.items():
         a_gltf(objs, f'{out}/bajo_la_rama_{nom}.glb')
 
-def extremidad_con_hombro(nombre, hombro, r, largo, ang, mat, bandas, seg=48):
+def extremidad_con_hombro(nombre, hombro, r, largo, ang, mat, bandas, seg=48, ramas=()):
     """Una extremidad-tronco con bandas, unida en una malla y con el origen en el hombro: el juego la gira en y
     alrededor de ese punto. ang = ángulo desde la vertical hacia +x (0 = arriba, pi = colgando)."""
     eje = Vector((math.sin(ang), 0, math.cos(ang)))
@@ -388,6 +400,9 @@ def extremidad_con_hombro(nombre, hombro, r, largo, ang, mat, bandas, seg=48):
     objs = [cilindro(nombre, Vector(hombro) + eje * largo / 2, r, largo, mat, rot=rot, seg=seg)]
     for i, (d, col) in enumerate(bandas):
         objs.append(cilindro(f'{nombre}_banda{i}', Vector(hombro) + eje * d, r * 1.04, r * 0.4, m(f'{nombre}_b{i}', col), rot=rot, seg=seg))
+    for k, (d, l, da, rr) in enumerate(ramas):   # ramas laterales: que se lea rama, no brazo
+        a2 = ang + da; e2 = Vector((math.sin(a2), 0, math.cos(a2)))
+        objs.append(cilindro(f'{nombre}_rama{k}', Vector(hombro) + eje * d + e2 * (l / 2), r * rr, l, mat, rot=(0, a2, 0), seg=24))
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join()
@@ -404,7 +419,8 @@ def camara_grande(out, figura):
     for k, ang in ((0, 2.75), (1, 0.55)):     # extremidad colgando y extremidad alzada
         rnd = random.Random(81)
         escena(1920, 1080, linea=0); M.clear()
-        piezas = dict(sala=[], captador=[], perilla=[], cinta=[], pulsos=[], hileras=[], plataforma=[], uno_aparte=[], extremidad=[], lejos=[], salida=[])
+        piezas = dict(sala=[], captador=[], perilla=[], cinta=[], pulsos=[], hileras=[], plataforma=[], uno_aparte=[], extremidad=[], lejos=[], salida=[], escala=[])
+        piezas['escala'] += escala_valle((3.1, 0.2, 0.0), 0.2)
         tabla = m('tabla', '#b89468'); tabla2 = m('tabla2', '#a3835a'); hierro = m('hierro', '#7d8a90'); laton = m('laton', '#d9a84e')
         S = piezas['sala']
         for i in range(11):   # tablones de la plataforma de la cámara
@@ -448,8 +464,9 @@ def camara_grande(out, figura):
         UA.append(cilindro('uno_aparte', (0, 340, 30 + 400), 28, 800, m('corteza_u', '#c9b5a0', 0.15), seg=48))
         for b, (z, col) in enumerate(((80, '#b5cfae'), (120, '#a9c3d9'), (175, '#e8cdb8'))):   # la última, tibia: primer grado de piel
             UA.append(cilindro(f'banda_u{b}', (0, 340, z), 29.2, 14, m(f'banda_u{b}', col), seg=48))
-        piezas['extremidad'].append(extremidad_con_hombro('extremidad', (30, 335, 200), 11, 420, ang,
-                                                          m('corteza_x', '#c9b5a0', 0.15), [(40, '#a9c3d9'), (95, '#e2c79e')]))
+        piezas['extremidad'].append(extremidad_con_hombro('extremidad', (30, 335, 200), 18, 750, ang,
+                                                          m('corteza_x', '#c9b5a0', 0.15), [(30, '#a9c3d9')],
+                                                          ramas=[(90, 40, 0.9, 0.22), (130, 34, -0.85, 0.2), (175, 44, 0.8, 0.22), (215, 30, -0.9, 0.18), (250, 38, 0.95, 0.2), (300, 42, -0.8, 0.2), (345, 36, 0.85, 0.18)]))
         # lejos: muro pálido muy alto con una franja clara (sin ventanas legibles todavía)
         piezas['lejos'].append(caja('muro_lejos', (0, 900, 300), (3000, 10, 800), m('muro_l', '#dcd4c8', 0.3), 0.5))
         piezas['lejos'].append(caja('suelo_lejos', (0, 400, -1.5), (3000, 1400, 2), m('suelo_l', '#d7cdbb'), 0.5))
@@ -495,6 +512,7 @@ def capsula(out, figura):
         rnd = random.Random(90 + circ)
         escena(1920, 1080, linea=0); M.clear()
         piezas = dict(casco=[], portilla=[], asiento=[], mandos=[], meseta=[], fuera=[])
+        piezas['asiento'] += escala_valle((0.75, -1.15, 0.1), 0.3)
         chapa = m('chapa_c', '#cdd6cf', 0.7); laton = m('laton', '#d9a84e'); hierro = m('hierro', '#7d8a90')
         # el casco: esfera de chapa con la portilla recortada hacia +y; solo se ve el borde por dentro
         bpy.ops.mesh.primitive_uv_sphere_add(radius=2.2, segments=48, ring_count=24, location=(0, 0, 1.6))
@@ -524,15 +542,23 @@ def capsula(out, figura):
         piezas['meseta'].append(caja('llanura_sala', (0, 600, -30), (4000, 2000, 2), m('llanura', '#d7cdbb'), 0.5))
         F = piezas['fuera']
         tibia = '#e8cdb8'; cols = ['#c7b3d6', '#a9c3d9', '#e2c79e', '#b5cfae']
-        if circ <= 3:
-            for fila, (y, s_) in enumerate(filas):
-                for j in range(6):
-                    x = (j - 2.5) * 120 + s_ * 25 + rnd.uniform(-10, 10); r_ = rnd.uniform(11, 15)
-                    F.append(cilindro('tronco_sala', (x, y, 400), r_, 860, m('corteza_s', '#c4b09c', 0.15), seg=40))
-                    F.append(cilindro('banda_sala', (x, y, 120 + rnd.uniform(-10, 10)), r_ * 1.04, 14, m(f'banda_s{j % 4}', cols[(j + fila) % 4]), seg=40))
-                    F.append(cilindro('banda_tibia', (x, y, 175), r_ * 1.04, 12, m('tibia', tibia), seg=40))
-                    if circ == 3:   # segundo grado: otra banda tibia más ancha, más arriba
-                        F.append(cilindro('banda_tibia2', (x, y, 222), r_ * 1.05, 22, m('tibia2', '#e9c4a6'), seg=40))
+        if circ <= 3:   # sin filas: troncos sueltos, alturas y separaciones distintas, y algunos cercanos que tapan
+            puestos = []
+            for _ in range(400):
+                if len(puestos) >= 17: break
+                x = rnd.uniform(-420, 420); y = rnd.uniform(170, 470); r_ = rnd.uniform(9, 18)
+                if any((x - a) ** 2 + (y - b) ** 2 < (r_ + c + 30) ** 2 for a, b, c in puestos): continue
+                puestos.append((x, y, r_))
+            for j, (x, y, r_) in enumerate(puestos):
+                F.append(cilindro('tronco_sala', (x, y, 400), r_, 860, m('corteza_s', '#c4b09c', 0.15), seg=40))
+                F.append(cilindro('banda_sala', (x, y, rnd.uniform(60, 240)), r_ * 1.04, rnd.uniform(8, 20), m(f'banda_s{j % 4}', cols[j % 4]), seg=40))
+                if rnd.random() < 0.7:
+                    F.append(cilindro('banda_tibia', (x, y, rnd.uniform(110, 300)), r_ * 1.04, rnd.uniform(8, 16), m('tibia', tibia), seg=40))
+                if circ == 3 and rnd.random() < 0.6:   # segundo grado: otra banda tibia, a otra altura
+                    F.append(cilindro('banda_tibia2', (x, y, rnd.uniform(140, 330)), r_ * 1.05, rnd.uniform(12, 24), m('tibia2', '#e9c4a6'), seg=40))
+            for x, y, r_ in ((-95, 70, 24), (120, 85, 20), (260, 110, 26)):   # cercanos, sin banda tibia
+                F.append(cilindro('tronco_cerca', (x, y, 400), r_, 860, m('corteza_c', '#b8a28c', 0.15), seg=48))
+                F.append(cilindro('banda_cerca', (x, y, rnd.uniform(40, 120)), r_ * 1.03, 10, m('banda_s1', cols[1]), seg=48))
         else:
             for fila, (y, s_) in enumerate(filas):
                 for j in range(5):
