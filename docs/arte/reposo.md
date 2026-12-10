@@ -31,8 +31,8 @@ Cada `Anim` de `reposo.ron` lleva estos campos:
 | narrador | `respirar` | `mirar_reloj` (saca el reloj de su padre, lo mira, lo guarda sin darle cuerda), `palpar_bolsillo` (dos golpecitos al bolsillo), `acomodarse` |
 | clara | `mecer_a_compas`, porque siempre lleva a Noa; `respirar` si se suelta | `mirar_a_noa`, `noa_mano` (Noa abre y cierra la mano, mira un punto vacío y se ríe) |
 | ari | `respirar` | `cordel` (enrolla el cordel y cuenta los nudos), `balancearse` |
-| joel | `respirar` | `nudo` (hace y deshace un nudo con una sola mano, sin mirarlo), `mirar_marcas` (apoya el hombro y mira arriba, a las marcas) |
-| edda | `respirar` | `alisar_mantel` (alisa el mantel con la palma), `enderezar_silla` (se inclina y endereza una silla que ya estaba derecha) |
+| joel | `respirar` | `nudo` (sube el cordel al pecho y aprieta el nudo de dos tirones, codos abiertos; legible a 75 px), `mirar_marcas` (apoya el hombro y mira arriba, a las marcas) |
+| edda | `respirar` | `alisar_mantel` (en jarras con una mano, se inclina y alisa el mantel en dos barridas largas), `enderezar_silla` (se inclina y endereza una silla que ya estaba derecha) |
 | orla | `respirar` | `contar_dedos` (cuenta con los dedos contra el pulgar), `oler_olla` (levanta la tapa y huele) |
 | ilse | `respirar` | `cuadrar_legajos` (golpea el canto de los legajos contra la mesa), `subir_mangas` |
 | emil | `respirar` | `girar_anillo` (gira el anillo con el pulgar), `taza_vacia` (levanta la taza, está vacía, la deja en su marca) |
@@ -56,3 +56,16 @@ Cada `Anim` de `reposo.ron` lleva estos campos:
 - **Fila 1:** el gesto. Narrador: el reloj. Clara: a compás. Ari: el cordel.
 
 Las entradas van en `interfaz.ron`, en el grupo `retratos`. Generador: `tools/arte/3d/retratos.py`.
+
+## Siluetas propias (2026-12-10, veredicto del tester 2)
+
+A 30-75 px el elenco se distinguía por color, no por forma. Cada personaje lleva ahora una `postura` (desplazamiento
+fijo de nodos en `personaje3d.py`) y un objeto que cambia la silueta:
+
+- **Clara**: falda larga hasta el tobillo, espalda recta hacia atrás (sostiene a Noa); con falda el paso es corto
+  (las piernas siguen la pose al 45 %), también en Edda.
+- **Ari**: mochila ocre a la espalda, pelo revuelto, se inclina hacia delante al andar.
+- **Joel**: más ancho de hombros, cabeza adelantada y espalda cargada, sombrero de ala ancha, cuerda al hombro.
+
+Mismos ids, nombres de archivo y filas del atlas. Bustos para el diálogo: `retrato_<id>.png` (respirar + gesto),
+ahora también Joel.

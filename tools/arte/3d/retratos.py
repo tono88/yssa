@@ -12,8 +12,9 @@ from lib3d import *
 from mancha import mancha_capa
 from PIL import Image
 
-GESTO = {'narrador': ('mirar_reloj', [0, 2, 3, 6]), 'clara': ('mecer_a_compas', [0, 1, 2, 3]), 'ari': ('cordel', [0, 2, 4, 6])}
-ALTURA_CARA = {'narrador': 1.56, 'clara': 1.58, 'ari': 1.04}
+GESTO = {'narrador': ('mirar_reloj', [0, 2, 3, 6]), 'clara': ('mecer_a_compas', [0, 1, 2, 3]), 'ari': ('cordel', [0, 2, 4, 6]), 'joel': ('nudo', [0, 2, 4, 6])}
+ALTURA_CARA = {'narrador': 1.56, 'clara': 1.58, 'ari': 1.09, 'joel': 1.6}
+ORTO = {'joel': 0.78}
 
 def render(pid, fr, ruta):
     escena(512, 640, linea=0); bpy.context.scene.render.film_transparent = True
@@ -25,7 +26,7 @@ def render(pid, fr, ruta):
     z = ALTURA_CARA[pid]
     sol((-0.45, 0.6, -0.75), 3.2); relleno(0.5)
     a = math.radians(18)
-    camara((4 * math.sin(a), -4 * math.cos(a), z - 0.08), (0, 0, z - 0.12), orto=0.62)
+    camara((4 * math.sin(a), -4 * math.cos(a), z - 0.08), (0, 0, z - 0.12), orto=ORTO.get(pid, 0.62))
     bpy.context.scene.render.filepath = ruta; bpy.ops.render.render(write_still=True)
 
 def retrato(pid, salida):

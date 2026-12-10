@@ -51,9 +51,9 @@ def alinear(ruta, pies, destino, tam):
 FAMILIA = {   # filas de la hoja vieja que se sustituyen: (fila, anim de anim.py, cuadros elegidos)
     'clara': [(9, 'respirar', [0, 4]), (10, 'mecer_a_compas', [1, 5])],
     'ari': [(11, 'respirar', [0, 4]), (12, 'cordel', [2, 4])],
-    'edda': [(13, 'respirar', [0, 4]), (14, 'alisar_mantel', [2, 4])],   # reposo_abajo (52) y gesto_en_jarras (56): alisa el mantel
+    'edda': [(13, 'respirar', [0, 4]), (14, 'alisar_mantel', [1, 3])],   # reposo_abajo (52) y gesto_en_jarras (56): alisa el mantel
     'mara': [(19, 'respirar', [0, 4]), (20, 'escuchar_pared', [2, 4])],   # reposo_abajo (76) y gesto_brazos_cruzados (80): escucha la pared
-    'joel': [(21, 'respirar', [0, 4]), (22, 'nudo', [2, 4])],
+    'joel': [(21, 'respirar', [0, 4]), (22, 'nudo', [3, 4])],
     'ilse': [(15, 'respirar', [0, 4]), (16, 'cuadrar_legajos', [2, 3])],   # gesto_acomoda_lentes (64): cuadra los legajos
     'emil': [(17, 'respirar', [0, 4]), (18, 'taza_vacia', [1, 3])],   # gesto_bebe (72): la taza vacía
     'bruno': [(23, 'respirar', [0, 4]), (24, 'saludar', [2, 3])],   # gesto_senala_lista (96): saluda a nadie   # reposo_abajo (84) y gesto_hombros (88): el nudo

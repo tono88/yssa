@@ -29,3 +29,9 @@ La cámara cenital es la misma de las hojas de reposo (`assets/arte/personajes/<
 ## narrador_espaldas_256.png y narrador_espaldas_512.png
 
 Sustituyen a las de `assets/arte/percepcion/`, con el mismo formato: 2 cuadros en los que el narrador respira. Los pies están en (128, 246) y en (256, 492).
+
+## Siluetas propias (2026-12-10)
+
+Filas 9-12 y 21-22 rehechas: Clara con falda larga y paso corto, Ari con mochila y pelo revuelto, Joel con
+sombrero, espalda cargada y hombros anchos. Fila 14 (Edda) y 22 (Joel): gestos más amplios, legibles a 75 px
+(Edda alisa el mantel en jarras; Joel aprieta el nudo de dos tirones con los codos abiertos). Mismas filas e índices.

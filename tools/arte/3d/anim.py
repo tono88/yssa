@@ -107,13 +107,17 @@ def cordel():
     return out
 
 def nudo():
-    """Joel hace y deshace un nudo con una sola mano sin mirarlo (3,2 s): la mano sube a la cintura y gira"""
+    """Joel sube el cordel al pecho, hace el nudo y lo aprieta de un tirón con los dos brazos abiertos (3,2 s).
+    Amplio a propósito: tiene que leerse a 75 px en el mapa (tester 2, build f64bf03)."""
     out = []
-    for k in range(8):
-        a = min(1, k / 2) if k < 6 else (8 - k) / 3
-        g = 2 * math.pi * k / 4
-        out.append(dict(nodos={8: (-0.02 * a, -0.06 * a, 0.08 * a), 9: (-0.06 * a + 0.015 * math.cos(g) * a, -0.14 * a, 0.2 * a + 0.015 * math.sin(g) * a)},
-                        cabeza=(0.0, 0.08 * a, 0), extra={'nudo': 1 if k in (3, 4, 5) else 0}, dur=0.4))
+    for k, a in enumerate(ida(8, 2, 2)):
+        tiron = 1.0 if k in (3, 5) else 0.0      # dos tirones: los codos se abren y los hombros suben
+        junto = 1.0 - tiron
+        out.append(dict(nodos={2: (0, -0.02 * a, 0.01 * tiron), 3: (0, -0.03 * a, 0.025 * tiron),
+                               4: (-0.02 * tiron, 0, 0.03 * tiron), 7: (0.02 * tiron, 0, 0.03 * tiron),
+                               5: ((0.03 * junto - 0.1 * tiron) * a, -0.12 * a, 0.14 * a), 6: ((0.1 * junto - 0.16 * tiron) * a, -0.24 * a, 0.36 * a),
+                               8: ((-0.03 * junto + 0.1 * tiron) * a, -0.12 * a, 0.14 * a), 9: ((-0.1 * junto + 0.16 * tiron) * a, -0.24 * a, 0.36 * a)},
+                        cabeza=(0.28 * a, 0.0, 0), extra={'nudo': 1 if k in (3, 4, 5) else 0}, dur=[0.35, 0.35, 0.4, 0.3, 0.4, 0.3, 0.5, 0.6][k]))
     return out
 
 def mirar_marcas():
@@ -127,13 +131,16 @@ def ida(n, sube=2, baja=3):
     return [min(1, k / sube) if k < n - baja else (n - k) / (baja + 1) for k in range(n)]
 
 def alisar_mantel():
-    """Edda alisa el mantel con la palma: la mano derecha baja a la mesa y barre de lado a lado (3,2 s)"""
+    """Edda, la otra mano en jarras, se inclina y alisa el mantel con la palma en dos barridas largas (3,2 s).
+    Amplio a propósito: inclinación clara, barrido de lado a lado y codo en la cadera (tester 2, build f64bf03)."""
     out = []
     for k, a in enumerate(ida(8)):
         b = math.sin(2 * math.pi * k / 4) * a
-        out.append(dict(nodos={0: (0, -0.02 * a, 0), 2: (0, -0.03 * a, -0.01 * a), 3: (0, -0.04 * a, -0.012 * a),
-                               8: (-0.02 * a, -0.12 * a, 0.08 * a), 9: (-0.08 * a + 0.07 * b, -0.3 * a, 0.2 * a)},
-                        cabeza=(0.3 * a, 0.0, -0.01 * a), dur=0.4))
+        out.append(dict(nodos={0: (0, -0.03 * a, 0), 2: (0, -0.08 * a, -0.03 * a), 3: (0, -0.12 * a, -0.05 * a),
+                               4: (0, -0.08 * a, -0.04 * a), 7: (0, -0.08 * a, -0.04 * a),
+                               5: (-0.2 * a, 0.0, 0.12 * a), 6: (0.05 * a, 0.0, 0.14 * a),
+                               8: (0.06 * a + 0.12 * b, -0.3 * a, 0.12 * a), 9: (0.04 * a + 0.34 * b, -0.55 * a, 0.3 * a)},
+                        cabeza=(0.35 * a, 0.0, 0.06 * b), dur=0.4))
     return out
 
 def enderezar_silla():

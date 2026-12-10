@@ -14,14 +14,16 @@ EXTRA = {}       # banderas de gesto por personaje (p. ej. guerrero en la mano d
 ELENCO = {
     'clara': dict(altura=1.68, ancho=0.94, cadera=1.08, hombro=0.92, cabeza=1.0, ropa='#d0705e', pant='#8a7262', piel='#e0b08c',
                   pelo='#5c3a24', estilo='medio', mono=True, lados=True, pestanas=True, ojo='#4a3424', zap='#6e4a36', bufanda='#d0a640', mandibula=0.4, nariz=0.82, labio='#c07a6e', ancho_cara=0.95, ojos=1.12,
-                  brazos='noa', semilla=3),
+                  brazos='noa', falda='#8a7262', postura={2: (0, 0.035, 0), 3: (0, 0.03, 0)}, semilla=3),
     'ari': dict(altura=1.16, ancho=0.8, cadera=0.95, hombro=0.88, cabeza=1.06, ropa='#7fb3d8', pant='#c8b08a', piel='#d8ab86',
                 pelo='#3d2b1d', estilo='corto', ojo='#3b2a1e', zap='#8a4a3a', mandibula=0.16, nariz=0.65, labio='#c98070',
-                ancho_cara=1.1, largo_cara=0.9, pestanas=False, ojos=1.3, nino=True, semilla=5),
+                ancho_cara=1.1, largo_cara=0.9, pestanas=False, ojos=1.3, nino=True, revuelto=True, mochila='#c9a04a',
+                postura={2: (0, -0.015, 0), 3: (0, -0.035, 0.005)}, semilla=5),
     # Joel: el hermano; ropa de obra, cinturón de herramientas y un rollo de cuerda al hombro (rutas y cuerdas)
-    'joel': dict(altura=1.8, ancho=1.04, cadera=1.0, hombro=1.06, cabeza=0.98, ropa='#d98a46', pant='#5f6f8a', piel='#d3a27e',
+    'joel': dict(altura=1.8, ancho=1.12, cadera=1.0, hombro=1.18, cabeza=0.98, ropa='#d98a46', pant='#5f6f8a', piel='#d3a27e',
                  pelo='#4a3020', estilo='corto', ojo='#3b2a1e', zap='#5e4232', mandibula=0.42, nariz=1.08, labio='#b07466',
-                 ancho_cara=1.02, largo_cara=1.04, pestanas=False, ojos=0.95, cinturon='#6a4a34', cuerda_hombro=True, semilla=7),
+                 ancho_cara=1.02, largo_cara=1.04, pestanas=False, ojos=0.95, cinturon='#6a4a34', cuerda_hombro=True, sombrero='#8a6a44',
+                 postura={2: (0, -0.04, 0), 3: (0, -0.07, -0.01), 4: (0, -0.03, 0), 7: (0, -0.03, 0), 11: (0, -0.03, -0.01), 14: (0, -0.03, -0.01)}, semilla=7),
     # Edda: la vecina mayor; pelo blanco recogido, blusa malva, falda y chal ocre, algo encorvada
     'edda': dict(altura=1.58, ancho=0.98, cadera=1.1, hombro=0.9, cabeza=1.0, ropa='#9a6ab0', pant='#6f5a7a', piel='#ecc2a0',
                  pelo='#e2ddd4', estilo='recogido', mono=True, ojo='#4a3a30', zap='#5a4438', mandibula=0.34, nariz=0.95, labio='#b98078',
@@ -79,6 +81,8 @@ def _nodos(p):
     if p.get('brazos') == 'noa':   # sostiene a Noa contra el pecho
         n[5] = (-0.17 * w, -0.1, (zs - 0.3) * f, *n[5][3:]); n[6] = (-0.05 * w, -0.2, (zs - 0.24) * f, *n[6][3:])
         n[8] = (0.17 * w, -0.1, (zs - 0.26) * f, *n[8][3:]); n[9] = (0.04 * w, -0.21, (zs - 0.16) * f, *n[9][3:])
+    for i, (dx, dy, dz) in p.get('postura', {}).items():   # postura propia: silueta reconocible de cada uno
+        x, y, z, *r = n[i]; n[i] = (x + dx, y + dy, z + dz, *r)
     return n, zc * f, (zn * f)
 
 def personaje(pid, loc=(0, 0, 0), rotz=0.0):
@@ -87,6 +91,8 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
     if POSE:
         def ap(i, nd):
             x, y, z, *r = nd; q = tuple(POSE.get(i, (0, 0, 0)))
+            if p.get('falda') and 10 <= i <= 15:   # con falda larga el paso es corto y la rodilla no sale de la tela
+                q = tuple(v * 0.45 for v in q[:3]) + tuple(q[3:])
             k = q[3] if len(q) > 3 else 1.0
             return (x + q[0], y + q[1], z + q[2], *[v * k for v in r])
         n = [ap(i, nd) for i, nd in enumerate(n)]
@@ -119,6 +125,10 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
         c = Vector(n[9][:3]) + Vector((0, -0.03, -0.03))
         cuerpo.append(cilindro('cabo', c + Vector((0, 0, -0.06)), 0.01, 0.16, toon('cuerda_pj', '#c9b07a')))
         cuerpo.append(esfera('nudo', c, 0.012 + 0.014 * EXTRA['nudo'], toon('cuerda_pj', '#c9b07a')))
+    if p.get('mochila'):   # mochila pequeña a la espalda: bulto propio en la silueta
+        mm_ = toon(pid + '_mochila', p['mochila'])
+        cuerpo.append(caja('mochila', (n[2][0], n[2][1] + 0.12 * p['ancho'] + 0.05, (zcue + zcad) / 2 + 0.06), (0.2 * p['ancho'], 0.11, 0.24), mm_, 0.03))
+        cuerpo.append(caja('tapa_mochila', (n[2][0], n[2][1] + 0.12 * p['ancho'] + 0.06, (zcue + zcad) / 2 + 0.16), (0.21 * p['ancho'], 0.12, 0.06), toon(pid + '_tapa_m', darken(p['mochila'], 0.85)), 0.02))
     if p.get('bufanda'):
         bpy.ops.mesh.primitive_torus_add(location=(0, 0.0, zcue + 0.03), major_radius=0.062 * p['ancho'], minor_radius=0.028)
         t = bpy.context.object; t.scale = (1.15, 1.05, 0.9); t.data.materials.append(toon(pid + '_bufanda', p['bufanda'])); cuerpo.append(t)
@@ -215,6 +225,11 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
             a = rnd.uniform(0, 2 * math.pi); r_ = rnd.uniform(0.03, 0.075)
             me = esfera(pid + '_mechon', Vector((r_ * math.cos(a) * 0.85, r_ * math.sin(a) + 0.01, 0.1 + rnd.uniform(-0.005, 0.01))), 0.028, mpe, esc=(0.7, 0.7, 1.2))
             me.rotation_euler = (rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6), 0); cab.append(me)
+    if p.get('sombrero'):   # ala ancha y copa baja: la silueta de Joel se reconoce de lejos
+        ms = toon(pid + '_sombrero', p['sombrero'])
+        cab.append(cilindro(pid + '_ala', Vector((0, 0.005, 0.085)), 0.165, 0.014, ms, seg=32))
+        cab.append(cilindro(pid + '_copa', Vector((0, 0.008, 0.125)), 0.098, 0.075, ms, seg=32))
+        cab.append(cilindro(pid + '_cinta', Vector((0, 0.008, 0.098)), 0.1, 0.018, toon(pid + '_cinta_s', '#5e4232'), seg=32))
     if p.get('mayor'):   # años: ojeras, surcos junto a la boca y patas de gallo (más marcados con mayor)
         k = p['mayor']; sur = plano(pid + '_surco', darken(p['piel'], 0.78)); oje = toon(pid + '_ojera', darken(p['piel'], 0.88))
         ac = p.get('ancho_cara', 1.0); cz = (hcz - zcue) / hs * 0 
