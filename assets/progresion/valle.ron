@@ -19,11 +19,11 @@ Progresion(
     inicio: "barrios",
 
     // Zonas del guion que el mapa pintado todavía no tiene.
-    zonas_pendientes_de_mapa: ["plaza_mayor", "mercado_sur", "clinica_sur", "laboratorio", "laboratorio_biologia", "sotano", "direccion", "estacion_provisional", "borde_norte", "borde_poniente", "taller_arno", "hospital", "meseta", "capsula", "sala", "cobertizo", "patio_del_viajero", "gimnasio"],
+    zonas_pendientes_de_mapa: ["plaza_mayor", "mercado_sur", "clinica_sur", "laboratorio", "laboratorio_biologia", "sotano", "direccion", "estacion_provisional", "borde_norte", "borde_poniente", "taller_arno", "hospital", "meseta", "capsula", "casa_emil", "casa_orla_entrada", "escuela_tecnica", "sala", "cobertizo", "patio_del_viajero", "gimnasio"],
 
     // Toda puerta dice desde qué región se entra (`de`). Una puerta con `de` igual a su región es interior.
     regiones: [
-        Region(id: "barrios", vista: Cenital, zonas: ["casa_narrador", "taller", "barrio_luz", "escuela", "casa_orla", "casa_edda", "casa_edda_fondo", "casa_edda_corredor", "plaza_mayor"], puertas: [
+        Region(id: "barrios", vista: Cenital, zonas: ["casa_narrador", "taller", "barrio_luz", "escuela", "casa_orla", "casa_edda", "casa_edda_fondo", "casa_edda_corredor", "plaza_mayor", "casa_emil", "casa_orla_entrada"], puertas: [
         ]),
         Region(id: "lindero_y_terreno", vista: Cenital, zonas: ["lindero", "terreno", "terreno_base_arbol"], puertas: [
             Puerta(id: "camino_del_lindero", de: "barrios", umbral: Paso, abre: Siempre, cerrada_dice: ""),
@@ -42,7 +42,7 @@ Progresion(
             Puerta(id: "nivel_inundado", de: "galerias_viejas", umbral: Paso, abre: Todas([Tiene("lampara"), Tiene("leer_el_agua"), Tiene("leer_legajos")]), cerrada_dice: "Hay escritura bajo el agua. No sé leerla ni sé cuándo se seca."),
             Puerta(id: "pozo_de_la_bomba_vieja", de: "estacion_y_ramal_sur", umbral: Boca, abre: Todas([Tiene("leer_el_agua"), Tiene("lampara")]), cerrada_dice: "El agua está alta y no sé cuándo baja. Alguien de aquí lo sabrá.", solo_ida: true),
         ]),
-        Region(id: "instituto_y_archivo", vista: Mixta, zonas: ["archivo", "archivo_tercer_sotano", "instituto_estacionamiento", "laboratorio", "laboratorio_biologia", "sotano", "direccion"], puertas: [
+        Region(id: "instituto_y_archivo", vista: Mixta, zonas: ["archivo", "archivo_tercer_sotano", "instituto_estacionamiento", "laboratorio", "laboratorio_biologia", "sotano", "direccion", "escuela_tecnica"], puertas: [
             Puerta(id: "entrada_del_instituto", de: "barrios", umbral: Paso, abre: Siempre, cerrada_dice: ""),
             Puerta(id: "escalera_del_archivo", de: "instituto_y_archivo", umbral: Boca, abre: Tiene("leer_legajos"), cerrada_dice: "Abajo solo baja quien sabe qué busca."),
             Puerta(id: "puerta_del_laboratorio", de: "instituto_y_archivo", umbral: Paso, abre: Circulo(1), cerrada_dice: "Emil no me ha pedido que venga."),

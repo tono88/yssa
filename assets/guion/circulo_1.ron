@@ -310,7 +310,7 @@ Guion(
             vuelve_a: None,
         ),
         Escena(
-            id: "vehiculo_clara", lugar: "camino_lindero", actividad: Pagar,
+            id: "vehiculo_clara", lugar: "camino_del_lindero", actividad: Pagar,
             cuando: Todas([Hizo("edda_se_entera"), Hizo("secretaria")]),
             lineas: [
                 Linea(quien: "clara", texto: "Ilse me contó. Un año.", fuente: Libro),
@@ -522,8 +522,8 @@ Guion(
             vuelve_a: None,
         ),
         Escena(
-            id: "consejo", lugar: "escuela_central", actividad: Deducir,
-            cuando: Todas([Hizo("propuesta_lista"), EnZona("escuela_central")]),
+            id: "consejo", lugar: "escuela", actividad: Deducir,
+            cuando: Todas([Hizo("propuesta_lista"), EnZona("escuela")]),
             lineas: [
                 Linea(quien: "consejero", texto: "La alerta temprana la entiendo. La apoyo. Pero la moratoria... ¿me está diciendo que tenemos que dejar de cortar porque los árboles sienten?", fuente: Libro),
                 Linea(quien: "vera", texto: "Le estoy diciendo que no sabemos si sienten. Y que hasta ahora hemos actuado como si supiéramos que no.", fuente: Libro),

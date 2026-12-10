@@ -263,3 +263,11 @@ El final «La silla de más» (solo en otro ciclo) queda por escribir cuando exi
 ## Secretos de sala
 
 Cada región de perfil o mixta lleva al menos un secreto opcional (issue 76): un `Descubrimiento` que solo se encuentra explorando fuera del camino y que da algo del mundo (un rincón, una marca, un objeto de alguien), nunca una recompensa de juego. Reglas: su único efecto es `Marcar(<su id>)`; no da ficha; ninguna ficha de llave, rama ni escena depende de él; no nombra nada humano. Hoy: `raya_sin_nombre` y `vaso_boca_arriba` (grietas, círculo 0), `atril_de_piedra` y `frascos_de_edda` (galerías, círculo 0), `cordel_de_otro` y `rincon_del_perro` (grietas, círculo 1), `plomada_del_borde` (borde norte, círculo 1), `nombres_del_archivero` (tercer sótano del archivo, círculo 0), `tablon_de_muescas` (borde poniente, círculo 1). Cada secreto se encuentra de una manera distinta (cuerda, rodeo, camino que enseña otro, salto, luz, herramienta, saber, quietud, pregunta); la lista con el `se_llega` de cada uno está en `assets/progresion/valle.ron`, campo `secretos`.
+
+## Lugares: lo que fija el libro
+
+- `casa_narrador` es la casa del narrador, cerca del instituto, donde vive solo («Las dos casas», cap. IV). Clara, Ari y Noa viven en `casa_orla`, la casa de la madre de Clara, con Orla y Kai. El narrador se queda a dormir allí a veces y se muda una semana en el cap. XVI. Las llamadas de Erik y los protocolos con Ilse ocurren en `casa_narrador`.
+- `escuela` es la escuela de Ari y también «la escuela central» donde se reúne el consejo (el libro no dice que sean edificios distintos; se usa un solo id).
+- `escuela_tecnica` es el aula del tercer piso del Instituto del Valle donde el narrador da clase; desde sus ventanas se ve el borde norte.
+- `casa_emil` es la casa de Emil (cap. X). `casa_orla_entrada` es el escalón de la puerta de Orla.
+- `camino_del_lindero` es el mismo id que usa el mapa.
