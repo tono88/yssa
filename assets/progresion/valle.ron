@@ -145,4 +145,25 @@ Progresion(
         Antes(habilidad: "captador", abre: "terraza_alta"),
         Antes(habilidad: "captador", abre: "bajo_la_rama"),
     ],
+
+    // Requisitos queridos que no son habilidades: fichas, hechos y círculos. Lo que nombra `abre`
+    // (una puerta o una cámara) tiene que seguir pidiendo exactamente esa condición, sola o dentro
+    // de un Todas. Es una comprobación literal: no hace falta simular nada.
+    requisitos_queridos: [
+        Pide(abre: "base_del_grande", cond: Hizo("terreno_sembrar")),
+        Pide(abre: "puerta_del_laboratorio", cond: Circulo(1)),
+        Pide(abre: "sotano_de_la_camara", cond: Hizo("sala_en_el_sotano")),
+        Pide(abre: "pasarela_del_mirador", cond: Hizo("ev_emil_se_acerca")),
+        Pide(abre: "entre_las_hileras", cond: TieneFicha("soportes_en_serie")),
+        Pide(abre: "cornisa", cond: TieneFicha("llega_ocurre_se_va")),
+        Pide(abre: "montacargas", cond: Hizo("firma_de_mara")),
+        Pide(abre: "montacargas", cond: Hizo("tres_condiciones")),
+        Pide(abre: "hueco_del_grande", cond: Hizo("terreno_sembrar")),
+        Pide(abre: "camara_del_laboratorio", cond: Circulo(1)),
+        Pide(abre: "terraza_alta", cond: Hizo("ev_arbol_solitario")),
+        Pide(abre: "terraza_alta", cond: NoHizo("ev_alarma")),
+        Pide(abre: "bajo_la_rama", cond: Hizo("conecto_captador")),
+        Pide(abre: "camara_grande", cond: Hizo("error_de_niko")),
+        Pide(abre: "capsula", cond: Hizo("entro_en_la_capsula")),
+    ],
 )

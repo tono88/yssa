@@ -131,6 +131,25 @@ pub struct Antes {
     pub abre: String,
 }
 
+/// Un requisito que no es una habilidad (un hecho, una ficha, un círculo)
+/// y que la puerta o la cámara `abre` debe seguir pidiendo tal cual, sola o
+/// dentro de un `Todas`. Lo mantiene el guion.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename = "Pide")]
+pub struct Pide {
+    pub abre: String,
+    pub cond: Cond,
+}
+
+/// ¿Pide `en` esa condición, sola o dentro de un `Todas`?
+fn contiene(en: &Cond, cond: &Cond) -> bool {
+    en == cond
+        || match en {
+            Cond::Todas(varias) => varias.iter().any(|c| contiene(c, cond)),
+            _ => false,
+        }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename = "Progresion")]
 pub struct Progresion {
@@ -144,6 +163,8 @@ pub struct Progresion {
     pub puzles: Vec<Puzle>,
     #[serde(default)]
     pub orden_querido: Vec<Antes>,
+    #[serde(default)]
+    pub requisitos_queridos: Vec<Pide>,
 }
 
 pub fn leer(texto: &str) -> Result<Progresion, ron::error::SpannedError> {
@@ -267,6 +288,30 @@ impl Progresion {
         let mundo = self.a_mundo();
         let mut errores = mundo.validar();
         let todas: BTreeSet<String> = self.habilidades.iter().map(|h| h.id.clone()).collect();
+        for pide in &self.requisitos_queridos {
+            let puerta = self
+                .regiones
+                .iter()
+                .flat_map(|r| &r.puertas)
+                .find(|p| p.id == pide.abre)
+                .map(|p| &p.abre);
+            let camara = self
+                .camaras
+                .iter()
+                .find(|c| c.id == pide.abre)
+                .map(|c| &c.se_gana);
+            match puerta.or(camara) {
+                None => errores.push(format!(
+                    "los requisitos queridos nombran algo que no existe: {}",
+                    pide.abre
+                )),
+                Some(abre) if !contiene(abre, &pide.cond) => errores.push(format!(
+                    "{} ya no pide {:?}: se borró un requisito querido",
+                    pide.abre, pide.cond
+                )),
+                Some(_) => {}
+            }
+        }
         for antes in &self.orden_querido {
             if !todas.contains(&antes.habilidad) {
                 errores.push(format!(
@@ -389,6 +434,38 @@ mod tests {
                 .any(|e| e.contains("borde_norte") && e.contains("rutas_y_cuerdas")),
             "{errores:#?}"
         );
+    }
+
+    #[test]
+    fn un_requisito_de_hecho_ficha_o_circulo_borrado_no_pasa() {
+        let p = leer(VALLE).unwrap();
+        assert!(p.requisitos_queridos.len() >= 15);
+        assert_eq!(p.validar(), Vec::<String>::new());
+        // Cada requisito querido, borrado de su puerta o su cámara, salta.
+        for (i, pide) in p.requisitos_queridos.iter().enumerate() {
+            let mut q = leer(VALLE).unwrap();
+            for puerta in q.regiones.iter_mut().flat_map(|r| r.puertas.iter_mut()) {
+                if puerta.id == pide.abre {
+                    puerta.abre = Cond::Siempre;
+                }
+            }
+            for camara in &mut q.camaras {
+                if camara.id == pide.abre {
+                    camara.se_gana = Cond::Siempre;
+                }
+            }
+            assert!(
+                q.validar().iter().any(|e| e.contains(&pide.abre)),
+                "el requisito {i} ({}) se puede borrar sin que nadie avise",
+                pide.abre
+            );
+        }
+        let mut q = leer(VALLE).unwrap();
+        q.requisitos_queridos.push(Pide {
+            abre: "la_luna".into(),
+            cond: Cond::Circulo(1),
+        });
+        assert!(q.validar().iter().any(|e| e.contains("la_luna")));
     }
 
     #[test]

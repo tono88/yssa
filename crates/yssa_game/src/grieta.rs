@@ -178,25 +178,28 @@ pub fn tramo_de_la_terraza() -> bool {
     crate::valle::parametro("tramo").as_deref() == Some("terraza")
 }
 
-/// Lo que dice Joel, según lo que ya pasó. PROVISIONAL: texto de
-/// programación hasta que el guion lo fije («Está en la pared» es del libro).
+/// Lo que dice Joel, según lo que ya pasó. Líneas del guion (fuente Nuevo,
+/// salvo «Está en la pared», que es del libro): habla corto, de paredes, y
+/// nunca pregunta qué viste.
 fn dice_el_maestro(
     sabia: bool,
     resultado: Option<yssa_core::trapo::Resultado>,
 ) -> Vec<&'static str> {
     match (sabia, resultado) {
         (false, _) => vec![
-            "Está en la pared. Donde hay nudo, hay paso.",
-            "El torno aguanta. Baja y mira desde la cámara; yo voy revisando las rutas.",
+            "Está en la pared. Cada nudo lo dejó alguien que pasó antes.",
+            "Átate a mi cuerda. Hasta la terraza alta yo no llego: el aire pesa distinto. Mira tú. Yo reviso las rutas.",
         ],
-        (true, None) => vec!["Baja y mira. Desde aquí arriba no se ve venir nada."],
+        (true, None) => vec!["Allá se siente antes de verse. Baja y mira."],
         (true, Some(r)) if r.atrapados == 0 && r.falsas == 0 => {
-            vec!["Salieron a tiempo. No sé qué viste, pero viste bien."]
+            vec!["Salieron a tiempo. No te pregunto qué viste. Yo sé de paredes."]
         }
-        (true, Some(r)) if r.atrapados == 0 => {
-            vec!["Salieron todos. Algunos sin motivo: la próxima vez preguntarán antes de correr."]
+        (true, Some(r)) if r.atrapados == 0 => vec![
+            "Salieron todos. Algunos dejaron la olla en el fuego por nada. Mañana me lo cobran a mí.",
+        ],
+        (true, Some(_)) => {
+            vec!["Los sacamos uno por uno. Están vivos. Faltó una ruta por avisar."]
         }
-        (true, Some(_)) => vec!["Los sacamos uno por uno. La próxima vez, avísame antes."],
     }
 }
 /// Las lianas, que se mecen.
@@ -539,7 +542,10 @@ fn mover(
     // Quien no sabe y lo intenta, se entera de por qué no puede.
     let lo_intenta = !p.sabe && mando.alto != 0.0 && p.escenario.cuerda_de_oficio_cerca(&p.cuerpo);
     if lo_intenta && !p.avisado {
-        bitacora.anotar("Por esta cuerda baja la gente de la grieta. Joel sabría. Yo no.".into());
+        bitacora.anotar(
+            "Por esta cuerda baja la gente de la grieta. Joel sabría por cuál nudo empezar. Yo no."
+                .into(),
+        );
     }
     p.avisado = lo_intenta || (p.avisado && p.escenario.cuerda_de_oficio_cerca(&p.cuerpo));
     // Nadie se pierde por abajo: la cuerda de la boca lo devuelve arriba.
@@ -619,7 +625,7 @@ fn hablar_con_el_maestro(
     let sabia = !juego.partida.mundo.habilidades.insert(oficio.clone());
     if !sabia {
         bitacora
-            .anotar("Joel te enseña a leer las marcas de la pared y a fiarte del torno.".into());
+            .anotar("Joel te enseña a leer las marcas de la pared y te ata a su cuerda.".into());
     }
     let quien = crate::valle::nombre(&m.quien);
     for linea in dice_el_maestro(sabia, terraza.trapo.resultado) {
