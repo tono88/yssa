@@ -172,7 +172,7 @@
             areas: {}, medidas: {}, animacion: None),
         "valle_dia_marcado": (grupo: "relojes", archivo: "relojes/valle_dia_marcado.png", archivo_2x: Some("relojes/valle_dia_marcado@2x.png"), archivo_web: None, tam: (32, 32), nueve_cortes: None, pivote: None, ancla: Some((16.0, 16.0)), 
             areas: {}, medidas: {}, animacion: None),
-        // valle_luz: Gira con el día del Valle (una vuelta por semana)
+        // valle_luz: Gira con el día del Valle (una vuelta por semana); con cuerpo para leerse a 160 px sobre papel claro
         "valle_luz": (grupo: "relojes", archivo: "relojes/valle_luz.png", archivo_2x: Some("relojes/valle_luz@2x.png"), archivo_web: None, tam: (256, 256), nueve_cortes: None, pivote: Some((128.0, 128.0)), ancla: None, 
             areas: {}, medidas: {}, animacion: None),
         // retrato_ari: Arte, desde el modelo 3D en mancha suelta. En reposo, respirar siempre; cada 6-12 s al azar, gesto_cordel una vez y vuelve a respirar. Enrolla el cordel y cuenta los nudos con el pulgar.

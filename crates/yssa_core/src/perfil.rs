@@ -152,6 +152,15 @@ pub struct Escenario {
     /// que encontrar. Son descubrimientos del guion; aquí solo va el sitio.
     #[serde(default)]
     pub secretos: Vec<Secreto>,
+    /// El agua de un nivel inundado, si lo hay.
+    #[serde(default)]
+    pub agua: Option<Agua>,
+    /// La bomba que la baja: dónde se acciona (los pies) y el eje de su palanca.
+    #[serde(default)]
+    pub bomba: Option<Bomba>,
+    /// La balsa que cruza el agua alta: dónde está amarrada y su ancho.
+    #[serde(default)]
+    pub balsa: Option<Balsa>,
     /// Un puente que está partido hasta que alguien lo rehace: cuál es (su
     /// puesto en `nivel.puentes`) y las dos mitades que quedan colgando.
     #[serde(default)]
@@ -170,6 +179,51 @@ pub struct Maestro {
     pub quien: String,
     pub espera: (f32, f32),
     pub despues: (f32, f32),
+}
+
+/// El agua de un nivel inundado, en px del dibujo con la y hacia arriba.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Agua {
+    pub x0: f32,
+    pub x1: f32,
+    /// La superficie con el agua alta y con el agua baja.
+    pub alta: f32,
+    pub baja: f32,
+    /// La línea oscura de la pared hasta donde sube: lo que enseña Mara
+    /// («mira la pared, no el agua»).
+    pub mancha: f32,
+}
+
+impl Agua {
+    /// La superficie para un nivel de 0 (baja) a 1 (alta).
+    pub fn superficie(&self, nivel: f32) -> f32 {
+        self.baja + (self.alta - self.baja) * nivel.clamp(0.0, 1.0)
+    }
+
+    /// ¿Cubre el agua a quien tiene los pies en `c`? Con el agua por
+    /// encima de la cintura no se pasa: se sale empapado.
+    pub fn cubre(&self, c: &Cuerpo, a: &Andar, nivel: f32) -> bool {
+        c.x > self.x0 && c.x < self.x1 && self.superficie(nivel) - c.y > a.alto * 0.6
+    }
+
+    /// ¿Va vadeando? Los pies dentro del agua, sin que lo cubra.
+    pub fn vadea(&self, c: &Cuerpo, a: &Andar, nivel: f32) -> bool {
+        c.x > self.x0 && c.x < self.x1 && self.superficie(nivel) > c.y && !self.cubre(c, a, nivel)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Bomba {
+    pub x: f32,
+    pub y: f32,
+    pub eje: (f32, f32),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Balsa {
+    /// El centro de la balsa amarrada, a lo largo del agua.
+    pub x: f32,
+    pub ancho: f32,
 }
 
 pub fn leer_escenario(texto: &str) -> Result<Escenario, ron::error::SpannedError> {
@@ -723,6 +777,144 @@ mod tests {
     }
 
     const GRIETA: &str = include_str!("../../../assets/mundo/grieta_norte.ron");
+    const GALERIAS: &str = include_str!("../../../assets/mundo/galerias_viejas.ron");
+
+    #[test]
+    fn en_las_galerias_viejas_se_baja_a_la_orilla_de_la_bomba_y_se_vuelve() {
+        let e = leer_escenario(GALERIAS).unwrap();
+        let lado = |l: f32| Mando {
+            lado: l,
+            ..Default::default()
+        };
+        let alto = |v: f32| Mando {
+            alto: v,
+            ..Default::default()
+        };
+        let [boca, pozo_alto, pozo_bajo] = e.nivel.cuerdas[..] else {
+            panic!("tres cuerdas: la boca y dos escalas");
+        };
+        let bomba = e.bomba.unwrap();
+        let junto_a = |x: f32| move |c: &Cuerpo| (c.x - x).abs() < 4.0 && c.en_suelo;
+        // Las escalas cuelgan en medio de los pozos: se llega a ellas ya
+        // sin suelo debajo, y se agarran al pedir subir o bajar.
+        let en_el_pozo = |x: f32| move |c: &Cuerpo| (c.x - x).abs() < 4.0;
+
+        let mut c = Cuerpo::en(e.entrada.0, e.entrada.1);
+        c.en_cuerda = true;
+        assert!(e.en_la_boca(&c), "{c:?}");
+        // Cuerda de la boca abajo, galería de arriba hasta el pozo (pasando
+        // la tabla sin caer), escala abajo.
+        assert!(hasta(&e, &mut c, alto(-1.0), 8.0, |c| c.en_suelo), "{c:?}");
+        assert!((c.y - boca.abajo).abs() < 1.0, "{c:?}");
+        assert!(
+            hasta(&e, &mut c, lado(1.0), 12.0, en_el_pozo(pozo_alto.x)),
+            "{c:?}"
+        );
+        assert!(
+            hasta(&e, &mut c, alto(-1.0), 8.0, |c| c.en_suelo
+                && c.y < pozo_alto.abajo + 2.0),
+            "{c:?}"
+        );
+        // Galería del medio hacia la izquierda hasta el otro pozo, y abajo.
+        assert!(
+            hasta(&e, &mut c, lado(-1.0), 12.0, en_el_pozo(pozo_bajo.x)),
+            "{c:?}"
+        );
+        assert!(
+            hasta(&e, &mut c, alto(-1.0), 8.0, |c| c.en_suelo
+                && c.y < pozo_bajo.abajo + 2.0),
+            "{c:?}"
+        );
+        // La bomba está en la orilla, antes del agua.
+        assert!(hasta(&e, &mut c, lado(1.0), 6.0, junto_a(bomba.x)), "{c:?}");
+        assert!((c.y - bomba.y).abs() < 1.0, "{c:?}");
+        let agua = e.agua.unwrap();
+        assert!(bomba.x < agua.x0 && !agua.vadea(&c, &e.andar, 1.0));
+        // Y se vuelve por donde se vino hasta la boca. Arriba de cada
+        // escala se sale del pozo de un paso largo hacia la galería.
+        let salir = |l: f32| Mando {
+            lado: l,
+            saltar: true,
+            ..Default::default()
+        };
+        assert!(
+            hasta(&e, &mut c, lado(-1.0), 6.0, en_el_pozo(pozo_bajo.x)),
+            "{c:?}"
+        );
+        assert!(
+            hasta(&e, &mut c, alto(1.0), 8.0, |c| c.y
+                >= pozo_bajo.arriba - 1.0),
+            "{c:?}"
+        );
+        assert!(hasta(&e, &mut c, salir(1.0), 3.0, |c| c.en_suelo), "{c:?}");
+        assert!(
+            (c.y - pozo_alto.abajo).abs() < 1.0,
+            "sale a la galería del medio: {c:?}"
+        );
+        assert!(
+            hasta(&e, &mut c, lado(1.0), 12.0, en_el_pozo(pozo_alto.x)),
+            "{c:?}"
+        );
+        assert!(
+            hasta(&e, &mut c, alto(1.0), 8.0, |c| c.y
+                >= pozo_alto.arriba - 1.0),
+            "{c:?}"
+        );
+        assert!(hasta(&e, &mut c, salir(-1.0), 3.0, |c| c.en_suelo), "{c:?}");
+        assert!(
+            (c.y - boca.abajo).abs() < 1.0,
+            "sale a la galería de arriba: {c:?}"
+        );
+        assert!(
+            hasta(&e, &mut c, lado(-1.0), 12.0, |c| (c.x - boca.x).abs() < 4.0),
+            "{c:?}"
+        );
+        assert!(
+            hasta(&e, &mut c, alto(1.0), 8.0, |c| e.en_la_boca(c)
+                && c.y >= boca.arriba - 1.0),
+            "{c:?}"
+        );
+    }
+
+    #[test]
+    fn el_agua_alta_cubre_y_la_baja_se_vadea_hasta_la_camara() {
+        let e = leer_escenario(GALERIAS).unwrap();
+        let agua = e.agua.unwrap();
+        let camara = e.camara.unwrap();
+        let en_medio = Cuerpo::en((agua.x0 + agua.x1) / 2.0, camara.1);
+        assert!(agua.cubre(&en_medio, &e.andar, 1.0));
+        assert!(!agua.cubre(&en_medio, &e.andar, 0.0));
+        assert!(agua.vadea(&en_medio, &e.andar, 0.0));
+        // La mancha de la pared queda por encima del agua alta.
+        assert!(agua.mancha > agua.alta && agua.alta > agua.baja);
+        // La cámara está en la orilla seca, al otro lado del agua.
+        assert!(camara.0 > agua.x1);
+        // Con el agua baja se llega andando desde la bomba.
+        let mut c = Cuerpo::en(e.bomba.unwrap().x, camara.1);
+        c.en_suelo = true;
+        let derecha = Mando {
+            lado: 1.0,
+            ..Default::default()
+        };
+        assert!(
+            hasta(&e, &mut c, derecha, 10.0, |c| e.junto_a_la_camara(c)),
+            "{c:?}"
+        );
+        // La balsa está amarrada dentro del agua.
+        let balsa = e.balsa.unwrap();
+        assert!(balsa.x - balsa.ancho / 2.0 > agua.x0 && balsa.x + balsa.ancho / 2.0 < agua.x1);
+    }
+
+    #[test]
+    fn las_galerias_son_de_la_progresion() {
+        let e = leer_escenario(GALERIAS).unwrap();
+        let mundo =
+            crate::progresion::leer(include_str!("../../../assets/progresion/valle.ron")).unwrap();
+        let texto = format!("{mundo:?}");
+        for id in [&e.region, &e.puerta, e.camara_id.as_ref().unwrap()] {
+            assert!(texto.contains(&format!("\"{id}\"")), "{id}");
+        }
+    }
 
     /// Juega con un mando fijo hasta que se cumple algo, con tope de tiempo.
     fn hasta(
