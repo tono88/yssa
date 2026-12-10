@@ -13,8 +13,9 @@ Filas rehechas desde el 3D:
 | 0-8 | El narrador: reposo y caminar en las cuatro direcciones, y `gesto_mira_reloj` |
 | 9-10 | Clara (siempre con Noa). En la fila 10, `gesto_saluda`, ahora mece a Noa a compás. Conviene renombrarla `gesto_mecer` |
 | 11-12 | Ari. En la fila 12, `gesto_estira_cordel` es el cordel con nudos |
+| 21-22 | Joel (índices 84 y 88). En la fila 22, `gesto_hombros` es ahora el nudo que hace y deshace con una mano. Conviene renombrarla `gesto_nudo` |
 
-El resto del elenco (filas 13 en adelante) sigue con el dibujo anterior hasta que lo rehaga.
+El resto del elenco (filas 13-20 y 23 en adelante) sigue con el dibujo anterior hasta que lo rehaga.
 
 **Ancla:** los pies están en (64, 117) en el cuadro de 128 y en (32, 58) en el de 64. La sombra de contacto ya viene en el sprite.
 

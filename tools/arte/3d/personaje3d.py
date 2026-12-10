@@ -18,6 +18,10 @@ ELENCO = {
     'ari': dict(altura=1.16, ancho=0.8, cadera=0.95, hombro=0.88, cabeza=1.06, ropa='#7fb3d8', pant='#c8b08a', piel='#d8ab86',
                 pelo='#3d2b1d', estilo='corto', ojo='#3b2a1e', zap='#8a4a3a', mandibula=0.16, nariz=0.65, labio='#c98070',
                 ancho_cara=1.1, largo_cara=0.9, pestanas=False, ojos=1.3, nino=True, semilla=5),
+    # Joel: el hermano; ropa de obra, cinturón de herramientas y un rollo de cuerda al hombro (rutas y cuerdas)
+    'joel': dict(altura=1.8, ancho=1.04, cadera=1.0, hombro=1.06, cabeza=0.98, ropa='#8f9a72', pant='#6f6458', piel='#d3a27e',
+                 pelo='#4a3222', estilo='corto', ojo='#3b2a1e', zap='#5e4232', mandibula=0.42, nariz=1.08, labio='#b07466',
+                 ancho_cara=1.02, largo_cara=1.04, pestanas=False, ojos=0.95, cinturon='#6a4a34', cuerda_hombro=True, semilla=7),
 }
 
 def _nodos(p):
@@ -70,6 +74,22 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
     for i in (12, 15):
         c = Vector(n[i][:3]) + Vector((0, -0.04, -0.045))
         cuerpo.append(esfera('zapato', c, 0.058 * p['ancho'], mz, esc=(0.75, 1.7, 0.6)))
+    if p.get('cinturon'):   # cinturón con bolsas de herramientas y un martillo colgado
+        bpy.ops.mesh.primitive_torus_add(location=(0, 0, zcad + 0.02), major_radius=0.13 * p['ancho'] * p['cadera'], minor_radius=0.022)
+        t = bpy.context.object; t.scale = (1.0, 0.78, 1.0); t.data.materials.append(toon(pid + '_cinto', p['cinturon'])); cuerpo.append(t)
+        for sx in (-1, 1):
+            cuerpo.append(caja('bolsa', (sx * 0.12 * p['ancho'], -0.06, zcad - 0.06), (0.07, 0.05, 0.1), toon(pid + '_cinto', p['cinturon']), 0.01))
+        cuerpo.append(cilindro('martillo', (0.15 * p['ancho'], 0.02, zcad - 0.12), 0.012, 0.2, toon('hierro_pj', '#6e6460')))
+    if p.get('cuerda_hombro'):   # correa fina en bandolera y el rollo de cuerda colgado atrás, a la cadera izquierda (se ve de perfil)
+        bpy.ops.mesh.primitive_torus_add(location=(0.0, 0.0, (zcue + zcad) / 2 + 0.06), major_radius=0.2, minor_radius=0.011)
+        t = bpy.context.object; t.scale = (1.45, 0.64, 1.0); t.rotation_euler = (0, -0.9, 0); t.data.materials.append(toon('correa_pj', '#8a6a48')); cuerpo.append(t)
+        for r_, dx in ((0.085, 0.0), (0.078, 0.012), (0.072, -0.01)):   # tres vueltas del rollo
+            bpy.ops.mesh.primitive_torus_add(location=(-0.17 * p['ancho'] + dx * 0.3, 0.07 + dx, zcad - 0.02), major_radius=r_, minor_radius=0.016)
+            t = bpy.context.object; t.rotation_euler = (0, math.pi / 2, 0); t.scale = (1.0, 1.0, 0.85); t.data.materials.append(toon('cuerda_pj', '#c9b07a')); cuerpo.append(t)
+    if 'nudo' in EXTRA:   # un trozo de cuerda en la mano derecha, con el nudo hecho (1) o deshecho (0)
+        c = Vector(n[9][:3]) + Vector((0, -0.03, -0.03))
+        cuerpo.append(cilindro('cabo', c + Vector((0, 0, -0.06)), 0.01, 0.16, toon('cuerda_pj', '#c9b07a')))
+        cuerpo.append(esfera('nudo', c, 0.012 + 0.014 * EXTRA['nudo'], toon('cuerda_pj', '#c9b07a')))
     if p.get('bufanda'):
         bpy.ops.mesh.primitive_torus_add(location=(0, 0.0, zcue + 0.03), major_radius=0.062 * p['ancho'], minor_radius=0.028)
         t = bpy.context.object; t.scale = (1.15, 1.05, 0.9); t.data.materials.append(toon(pid + '_bufanda', p['bufanda'])); cuerpo.append(t)

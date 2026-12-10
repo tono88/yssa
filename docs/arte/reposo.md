@@ -31,6 +31,7 @@ Cada `Anim` de `reposo.ron` lleva estos campos:
 | narrador | `respirar` | `mirar_reloj` (saca el reloj de su padre, lo mira, lo guarda sin darle cuerda), `palpar_bolsillo` (dos golpecitos al bolsillo), `acomodarse` |
 | clara | `mecer_a_compas`, porque siempre lleva a Noa; `respirar` si se suelta | `mirar_a_noa`, `noa_mano` (Noa abre y cierra la mano, mira un punto vacío y se ríe) |
 | ari | `respirar` | `cordel` (enrolla el cordel y cuenta los nudos), `balancearse` |
+| joel | `respirar` | `nudo` (hace y deshace un nudo con una sola mano, sin mirarlo), `mirar_marcas` (apoya el hombro y mira arriba, a las marcas) |
 
 ## Reglas para el motor
 

@@ -25,7 +25,7 @@ Las piezas son `.glb` con un material estándar por color base, para que el jueg
 | `terraza` | La terraza de primer plano y su borde |
 | `captador` | El captador en su trípode |
 | `rutas` | Los postes de las rutas, con sus marcas de color y las cuerdas que se van a lo lejos |
-| `lejos` | Otras terrazas y la llanura de vetas |
+| `lejos` | Otras terrazas y la llanura de vetas. La llanura mide 3 km y llega al horizonte: no tiene ningún borde a la vista, para que nada se lea como el canto de una mesa |
 | `extremidad` | La extremidad con sus bandas |
 | `superficie` | La superficie que baja |
 

@@ -116,10 +116,10 @@ def terraza_alta(out, figura):
         piezas['terraza'].append(caja('terraza', (0, -2, -0.6), (14, 9, 1.2), roca, 0.35))
         piezas['terraza'].append(caja('borde', (0, 2.3, -0.4), (14, 0.9, 0.9), roca2, 0.3))
         for i in range(8):
-            piezas['terraza'].append(esfera('canto', (rnd.uniform(-6, 6), rnd.uniform(-5, 1.5), 0.05), rnd.uniform(0.2, 0.45), roca2, esc=(1.3, 1, 0.6)))
+            piezas['terraza'].append(esfera('guijarro', (rnd.uniform(-6, 6), rnd.uniform(-5, 1.5), 0.05), rnd.uniform(0.2, 0.45), roca2, esc=(1.3, 1, 0.6)))
         # el captador: trípode, tubo de latón y copa, mirando a lo lejos
         for a in (0, 2.1, 4.2):
-            piezas['captador'].append(cilindro('pata', (1.5 + 0.35 * math.cos(a), -0.6 + 0.35 * math.sin(a), 0.6), 0.03, 1.3, madera,
+            piezas['captador'].append(cilindro('pie_tripode', (1.5 + 0.35 * math.cos(a), -0.6 + 0.35 * math.sin(a), 0.6), 0.03, 1.3, madera,
                                                rot=(0.25 * math.sin(a), -0.25 * math.cos(a), 0)))
         piezas['captador'].append(cilindro('tubo', (1.5, -0.35, 1.35), 0.08, 0.8, m('laton', '#d9a84e'), rot=(1.35, 0, 0)))
         piezas['captador'].append(esfera('copa', (1.5, 0.1, 1.45), 0.22, m('metal', '#c4c9d0'), esc=(1, 0.5, 1)))
@@ -132,7 +132,7 @@ def terraza_alta(out, figura):
         for i in range(7):
             piezas['lejos'].append(caja('terraza_lejos', (rnd.uniform(-60, 60), rnd.uniform(50, 90), rnd.uniform(-8, 2)),
                                         (rnd.uniform(10, 25), 6, 1.5), m('lejos', '#c5c9d3'), 0.4))
-        piezas['lejos'].append(caja('llanura', (0, 120, -12), (400, 160, 2), m('llanura', '#d7cdbb'), 0.5))
+        piezas['lejos'].append(caja('llanura', (0, 600, -12), (3000, 3000, 2), m('llanura', '#d7cdbb'), 0.5))
         for i in range(14):
             piezas['lejos'].append(caja('veta_llanura', (rnd.uniform(-150, 150), rnd.uniform(60, 190), -10.9), (rnd.uniform(30, 90), 0.8, 0.1),
                                         m('veta_l', '#c4b79f'), rot=(0, 0, rnd.uniform(-0.1, 0.1))))
@@ -151,7 +151,7 @@ def terraza_alta(out, figura):
             import narrador3d
             narrador3d.narrador(loc=(-1.0, -1.5, 0.0), rotz=math.pi * 0.95)
         sol((0.3, 0.6, -0.6), 3.2); relleno(0.55)
-        camara((0.0, -10.5, 3.0), (-2.0, 60, 10.0), lente=22)
+        cam_ = camara((0.0, -10.5, 3.0), (-2.0, 60, 10.0), lente=22); cam_.data.clip_end = 6000
         r = f'{out}/terraza_alta_lamina_{k + 1}.png'; render(r); mancha(r, r, 1.0, semilla=41)
         if k == 0:
             for nom in ('terraza', 'rutas', 'captador', 'lejos', 'extremidad', 'superficie'):

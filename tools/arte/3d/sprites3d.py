@@ -51,6 +51,7 @@ def alinear(ruta, pies, destino, tam):
 FAMILIA = {   # filas de la hoja vieja que se sustituyen: (fila, anim de anim.py, cuadros elegidos)
     'clara': [(9, 'respirar', [0, 4]), (10, 'mecer_a_compas', [1, 5])],
     'ari': [(11, 'respirar', [0, 4]), (12, 'cordel', [2, 4])],
+    'joel': [(21, 'respirar', [0, 4]), (22, 'nudo', [2, 4])],   # reposo_abajo (84) y gesto_hombros (88): el nudo
 }
 
 def cuadro_pj(pid, fila, k, ruta):

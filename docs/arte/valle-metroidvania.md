@@ -52,6 +52,7 @@ Están en `tools/arte/3d/`: `lib3d.py`, `narrador3d.py`, `poses.py`, `sala.py`, 
 - `assets/arte/valle/grietas_del_norte/capa_2_juego.png` ya sale **sin narrador** (el juego pone el suyo). Para láminas con figura: `python3 tools/arte/3d/grietas.py --con-figura`. La geometría jugable no cambia, así que `assets/mundo/grieta_norte.ron` sigue valiendo.
 - `capa_2b_torno.png`: la cuerda del torno de la derecha con su gancho, en capa propia de 1920×1080 alineada con las demás (contenido en x 1249-1264, y 154-585). Va entre la capa de juego y la de primer plano; se puede mover o animar aparte.
 - `narrador_perfil/narrador_perfil_hoja_200x300.png`: la misma hoja de 8 cuadros reducida a 200×300 por cuadro (1600×300), para gráficas que no pasan de 4096 px.
+- `elenco_perfil/<id>/`: el elenco de perfil con el mismo modelo, cámara y escala que el narrador (mismas 8 poses, mismos nombres: `<id>_perfil_reposo.png`, `<id>_perfil_hoja.png`, `<id>_perfil_hoja_200x300.png`). Hecho: `joel` (cinturón de herramientas, correa en bandolera y rollo de cuerda a la cadera). Su reposo animado está en `assets/arte/personajes/joel/reposo/`.
 - `piezas/`: con alfa, ancla abajo al centro.
   - `camara_natural_perfil.png` y `camara_construida_perfil.png`: a la escala de las capas de perfil (54,86 px por metro); `@2x` al doble.
   - `boca_cenital.png` (110×86, casi cenital, como el mapa) y `@4x` para acercamientos.

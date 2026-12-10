@@ -257,6 +257,10 @@ def cabeza(nombre, hc, piel_hex, pelo_hex, rnd, ojo='#4a3424', estilo='corto', a
     bm = _bm.new(); bm.from_mesh(h.data)
     for v in bm.verts:
         x, y, z = v.co
+        if y < 0 and -1.0 < z < 0.0:   # cara llena por delante en la mitad baja: de perfil, boca y nariz se apoyan en la cara
+            r = math.sqrt(max(1e-6, 1 - z * z)); c = math.sqrt(max(0.0, 1 - (x / r) ** 2))
+            f = 1.0 if z > -0.8 else max(0.0, (1 + z) / 0.2)
+            y = -max(-y, f * c)
         sx, sy, sz = 0.078 * ancho, 0.1, 0.112 * largo
         if z < 0:
             t = -z
@@ -286,7 +290,7 @@ def cabeza(nombre, hc, piel_hex, pelo_hex, rnd, ojo='#4a3424', estilo='corto', a
     # nariz: puente, punta y aletas
     pu = esfera(nombre + '_puente', hc + Vector((0, fy - 0.004, -0.012)), 0.014 * nariz, mp, esc=(0.75, 0.9, 2.2))
     pu.rotation_euler = (math.radians(-14), 0, 0); objs.append(pu)
-    objs.append(esfera(nombre + '_punta', hc + Vector((0, fy - 0.012 * nariz, -0.038)), 0.012 * nariz, mp, esc=(1.05, 1, 0.9)))
+    objs.append(esfera(nombre + '_punta', hc + Vector((0, fy - 0.006 * nariz, -0.036)), 0.011 * nariz, mp, esc=(1.05, 1, 0.9)))
     for s in (-1, 1):
         objs.append(esfera(nombre + '_aleta', hc + Vector((s * 0.012 * nariz, fy - 0.004, -0.042)), 0.008 * nariz, mso, esc=(1, 0.9, 0.8)))
     # boca neutra
@@ -295,7 +299,7 @@ def cabeza(nombre, hc, piel_hex, pelo_hex, rnd, ojo='#4a3424', estilo='corto', a
     # pelo: casco recortado por la línea del nacimiento, con relieve de mechones
     p = h.copy(); p.data = h.data.copy(); link(p); p.name = nombre + '_pelo'
     bm = _bm.new(); bm.from_mesh(p.data)
-    largo_atras = {'corto': 0.0, 'medio': -0.07, 'largo': -0.16, 'recogido': -0.02}[estilo]
+    largo_atras = {'corto': -0.06, 'medio': -0.07, 'largo': -0.16, 'recogido': -0.02}[estilo]
     def fuera(v):
         x, y, z = v.co
         if y < -0.04: return z < 0.05 + 0.25 * max(0.0, abs(x) - 0.04) - 0.6 * min(0.0, y + 0.04) * 0.0 - (0.0 if estilo != 'largo' else -0.01)

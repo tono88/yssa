@@ -106,11 +106,28 @@ def cordel():
                         cabeza=(0.32 * a, 0.05 * math.sin(g) * a, 0), extra={'cordel': k}, dur=0.4))
     return out
 
+def nudo():
+    """Joel hace y deshace un nudo con una sola mano sin mirarlo (3,2 s): la mano sube a la cintura y gira"""
+    out = []
+    for k in range(8):
+        a = min(1, k / 2) if k < 6 else (8 - k) / 3
+        g = 2 * math.pi * k / 4
+        out.append(dict(nodos={8: (-0.02 * a, -0.06 * a, 0.08 * a), 9: (-0.06 * a + 0.015 * math.cos(g) * a, -0.14 * a, 0.2 * a + 0.015 * math.sin(g) * a)},
+                        cabeza=(0.0, 0.08 * a, 0), extra={'nudo': 1 if k in (3, 4, 5) else 0}, dur=0.4))
+    return out
+
+def mirar_marcas():
+    """Joel se apoya con el hombro en la pared y mira hacia arriba, a las marcas (3 s)"""
+    curva = [0, 0.5, 1, 1, 1, 0.6, 0.2]
+    return [dict(nodos={i: (0.03 * a * (1 if i < 10 else 0.4), 0, 0) for i in range(10)} | {4: (0.06 * a, 0, 0.02 * a), 5: (0.07 * a, 0, 0.02 * a), 6: (0.07 * a, 0, 0.02 * a)},
+                 cabeza=(-0.35 * a, 0.0, 0.0), dur=[0.3, 0.3, 0.6, 0.6, 0.5, 0.4, 0.3][k]) for k, a in enumerate(curva)]
+
 ANIMS_DE = {
     # gestos de la biblia («Gestos de reposo»): el propio de cada uno + uno secundario; respirar siempre
     'narrador': dict(respirar=(respirar, True), mirar_reloj=(mirar_reloj, False), palpar_bolsillo=(palpar_bolsillo, False), acomodarse=(acomodarse, False)),
     'clara': dict(respirar=(respirar, True), mecer_a_compas=(mecer_a_compas, True), mirar_a_noa=(mirar_a_noa, False), noa_mano=(noa_mano, False)),
     'ari': dict(respirar=(respirar, True), cordel=(cordel, False), balancearse=(balancearse, False)),
+    'joel': dict(respirar=(respirar, True), nudo=(nudo, False), mirar_marcas=(mirar_marcas, False)),
 }
 ANIMS = ANIMS_DE['narrador']
 PERSONAJE = 'narrador'
