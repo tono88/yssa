@@ -14,10 +14,13 @@ Filas rehechas desde el 3D:
 | 9-10 | Clara (siempre con Noa). En la fila 10, `gesto_saluda`, ahora mece a Noa a compás. Conviene renombrarla `gesto_mecer` |
 | 11-12 | Ari. En la fila 12, `gesto_estira_cordel` es el cordel con nudos |
 | 13-14 | Edda (índices 52 y 56). En la fila 14, `gesto_en_jarras` es ahora alisar el mantel con la palma. Conviene renombrarla `gesto_alisar` |
+| 15-16 | Ilse (índices 60 y 64). En la fila 16, `gesto_acomoda_lentes` es ahora cuadrar los legajos. Conviene renombrarla `gesto_legajos` |
+| 17-18 | Emil (índices 68 y 72). En la fila 18, `gesto_bebe` es ahora la taza vacía; el nombre sigue valiendo |
 | 19-20 | Mara (índices 76 y 80). En la fila 20, `gesto_brazos_cruzados` es ahora escuchar la pared con la palma. Conviene renombrarla `gesto_escuchar` |
+| 23-24 | Bruno (índices 92 y 96). En la fila 24, `gesto_senala_lista` es ahora saludar a alguien que pasa. Conviene renombrarla `gesto_saluda` |
 | 21-22 | Joel (índices 84 y 88). En la fila 22, `gesto_hombros` es ahora el nudo que hace y deshace con una mano. Conviene renombrarla `gesto_nudo` |
 
-El resto del elenco (filas 15-18 y 23 en adelante: Ilse, Emil, Bruno) sigue con el dibujo anterior hasta que lo rehaga.
+Todo el elenco del mapa sale ya del modelo 3D.
 
 **Ancla:** los pies están en (64, 117) en el cuadro de 128 y en (32, 58) en el de 64. La sombra de contacto ya viene en el sprite.
 

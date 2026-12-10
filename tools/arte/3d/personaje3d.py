@@ -35,6 +35,18 @@ ELENCO = {
                  pelo='#c9c0b0', estilo='corto', ojo='#3a281c', zap='#4e3a2e', mandibula=0.36, nariz=1.0, labio='#8a5448',
                  ancho_cara=1.06, largo_cara=1.0, pestanas=False, ojos=0.82, rapado=True, mayor=0.8, semilla=17),
 
+    # Ilse: archivista; delgada y alta, cara estrecha, lentes redondos, melena oscura, blusa verde con cuello claro
+    'ilse': dict(altura=1.76, ancho=0.86, cadera=1.0, hombro=0.92, cabeza=0.98, ropa='#7f9a4e', pant='#6f86a8', piel='#c99470',
+                 pelo='#3a2a20', estilo='largo', lados=True, ojo='#3a281c', zap='#4e3a2e', mandibula=0.42, nariz=0.88, labio='#a86a5e',
+                 ancho_cara=0.9, largo_cara=1.06, pestanas=True, ojos=1.0, lentes='redondos', semilla=19),
+    # Emil: el físico, el más alto; pelo revuelto castaño claro, abrigo largo color tabaco sobre camisa clara, anillo
+    'emil': dict(altura=1.88, ancho=0.92, cadera=0.98, hombro=1.0, cabeza=0.98, ropa='#c79a62', pant='#7a6a5a', piel='#f0c4a0',
+                 pelo='#9a6a44', estilo='corto', revuelto=True, ojo='#4a6a7a', zap='#5a4030', mandibula=0.4, nariz=1.04, labio='#c08070',
+                 ancho_cara=0.98, largo_cara=1.04, pestanas=False, ojos=0.95, falda='#c79a62', falda_hasta=0.5, peto='#e8cf9a', semilla=23),
+    # Bruno: el encargado que quiere aceptarlo todo; ancho, lentes cuadrados, pelo negro corto, camisa malva
+    'bruno': dict(altura=1.74, ancho=1.12, cadera=1.06, hombro=1.04, cabeza=1.0, ropa='#8a6f9a', pant='#4f5a6a', piel='#e0ad86',
+                  pelo='#2e2219', estilo='corto', ojo='#3b2a1e', zap='#3e3430', mandibula=0.3, nariz=1.0, labio='#b87a6a',
+                  ancho_cara=1.06, largo_cara=0.98, pestanas=False, ojos=1.0, lentes='cuadrados', semilla=29),
 }
 
 def _nodos(p):
@@ -111,7 +123,7 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
         bpy.ops.mesh.primitive_torus_add(location=(0, 0.0, zcue + 0.03), major_radius=0.062 * p['ancho'], minor_radius=0.028)
         t = bpy.context.object; t.scale = (1.15, 1.05, 0.9); t.data.materials.append(toon(pid + '_bufanda', p['bufanda'])); cuerpo.append(t)
     if p.get('falda'):   # falda acampanada de la cadera a media pierna, centrada entre las caderas de la pose
-        W = p['ancho'] * p['cadera']; cx = (Vector(n[10][:3]) + Vector(n[13][:3])) / 2; largo = zcad - 0.3 * p['altura'] / 1.75
+        W = p['ancho'] * p['cadera']; cx = (Vector(n[10][:3]) + Vector(n[13][:3])) / 2; largo = zcad - p.get('falda_hasta', 0.3) * p['altura'] / 1.75
         r_ab, r_ar = 0.21 * W, 0.135 * W
         bpy.ops.mesh.primitive_cone_add(vertices=32, radius1=r_ab, radius2=r_ar, depth=largo, location=(cx.x, cx.y, zcad + 0.02 - largo / 2))
         t = bpy.context.object; t.scale = (1.0, 0.82, 1.0); bpy.ops.object.shade_smooth()
@@ -125,6 +137,8 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
         cuerpo.append(caja('delantal_peto', (0, y0, zcad + 0.02 + alto / 2), (0.15 * p['ancho'], 0.012, alto), toon(pid + '_delantal', p['delantal']), 0.01))
         bpy.ops.mesh.primitive_torus_add(location=(0, 0, zcad + 0.03), major_radius=0.13 * p['ancho'] * p['cadera'], minor_radius=0.012)
         t = bpy.context.object; t.scale = (1.0, 0.82, 1.0); t.data.materials.append(toon(pid + '_delantal', p['delantal'])); cuerpo.append(t)
+    if p.get('peto') and not p.get('delantal'):   # camisa o cuello claro por delante (abrigo abierto, blusa)
+        cuerpo.append(caja('peto', (0, -0.098 * p['ancho'] - 0.004, zcue - 0.13), (0.1 * p['ancho'], 0.012, 0.22), toon(pid + '_peto', p['peto']), 0.01))
     if p.get('chal'):   # chal: una capa corta en cono que cae del cuello sobre hombros y brazos
         h = Vector(n[3][:3]); alto = 0.3 * p['altura'] / 1.75
         bpy.ops.mesh.primitive_cone_add(vertices=40, radius1=0.27 * p['ancho'], radius2=0.205 * p['ancho'], depth=alto, location=(h.x, h.y + 0.01, h.z - alto / 2 - 0.0))
@@ -164,6 +178,20 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
         for j in range(4):
             arriba = 0.0 if j == EXTRA['contar'] else 0.012
             cuerpo.append(esfera('dedo', d + Vector((0.011 * j - 0.016, 0, arriba)), 0.009, toon(pid + '_piel', p['piel']), esc=(0.8, 0.8, 1.8)))
+    if EXTRA.get('taza'):   # la taza de Emil en la mano derecha
+        c = Vector(n[9][:3]) + Vector((-0.02, -0.04, 0.02))
+        cuerpo.append(cilindro('taza', c, 0.035, 0.08, toon('taza', '#e8e0d0')))
+        cuerpo.append(esfera('asa', c + Vector((0.04, 0, 0)), 0.018, toon('taza', '#e8e0d0'), esc=(0.6, 0.4, 1.1)))
+    if EXTRA.get('anillo'):   # el anillo «Conjetura» en la izquierda, que gira con el pulgar de la derecha
+        c = Vector(n[6][:3]) + Vector((0.0, -0.035, -0.05))
+        cuerpo.append(esfera('anillo', c, 0.013, toon('anillo', '#d9a84e'), esc=(1.3, 1.3, 0.6)))
+    if EXTRA.get('legajos'):   # Ilse cuadra los legajos: un fajo entre las dos manos
+        c = (Vector(n[6][:3]) + Vector(n[9][:3])) / 2 + Vector((0, -0.03, -0.02))
+        cuerpo.append(caja('legajos', c, (max(0.12, (Vector(n[6][:3]) - Vector(n[9][:3])).length - 0.06), 0.16, 0.05), toon('legajos', '#efe6cf'), 0.005))
+        cuerpo.append(caja('carpeta', c + Vector((0, 0, -0.03)), (max(0.12, (Vector(n[6][:3]) - Vector(n[9][:3])).length - 0.05), 0.17, 0.012), toon('carpeta', '#a8744a'), 0.003))
+    if EXTRA.get('libreta'):   # la libreta de encargos de Bruno, abierta en la izquierda
+        c = Vector(n[6][:3]) + Vector((0.02, -0.06, 0.0))
+        cuerpo.append(caja('libreta', c, (0.11, 0.08, 0.015), toon('libreta', '#d9cdb0'), 0.003, rot=(0.6, 0, 0)))
     if EXTRA.get('guerrero'):   # el guerrero rojo de Ari en la mano derecha
         c = Vector(n[9][:3]) + Vector((0, -0.04, 0.0))
         cuerpo.append(esfera('guerrero', c, 0.025, toon('guerrero', '#c8463a'), esc=(0.8, 0.7, 1.6)))
@@ -173,6 +201,20 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
     cab = cabeza(pid, Vector((0, 0, 0)), p['piel'], p['pelo'], rnd, ojo=p['ojo'], estilo=p['estilo'],
                  ancho=p.get('ancho_cara', 1.0), largo=p.get('largo_cara', 1.0), mandibula=p['mandibula'], nariz=p['nariz'], labio=p['labio'],
                  lados=p.get('lados', False), ojos=p.get('ojos', 1.0), pestanas=p.get('pestanas', False), mono=p.get('mono', False))
+    if p.get('lentes'):   # monturas finas delante de los ojos, puente y patillas
+        ac = p.get('ancho_cara', 1.0); mm = plano(pid + '_montura', '#3a2e28'); cuadr = p['lentes'] == 'cuadrados'
+        for sx in (-1, 1):
+            bpy.ops.mesh.primitive_torus_add(location=(sx * 0.031 * ac, -0.104, 0.008), major_radius=0.019, minor_radius=0.0028,
+                                            major_segments=4 if cuadr else 24, minor_segments=6, rotation=(math.pi / 2, math.pi / 4 if cuadr else 0, 0))
+            t = bpy.context.object; t.data.materials.append(mm); cab.append(t)
+            cab.append(cilindro(pid + '_patilla', Vector((sx * 0.066 * ac, -0.06, 0.012)), 0.0025, 0.1, mm, rot=(math.pi / 2, 0, 0)))
+        cab.append(cilindro(pid + '_puente_l', Vector((0, -0.106, 0.012)), 0.0025, 0.022, mm, rot=(0, math.pi / 2, 0)))
+    if p.get('revuelto'):   # mechones sueltos que se levantan sobre la coronilla
+        mpe = toon(pid + '_pelo', p['pelo'], luz_f=0.18)
+        for j in range(9):
+            a = rnd.uniform(0, 2 * math.pi); r_ = rnd.uniform(0.03, 0.075)
+            me = esfera(pid + '_mechon', Vector((r_ * math.cos(a) * 0.85, r_ * math.sin(a) + 0.01, 0.1 + rnd.uniform(-0.005, 0.01))), 0.028, mpe, esc=(0.7, 0.7, 1.2))
+            me.rotation_euler = (rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6), 0); cab.append(me)
     if p.get('mayor'):   # años: ojeras, surcos junto a la boca y patas de gallo (más marcados con mayor)
         k = p['mayor']; sur = plano(pid + '_surco', darken(p['piel'], 0.78)); oje = toon(pid + '_ojera', darken(p['piel'], 0.88))
         ac = p.get('ancho_cara', 1.0); cz = (hcz - zcue) / hs * 0 

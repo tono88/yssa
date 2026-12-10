@@ -182,6 +182,63 @@ def brazos_cruzados():
                         cabeza=(-0.05 * a, 0.08 * a, 0.0), dur=0.4))
     return out
 
+def cuadrar_legajos():
+    """Ilse golpea el canto de los legajos contra la mesa para cuadrarlos: dos golpes secos (3 s)"""
+    out = []
+    for k, a in enumerate(ida(8, 2, 2)):
+        g = -0.04 if k in (3, 5) else 0.0
+        out.append(dict(nodos={5: (0.03 * a, -0.1 * a, 0.06 * a), 6: (0.08 * a, -0.24 * a, 0.2 * a + g), 8: (-0.03 * a, -0.1 * a, 0.06 * a), 9: (-0.08 * a, -0.24 * a, 0.2 * a + g)},
+                        cabeza=(0.3 * a, 0.0, 0.0), extra={'legajos': a > 0.3}, dur=[0.3, 0.3, 0.4, 0.2, 0.3, 0.2, 0.4, 0.3][k]))
+    return out
+
+def subir_mangas():
+    """Ilse se sube las mangas antes de leer: la derecha tira de la izquierda y al revés (3,2 s)"""
+    out = []
+    for k in range(8):
+        lado = 1 if k < 4 else -1; a = [0, 1, 1, 0.3, 0, 1, 1, 0.3][k]
+        if lado > 0:
+            nod = {5: (0.04 * a, -0.08 * a, 0.12 * a), 6: (0.1 * a, -0.14 * a, 0.28 * a), 8: (-0.04 * a, -0.1 * a, 0.12 * a), 9: (-0.2 * a, -0.16 * a, 0.3 * a)}
+        else:
+            nod = {8: (-0.04 * a, -0.08 * a, 0.12 * a), 9: (-0.1 * a, -0.14 * a, 0.28 * a), 5: (0.04 * a, -0.1 * a, 0.12 * a), 6: (0.2 * a, -0.16 * a, 0.3 * a)}
+        out.append(dict(nodos=nod, cabeza=(0.2 * a, 0.0, 0.0), dur=0.4))
+    return out
+
+def girar_anillo():
+    """Emil gira el anillo en el dedo con el pulgar, las manos juntas a la altura de la cintura (3,2 s)"""
+    out = []
+    for k, a in enumerate(ida(8)):
+        g = 0.012 * math.sin(2 * math.pi * k / 3) * a
+        out.append(dict(nodos={5: (0.02 * a, -0.08 * a, 0.04 * a), 6: (0.1 * a, -0.17 * a, 0.16 * a), 8: (-0.02 * a, -0.08 * a, 0.04 * a), 9: (-0.08 * a + g, -0.18 * a, 0.17 * a + g)},
+                        cabeza=(0.22 * a, 0.06 * a, 0.0), extra={'anillo': True}, dur=0.4))
+    return out
+
+def taza_vacia():
+    """Emil levanta la taza, descubre que está vacía y la vuelve a dejar exactamente sobre su marca (3,4 s)"""
+    curva = [0, 0.5, 1, 1, 1, 0.6, 0.25, 0]
+    out = []
+    for k, a in enumerate(curva):
+        mira = 0.3 if k in (3, 4) else 0.0
+        out.append(dict(nodos={8: (-0.03 * a, -0.14 * a, 0.2 * a), 9: (-0.1 * a, -0.2 * a, 0.5 * a - 0.08 * mira)},
+                        cabeza=(-0.15 * a + mira, 0.0, 0.0), extra={'taza': True}, dur=[0.3, 0.3, 0.4, 0.6, 0.6, 0.4, 0.4, 0.4][k]))
+    return out
+
+def saludar():
+    """Bruno saluda con la mano a alguien que pasa, aunque no pase nadie (2,8 s)"""
+    out = []
+    for k, a in enumerate(ida(7, 2, 2)):
+        b = 0.05 * math.sin(2 * math.pi * k / 2.5) * a
+        out.append(dict(nodos={8: (0.05 * a, -0.06 * a, 0.3 * a), 9: (0.08 * a + b, -0.1 * a, 0.72 * a)}, cabeza=(-0.05 * a, -0.25 * a, 0.0), dur=0.4))
+    return out
+
+def revisar_libreta():
+    """Bruno abre la libreta de encargos, pasa el dedo por la lista y asiente (3,2 s)"""
+    out = []
+    for k, a in enumerate(ida(8)):
+        d = 0.03 * (k % 3) * a
+        out.append(dict(nodos={5: (0.04 * a, -0.12 * a, 0.12 * a), 6: (0.1 * a, -0.22 * a, 0.34 * a), 8: (-0.02 * a, -0.12 * a, 0.12 * a), 9: (-0.04 * a, -0.22 * a, 0.36 * a - d)},
+                        cabeza=(0.35 * a + (0.06 if k == 5 else 0), 0.0, 0.0), extra={'libreta': a > 0.3}, dur=0.4))
+    return out
+
 ANIMS_DE = {
     # gestos de la biblia («Gestos de reposo»): el propio de cada uno + uno secundario; respirar siempre
     'narrador': dict(respirar=(respirar, True), mirar_reloj=(mirar_reloj, False), palpar_bolsillo=(palpar_bolsillo, False), acomodarse=(acomodarse, False)),
@@ -190,6 +247,9 @@ ANIMS_DE = {
     'joel': dict(respirar=(respirar, True), nudo=(nudo, False), mirar_marcas=(mirar_marcas, False)),
     'edda': dict(respirar=(respirar, True), alisar_mantel=(alisar_mantel, False), enderezar_silla=(enderezar_silla, False)),
     'orla': dict(respirar=(respirar, True), contar_dedos=(contar_dedos, False), oler_olla=(oler_olla, False)),
+    'ilse': dict(respirar=(respirar, True), cuadrar_legajos=(cuadrar_legajos, False), subir_mangas=(subir_mangas, False)),
+    'emil': dict(respirar=(respirar, True), girar_anillo=(girar_anillo, False), taza_vacia=(taza_vacia, False)),
+    'bruno': dict(respirar=(respirar, True), saludar=(saludar, False), revisar_libreta=(revisar_libreta, False)),
     'mara': dict(respirar=(respirar, True), escuchar_pared=(escuchar_pared, False), brazos_cruzados=(brazos_cruzados, False)),
 }
 ANIMS = ANIMS_DE['narrador']
