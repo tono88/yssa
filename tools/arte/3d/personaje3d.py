@@ -50,6 +50,10 @@ ELENCO = {
                  pelo='#9a6a44', estilo='corto', revuelto=True, ojo='#4a6a7a', zap='#5a4030', mandibula=0.4, nariz=1.04, labio='#c08070',
                  ancho_cara=0.98, largo_cara=1.04, pestanas=False, ojos=0.95, falda='#c79a62', falda_hasta=0.5, peto='#e8cf9a', bufanda='#4a6a7a', bufanda_larga=True,
                  postura={2: (0, 0.02, 0), 3: (0, 0.025, 0), 5: (-0.03, 0.01, 0.05), 6: (0.05, -0.02, 0.12), 8: (0.03, 0.01, 0.05), 9: (-0.05, -0.02, 0.12)}, semilla=23),
+    # vecino: un extraño cualquiera del Valle (percepción: fantasmas y enjambres); no es un personaje con nombre
+    'vecino': dict(altura=1.72, ancho=1.0, cadera=1.02, hombro=1.0, cabeza=1.0, ropa='#c9a46a', pant='#6a5a48', piel='#d8a888',
+                   pelo='#3a2a20', estilo='corto', ojo='#3b2a1e', zap='#4e3a2e', mandibula=0.34, nariz=1.0, labio='#b87a6a',
+                   ancho_cara=1.02, largo_cara=1.0, pestanas=False, ojos=0.95, semilla=501),
     # Bruno: el encargado que quiere aceptarlo todo; ancho, lentes cuadrados, pelo negro corto, camisa malva
     'bruno': dict(altura=1.74, ancho=1.12, cadera=1.06, hombro=1.04, cabeza=1.0, ropa='#8a6f9a', pant='#4f5a6a', piel='#e0ad86',
                   pelo='#2e2219', estilo='corto', ojo='#3b2a1e', zap='#3e3430', mandibula=0.3, nariz=1.0, labio='#b87a6a',

@@ -101,7 +101,7 @@ pore_m = np.zeros((H, W), np.float32)
 for x, y, r, gal in pores:
     bb = LZ.bbox([(x - r, y - r), (x + r, y + r)], 14)
     m = LZ.ell(bb, (x, y), r, r * rng.uniform(0.7, 1.0), rng.uniform(0, 3))
-    if (380 < x < 820 and 1790 < y < 2010) or (990 < x < 1130 and 1530 < y < 1650) or (x < 170 and y > 1940): continue   # suelo de instituto, casa de Emil y zanja (sin cambiar el azar del resto)
+    if (380 < x < 820 and 1790 < y < 2010) or (990 < x < 1130 and 1530 < y < 1650) or (x < 170 and y > 1940) or (195 < x < 385 and 1836 < y < 1936): continue   # suelo de instituto, casa de Emil y zanja (sin cambiar el azar del resto)
     pore_m[bb[1]:bb[1] + bb[3], bb[0]:bb[0] + bb[2]] = np.maximum(pore_m[bb[1]:bb[1] + bb[3], bb[0]:bb[0] + bb[2]], m)
     paint('grietas', bb, m, '#6e6070' if gal else '#8a7f80', ink=0.35 if r > 15 else 0, opacity=0.6, bloom=0.4, reserve=0.3)
 tick('poros')
@@ -254,6 +254,10 @@ house(980, 1330, 150, 100, '#c4503a', rot=0.05, ink=0.75); house(900, 1245, 80, 
 linep('caminos', [(1060, 1340), (1260, 1400)], 10, '#c9a46a', opacity=0.5)                                       # corredor hacia el lindero
 house(430, 1150, 130, 90, '#4f93c2', rot=-0.1, ink=0.75)                                                          # casa del narrador
 house(290, 1760, 200, 120, '#e6b05a', ink=0.75); polyp('cultivos', [(200, 1840), (380, 1840), (380, 1930), (200, 1930)], '#c6e07a', opacity=0.35)  # escuela y patio
+# el patio de la escuela sirve de sala del consejo (círculo 1: «la sala del consejo era pequeña»): tarima y filas de bancos
+polyp('edificios', [(255, 1846), (325, 1846), (325, 1860), (255, 1860)], '#b08a5a', ink=0.6, opacity=0.85, pad=4)
+for r_ in range(4):
+    for c_ in range(2): polyp('edificios', [(214 + c_ * 88, 1872 + r_ * 14), (280 + c_ * 88, 1872 + r_ * 14), (280 + c_ * 88, 1878 + r_ * 14), (214 + c_ * 88, 1878 + r_ * 14)], '#c9a46a', opacity=0.75, pad=3, bloom=0)
 house(820, 1690, 210, 140, '#9a6ab0', rot=0.03, ink=0.8); ellp('grietas', (900, 1800), 34, 30, '#5a4050', opacity=0.7, ink=0.6)  # archivo + bajada al tercer sotano
 house(660, 2060, 170, 90, '#7f9a4e', ink=0.7)
 for q in range(6): polyp('edificios', [(600 + q * 24, 2140), (618 + q * 24, 2140), (618 + q * 24, 2190), (600 + q * 24, 2190)], '#8fc7e8', opacity=0.5, pad=4)  # estacionamiento

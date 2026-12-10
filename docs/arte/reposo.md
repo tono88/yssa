@@ -76,3 +76,21 @@ ahora también Joel.
 - **Bruno**: la tablilla con la lista siempre delante del pecho, hombros algo subidos.
 
 Al trepar, quien lleva algo en la mano lo guarda (el objeto no sube con el brazo).
+
+## Percepción al atrasarse: fantasmas cerca, insectos lejos (2026-12-10)
+
+`tools/arte/3d/percepcion3d.py` rehace desde el modelo 3D las hojas de percepción. Mantiene los mismos nombres, filas y JSON que usa el juego:
+- `estelas_*`
+- `enjambres_*`
+- `noa_estelas_*`
+
+Además añade sus versiones de perfil:
+- `estelas_perfil_*`
+- `enjambres_perfil_*`
+- `noa_estelas_perfil_*`
+
+Las de perfil van a 54,86 px por metro. Todas están en project files `arte/percepcion-valle/`; las anteriores quedan en `anterior-2026-12-07/`.
+
+La figura principal va opaca porque el motor aplica el alfa por círculo (`percepcion::Fantasma`). Las poses viejas van aguadas y más cálidas según el vínculo. En el círculo 0 no se ve nada de esto.
+
+`irene_grados.py` dibuja la lámina de Irene por grados (círculos 2 a 5). No es material público.
