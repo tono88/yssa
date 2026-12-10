@@ -15,14 +15,37 @@ use yssa_core::reposo::{Animador, Hoja, Reposo};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Vista {
     Perfil,
+    /// En el mapa, mirando hacia abajo.
     Cenital,
+    CenitalArriba,
+    CenitalIzquierda,
+    CenitalDerecha,
 }
 
 impl Vista {
+    const TODAS: [Vista; 5] = [
+        Vista::Perfil,
+        Vista::Cenital,
+        Vista::CenitalArriba,
+        Vista::CenitalIzquierda,
+        Vista::CenitalDerecha,
+    ];
+    /// Las del mapa, en el orden de las direcciones de la hoja de sprites:
+    /// abajo, arriba, izquierda, derecha.
+    pub const DEL_MAPA: [Vista; 4] = [
+        Vista::Cenital,
+        Vista::CenitalArriba,
+        Vista::CenitalIzquierda,
+        Vista::CenitalDerecha,
+    ];
+
     fn nombre(self) -> &'static str {
         match self {
             Vista::Perfil => "perfil",
             Vista::Cenital => "cenital",
+            Vista::CenitalArriba => "cenital_arriba",
+            Vista::CenitalIzquierda => "cenital_izquierda",
+            Vista::CenitalDerecha => "cenital_derecha",
         }
     }
 }
@@ -92,7 +115,7 @@ impl Default for Reposos {
         let mut hojas = HashMap::new();
         for (quien, texto) in HOJAS {
             let reposo = Reposo::leer(texto).unwrap_or_else(|e| panic!("reposo de {quien}: {e}"));
-            for vista in [Vista::Perfil, Vista::Cenital] {
+            for vista in Vista::TODAS {
                 if let Some(hoja) = reposo.hoja(vista.nombre()) {
                     hojas.insert((quien, vista), hoja);
                 }
@@ -301,6 +324,10 @@ mod tests {
             assert!(r.tiene(quien, Vista::Cenital), "{quien}");
         }
         assert!(!r.tiene("nadie", Vista::Cenital));
+        // El narrador reposa en el mapa mire adonde mire.
+        for vista in Vista::DEL_MAPA {
+            assert!(r.tiene("narrador", vista), "{vista:?}");
+        }
     }
 
     #[test]

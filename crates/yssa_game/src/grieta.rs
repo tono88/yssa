@@ -79,6 +79,10 @@ pub struct Perfil {
     quieto_s: f32,
     /// El último sitio de roca que pisó: ahí vuelve si se cae.
     ultimo_firme: Option<(f32, f32)>,
+    /// Desde qué suelo cayó la última vez y cuántas veces seguidas.
+    cayo_desde: Option<(i32, i32)>,
+    caidas_seguidas: u32,
+    ultima_linea_al_caer: Option<usize>,
     /// Ya se soltó de la cuerda de la boca o bajó un trecho: desde
     /// entonces, trepar hasta arriba es salir. Antes no, para que una W
     /// recién llegado no eche a nadie.
@@ -104,6 +108,9 @@ impl Perfil {
             reloj: 0.0,
             quieto_s: 0.0,
             ultimo_firme: None,
+            cayo_desde: None,
+            caidas_seguidas: 0,
+            ultima_linea_al_caer: None,
             ha_bajado: false,
             empieza_en_la_camara: false,
             cambio: None,
@@ -234,6 +241,22 @@ fn aviso_del_tramo(
         );
     }
     *ya_juega |= teclado.get_just_pressed().next().is_some();
+}
+
+/// Lo que anota el narrador al fallar un salto y volver al último suelo
+/// firme. Líneas del guion (fuente Nuevo); la de Joel solo vale en las
+/// grietas, que es donde está esto.
+const AL_CAER: [&str; 4] = [
+    "Medí mal. Otra vez.",
+    "La pared no tiene prisa. Yo tampoco.",
+    "Joel diría que el paso estaba un nudo más allá.",
+    "De pie. Después lo explico.",
+];
+
+/// Qué línea toca: se alternan sin repetir la misma dos veces seguidas y, a
+/// la tercera caída en el mismo sitio, silencio (que el juego no comente).
+fn linea_al_caer(seguidas_en_el_sitio: u32, ultima: Option<usize>) -> Option<usize> {
+    (seguidas_en_el_sitio < 3).then(|| ultima.map_or(0, |i| (i + 1) % AL_CAER.len()))
 }
 
 /// Los guiones donde viven los secretos de sala de las regiones de perfil.
@@ -713,7 +736,21 @@ fn mover(
     }
     if p.cuerpo.y < -150.0 {
         p.cuerpo = match p.ultimo_firme {
-            Some((x, y)) => Cuerpo::en(x, y),
+            Some((x, y)) => {
+                // Una línea corta del narrador; si se repite en el mismo
+                // sitio, a la tercera ya calla.
+                if p.cayo_desde == Some((x as i32 / 40, y as i32 / 40)) {
+                    p.caidas_seguidas += 1;
+                } else {
+                    p.cayo_desde = Some((x as i32 / 40, y as i32 / 40));
+                    p.caidas_seguidas = 1;
+                }
+                if let Some(i) = linea_al_caer(p.caidas_seguidas, p.ultima_linea_al_caer) {
+                    p.ultima_linea_al_caer = Some(i);
+                    bitacora.anotar(AL_CAER[i].into());
+                }
+                Cuerpo::en(x, y)
+            }
             None => {
                 let (x, y) = p.escenario.entrada;
                 Cuerpo {
@@ -970,6 +1007,26 @@ fn dibujar(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn al_caer_las_lineas_se_alternan_y_a_la_tercera_en_el_mismo_sitio_calla() {
+        assert_eq!(linea_al_caer(1, None), Some(0));
+        assert_eq!(linea_al_caer(2, Some(0)), Some(1));
+        assert_eq!(linea_al_caer(3, Some(1)), None);
+        assert_eq!(linea_al_caer(9, Some(1)), None);
+        // En otro sitio vuelve a hablar, con la siguiente, sin repetir.
+        let mut ultima = Some(1);
+        for _ in 0..8 {
+            let i = linea_al_caer(1, ultima).unwrap();
+            assert_ne!(Some(i), ultima);
+            ultima = Some(i);
+        }
+        assert!(
+            AL_CAER
+                .iter()
+                .all(|l| !l.chars().any(|c| c.is_ascii_digit()))
+        );
+    }
 
     #[test]
     fn cada_secreto_de_la_grieta_tiene_su_texto_en_el_guion() {

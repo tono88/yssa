@@ -35,6 +35,7 @@ impl Plugin for VallePlugin {
             .init_resource::<Depurar>()
             .init_resource::<Mirada>()
             .init_resource::<Bitacora>()
+            .insert_resource(Cercania(1.0))
             .init_resource::<Dialogo>()
             .init_resource::<Paneles>()
             .add_systems(
@@ -48,6 +49,8 @@ impl Plugin for VallePlugin {
                     crate::camara::mover_altura,
                     caminar,
                     animar_narrador,
+                    acercarse_a_la_gente,
+                    envejecer_las_notas,
                     correr_el_reloj,
                     explorar,
                     poblar_el_mapa,
@@ -432,17 +435,35 @@ const AVISO_DE_FICHA: &str = "Ficha para el cuaderno";
 
 /// Las notas al margen del mapa, de la más nueva a la más vieja.
 #[derive(Resource, Default)]
-pub(crate) struct Bitacora(Vec<String>);
+pub(crate) struct Bitacora {
+    notas: Vec<String>,
+    /// Segundos desde la última nota: pasado un rato, se retira sola.
+    edad: f32,
+}
+
+/// Lo que una nota se queda a la vista: un mínimo y un poco más por letra.
+fn dura_la_nota(texto: &str) -> f32 {
+    7.0 + texto.chars().count() as f32 * 0.07
+}
 
 impl Bitacora {
     pub(crate) fn anotar(&mut self, texto: String) {
-        self.0.insert(0, texto);
-        self.0.truncate(40);
+        self.notas.insert(0, texto);
+        self.notas.truncate(40);
+        self.edad = 0.0;
+    }
+
+    /// La nota que sigue a la vista, si todavía no se ha retirado.
+    fn a_la_vista(&self) -> Option<&str> {
+        self.notas
+            .first()
+            .map(String::as_str)
+            .filter(|n| self.edad < dura_la_nota(n))
     }
 
     /// Las fichas no se apilan al margen: la nueva sustituye a la anterior.
     fn anotar_ficha(&mut self, texto: String) {
-        self.0.retain(|n| !n.starts_with(AVISO_DE_FICHA));
+        self.notas.retain(|n| !n.starts_with(AVISO_DE_FICHA));
         self.anotar(texto);
     }
 }
@@ -512,6 +533,11 @@ pub struct Figura {
 }
 
 impl Figura {
+    /// Segundos que lleva de pie sin moverse (0 si anda).
+    pub fn lleva_quieto(&self) -> f32 {
+        if self.andando { 0.0 } else { self.reloj }
+    }
+
     /// Índice del cuadro en la hoja: cada dirección tiene una fila de reposo
     /// (2 cuadros, 2 por segundo) y otra de caminar (4 cuadros, 8 por segundo).
     fn cuadro(&self) -> usize {
@@ -523,6 +549,21 @@ impl Figura {
 
 #[derive(Component)]
 pub struct DibujoNarrador;
+
+/// El narrador quieto en el mapa, respirando: uno por dirección (el orden
+/// de `Figura::direccion`).
+#[derive(Component)]
+pub struct NarradorQuieto(usize);
+/// Segundos de pie antes de pasar de la pose de la hoja a reposar.
+const TARDA_EN_REPOSAR: f32 = 0.6;
+
+/// Cuánto se acerca la cámara del mapa (1 = nada): se acerca un poco cuando
+/// el narrador se queda quieto junto a alguien, para que se lean los gestos.
+#[derive(Resource)]
+pub struct Cercania(pub f32);
+const CERCANIA_JUNTO_A_ALGUIEN: f32 = 1.7;
+const JUNTO_A_ALGUIEN_PX: f32 = 120.0;
+const QUIETO_PARA_ACERCAR: f32 = 1.2;
 
 /// Quiénes tienen dibujo en la hoja de arte y en qué cuadro empieza su
 /// reposo. El gesto de cada uno va en la fila siguiente (cuatro cuadros más).
@@ -703,6 +744,7 @@ fn crear_mapa(
     mut colores: ResMut<Assets<ColorMaterial>>,
     assets: Res<AssetServer>,
     mapa: Res<MapaDelValle>,
+    mut reposos: ResMut<crate::reposo::Reposos>,
 ) {
     let mapa = &mapa.0;
     commands.spawn((
@@ -881,7 +923,31 @@ fn crear_mapa(
                 Transform::from_xyz(0.0, CUADRO_PX as f32 / 2.0 - 6.0, 0.0),
                 DibujoNarrador,
             ));
+            // Quieto, respira y hace sus gestos mire adonde mire.
+            for (direccion, vista) in crate::reposo::Vista::DEL_MAPA.into_iter().enumerate() {
+                if let Some(dibujo) = reposos.dibujo(&assets, "narrador", vista) {
+                    n.spawn((
+                        dibujo,
+                        Transform::from_scale(Vec3::splat(crate::reposo::ESCALA_CENITAL)),
+                        Visibility::Hidden,
+                        NarradorQuieto(direccion),
+                    ));
+                }
+            }
         });
+}
+
+/// Los que tienen tiras de reposo de arte, además del narrador.
+const ELENCO_CON_REPOSO: [&str; 9] = [
+    "clara", "ari", "joel", "edda", "orla", "mara", "ilse", "emil", "bruno",
+];
+
+/// El sitio de cada uno en el corro de `?inicio=reunion`: un arco por
+/// encima y a los lados del narrador, a un par de pasos, sin taparlo.
+fn sitio_en_el_corro(i: usize, cuantos: usize) -> Vec2 {
+    let paso = std::f32::consts::PI * 1.4 / (cuantos.max(2) - 1) as f32;
+    let angulo = -std::f32::consts::PI * 0.2 + paso * i as f32;
+    Vec2::from_angle(angulo) * 95.0
 }
 
 /// `?gente=<n>`: n personas de más, quietas alrededor de donde empieza el
@@ -893,10 +959,24 @@ fn poner_gente_de_relleno(
     mapa: Res<MapaDelValle>,
     mut reposos: ResMut<crate::reposo::Reposos>,
 ) {
-    const ELENCO_CON_REPOSO: [&str; 9] = [
-        "clara", "ari", "joel", "edda", "orla", "mara", "ilse", "emil", "bruno",
-    ];
     let centro = a_mundo(&mapa.0, salida(&mapa.0));
+    // `?inicio=reunion`: todo el elenco en corro alrededor de donde empieza
+    // el narrador, a cualquier hora, para ver sus gestos de cerca.
+    if inicio_pedido().as_deref() == Some("reunion") {
+        for (i, quien) in ELENCO_CON_REPOSO.into_iter().enumerate() {
+            let Some(dibujo) = reposos.dibujo(&assets, quien, crate::reposo::Vista::Cenital) else {
+                continue;
+            };
+            let pies = centro + sitio_en_el_corro(i, ELENCO_CON_REPOSO.len());
+            commands.spawn((
+                dibujo,
+                Transform::from_xyz(pies.x, pies.y, 1.8 - pies.y * 1e-5)
+                    .with_scale(Vec3::splat(crate::reposo::ESCALA_CENITAL)),
+                crate::reposo::DeRelleno,
+                DelMapa,
+            ));
+        }
+    }
     for i in 0..crate::reposo::gente_pedida() {
         let quien = ELENCO_CON_REPOSO[i % ELENCO_CON_REPOSO.len()];
         let Some(dibujo) = reposos.dibujo(&assets, quien, crate::reposo::Vista::Cenital) else {
@@ -2120,9 +2200,9 @@ fn texto_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> String
         }
     }
     // Las notas al margen que ya no están a la vista.
-    if bitacora.0.len() > 1 {
+    if bitacora.notas.len() > 1 {
         s += "\n\nNotas anteriores";
-        for n in bitacora.0.iter().skip(1).take(3) {
+        for n in bitacora.notas.iter().skip(1).take(3) {
             s += &format!("\n· {}", recortar(&n.replace('\n', " "), 110));
         }
     }
@@ -2133,6 +2213,7 @@ pub fn seguir_al_narrador(
     mapa: Res<MapaDelValle>,
     ventana: Query<&Window>,
     t: Res<Transicion>,
+    cercania: Res<Cercania>,
     mut altura: ResMut<Altura>,
     narrador: Query<&Transform, (With<Narrador>, Without<CamaraValle>)>,
     mut camara: Query<(&mut Transform, &mut Projection), With<CamaraValle>>,
@@ -2150,12 +2231,13 @@ pub fn seguir_al_narrador(
         // A ras de mapa la cámara sigue al narrador, sin enseñar más allá
         // del borde del papel, y deja dicho a la de la sala dónde está.
         let (w, h) = mapa.datos.tamano;
+        let vista = vista / cercania.0;
         let margen = (Vec2::new(w as f32, h as f32) - vista).max(Vec2::ZERO) / 2.0;
         c.translation.x = n.translation.x.clamp(-margen.x, margen.x);
         c.translation.y = n.translation.y.clamp(-margen.y, margen.y);
         altura.ancla = a_sala(mapa, c.translation.truncate());
         altura.encuadre_mapa = vista.y * metros_por_px;
-        1.0
+        1.0 / cercania.0
     } else {
         // Subiendo, las dos cámaras enseñan lo mismo: la del mapa copia el
         // encuadre de la de la sala para que el dibujo no se despegue de la mesa.
@@ -2187,15 +2269,76 @@ fn correr_la_franja_de_luz(
 }
 
 pub fn animar_narrador(
+    reposos: Res<crate::reposo::Reposos>,
     narrador: Query<&Figura, With<Narrador>>,
-    mut dibujo: Query<&mut Sprite, With<DibujoNarrador>>,
+    mut dibujo: Query<
+        (&mut Sprite, &mut Visibility),
+        (With<DibujoNarrador>, Without<NarradorQuieto>),
+    >,
+    mut quietos: Query<(&NarradorQuieto, &mut Sprite, &mut Visibility), Without<DibujoNarrador>>,
 ) {
-    let (Ok(figura), Ok(mut sprite)) = (narrador.single(), dibujo.single_mut()) else {
+    let (Ok(figura), Ok((mut sprite, mut visible))) = (narrador.single(), dibujo.single_mut())
+    else {
         return;
     };
     if let Some(atlas) = &mut sprite.texture_atlas {
         atlas.index = figura.cuadro();
     }
+    // Tras un momento quieto pasa a sus tiras de reposo, las de la dirección
+    // en que mira. Llevan la misma transparencia que el dibujo de siempre
+    // (al mirar por una cámara se desvanece).
+    let reposa = figura.lleva_quieto() >= TARDA_EN_REPOSAR
+        && !reposos.parado()
+        && quietos.iter().any(|(q, ..)| q.0 == figura.direccion);
+    let ver = |si: bool| {
+        if si {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        }
+    };
+    if *visible != ver(!reposa) {
+        *visible = ver(!reposa);
+    }
+    let alfa = sprite.color.alpha();
+    for (q, mut s, mut v) in &mut quietos {
+        let quiere = ver(reposa && q.0 == figura.direccion);
+        if *v != quiere {
+            *v = quiere;
+        }
+        if s.color.alpha() != alfa {
+            s.color.set_alpha(alfa);
+        }
+    }
+}
+
+/// Quieto junto a alguien, la cámara del mapa se acerca despacio; al echar
+/// a andar, vuelve.
+fn acercarse_a_la_gente(
+    time: Res<Time>,
+    mut cercania: ResMut<Cercania>,
+    narrador: Query<(&Figura, &Transform), With<Narrador>>,
+    gente: Query<&GlobalTransform, (With<crate::reposo::EnReposo>, Without<NarradorQuieto>)>,
+) {
+    let Ok((figura, n)) = narrador.single() else {
+        return;
+    };
+    let aqui = n.translation.truncate();
+    let junto = figura.lleva_quieto() >= QUIETO_PARA_ACERCAR
+        && gente
+            .iter()
+            .any(|g| g.translation().truncate().distance(aqui) <= JUNTO_A_ALGUIEN_PX);
+    let meta = if junto { CERCANIA_JUNTO_A_ALGUIEN } else { 1.0 };
+    let k = (2.5 * time.delta_secs()).min(1.0);
+    let nueva = cercania.0 + (meta - cercania.0) * k;
+    if (nueva - cercania.0).abs() > 1e-4 {
+        cercania.0 = nueva;
+    }
+}
+
+/// Las notas al margen se retiran solas al cabo de un rato.
+fn envejecer_las_notas(time: Res<Time>, mut bitacora: ResMut<Bitacora>) {
+    bitacora.edad += time.delta_secs();
 }
 
 /// Al pie del gran árbol la copa se aclara para no perder de vista al narrador.
@@ -2596,21 +2739,23 @@ fn pintar_interfaz(
     };
     if let Ok((mut t, mut v)) = textos.p1().single_mut() {
         // Con el cuaderno o el balance abiertos, las notas al margen se apartan.
-        *v = ver(paneles.balances.is_empty() && !paneles.cuaderno);
-        // Una sola nota a la vista; las anteriores se leen en el cuaderno.
-        let notas: Vec<&str> = bitacora.0.iter().take(1).map(String::as_str).collect();
-        t.0 = if notas.is_empty() {
-            "Notas al margen".into()
-        } else {
-            notas.join("\n\n")
-        };
+        // Una sola nota a la vista, y solo un rato; las anteriores se leen
+        // en el cuaderno.
+        let nota = bitacora.a_la_vista();
+        let en_la_mano = p.mundo.en_la_mano.is_some();
+        *v =
+            ver(paneles.balances.is_empty() && !paneles.cuaderno && (nota.is_some() || en_la_mano));
+        t.0 = nota.unwrap_or_default().to_owned();
         if let Some(f) = p
             .mundo
             .en_la_mano
             .as_ref()
             .and_then(|id| p.guion.fichas.iter().find(|f| f.id == *id))
         {
-            t.0 += &format!("\n\nLlevas a la vista: «{}»", recortar(&f.texto, 90));
+            if !t.0.is_empty() {
+                t.0 += "\n\n";
+            }
+            t.0 += &format!("Llevas a la vista: «{}»", recortar(&f.texto, 90));
         }
     }
     // El globo va sobre la cabeza de quien habla, si está en el mapa.
@@ -3105,6 +3250,32 @@ mod tests {
     }
 
     #[test]
+    fn en_el_corro_nadie_pisa_a_nadie_ni_al_narrador() {
+        let sitios: Vec<Vec2> = (0..9).map(|i| sitio_en_el_corro(i, 9)).collect();
+        for (i, a) in sitios.iter().enumerate() {
+            assert!(a.length() > 80.0 && a.length() < JUNTO_A_ALGUIEN_PX);
+            for b in &sitios[i + 1..] {
+                assert!(a.distance(*b) > 40.0, "{a} {b}");
+            }
+        }
+    }
+
+    #[test]
+    fn las_notas_se_retiran_solas_y_las_largas_duran_mas() {
+        let mut b = Bitacora::default();
+        assert_eq!(b.a_la_vista(), None);
+        b.anotar("Corta.".into());
+        b.edad = 6.0;
+        assert_eq!(b.a_la_vista(), Some("Corta."));
+        b.edad = 8.0;
+        assert_eq!(b.a_la_vista(), None);
+        assert!(dura_la_nota(&"x".repeat(200)) > 20.0);
+        // Una nota nueva vuelve a salir.
+        b.anotar("Otra.".into());
+        assert_eq!(b.a_la_vista(), Some("Otra."));
+    }
+
+    #[test]
     fn la_figura_elige_su_fila_de_la_hoja() {
         // Los índices son los de assets/arte/sprites/personajes_64.ron.
         let mut f = Figura::default();
@@ -3209,8 +3380,8 @@ mod tests {
         b.anotar_ficha(format!("{AVISO_DE_FICHA}: «una»"));
         b.anotar("Otra cosa.".into());
         b.anotar_ficha(format!("{AVISO_DE_FICHA}: «dos»"));
-        assert_eq!(b.0.len(), 2);
-        assert!(b.0[0].contains("dos"));
+        assert_eq!(b.notas.len(), 2);
+        assert!(b.notas[0].contains("dos"));
     }
 
     #[test]
@@ -3569,7 +3740,11 @@ mod tests {
             .collect();
         let mut b = Bitacora::default();
         anotar_sucesos(&p, &mapa, &sucesos, &mut b);
-        assert_eq!(b.0.len(), 1);
-        assert!(b.0[0].contains("Y otras 2 en el cuaderno."), "{}", b.0[0]);
+        assert_eq!(b.notas.len(), 1);
+        assert!(
+            b.notas[0].contains("Y otras 2 en el cuaderno."),
+            "{}",
+            b.notas[0]
+        );
     }
 }
