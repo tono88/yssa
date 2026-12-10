@@ -13,6 +13,7 @@ mod camara;
 #[cfg(not(target_arch = "wasm32"))]
 mod capturas;
 mod cel;
+mod galerias;
 mod grieta;
 mod hud;
 mod interfaz;
@@ -64,6 +65,7 @@ fn main() {
     app.add_plugins((
         cel::CelPlugin,
         grieta::GrietaPlugin,
+        galerias::GaleriasPlugin,
         terraza::TerrazaPlugin,
         reposo::ReposoPlugin,
         interfaz::InterfazPlugin,

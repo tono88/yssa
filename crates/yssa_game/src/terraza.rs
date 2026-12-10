@@ -371,7 +371,8 @@ fn cruzar(
         terraza.velo = 0.0;
         return;
     }
-    let junto = perfil.junto_a_la_camara()
+    let junto = perfil.cual() == 0
+        && perfil.junto_a_la_camara()
         && *vista == Vista::Valle
         && altura.s <= 0.0
         && !paneles.cuaderno

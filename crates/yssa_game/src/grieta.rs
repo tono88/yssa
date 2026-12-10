@@ -24,10 +24,11 @@ impl Plugin for GrietaPlugin {
                     aviso_del_tramo,
                     pasar_por_la_boca,
                     aguada,
-                    mover,
+                    mover.in_set(Paso::Mover),
                     hablar_con_el_maestro,
-                    dibujar,
+                    dibujar.in_set(Paso::Dibujar),
                     dar_vida,
+                    mostrar_la_region,
                 )
                     .chain()
                     .after(crate::valle::seguir_al_narrador),
@@ -35,7 +36,21 @@ impl Plugin for GrietaPlugin {
     }
 }
 
-const ESCENARIO: &str = include_str!("../../../assets/mundo/grieta_norte.ron");
+/// Dónde se cuelgan las reglas propias de una región: después de mover
+/// al narrador y antes de pintarlo.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Paso {
+    Mover,
+    Dibujar,
+}
+
+/// Las regiones de perfil que se juegan, cada una con su boca en el mapa.
+const ESCENARIOS: [&str; 2] = [
+    include_str!("../../../assets/mundo/grieta_norte.ron"),
+    include_str!("../../../assets/mundo/galerias_viejas.ron"),
+];
+/// La región de las galerías viejas en `Perfil::todos`.
+pub const GALERIAS: usize = 1;
 
 /// A qué distancia de la boca, en px del mapa, se puede bajar por ella.
 const CERCA_DE_LA_BOCA: f32 = 72.0;
@@ -64,7 +79,10 @@ pub struct Perfil {
     /// Dentro de la cámara de la grieta: ni se anda ni se pinta el perfil.
     pub en_camara: bool,
     pub cuerpo: Cuerpo,
+    /// La región en la que se está o la última en la que se estuvo.
     pub escenario: Escenario,
+    todos: Vec<Escenario>,
+    cual: usize,
     /// El nivel tal como está ahora: con o sin las cuerdas de oficio, con
     /// la pasarela rota o rehecha (`sabe`, `rehecha`).
     nivel: perfil::Nivel,
@@ -90,12 +108,21 @@ pub struct Perfil {
     empieza_en_la_camara: bool,
     /// La aguada en curso: segundos que lleva y a qué vista lleva.
     cambio: Option<(f32, bool)>,
+    /// Lo que E hace aquí según las reglas propias de la región (el agua
+    /// de las galerías); la barra de ayuda lo enseña.
+    pub pista_de_region: Option<&'static str>,
 }
 
 impl Perfil {
     fn nuevo() -> Perfil {
-        let escenario = perfil::leer_escenario(ESCENARIO).expect("grieta_norte.ron debe cargar");
+        let todos: Vec<Escenario> = ESCENARIOS
+            .iter()
+            .map(|texto| perfil::leer_escenario(texto).expect("los escenarios de perfil cargan"))
+            .collect();
+        let escenario = todos[0].clone();
         Perfil {
+            todos,
+            cual: 0,
             nivel: escenario.nivel_para(false, false),
             rehecha: false,
             sabe: false,
@@ -114,13 +141,52 @@ impl Perfil {
             ha_bajado: false,
             empieza_en_la_camara: false,
             cambio: None,
+            pista_de_region: None,
         }
     }
 
-    /// ¿Está el narrador del mapa junto a la boca? `px` son px del mapa.
+    /// ¿Está el narrador del mapa junto a una boca? `px` son px del mapa.
     pub fn boca_cerca(&self, px: (f32, f32)) -> bool {
-        let (bx, by) = self.escenario.boca_en_el_mapa;
-        !self.activo && (px.0 - bx).hypot(px.1 - by) <= CERCA_DE_LA_BOCA
+        self.boca_a_mano(px).is_some()
+    }
+
+    /// La región a cuya boca se llega desde `px` del mapa.
+    fn boca_a_mano(&self, px: (f32, f32)) -> Option<usize> {
+        if self.activo {
+            return None;
+        }
+        self.todos.iter().position(|e| {
+            let (bx, by) = e.boca_en_el_mapa;
+            (px.0 - bx).hypot(px.1 - by) <= CERCA_DE_LA_BOCA
+        })
+    }
+
+    /// Cambia de región de perfil (antes de bajar por su boca).
+    fn ir_a(&mut self, cual: usize) {
+        if cual != self.cual {
+            self.cual = cual;
+            self.escenario = self.todos[cual].clone();
+            self.nivel = self.escenario.nivel_para(self.sabe, self.rehecha);
+            self.ultimo_firme = None;
+            self.cayo_desde = None;
+        }
+    }
+
+    /// Los datos de una región, esté o no en curso.
+    pub fn escenario_de(&self, cual: usize) -> &Escenario {
+        &self.todos[cual]
+    }
+
+    /// La región de perfil en curso (su puesto en la lista).
+    pub fn cual(&self) -> usize {
+        self.cual
+    }
+
+    /// Para las reglas propias de una región (el agua de las galerías):
+    /// mueve al narrador a un sitio, de pie.
+    pub fn llevar_a(&mut self, x: f32, y: f32) {
+        self.cuerpo = Cuerpo::en(x, y);
+        self.cuerpo.en_suelo = true;
     }
 
     /// Abajo o cambiando de vista: el narrador del mapa no anda.
@@ -185,6 +251,9 @@ impl Perfil {
 /// Lo que pinta la grieta: todo cuelga de aquí y se oculta al salir.
 #[derive(Component)]
 struct Escena;
+/// Lo que solo se pinta en una región de perfil (su puesto en la lista).
+#[derive(Component)]
+pub struct DeRegion(pub usize);
 #[derive(Component)]
 struct NarradorDePerfil;
 /// El narrador cuando lleva un rato quieto: respira y hace sus gestos, los
@@ -214,6 +283,25 @@ struct TrasLaVuelta(bool);
 /// el recorrido entero sin el modo de pruebas.
 pub fn tramo_de_la_terraza() -> bool {
     crate::valle::parametro("tramo").as_deref() == Some("terraza")
+}
+
+/// `?tramo=mano_ocre`: el segundo tramo, las galerías viejas y su cámara.
+pub fn tramo_de_la_mano_ocre() -> bool {
+    crate::valle::parametro("tramo").as_deref() == Some("mano_ocre")
+}
+
+/// Cada región de perfil enseña solo lo suyo.
+fn mostrar_la_region(perfil: Res<Perfil>, mut grupos: Query<(&DeRegion, &mut Visibility)>) {
+    for (region, mut v) in &mut grupos {
+        let quiere = if region.0 == perfil.cual {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        if *v != quiere {
+            *v = quiere;
+        }
+    }
 }
 
 /// El aviso de Emil (círculo 1) abre el tramo de la terraza. Se dice en
@@ -334,7 +422,7 @@ fn luciernaga(base: Vec2, fase: f32, t: f32) -> (Vec2, usize) {
     (base + ronda, ((t * 2.5 + fase) as usize) % 4)
 }
 
-fn crear(
+pub(crate) fn crear(
     mut commands: Commands,
     assets: Res<AssetServer>,
     mapa: Res<MapaDelValle>,
@@ -344,6 +432,17 @@ fn crear(
     mut juego: ResMut<crate::valle::Juego>,
     mut bitacora: ResMut<crate::valle::Bitacora>,
 ) {
+    if tramo_de_la_mano_ocre() {
+        // El tramo empieza con la lámpara y el saber de los legajos; el
+        // saber del agua lo da Mara dentro.
+        let m = &mut juego.partida.mundo;
+        m.habilidades.insert("lampara".into());
+        m.habilidades.insert("leer_legajos".into());
+        bitacora.anotar(
+            "Los legajos hablan de una mano pintada al fondo de las galerías viejas. Mara anda dentro."
+                .into(),
+        );
+    }
     if tramo_de_la_terraza() {
         let m = &mut juego.partida.mundo;
         m.habilidades.insert("captador".into());
@@ -356,7 +455,7 @@ fn crear(
         );
         bitacora.anotar("Joel está abajo, en la grieta. La boca queda a un paso.".into());
     }
-    let e = &perfil.escenario;
+    let e = &perfil.todos[0];
     let piezas = yssa_core::reposo::Secretos::leer(include_str!(
         "../../../assets/arte/secretos/secretos.ron"
     ))
@@ -369,7 +468,7 @@ fn crear(
     let capa = |nombre: &str| {
         Sprite::from_image(assets.load(format!("arte/valle/grietas_del_norte/{nombre}.png")))
     };
-    commands
+    let raiz = commands
         .spawn((
             Transform::from_translation(centro.extend(500.0)),
             Visibility::Hidden,
@@ -381,6 +480,39 @@ fn crear(
                 Sprite::from_color(PAPEL_GRIETA, Vec2::new(e.ancho * 3.0, e.alto * 3.0)),
                 Transform::from_xyz(0.0, 0.0, 0.0),
             ));
+            // El narrador es el mismo en todas las regiones.
+            n.spawn((
+                Sprite::from_atlas_image(
+                    assets.load("arte/valle/narrador_perfil/narrador_perfil_hoja_200x300.png"),
+                    TextureAtlas {
+                        layout: atlas.add(TextureAtlasLayout::from_grid(CUADRO, 8, 1, None, None)),
+                        index: REPOSO,
+                    },
+                ),
+                Transform::from_xyz(0.0, 0.0, 3.0),
+                NarradorDePerfil,
+            ));
+            if let Some(dibujo) = reposos.dibujo(&assets, "narrador", crate::reposo::Vista::Perfil)
+            {
+                n.spawn((
+                    dibujo,
+                    Transform::from_xyz(0.0, 0.0, 3.0)
+                        .with_scale(Vec3::splat(crate::reposo::ESCALA_DE_PERFIL)),
+                    Visibility::Hidden,
+                    NarradorEnReposo,
+                ));
+            }
+        })
+        .id();
+    // Las grietas del norte.
+    commands
+        .spawn((
+            Transform::default(),
+            Visibility::Inherited,
+            DeRegion(0),
+            ChildOf(raiz),
+        ))
+        .with_children(|n| {
             n.spawn((
                 capa("capa_1_fondo"),
                 Transform::from_xyz(0.0, 0.0, 1.0),
@@ -439,27 +571,6 @@ fn crear(
                         Transform::from_translation(sitio(x, y, 2.5)),
                     ));
                 }
-            }
-            n.spawn((
-                Sprite::from_atlas_image(
-                    assets.load("arte/valle/narrador_perfil/narrador_perfil_hoja_200x300.png"),
-                    TextureAtlas {
-                        layout: atlas.add(TextureAtlasLayout::from_grid(CUADRO, 8, 1, None, None)),
-                        index: REPOSO,
-                    },
-                ),
-                Transform::from_xyz(0.0, 0.0, 3.0),
-                NarradorDePerfil,
-            ));
-            if let Some(dibujo) = reposos.dibujo(&assets, "narrador", crate::reposo::Vista::Perfil)
-            {
-                n.spawn((
-                    dibujo,
-                    Transform::from_xyz(0.0, 0.0, 3.0)
-                        .with_scale(Vec3::splat(crate::reposo::ESCALA_DE_PERFIL)),
-                    Visibility::Hidden,
-                    NarradorEnReposo,
-                ));
             }
             // Joel, de perfil: la misma hoja, cámara y escala que el narrador.
             if let Some(m) = &e.maestro {
@@ -535,12 +646,40 @@ fn crear(
             ));
         });
 
-    // La boca en el mapa, vista desde arriba.
-    let boca = a_mundo(&mapa.0, e.boca_en_el_mapa);
-    commands.spawn((
-        Sprite::from_image(assets.load("arte/valle/piezas/boca_cenital.png")),
-        Transform::from_xyz(boca.x, boca.y, 1.6),
-    ));
+    // Las galerías viejas: las mismas tres capas. Lo que se mueve (agua,
+    // palanca, balsa, mano) lo pone y lo anima `galerias`.
+    let capa_de = |nombre: &str| {
+        Sprite::from_image(assets.load(format!("arte/valle/galerias_viejas/{nombre}.png")))
+    };
+    commands
+        .spawn((
+            Transform::default(),
+            Visibility::Hidden,
+            DeRegion(GALERIAS),
+            ChildOf(raiz),
+        ))
+        .with_children(|n| {
+            n.spawn((
+                capa_de("capa_1_fondo"),
+                Transform::from_xyz(0.0, 0.0, 1.0),
+                Capa(0.5),
+            ));
+            n.spawn((capa_de("capa_2_juego"), Transform::from_xyz(0.0, 0.0, 2.0)));
+            n.spawn((
+                capa_de("capa_3_frente"),
+                Transform::from_xyz(0.0, 0.0, 4.0),
+                Capa(1.3),
+            ));
+        });
+
+    // Las bocas en el mapa, vistas desde arriba.
+    for e in &perfil.todos {
+        let boca = a_mundo(&mapa.0, e.boca_en_el_mapa);
+        commands.spawn((
+            Sprite::from_image(assets.load("arte/valle/piezas/boca_cenital.png")),
+            Transform::from_xyz(boca.x, boca.y, 1.6),
+        ));
+    }
 
     // La aguada de papel que se lleva una vista y trae la otra.
     commands.spawn((
@@ -575,11 +714,15 @@ fn pasar_por_la_boca(
     // de cuadros después, si se pidió, se baja.
     if *arranque < 3 {
         *arranque += 1;
+        if *arranque == 1 && tramo_de_la_mano_ocre() {
+            perfil.ir_a(GALERIAS);
+        }
         let (bx, by) = perfil.escenario.boca_en_el_mapa;
         let pedido = crate::valle::parametro("perfil");
         let junto_a_la_camara = pedido.as_deref() == Some("camara");
         let abajo = junto_a_la_camara || pedido.as_deref() == Some("1");
         let junto = tramo_de_la_terraza()
+            || tramo_de_la_mano_ocre()
             || crate::valle::parametro("inicio")
                 .is_some_and(|z| mapa.0.zona_en(bx, by).is_some_and(|zona| zona.id == z));
         if *arranque == 1 && (abajo || junto) {
@@ -616,10 +759,12 @@ fn pasar_por_la_boca(
             perfil.cambio = Some((0.0, false));
         }
     } else if accion
-        && narrador
+        && let Some(cual) = narrador
             .single()
-            .is_ok_and(|n| perfil.boca_cerca(a_px(&mapa.0, n.translation.truncate())))
+            .ok()
+            .and_then(|n| perfil.boca_a_mano(a_px(&mapa.0, n.translation.truncate())))
     {
+        perfil.ir_a(cual);
         perfil.cambio = Some((0.0, true));
     }
 }

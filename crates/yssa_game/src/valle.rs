@@ -253,6 +253,7 @@ fn publicar_estado(
     mundo: Res<ProgresionDelValle>,
     perfil: Res<crate::grieta::Perfil>,
     terraza: Res<crate::terraza::Terraza>,
+    galerias: Res<crate::galerias::Galerias>,
     narrador: Query<&Transform, With<Narrador>>,
     mut ultimo: Local<String>,
 ) {
@@ -270,6 +271,12 @@ fn publicar_estado(
         &mundo.0,
         perfil.activo.then_some((perfil.cuerpo.x, perfil.cuerpo.y)),
         terraza.estado(),
+    );
+    let estado = format!(
+        r#"{},"galerias":{},"region_de_perfil":{}}}"#,
+        estado.strip_suffix('}').unwrap_or(&estado),
+        galerias.estado(),
+        perfil.cual()
     );
     if estado == *ultimo {
         return;
@@ -3177,7 +3184,9 @@ fn pintar_interfaz(
         }
         if perfil.activo {
             s = String::from("A D  andar     W S  cuerdas     Espacio  saltar     ");
-            s += if perfil.secreto_a_mano().is_some() {
+            s += if let Some(pista) = perfil.pista_de_region {
+                pista
+            } else if perfil.secreto_a_mano().is_some() {
                 "E  mirar de cerca"
             } else if perfil.junto_al_maestro(terraza.visitada()) {
                 "E  hablar con Joel"
@@ -3189,6 +3198,8 @@ fn pintar_interfaz(
                 "E o seguir subiendo  salir por la boca"
             } else if perfil.escenario.cerca_de_la_camara(&perfil.cuerpo) {
                 "Ponte delante del hueco de la cámara"
+            } else if perfil.cual() == crate::grieta::GALERIAS {
+                "La cámara está al fondo, pasada el agua"
             } else {
                 "La cámara está al otro lado, abajo"
             };
