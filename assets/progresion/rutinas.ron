@@ -71,7 +71,7 @@ Rutinas(
                 Tramo(dias: [Martes, Jueves], desde: (18, 0), hasta: (20, 0), zona: "comedor_viejo_camino", hace: "Cena en el comedor del Viejo Camino. Se sienta de cara a la puerta."),
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes], desde: (13, 0), hasta: (17, 0), zona: "grieta_bomba", hace: "En Condensación alta se queda abajo, midiendo hasta dónde sube el agua.", temporadas: ["condensacion_alta"]),
             ]),
-        Rutina(quien: "emil", casa: "fuera",
+        Rutina(quien: "emil", casa: "casa_emil",
             reposo: "Gira el anillo en el dedo con el pulgar; levanta la taza, descubre que está vacía y la vuelve a dejar exactamente sobre su marca.",
             tramos: [
                 Tramo(dias: [Jueves], desde: (16, 0), hasta: (18, 0), zona: "mirador", hace: "Jueves de mirador. Sube con su taza y cuenta las copas de nuevo."),

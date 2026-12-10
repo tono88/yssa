@@ -55,7 +55,7 @@ P=[
  t(["Martes","Jueves"],(18,0),(20,0),"comedor_viejo_camino","Cena en el comedor del Viejo Camino. Se sienta de cara a la puerta."),
  t(LV,(13,0),(17,0),"grieta_bomba","En Condensación alta se queda abajo, midiendo hasta dónde sube el agua.",None,["condensacion_alta"]),
 ]),
-("emil","fuera","Gira el anillo en el dedo con el pulgar; levanta la taza, descubre que está vacía y la vuelve a dejar exactamente sobre su marca.",[
+("emil","casa_emil","Gira el anillo en el dedo con el pulgar; levanta la taza, descubre que está vacía y la vuelve a dejar exactamente sobre su marca.",[
  t("Jueves",(16,0),(18,0),"mirador","Jueves de mirador. Sube con su taza y cuenta las copas de nuevo."),
  t("Domingo",(11,0),(15,0),"mirador","Mientras los demás comen, cuenta. Manda la cifra a quien no la pidió."),
  t(["Lunes","Miercoles","Viernes"],(21,0),(24,0),"mirador","Expone placas de noche, cuando nadie cruza la pasarela."),
