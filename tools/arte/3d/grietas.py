@@ -1,9 +1,11 @@
 """Región de muestra de perfil (#69): las grietas del norte, en tres capas (fondo, plano de juego, primer plano)
 con terrazas, pasarelas de cuerda, poleas de Mara y la bomba vieja. Arriba se ve la boca, el mismo umbral
 que en el mapa cenital (anillo de piedras y banderola roja), con la cuerda que baja.
-Uso: python3 grietas.py  ->  /tmp/grietas_{fondo,juego,frente}.png (con alfa)
+Uso: python3 grietas.py [--con-figura]  ->  /tmp/grietas_{fondo,juego,frente,torno}.png (con alfa)
+La capa de juego sale sin narrador (el juego pone el suyo); --con-figura lo pinta para láminas.
+La cuerda del torno de la derecha va en su propia capa (torno), alineada con las demás, para moverla aparte.
 """
-import bpy, math, random
+import bpy, math, random, sys
 from mathutils import Vector
 from lib3d import *
 from narrador3d import narrador
@@ -51,7 +53,7 @@ def escena_grietas():
     rnd = random.Random(8)
     piedra = m('piedra', '#a9a6a0'); piedra2 = m('piedra2', '#7d8a96'); lejos = m('lejos', '#c9ccd2'); musgo = m('musgo', '#9cb48e')
     canamo = m('canamo', '#c9b07a'); oxido = m('oxido', '#b8704e'); madera = m('madera', '#a08060')
-    fondo, juego, frente = [], [], []
+    fondo, juego, frente, torno = [], [], [], []
     # ---- fondo: la pared lejana de la grieta y la luz que cae
     fondo.append(roca('pared_lejana', [(-17, -1), (17, -1), (17, 18), (-17, 18)], 12, 1, lejos))
     for i in range(6):
@@ -83,7 +85,11 @@ def escena_grietas():
         bpy.ops.mesh.primitive_torus_add(location=(x + 0.4, -0.6, z), major_radius=0.45, minor_radius=0.08, rotation=(math.pi / 2, 0, 0))
         t = bpy.context.object; t.data.materials.append(oxido); juego.append(t)
         juego.append(caja('brazo', (x - 0.2, -0.6, z + 0.1), (1.6, 0.2, 0.2), madera, 0.03))
-        juego += cuerda((x + 0.85, -0.6, z), (x + 0.85, -0.6, z - 6.5), comba=0.0, r=0.025, mat=canamo)
+        if x > 0:   # el torno de la derecha une las dos terrazas: pieza suelta
+            torno += cuerda((x + 0.85, -0.6, z), (x + 0.85, -0.6, 8.75), comba=0.0, r=0.025, mat=canamo)
+            torno.append(caja('gancho', (x + 0.85, -0.6, 8.68), (0.16, 0.08, 0.14), oxido, 0.03))
+        else:
+            juego += cuerda((x + 0.85, -0.6, z), (x + 0.85, -0.6, z - 6.5), comba=0.0, r=0.025, mat=canamo)
     juego.append(caja('cesta', (-3.95, -0.6, 8.0), (0.8, 0.8, 0.6), m('cesta', '#c9a06a'), 0.08))
     # la bomba vieja en el fondo de la grieta
     juego.append(cilindro('tanque', (1.8, 0, 0.6), 1.0, 1.6, oxido))
@@ -97,17 +103,17 @@ def escena_grietas():
     juego.append(caja('banderola', (3.7, -0.3, 19.2), (0.9, 0.05, 0.5), m('tela', '#d4574a'), 0.02))
     juego += cuerda((-0.5, -0.6, 17.8), (-0.6, -0.6, 10.6), comba=0.0, r=0.03, mat=canamo)
     # el narrador, para la escala, en la pasarela de abajo
-    n = narrador(loc=(-1.5, -0.3, 6.5), rotz=math.pi / 2)
-    juego.append(n)
+    if '--con-figura' in sys.argv:
+        juego.append(narrador(loc=(-1.5, -0.3, 6.5), rotz=math.pi / 2))
     # ---- primer plano: rocas oscuras y cuerdas que cuelgan cerca de la cámara
     frente.append(roca('roca_frente_izq', ruido_contorno([(-17, -1.5), (-11, -1.5), (-12.5, 3.5), (-10.6, 8), (-13, 18.5), (-17, 18.5)], rnd, 0.3), -6, 1, m('frente', '#6d6a72')))
     frente.append(roca('roca_frente_der', ruido_contorno([(17, -1.5), (11.5, -1.5), (12.2, 5), (10.8, 11), (12.5, 18.5), (17, 18.5)], rnd, 0.3), -6, 1, m('frente2', '#5e6470')))
     for x in (-10.2, 9.8, 10.6):
         frente += cuerda((x, -6.5, 18.5), (x + 0.2, -6.5, rnd.uniform(9, 13)), comba=0.0, r=0.05, mat=m('canamo_osc', '#8a7a5a'))
-    capas = dict(fondo=capa(fondo, 'fondo'), juego=capa(juego, 'juego'), frente=capa(frente, 'frente'))
+    capas = dict(fondo=capa(fondo, 'fondo'), juego=capa(juego, 'juego'), frente=capa(frente, 'frente'), torno=capa(torno, 'torno'))
     sol((-0.35, 0.25, -0.9), 3.4); relleno(0.5)
     camara((0, -40, 9.4), (0, 0, 9.4), orto=35)
-    for nom in ('fondo', 'juego', 'frente'):
+    for nom in ('fondo', 'juego', 'frente', 'torno'):
         for k, c in capas.items(): c.hide_render = (k != nom)
         render(f'/tmp/grietas_{nom}.png')
 

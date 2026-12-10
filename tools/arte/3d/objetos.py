@@ -50,6 +50,12 @@ def camara_natural():
     o.append(esfera('brillo', (0, -0.4, 0.5), 0.08, plano('o_brillo', '#fff2c0')))
     for i in range(3):
         o.append(esfera('raiz', (-0.4 + i * 0.4, -0.25, 0.06), 0.18, m('corteza', '#9b7b62'), esc=(1.2, 1.5, 0.4)))
+    # vetas de corteza, dos muñones de rama y musgo arriba: que se lea tronco hueco, no huevo
+    for i, x in enumerate((-0.42, -0.2, 0.22, 0.44)):
+        o.append(esfera('veta', (x, -0.22 - 0.08 * (abs(x) < 0.3), 0.75 + 0.1 * (i % 2)), 0.07, m('corteza2', '#7e6250'), esc=(0.6, 0.6, 6.5)))
+    o.append(cilindro('muñon', (0.5, 0.05, 1.25), 0.08, 0.4, m('corteza', '#9b7b62'), rot=(0, 0.9, 0)))
+    o.append(cilindro('muñon', (-0.46, 0.05, 1.05), 0.06, 0.3, m('corteza', '#9b7b62'), rot=(0, -1.0, 0)))
+    o.append(esfera('musgo', (0, 0.05, 1.42), 0.34, m('musgo', '#9cb48e'), esc=(1.2, 1, 0.45)))
     return o
 
 def camara_construida():
