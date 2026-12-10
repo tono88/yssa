@@ -45,3 +45,16 @@ El mirador no es una cámara: es un punto de observación del Valle 2D, con el v
 Al final de `valle.ron`, `orden_querido` lista con `Antes(habilidad, abre)` qué saber o instrumento debe tenerse antes de que se abra una región, una puerta o una cámara. El motor lo comprueba (`cargo test -p yssa_core progresion`): si alguien borra un `Tiene` por descuido, la prueba falla. La lista es del guion: cuando cambie un requisito del diseño, se cambia aquí en el mismo commit.
 
 `requisitos_queridos` hace lo mismo para lo que no es habilidad: `Pide(abre, cond)` dice que una puerta o una cámara debe seguir pidiendo esa ficha (`TieneFicha`), ese hecho (`Hizo`, `NoHizo`) o ese círculo (`Circulo`), sola o dentro de un `Todas`. La comprobación es literal, sin simular el alcance.
+
+## Rutinas del elenco: `rutinas.ron`
+
+Dónde está y qué hace cada personaje con nombre cuando el guion no lo reclama (hito de profundidad). Propuesta de formato, pendiente de acordar con programación; hoy cubre el círculo 0 para Clara, Noa, Ari, Edda, Joel, Emil e Ilse.
+
+- `Rutina(quien, casa, reposo, tramos)`: `casa` es la zona donde está si ningún tramo aplica y donde duerme de 0:00 a 6:00; `reposo` es su gesto (biblia, «Gestos de reposo»).
+- `Tramo(dias, desde, hasta, zona, hace, si?, temporadas?)`: días y horas como en el guion (`Dia`, `(h, m)`); `si` es una `Cond` del guion (por defecto `Siempre`); `temporadas` vacía vale para todo el año.
+- Las citas mandan: si una escena, un evento o una relectura disponible necesita al personaje en otro sitio, está allí. La rutina nunca da fichas ni marca hechos: solo coloca gente y dice qué hace.
+- Entre los tramos que aplican gana el que nombra temporada y, después, el primero de la lista.
+- Una zona que el mapa todavía no pinta deja al personaje fuera de la vista.
+- Nada de lo que hace alguien en su rutina nombra algo humano ni adelanta una ficha. Las citas semanales del guion ya coinciden con la rutina (sábado en el terreno, domingo en casa de Edda, lunes en la escuela, jueves de Emil en el mirador).
+
+Se genera con `python3 tools/guion/rutinas.py assets/progresion/rutinas.ron assets/progresion/valle.ron`, que además comprueba zonas, horas y esas citas. Los nombres de temporada son los de la biblia y Ana no los ha validado.
