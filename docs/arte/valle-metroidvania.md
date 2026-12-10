@@ -82,3 +82,23 @@ Las grietas pasan a paleta cálida (sienas y ocres en lugar de grises azulados),
 - lianas en capa propia, `capa_2c_lianas.png`, alineada con las demás, para que el juego las mezca; va entre juego y primer plano.
 
 `assets/arte/valle/vida/luciernaga_64.png` (y `_32`) es una tira de 4 cuadros que late. El juego las suelta en el hueco de la grieta.
+
+## Instituto y archivo (#69, región mixta)
+
+`assets/arte/valle/instituto_archivo/` es el corte de perfil del edificio, en tres capas a la misma escala y con `geometria.json`. Está a 54,86 px por metro, con el centro de cámara en z = 9,3 m.
+
+- **Planta baja:** sala de lectura con ventanales, mesas y lámparas de pantalla verde. Tiene la puerta del laboratorio, cerrada hasta el círculo 1.
+- **Tres sótanos de legajos:** estanterías al fondo (decorado, sin colisión) y escaleras de mano corredizas para subir a los legajos altos.
+- **Escalera del archivo:** tramos en zigzag por el hueco de la izquierda. Arriba está la boca, con piedras y banderola: solo baja quien sabe qué busca.
+- **Montacargas:** a la derecha, con cables, jaula y torno. Lleva a la meseta más adelante.
+- **Trampilla:** en el suelo del tercer sótano, la del sótano de la cámara.
+
+`geometria.json` trae:
+
+| Clave | Qué es |
+|---|---|
+| `macizo` | Losas y muros |
+| `escalones` | Pares de puntos: el borde de cada peldaño |
+| `escalas` | Las escaleras de mano |
+| `puertas` | Las dos puertas |
+| `montacargas` | El hueco del montacargas |
