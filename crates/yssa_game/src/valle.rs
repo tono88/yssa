@@ -143,12 +143,22 @@ fn pruebas_permitidas() -> bool {
 pub fn parametro(nombre: &str) -> Option<String> {
     #[cfg(target_arch = "wasm32")]
     {
-        let consulta = web_sys::window()?.location().search().ok()?;
-        consulta
-            .trim_start_matches('?')
-            .split('&')
-            .find_map(|par| par.strip_prefix(nombre)?.strip_prefix('='))
-            .map(str::to_owned)
+        let ventana = web_sys::window()?;
+        let buscar = |consulta: &str| {
+            consulta
+                .trim_start_matches('?')
+                .split('&')
+                .find_map(|par| par.strip_prefix(nombre)?.strip_prefix('='))
+                .map(str::to_owned)
+        };
+        // Donde la dirección no llega a la página (el juego incrustado), la
+        // página puede dejar los parámetros en `window.yssa_parametros`.
+        buscar(&ventana.location().search().ok()?).or_else(|| {
+            js_sys::Reflect::get(&ventana, &"yssa_parametros".into())
+                .ok()?
+                .as_string()
+                .and_then(|p| buscar(&p))
+        })
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -2698,7 +2708,8 @@ fn mostrar_segun_vista(
         // Dentro de una cámara no hay contadores ni notas: solo el cuaderno.
         // Y quien ha cruzado no vuelve a ver cifras del tiempo en la grieta:
         // lo que pasó se nota en la gente.
-        let sin_cifras = reloj && perfil.activo && terraza.visitada();
+        let sin_cifras = reloj
+            && (crate::grieta::tramo_de_la_terraza() || (perfil.activo && terraza.visitada()));
         n.display = mostrar(en_valle && !sin_cifras && (central || !perfil.en_camara));
     }
     for mut n in &mut solo_acoplado {

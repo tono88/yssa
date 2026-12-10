@@ -246,15 +246,18 @@ fn crear(
     mut atlas: ResMut<Assets<TextureAtlasLayout>>,
     mut juego: ResMut<crate::valle::Juego>,
     mut bitacora: ResMut<crate::valle::Bitacora>,
+    mut dialogo: ResMut<crate::valle::Dialogo>,
 ) {
     if tramo_de_la_terraza() {
+        // El aviso de Emil (círculo 1) abre el tramo, a la vista.
+        dialogo.decir(
+            "Emil",
+            "Llegó un árbol nuevo al borde norte. Solo. Grande. Avisa a Joel.",
+        );
         let m = &mut juego.partida.mundo;
         m.habilidades.insert("captador".into());
         m.hechos.insert("ev_arbol_solitario".into());
-        bitacora.anotar(
-            "Emil: «Llegó un árbol nuevo al borde norte. Solo. Grande. Avisa a Joel.» Joel está abajo, en la grieta."
-                .into(),
-        );
+        bitacora.anotar("Joel está abajo, en la grieta. La boca queda a un paso.".into());
     }
     let e = &perfil.escenario;
     // El dibujo va lejos del mapa, fuera de su encuadre: así, mientras se
@@ -306,26 +309,29 @@ fn crear(
                 Transform::from_xyz(0.0, 0.0, 3.0),
                 NarradorDePerfil,
             ));
-            // Joel, con el dibujo que hay de él (de momento, el del mapa).
-            if let Some(m) = &e.maestro
-                && let Some(cuadro) = crate::valle::cuadro_de(&m.quien)
-            {
+            // Joel, de perfil: la misma hoja, cámara y escala que el narrador.
+            if let Some(m) = &e.maestro {
+                let escala = e.andar.alto / ALTO_EN_LA_HOJA;
+                let mut dibujo = Sprite::from_atlas_image(
+                    assets.load(format!(
+                        "arte/valle/elenco_perfil/{0}/{0}_perfil_hoja_200x300.png",
+                        m.quien
+                    )),
+                    TextureAtlas {
+                        layout: atlas.add(TextureAtlasLayout::from_grid(CUADRO, 8, 1, None, None)),
+                        index: REPOSO,
+                    },
+                );
+                // Mira hacia el torno, por donde llega el narrador.
+                dibujo.flip_x = true;
                 n.spawn((
-                    Sprite::from_atlas_image(
-                        assets.load("arte/sprites3d/personajes_64.png"),
-                        TextureAtlas {
-                            layout: atlas.add(TextureAtlasLayout::from_grid(
-                                UVec2::splat(64),
-                                4,
-                                25,
-                                None,
-                                None,
-                            )),
-                            index: cuadro,
-                        },
-                    ),
-                    Transform::from_translation(sitio(m.espera.0, m.espera.1 + 30.0 * 1.5, 2.9))
-                        .with_scale(Vec3::splat(1.5)),
+                    dibujo,
+                    Transform::from_translation(sitio(
+                        m.espera.0,
+                        m.espera.1 + PIES_EN_LA_HOJA * escala,
+                        2.9,
+                    ))
+                    .with_scale(Vec3::splat(escala)),
                     MaestroDePerfil,
                 ));
             }
@@ -614,7 +620,7 @@ fn hablar_con_el_maestro(
     if let (Some((x, y)), Ok(mut tr)) = (perfil.sitio_del_maestro(ya_miro), maestro.single_mut()) {
         let e = &perfil.escenario;
         tr.translation.x = x - e.ancho / 2.0;
-        tr.translation.y = y + 30.0 * 1.5 - e.alto / 2.0;
+        tr.translation.y = y + PIES_EN_LA_HOJA * e.andar.alto / ALTO_EN_LA_HOJA - e.alto / 2.0;
     }
     if !pulsadas.una(KeyCode::KeyE) || !perfil.junto_al_maestro(ya_miro) {
         return;
@@ -809,7 +815,16 @@ mod tests {
         };
         assert!(p.junto_al_maestro(false));
         assert!(!p.junto_al_maestro(true));
-        assert!(crate::valle::cuadro_de(&m.quien).is_some());
+        assert!(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join(format!(
+                    "../../assets/arte/valle/elenco_perfil/{0}/{0}_perfil_hoja_200x300.png",
+                    m.quien
+                ))
+                .exists(),
+            "falta la hoja de perfil de {}",
+            m.quien
+        );
     }
 
     #[test]
