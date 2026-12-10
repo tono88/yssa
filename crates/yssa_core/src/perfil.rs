@@ -99,8 +99,13 @@ pub fn leer(texto: &str) -> Result<Nivel, ron::error::SpannedError> {
 /// se sale, y dónde está su cámara.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Escenario {
-    /// La región del mundo a la que pertenece (id de `mundo`).
+    /// La región del mundo a la que pertenece (id de la progresión).
     pub region: String,
+    /// La puerta del mundo por la que se entra: su boca.
+    pub puerta: String,
+    /// La cámara de la progresión que hay dentro, si hay alguna.
+    #[serde(default)]
+    pub camara_id: Option<String>,
     pub ancho: f32,
     pub alto: f32,
     /// Dónde está la boca en el mapa cenital, en px del mapa pintado.
@@ -503,9 +508,20 @@ mod tests {
         for q in &e.nivel.cuerdas {
             assert!(q.x > 0.0 && q.x < e.ancho && q.arriba <= e.alto, "{q:?}");
         }
-        let mundo = crate::mundo::leer(include_str!("../../../assets/mundo/valle.ron")).unwrap();
-        let region = mundo.region(&e.region).expect("la región existe");
-        assert_eq!(region.vista, crate::mundo::Vista::Perfil);
+        let p =
+            crate::progresion::leer(include_str!("../../../assets/progresion/valle.ron")).unwrap();
+        let region = p.region(&e.region).expect("la región existe");
+        assert_eq!(region.vista, crate::progresion::Vista::Perfil);
+        // Se entra por una boca del mundo y la cámara de dentro es una de
+        // las del guion.
+        let (destino, puerta) = p
+            .puerta(&e.puerta)
+            .expect("la boca es una puerta del mundo");
+        assert_eq!(destino.id, e.region);
+        assert_eq!(puerta.umbral, crate::progresion::Umbral::Boca);
+        let camara = e.camara_id.as_deref().expect("la grieta tiene cámara");
+        let camara = p.camaras.iter().find(|c| c.id == camara).unwrap();
+        assert!(region.zonas.contains(&camara.zona));
     }
 
     #[test]

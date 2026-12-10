@@ -7,8 +7,9 @@
 //! y otras, las grietas y galerías, de perfil. Al círculo de los árboles
 //! solo se pasa desde una **cámara**.
 //!
-//! Los datos van en `assets/mundo/valle.ron` y los define el guion. Este
-//! módulo los lee, los valida y responde a dos preguntas que no pueden
+//! Los datos los escribe el guion en `assets/progresion/valle.ron`
+//! (`progresion::Progresion::a_mundo` los trae aquí). Este módulo los
+//! valida y responde a dos preguntas que no pueden
 //! fallar nunca: ¿se llega a todo? (`alcance`) y ¿hay algún sitio del que
 //! ya no se pueda salir con lo necesario? (`bloqueos_blandos`).
 
@@ -373,8 +374,6 @@ impl MundoValle {
 mod tests {
     use super::*;
 
-    const VALLE: &str = include_str!("../../../assets/mundo/valle.ron");
-
     fn claves(ids: &[&str]) -> BTreeSet<String> {
         ids.iter().map(|s| (*s).to_owned()).collect()
     }
@@ -467,51 +466,5 @@ mod tests {
             errores.iter().any(|e| e.contains("cámara ojo")),
             "{errores:?}"
         );
-    }
-
-    #[test]
-    fn el_valle_se_recorre_entero_y_sin_bloqueos() {
-        let m = leer(VALLE).unwrap();
-        assert!(m.validar().is_empty(), "{:#?}", m.validar());
-        // Hay al menos una región de perfil unida al mapa cenital, y una
-        // cámara dentro: el primer objetivo jugable del replanteo.
-        let perfil: Vec<&Region> = m
-            .regiones
-            .iter()
-            .filter(|r| r.vista == Vista::Perfil)
-            .collect();
-        assert!(!perfil.is_empty());
-        assert!(
-            m.camaras
-                .iter()
-                .any(|c| perfil.iter().any(|r| r.id == c.region))
-        );
-        // Sin claves no se mira desde todas las cámaras: hay progresión.
-        assert!(m.camaras_abiertas(&claves(&[])).count() < m.camaras.len());
-    }
-
-    #[test]
-    fn las_zonas_del_mapa_pintado_existen_y_tienen_una_sola_region() {
-        let m = leer(VALLE).unwrap();
-        let mapa =
-            crate::mapa::leer_zonas(include_str!("../../../assets/mapas/valle_c0/zonas.ron"))
-                .unwrap();
-        let mut vistas = HashSet::new();
-        for r in &m.regiones {
-            for z in &r.zonas {
-                assert!(mapa.zonas.iter().any(|zona| &zona.id == z), "{z}");
-                assert!(vistas.insert(z), "{z} está en dos regiones");
-            }
-        }
-        for c in &m.camaras {
-            if let Some(z) = &c.zona {
-                assert_eq!(
-                    m.region_de_zona(z).map(|r| &r.id),
-                    Some(&c.region),
-                    "{}",
-                    c.id
-                );
-            }
-        }
     }
 }

@@ -162,7 +162,7 @@ fn crear(
             if let Some((cx, cy)) = e.camara {
                 n.spawn((
                     Sprite {
-                        image: assets.load("arte/valle/piezas/camara_construida_perfil.png"),
+                        image: assets.load("arte/valle/piezas/camara_natural_perfil.png"),
                         ..default()
                     },
                     bevy::sprite::Anchor::BOTTOM_CENTER,
@@ -442,18 +442,13 @@ mod tests {
         let mapa = crate::valle::cargar_mapa();
         let (x, y) = p.escenario.boca_en_el_mapa;
         assert!(mapa.caminable(x, y), "la boca cae en roca");
-        let mundo = yssa_core::mundo::leer(crate::valle::MUNDO_RON).unwrap();
-        let zona = mapa.zona_en(x, y).map(|z| z.id.clone());
-        let camara = mundo
-            .camaras
-            .iter()
-            .find(|c| c.region == p.region())
-            .expect("la grieta tiene cámara");
+        let progresion = yssa_core::progresion::leer(crate::valle::PROGRESION_RON).unwrap();
+        let zona = mapa.zona_en(x, y).map(|z| z.id.clone()).unwrap();
+        let camara = p.escenario.camara_id.as_deref().unwrap();
+        let camara = progresion.camaras.iter().find(|c| c.id == camara).unwrap();
         assert_eq!(zona, camara.zona, "la boca está en la zona de su cámara");
         assert_eq!(
-            mundo
-                .region_de_zona(zona.as_deref().unwrap())
-                .map(|r| r.id.as_str()),
+            progresion.region_de_zona(&zona).map(|r| r.id.as_str()),
             Some(p.region())
         );
         assert!(p.boca_cerca((x + 30.0, y)));

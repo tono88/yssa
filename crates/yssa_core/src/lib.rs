@@ -10,6 +10,7 @@ pub mod mundo;
 pub mod partida;
 pub mod percepcion;
 pub mod perfil;
+pub mod progresion;
 pub mod reloj;
 
 pub use circulo::{Circulo, Parametros};

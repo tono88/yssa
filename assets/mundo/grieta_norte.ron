@@ -8,10 +8,13 @@
 // de enfrente y el puente de abajo lleva a la cámara. Se vuelve por donde se
 // vino: no hay pasos de solo ida ni caídas.
 //
-// PROVISIONAL: el sitio de la cámara y el de la boca en el mapa los decide
-// el guion (assets/progresion/valle.ron).
+// La región, la puerta y la cámara son las de assets/progresion/valle.ron.
+// PROVISIONAL: el sitio exacto de la boca en el mapa y el de la cámara
+// dentro del dibujo, hasta que el guion y arte los fijen.
 (
-    region: "grieta_norte",
+    region: "grietas_del_norte",
+    puerta: "boca_de_la_grieta",
+    camara_id: Some("terraza_alta"),
     ancho: 1920.0,
     alto: 1080.0,
     boca_en_el_mapa: (1440.0, 650.0),

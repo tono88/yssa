@@ -231,7 +231,7 @@ fn actualizar_hud(
         texto.0 = if depurar.0 {
             "Pruebas (F1)    0 · 1 · 2  círculo     3  vista previa del rostro     ← →  ajuste fino     espacio  pausa     Q  volver al Valle"
         } else {
-            "espacio  pausa     Q  volver al Valle"
+            "Mirar cuesta; pensar, no     espacio  pausa     Q  volver al Valle"
         }
         .into();
     }

@@ -10,8 +10,8 @@ use bevy::math::Affine2;
 use bevy::prelude::*;
 use yssa_core::guion::{self, Dia};
 use yssa_core::mapa::{self, Mapa};
-use yssa_core::mundo::{self, Camara, MundoValle};
 use yssa_core::partida::{Balance, Mundo, Partida, Suceso};
+use yssa_core::progresion::{self, Camara, Progresion};
 
 use crate::auditorio::{MESA_CENTRO, MESA_TAMANO};
 use crate::camara::{Altura, POSICION_MAXIMA, Transicion};
@@ -28,8 +28,8 @@ impl Plugin for VallePlugin {
         partida.avanzar(segundos_hasta_el_dia(parametro("dia").as_deref()));
         app.insert_resource(Juego { partida })
             .insert_resource(MapaDelValle(cargar_mapa()))
-            .insert_resource(MundoDelValle(
-                mundo::leer(MUNDO_RON).expect("assets/mundo/valle.ron debe cargar"),
+            .insert_resource(ProgresionDelValle(
+                progresion::leer(PROGRESION_RON).expect("assets/progresion/valle.ron debe cargar"),
             ))
             .init_resource::<Vista>()
             .init_resource::<Depurar>()
@@ -72,7 +72,7 @@ const GUION_CIRCULO_0: &str = include_str!("../../../assets/guion/circulo_0.ron"
 const ZONAS_RON: &str = include_str!("../../../assets/mapas/valle_c0/zonas.ron");
 /// El Valle por regiones: puertas, claves y cámaras (provisional hasta que
 /// el motor lea assets/progresion/valle.ron del guion).
-pub(crate) const MUNDO_RON: &str = include_str!("../../../assets/mundo/valle.ron");
+pub(crate) const PROGRESION_RON: &str = include_str!("../../../assets/progresion/valle.ron");
 const RINCONES_RON: &str = include_str!("../../../assets/mapas/valle_c0/rincones.ron");
 /// Rejilla de zonas y colisión que genera tools/mapa_a_juego.py.
 const REJILLA: &[u8] = include_bytes!("../../../assets/mapas/valle_c0/rejilla.bin");
@@ -104,22 +104,18 @@ pub struct MapaDelValle(pub Mapa);
 /// Las regiones del Valle, lo que abre cada puerta y dónde están las
 /// cámaras: solo desde una cámara se pasa al círculo de los árboles.
 #[derive(Resource)]
-pub struct MundoDelValle(pub MundoValle);
+pub struct ProgresionDelValle(pub Progresion);
 
-/// La cámara que hay donde está el narrador, si hay alguna. La piedra del
-/// lindero entera cuenta como el mirador.
-fn camara_aqui<'a>(mundo: &'a MundoValle, zona: Option<&str>) -> Option<&'a Camara> {
-    let zona = zona?;
-    mundo.camaras.iter().find(|c| {
-        c.zona.as_deref() == Some(zona)
-            || (c.zona.as_deref() == Some("mirador") && en_el_mirador(Some(zona)))
-    })
+/// La cámara que hay en la zona donde está el narrador, si hay alguna.
+fn camara_aqui<'a>(progresion: &'a Progresion, zona: Option<&str>) -> Option<&'a Camara> {
+    progresion.camara_en(zona?)
 }
 
-/// Las claves que lleva el narrador: los instrumentos y saberes que el
-/// guion le ha dado.
-fn claves_del_narrador(juego: &Juego) -> std::collections::BTreeSet<String> {
-    juego.partida.mundo.habilidades.clone()
+/// ¿Sabe ya el narrador mirar por esta cámara? Lo dice su `se_gana`.
+fn camara_abierta(camara: &Camara, partida: &Partida) -> bool {
+    camara
+        .se_gana
+        .se_cumple(&partida.mundo, &partida.guion.llave)
 }
 
 /// Modo de pruebas (F1): deja saltar de círculo con las teclas y muestra los
@@ -203,14 +199,14 @@ fn texto_estado(p: &Partida, (x, y): (f32, f32), vista: Vista) -> String {
 fn con_el_mundo(
     estado: String,
     p: &Partida,
-    mundo: &MundoValle,
+    progresion: &Progresion,
     de_perfil: Option<(f32, f32)>,
 ) -> String {
     let region = p
         .mundo
         .zona
         .as_deref()
-        .and_then(|z| mundo.region_de_zona(z));
+        .and_then(|z| progresion.region_de_zona(z));
     let lleva = p
         .mundo
         .habilidades
@@ -226,7 +222,7 @@ fn con_el_mundo(
         r#"{},"region":"{}","vista_region":"{:?}","habilidades":[{}],"perfil":{}}}"#,
         estado.strip_suffix('}').unwrap_or(&estado),
         region.map_or("", |r| r.id.as_str()),
-        region.map_or(mundo::Vista::Cenital, |r| r.vista),
+        region.map_or(progresion::Vista::Cenital, |r| r.vista),
         lleva,
         perfil,
     )
@@ -236,7 +232,7 @@ fn publicar_estado(
     juego: Res<Juego>,
     mapa: Res<MapaDelValle>,
     vista: Res<Vista>,
-    mundo: Res<MundoDelValle>,
+    mundo: Res<ProgresionDelValle>,
     perfil: Res<crate::grieta::Perfil>,
     narrador: Query<&Transform, With<Narrador>>,
     mut ultimo: Local<String>,
@@ -279,30 +275,8 @@ pub struct Mirada {
     senalado: Option<Vec3>,
     /// Esta mirada ya dio lo suyo.
     dada: bool,
-}
-
-/// Lo que da mirar desde el mirador, en orden (descubrimientos del guion).
-/// No se ofrecen con E en el mapa: llegan al terminar de subir la mirada.
-const MIRADAS: [&str; 3] = ["primera_mirada", "segunda_mirada", "tercera_mirada"];
-
-/// Qué enseña el visor en cada mirada: una línea corta, y dónde está en la
-/// sala lo que cambió. Lo demás lo dice la ficha, en el cuaderno.
-fn lo_que_ensena_el_visor(id: &str) -> (&'static str, Vec3) {
-    use crate::auditorio::{PRIMERA_FILA_Z, SEPARACION_FILAS};
-    match id {
-        "segunda_mirada" => (
-            "Entre las dos placas, una banda roja salta de altura.",
-            Vec3::new(-1.3, 0.0, PRIMERA_FILA_Z + 2.0 * SEPARACION_FILAS),
-        ),
-        "tercera_mirada" => (
-            "El de la plataforma no está donde estaba.",
-            Vec3::new(-2.9, 0.0, -3.5),
-        ),
-        _ => (
-            "Entre la placa vieja y la de hoy, una copa tiembla.",
-            SITIO_QUE_TIEMBLA,
-        ),
-    }
+    /// La cámara por la que se mira (ninguna en modo de pruebas).
+    pub camara: Option<String>,
 }
 
 /// Hacia dónde está, en la segunda hilera, la copa que tiembla.
@@ -328,12 +302,6 @@ struct Tiembla {
 pub fn sabados_pasados(desde: f64, ahora: f64) -> u64 {
     let hasta_el_sabado = |s: f64| ((s / 86_400.0 + 2.0) / 7.0).floor().max(0.0) as u64;
     hasta_el_sabado(ahora).saturating_sub(hasta_el_sabado(desde))
-}
-
-/// Desde dónde se mira a los árboles: toda la piedra del lindero cuenta,
-/// no solo el punto del mirador.
-fn en_el_mirador(zona: Option<&str>) -> bool {
-    matches!(zona, Some("mirador" | "lindero"))
 }
 
 /// Hasta qué círculo puede levantarse la mirada: solo los que la deducción
@@ -887,19 +855,16 @@ fn leyendo_balance(vista: &Vista, paneles: &Paneles) -> bool {
 
 fn cambiar_de_vista(
     pulsadas: Res<crate::teclas::Pulsadas>,
-    mut juego: ResMut<Juego>,
+    juego: Res<Juego>,
     mut depurar: ResMut<Depurar>,
     mut vista: ResMut<Vista>,
     mut t: ResMut<Transicion>,
     mut altura: ResMut<Altura>,
     mut mirada: ResMut<Mirada>,
     mut bitacora: ResMut<Bitacora>,
-    mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
-    mapa: Res<MapaDelValle>,
-    mundo: Res<MundoDelValle>,
+    mundo: Res<ProgresionDelValle>,
     perfil: Res<crate::grieta::Perfil>,
-    narrador: Query<&Transform, With<Narrador>>,
 ) {
     if pulsadas.una(KeyCode::F1) && pruebas_permitidas() {
         depurar.0 = !depurar.0;
@@ -916,34 +881,21 @@ fn cambiar_de_vista(
             let camara =
                 camara_aqui(&mundo.0, juego.partida.mundo.zona.as_deref()).filter(|c| match mundo
                     .0
-                    .region(&c.region)
-                    .map(|r| r.vista)
+                    .region_de_zona(&c.zona)
+                    .map(|r| (r.vista, &r.id))
                 {
-                    Some(mundo::Vista::Perfil) => {
-                        perfil.region() == c.region && perfil.junto_a_la_camara()
+                    Some((progresion::Vista::Perfil, region)) => {
+                        perfil.region() == region && perfil.junto_a_la_camara()
                     }
                     _ => !perfil.activo,
                 });
-            let abierta = camara.filter(|c| c.requiere.se_cumple(&claves_del_narrador(&juego)));
+            let abierta = camara.filter(|c| camara_abierta(c, &juego.partida));
             if let Some(cerrada) = camara.filter(|_| abierta.is_none() && !depurar.0) {
                 bitacora.anotar(format!(
                     "{}: todavía no sabes mirar por ella.",
-                    cerrada.nombre
+                    cerrada.nombre()
                 ));
             } else if abierta.is_some() || depurar.0 {
-                // Subirse a la piedra es estar en el mirador: lo que el
-                // guion pone allí (Emil, las miradas) ocurre al asomarse.
-                if juego.partida.mundo.zona.as_deref() == Some("lindero") {
-                    let sucesos = juego.partida.mover_a(Some("mirador"));
-                    contar(
-                        &juego.partida,
-                        &mapa.0,
-                        sucesos,
-                        &mut bitacora,
-                        &mut dialogo,
-                        None,
-                    );
-                }
                 *vista = Vista::Acoplado;
                 paneles.cuaderno = false;
                 // La mirada sube sin corte: el mapa se encoge hasta ser una hoja
@@ -963,21 +915,14 @@ fn cambiar_de_vista(
                 mirada.visor = None;
                 mirada.senalado = None;
                 mirada.dada = false;
-                bitacora.anotar("Te asomas. Abajo, el Valle sigue corriendo.".into());
+                // En pruebas se mira por la cámara que haya, abierta o no.
+                mirada.camara = camara.map(|c| c.id.clone());
+                bitacora.anotar("Te asomas. Mirar cuesta; pensar, no.".into());
             } else if perfil.activo {
                 bitacora.anotar("Desde aquí no se ve nada. La cámara está más adentro.".into());
             } else {
-                let hacia = narrador
-                    .single()
-                    .ok()
-                    .and_then(|n| {
-                        rumbo(&mapa.0, a_px(&mapa.0, n.translation.truncate()), "mirador")
-                    })
-                    .map(|r| format!(", {r}"))
-                    .unwrap_or_default();
-                bitacora.anotar(format!(
-                    "Aquí no hay cámara. La más cercana que conoces está en el mirador{hacia}."
-                ));
+                bitacora
+                    .anotar("Desde aquí no se pasa al otro lado. Hace falta una cámara.".into());
             }
         }
         Vista::Acoplado
@@ -1078,10 +1023,29 @@ fn caminar(
     }
 }
 
+/// Las teclas con las que se mueve la mirada dentro de una cámara.
+const TECLAS_DE_MIRAR: [KeyCode; 6] = [
+    KeyCode::ArrowLeft,
+    KeyCode::ArrowRight,
+    KeyCode::Digit0,
+    KeyCode::Digit1,
+    KeyCode::Digit2,
+    KeyCode::Digit3,
+];
+
+/// La regla de las cámaras: el tiempo del Valle solo corre mientras se
+/// mira o se actúa (la mirada sube, baja o cambia de círculo). Quieto,
+/// pensando, no pasa nada abajo.
+fn cuesta_mirar(altura: f32, circulo: f32, hacia: f32, actua: bool) -> bool {
+    altura < 1.0 || (circulo - hacia).abs() > 0.005 || actua
+}
+
 fn correr_el_reloj(
     time: Res<Time>,
     vista: Res<Vista>,
     t: Res<Transicion>,
+    altura: Res<Altura>,
+    teclado: Res<ButtonInput<KeyCode>>,
     reloj: Res<Reloj>,
     mapa: Res<MapaDelValle>,
     mut juego: ResMut<Juego>,
@@ -1099,8 +1063,19 @@ fn correr_el_reloj(
         // Con un globo abierto el reloj se frena para dejar leer.
         Vista::Valle if !dialogo.cola.is_empty() => ritmo * FRENO_CON_DIALOGO,
         Vista::Valle => ritmo,
-        // Acoplado, mirar cuesta: el Valle corre al menos al factor del círculo.
-        Vista::Acoplado => ritmo.max(t.parametros().factor_acoplamiento),
+        // Acoplado, mirar cuesta: el Valle corre al menos al factor del
+        // círculo, pero solo mientras se mueve la mirada. Pensar no cuesta.
+        Vista::Acoplado
+            if cuesta_mirar(
+                altura.s,
+                t.actual,
+                t.objetivo,
+                teclado.any_pressed(TECLAS_DE_MIRAR),
+            ) =>
+        {
+            ritmo.max(t.parametros().factor_acoplamiento)
+        }
+        Vista::Acoplado => 0.0,
     };
     let sucesos = juego.partida.avanzar(time.delta_secs_f64() * por_segundo);
     if *vista == Vista::Acoplado {
@@ -1196,7 +1171,6 @@ fn a_mano<'a>(partida: &'a Partida, mapa: &Mapa, (x, y): (f32, f32)) -> Option<&
     partida
         .al_alcance()
         .into_iter()
-        .filter(|id| !MIRADAS.contains(id))
         .find(|id| mapa.rincon(id).is_none() || mapa.alcanza_rincon(id, x, y))
 }
 
@@ -1250,13 +1224,11 @@ fn explorar(
     );
 }
 
-/// Qué da esta mirada: el primer descubrimiento de mirador que el guion ya
-/// permite. Devuelve su texto, para el visor.
-fn dar_la_mirada(partida: &mut Partida) -> Option<(&'static str, Vec<Suceso>)> {
-    let id = MIRADAS
-        .into_iter()
-        .find(|id| partida.al_alcance().contains(id))?;
-    Some((id, partida.explorar(id)))
+/// Lo que da mirar por una cámara: el descubrimiento del guion que lleva
+/// su mismo id, si ya está al alcance. Marca la cámara como hecha, entrega
+/// su ficha y cobra lo que el guion diga.
+fn dar_lo_de_la_camara(partida: &mut Partida, camara: &str) -> Vec<Suceso> {
+    partida.explorar(camara)
 }
 
 /// Mirar da algo: al terminar de subir, el visor enseña lo que cambió entre
@@ -1272,6 +1244,7 @@ fn recompensa_de_mirar(
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
+    progresion: Res<ProgresionDelValle>,
     personas: Query<
         (Entity, &Transform),
         (
@@ -1302,7 +1275,9 @@ fn recompensa_de_mirar(
             });
         }
     }
-    let salto = mirada.visor.is_some() && (time.elapsed_secs() * 1.1) as u32 % 2 == 1;
+    let salto = mirada.visor.is_some()
+        && mirada.senalado.is_some()
+        && (time.elapsed_secs() * 1.1) as u32 % 2 == 1;
     for (mut tr, t) in &mut tiembla {
         let x = t.base.x + if salto { 0.05 } else { 0.0 };
         if tr.translation.x != x {
@@ -1336,20 +1311,26 @@ fn recompensa_de_mirar(
     }
     // Mirar también es quedarse quieto (la tercera mirada lo pide).
     juego.partida.mundo.quieto_segundos += time.delta_secs();
-    if let Some((id, sucesos)) = dar_la_mirada(&mut juego.partida) {
-        let (linea, sitio) = lo_que_ensena_el_visor(id);
-        mirada.dada = true;
-        mirada.visor = Some((linea.to_owned(), 14.0));
-        mirada.senalado = Some(sitio);
-        contar(
-            &juego.partida,
-            &mapa.0,
-            sucesos,
-            &mut bitacora,
-            &mut dialogo,
-            Some(&mut paneles),
-        );
-    }
+    let Some(camara) = mirada
+        .camara
+        .as_deref()
+        .and_then(|id| progresion.0.camaras.iter().find(|c| c.id == id))
+    else {
+        return;
+    };
+    // Al terminar de subir, el visor dice lo que se ve desde esta cámara.
+    mirada.dada = true;
+    mirada.visor = Some((camara.se_ve.clone(), 14.0));
+    mirada.senalado = None;
+    let sucesos = dar_lo_de_la_camara(&mut juego.partida, &camara.id);
+    contar(
+        &juego.partida,
+        &mapa.0,
+        sucesos,
+        &mut bitacora,
+        &mut dialogo,
+        Some(&mut paneles),
+    );
 }
 
 /// Pone y quita a los personajes del guion en el mapa, los anima y le dice
@@ -2440,6 +2421,7 @@ fn pintar_interfaz(
     paneles: Res<Paneles>,
     depurar: Res<Depurar>,
     perfil: Res<crate::grieta::Perfil>,
+    progresion: Res<ProgresionDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
     gente: Query<(&Personaje, &Transform)>,
     camara: Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
@@ -2559,13 +2541,10 @@ fn pintar_interfaz(
     if let Ok(mut t) = textos.p3().single_mut() {
         let mut s =
             String::from("WASD o flechas  caminar     E  mirar de cerca     Tab  cuaderno     ");
-        if en_el_mirador(p.mundo.zona.as_deref()) {
-            s += "Q  mirar a los árboles";
-        } else {
-            let hacia = rumbo(mapa, aqui, "mirador")
-                .map(|r| format!(", {r}"))
-                .unwrap_or_default();
-            s += &format!("Q  mirar a los árboles (desde la piedra del mirador{hacia})");
+        if camara_aqui(&progresion.0, p.mundo.zona.as_deref())
+            .is_some_and(|c| !perfil.activo && camara_abierta(c, p))
+        {
+            s += "Q  mirar por la cámara";
         }
         if depurar.0 {
             s += "     Pruebas (F1): Q desde cualquier sitio";
@@ -2687,11 +2666,11 @@ mod tests {
         let mut p = Partida::nueva(guion, Mundo::default(), 7);
         p.mundo.zona = Some("grietas_norte".into());
         p.mundo.habilidades.insert("lampara".into());
-        let mundo = mundo::leer(MUNDO_RON).unwrap();
+        let mundo = progresion::leer(PROGRESION_RON).unwrap();
         let base = texto_estado(&p, (1.0, 2.0), Vista::Valle);
         let s = con_el_mundo(base, &p, &mundo, Some((930.0, 616.0)));
         assert!(
-            s.contains(r#""claves":{},"region":"grieta_norte","vista_region":"Perfil""#),
+            s.contains(r#""claves":{},"region":"grietas_del_norte","vista_region":"Perfil""#),
             "{s}"
         );
         assert!(
@@ -3135,10 +3114,7 @@ mod tests {
     }
 
     #[test]
-    fn toda_la_piedra_cuenta_como_mirador() {
-        assert!(en_el_mirador(Some("mirador")) && en_el_mirador(Some("lindero")));
-        assert!(!en_el_mirador(Some("terreno")) && !en_el_mirador(None));
-        // Y el aviso dice por dónde queda.
+    fn el_mirador_queda_al_oriente_de_la_salida() {
         let mapa = cargar_mapa();
         assert_eq!(rumbo(&mapa, salida(&mapa), "mirador"), Some("al oriente"));
     }
@@ -3177,36 +3153,57 @@ mod tests {
     }
 
     #[test]
-    fn la_primera_mirada_da_una_ficha_y_no_se_ofrece_con_e() {
+    fn las_miradas_del_mirador_se_dan_con_el_visor_en_el_mapa() {
+        // El mirador ya no es paso al 3D: es un punto de observación del
+        // Valle, y sus miradas son cosas que se hacen allí, una cada vez.
         let mut p = partida();
-        let mapa = cargar_mapa();
+        let progresion = progresion::leer(PROGRESION_RON).unwrap();
+        assert!(camara_aqui(&progresion, Some("mirador")).is_none());
         p.mover_a(Some("mirador"));
-        // En el mapa, E no ofrece las miradas.
-        let centro = (1440.0, 1490.0);
-        assert!(a_mano(&p, &mapa, centro).is_none_or(|id| !MIRADAS.contains(&id)));
+        assert!(p.al_alcance().contains(&"primera_mirada"));
         let antes = p.mundo.fichas.len();
-        let (id, sucesos) = dar_la_mirada(&mut p).expect("la primera mirada siempre da algo");
-        assert!(
-            p.mundo.fichas.contains("uno_enfrente"),
-            "la ficha de mirar entra al cuaderno"
-        );
-        assert_eq!(id, "primera_mirada");
-        // El visor dice una línea corta y señala la segunda hilera.
-        let (linea, sitio) = lo_que_ensena_el_visor(id);
-        assert!(linea.chars().count() < 70 && sitio == SITIO_QUE_TIEMBLA);
+        let sucesos = p.explorar("primera_mirada");
+        assert!(p.mundo.fichas.contains("uno_enfrente"));
         assert!(
             sucesos
                 .iter()
                 .any(|s| matches!(s, Suceso::FichaNueva { .. }))
         );
         assert_eq!(p.mundo.fichas.len(), antes + 1);
-        assert!(p.mundo.hechos.contains("primera_mirada"));
-        // Cada mirada da una sola cosa. Con la escena de Emil en el mirador
-        // ya vivida, la siguiente da la segunda; la tercera pide más.
         assert!(!p.mundo.hechos.contains("segunda_mirada"));
-        assert!(dar_la_mirada(&mut p).is_some());
-        assert!(p.mundo.hechos.contains("segunda_mirada"));
-        assert!(dar_la_mirada(&mut p).is_none());
+    }
+
+    #[test]
+    fn mirar_por_una_camara_la_marca_y_da_su_ficha() {
+        let mut p = partida();
+        let progresion = progresion::leer(PROGRESION_RON).unwrap();
+        let hueco = camara_aqui(&progresion, Some("terreno_base_arbol")).unwrap();
+        assert_eq!(hueco.id, "hueco_del_grande");
+        // Al principio no se sabe mirar por ella, y mirar no da nada.
+        p.mover_a(Some("terreno_base_arbol"));
+        assert!(!camara_abierta(hueco, &p));
+        assert!(dar_lo_de_la_camara(&mut p, &hueco.id).is_empty());
+        // Con lo que pide el guion, mirar marca la cámara y da la ficha.
+        p.mundo.hechos.insert("terreno_sembrar".into());
+        p.mundo.habilidades.insert("madera_y_espera".into());
+        assert!(camara_abierta(hueco, &p));
+        let sucesos = dar_lo_de_la_camara(&mut p, &hueco.id);
+        assert!(p.mundo.hechos.contains("hueco_del_grande"));
+        assert!(p.mundo.fichas.contains(hueco.da_ficha.as_deref().unwrap()));
+        assert!(!sucesos.is_empty());
+        // Y una segunda vez ya no da nada más.
+        assert!(dar_lo_de_la_camara(&mut p, &hueco.id).is_empty());
+    }
+
+    #[test]
+    fn dentro_de_la_camara_pensar_no_cuesta() {
+        // Subiendo o bajando, cuesta.
+        assert!(cuesta_mirar(0.4, 0.0, 0.0, false));
+        // Arriba y quieto, no.
+        assert!(!cuesta_mirar(1.0, 1.0, 1.0, false));
+        // Cambiando de círculo o moviendo la mirada, sí.
+        assert!(cuesta_mirar(1.0, 0.3, 1.0, false));
+        assert!(cuesta_mirar(1.0, 1.0, 1.0, true));
     }
 
     /// La deducción la hace el jugador: con las fichas de la llave en el
@@ -3316,8 +3313,9 @@ mod tests {
             .iter()
             .find(|(q, _)| q == "emil")
             .expect("Emil espera en el mirador");
-        assert!(en_el_mirador(
-            mapa.zona_en(donde.0, donde.1).map(|z| z.id.as_str())
+        assert!(matches!(
+            mapa.zona_en(donde.0, donde.1).map(|z| z.id.as_str()),
+            Some("mirador" | "lindero")
         ));
         let pista = pista_de_relectura(&p, &mapa, "algo_muy_largo");
         assert!(pista.len() > "La llevas a la vista. ".len(), "{pista}");
