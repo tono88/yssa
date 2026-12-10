@@ -888,7 +888,9 @@ fn poner_gente_de_relleno(
     mapa: Res<MapaDelValle>,
     mut reposos: ResMut<crate::reposo::Reposos>,
 ) {
-    const ELENCO_CON_REPOSO: [&str; 6] = ["clara", "ari", "joel", "edda", "orla", "mara"];
+    const ELENCO_CON_REPOSO: [&str; 9] = [
+        "clara", "ari", "joel", "edda", "orla", "mara", "ilse", "emil", "bruno",
+    ];
     let centro = a_mundo(&mapa.0, salida(&mapa.0));
     for i in 0..crate::reposo::gente_pedida() {
         let quien = ELENCO_CON_REPOSO[i % ELENCO_CON_REPOSO.len()];

@@ -216,7 +216,9 @@ mod tests {
         Reposo::leer(&std::fs::read_to_string(ruta).unwrap()).unwrap()
     }
 
-    const ELENCO: [&str; 7] = ["narrador", "clara", "ari", "joel", "edda", "orla", "mara"];
+    const ELENCO: [&str; 10] = [
+        "narrador", "clara", "ari", "joel", "edda", "orla", "mara", "ilse", "emil", "bruno",
+    ];
 
     #[test]
     fn se_leen_las_hojas_de_arte_con_bucle_y_gestos_en_las_dos_vistas() {

@@ -35,7 +35,7 @@ pub const ESCALA_DE_PERFIL: f32 = 0.375;
 pub const ESCALA_CENITAL: f32 = 47.5 / 185.0;
 
 /// Los archivos de arte, dentro del programa para que la web no los pida.
-const HOJAS: [(&str, &str); 7] = [
+const HOJAS: [(&str, &str); 10] = [
     (
         "narrador",
         include_str!("../../../assets/arte/personajes/narrador/reposo/reposo.ron"),
@@ -63,6 +63,18 @@ const HOJAS: [(&str, &str); 7] = [
     (
         "mara",
         include_str!("../../../assets/arte/personajes/mara/reposo/reposo.ron"),
+    ),
+    (
+        "ilse",
+        include_str!("../../../assets/arte/personajes/ilse/reposo/reposo.ron"),
+    ),
+    (
+        "emil",
+        include_str!("../../../assets/arte/personajes/emil/reposo/reposo.ron"),
+    ),
+    (
+        "bruno",
+        include_str!("../../../assets/arte/personajes/bruno/reposo/reposo.ron"),
     ),
 ];
 
@@ -264,7 +276,7 @@ mod tests {
             assert!(r.tiene(quien, Vista::Perfil), "{quien}");
             assert!(r.tiene(quien, Vista::Cenital), "{quien}");
         }
-        assert!(!r.tiene("bruno", Vista::Cenital));
+        assert!(!r.tiene("nadie", Vista::Cenital));
     }
 
     #[test]

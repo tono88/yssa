@@ -34,6 +34,9 @@ Cada `Anim` de `reposo.ron` lleva estos campos:
 | joel | `respirar` | `nudo` (hace y deshace un nudo con una sola mano, sin mirarlo), `mirar_marcas` (apoya el hombro y mira arriba, a las marcas) |
 | edda | `respirar` | `alisar_mantel` (alisa el mantel con la palma), `enderezar_silla` (se inclina y endereza una silla que ya estaba derecha) |
 | orla | `respirar` | `contar_dedos` (cuenta con los dedos contra el pulgar), `oler_olla` (levanta la tapa y huele) |
+| ilse | `respirar` | `cuadrar_legajos` (golpea el canto de los legajos contra la mesa), `subir_mangas` |
+| emil | `respirar` | `girar_anillo` (gira el anillo con el pulgar), `taza_vacia` (levanta la taza, está vacía, la deja en su marca) |
+| bruno | `respirar` | `saludar` (saluda a alguien que pasa aunque no pase nadie), `revisar_libreta` |
 | mara | `respirar` | `escuchar_pared` (apoya la palma en la pared y escucha con la cabeza ladeada), `brazos_cruzados` |
 
 ## Reglas para el motor

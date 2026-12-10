@@ -1,0 +1,13 @@
+// Animaciones de reposo de «emil» (#77). Tiras horizontales de fotogramas con alfa;
+// el personaje mide 256 px; ancla = pies, en px desde arriba a la izquierda del fotograma. dur en segundos por fotograma. Generado por tools/arte/3d/anim.py.
+Reposo(
+    personaje: "emil",
+    anims: [
+        Anim(nombre: "respirar", vista: "perfil", archivo: "perfil_respirar.png", fotogramas: 8, ancho: 70, alto: 278, ancla: (35, 274), bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+        Anim(nombre: "respirar", vista: "cenital", archivo: "cenital_respirar.png", fotogramas: 8, ancho: 69, alto: 200, ancla: (34, 195), bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+        Anim(nombre: "girar_anillo", vista: "perfil", archivo: "perfil_girar_anillo.png", fotogramas: 8, ancho: 70, alto: 278, ancla: (35, 274), bucle: false, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
+        Anim(nombre: "girar_anillo", vista: "cenital", archivo: "cenital_girar_anillo.png", fotogramas: 8, ancho: 69, alto: 200, ancla: (34, 195), bucle: false, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
+        Anim(nombre: "taza_vacia", vista: "perfil", archivo: "perfil_taza_vacia.png", fotogramas: 8, ancho: 70, alto: 278, ancla: (35, 274), bucle: false, dur: [0.3, 0.3, 0.4, 0.6, 0.6, 0.4, 0.4, 0.4]),
+        Anim(nombre: "taza_vacia", vista: "cenital", archivo: "cenital_taza_vacia.png", fotogramas: 8, ancho: 69, alto: 200, ancla: (34, 195), bucle: false, dur: [0.3, 0.3, 0.4, 0.6, 0.6, 0.4, 0.4, 0.4]),
+    ],
+)
