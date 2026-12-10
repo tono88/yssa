@@ -638,6 +638,8 @@ fn crear(
             },
             ..default()
         },
+        // Sin curva de tono: los pasteles salen tal cual, sin agrisarse.
+        bevy::core_pipeline::tonemapping::Tonemapping::None,
         capa.clone(),
         CamaraTerraza,
     ));

@@ -63,6 +63,7 @@ pub struct Perfil {
     /// entonces, trepar hasta arriba es salir. Antes no, para que una W
     /// recién llegado no eche a nadie.
     ha_bajado: bool,
+    empieza_en_la_camara: bool,
     /// La aguada en curso: segundos que lleva y a qué vista lleva.
     cambio: Option<(f32, bool)>,
 }
@@ -78,6 +79,7 @@ impl Perfil {
             a_la_izquierda: false,
             reloj: 0.0,
             ha_bajado: false,
+            empieza_en_la_camara: false,
             cambio: None,
         }
     }
@@ -295,14 +297,17 @@ fn pasar_por_la_boca(
     mut perfil: ResMut<Perfil>,
     mut arranque: Local<u8>,
 ) {
-    // Para pruebas: `?perfil=1` (o YSSA_PERFIL=1) empieza ya abajo, y
+    // Para pruebas: `?perfil=1` (o YSSA_PERFIL=1) empieza ya abajo,
+    // `?perfil=camara` empieza abajo y junto a la cámara, y
     // `?inicio=<zona de la boca>` empieza junto a ella. Primero se lleva al
     // narrador a la boca, para que el mapa sepa en qué zona está, y un par
     // de cuadros después, si se pidió, se baja.
     if *arranque < 3 {
         *arranque += 1;
         let (bx, by) = perfil.escenario.boca_en_el_mapa;
-        let abajo = crate::valle::parametro("perfil").as_deref() == Some("1");
+        let pedido = crate::valle::parametro("perfil");
+        let junto_a_la_camara = pedido.as_deref() == Some("camara");
+        let abajo = junto_a_la_camara || pedido.as_deref() == Some("1");
         let junto = crate::valle::parametro("inicio")
             .is_some_and(|z| mapa.0.zona_en(bx, by).is_some_and(|zona| zona.id == z));
         if *arranque == 1 && (abajo || junto) {
@@ -319,6 +324,7 @@ fn pasar_por_la_boca(
             }
         } else if *arranque == 3 && abajo {
             perfil.cambio = Some((AGUADA_S / 2.0 - 0.001, true));
+            perfil.empieza_en_la_camara = junto_a_la_camara;
         }
         if abajo {
             return;
@@ -367,6 +373,13 @@ fn aguada(
             };
             perfil.a_la_izquierda = false;
             perfil.ha_bajado = false;
+            // Para pruebas (`?perfil=camara`): de pie junto a la cámara.
+            if std::mem::take(&mut perfil.empieza_en_la_camara)
+                && let Some((cx, cy)) = perfil.escenario.camara
+            {
+                perfil.cuerpo = Cuerpo::en(cx + 12.0, cy);
+                perfil.ha_bajado = true;
+            }
         }
     }
     perfil.cambio = (t < AGUADA_S).then_some((t, destino));
