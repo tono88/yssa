@@ -334,12 +334,6 @@ fn luciernaga(base: Vec2, fase: f32, t: f32) -> (Vec2, usize) {
     (base + ronda, ((t * 2.5 + fase) as usize) % 4)
 }
 
-/// ¿Hay vida de fondo? `?reposo=0` (o YSSA_REPOSO=0) la congela, para
-/// medir y para quien pida menos movimiento.
-fn vida_pedida() -> bool {
-    crate::valle::parametro("reposo").as_deref() != Some("0")
-}
-
 fn crear(
     mut commands: Commands,
     assets: Res<AssetServer>,
@@ -778,12 +772,13 @@ fn dar_vida(
     mut lianas: Query<&mut Transform, With<Liana>>,
     mut bichos: Query<(&mut Transform, &mut Sprite, &Luciernaga), Without<Liana>>,
     mut reloj: Local<f32>,
-    mut viva: Local<Option<bool>>,
+    movimiento: Res<crate::interfaz::Movimiento>,
 ) {
     if !perfil.activo || perfil.en_camara {
         return;
     }
-    if *viva.get_or_insert_with(vida_pedida) {
+    // Con «reducir movimiento» las lianas y las luciérnagas se quedan quietas.
+    if !movimiento.reducido {
         *reloj += time.delta_secs().min(0.1);
     }
     let t = *reloj;

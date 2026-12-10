@@ -42,6 +42,7 @@ impl Plugin for VallePlugin {
                 Startup,
                 (crear_mapa, crear_interfaz, poner_gente_de_relleno),
             )
+            .add_systems(Update, mover_el_reloj)
             .add_systems(
                 Update,
                 (
@@ -96,7 +97,6 @@ const PASO_MAXIMO_S: f32 = 0.5;
 
 const PAPEL_MAPA: Color = Color::srgb(0.96, 0.94, 0.90);
 const TINTA: Color = Color::srgb(0.22, 0.16, 0.12);
-const FONDO: Color = Color::srgba(0.96, 0.91, 0.81, 0.95);
 
 pub(crate) fn cargar_mapa() -> Mapa {
     let datos = mapa::leer_zonas(ZONAS_RON).expect("zonas.ron debe cargar");
@@ -563,7 +563,16 @@ const TARDA_EN_REPOSAR: f32 = 0.6;
 pub struct Cercania(pub f32);
 const CERCANIA_JUNTO_A_ALGUIEN: f32 = 1.7;
 const JUNTO_A_ALGUIEN_PX: f32 = 120.0;
-const QUIETO_PARA_ACERCAR: f32 = 1.2;
+/// Segundos sin teclas antes de acercarse; `?acercar=<s>` lo cambia para
+/// ajustarlo viendo el juego a su ritmo real.
+const QUIETO_PARA_ACERCAR: f32 = 2.0;
+
+fn quieto_para_acercar() -> f32 {
+    parametro("acercar")
+        .and_then(|s| s.parse::<f32>().ok())
+        .filter(|s| (0.0..=60.0).contains(s))
+        .unwrap_or(QUIETO_PARA_ACERCAR)
+}
 
 /// Quiénes tienen dibujo en la hoja de arte y en qué cuadro empieza su
 /// reposo. El gesto de cada uno va en la fila siguiente (cuatro cuadros más).
@@ -728,6 +737,17 @@ fn opacidad_llanura(abstraccion: f32) -> f32 {
 #[derive(Component)]
 struct SeDesvanece(f32);
 
+/// Los rótulos pintados del mapa: se atenúan mientras la cámara se acerca
+/// a la gente, para no taparla.
+#[derive(Component)]
+struct Etiquetas;
+
+/// Opacidad de los rótulos según cuánto se ha acercado la cámara.
+fn rotulos_al_acercarse(cercania: f32) -> f32 {
+    let k = ((cercania - 1.0) / (CERCANIA_JUNTO_A_ALGUIEN - 1.0)).clamp(0.0, 1.0);
+    1.0 - 0.8 * k
+}
+
 /// La capa de copas, que se aclara cuando el narrador camina debajo.
 #[derive(Component)]
 struct Copas;
@@ -783,6 +803,7 @@ fn crear_mapa(
         capa("etiquetas"),
         Transform::from_xyz(0.0, 0.0, 4.0),
         SeDesvanece(1.0),
+        Etiquetas,
         DelMapa,
     ));
 
@@ -792,7 +813,7 @@ fn crear_mapa(
         commands.spawn((
             Text2d::new("El mirador"),
             TextFont {
-                font: assets.load("fuentes/LiberationSerif-Italic.ttf").into(),
+                font: assets.load("fuentes/Fraunces-Text-Italic.ttf").into(),
                 font_size: FontSize::Px(30.0),
                 ..default()
             },
@@ -1699,10 +1720,7 @@ fn anotar_sucesos(partida: &Partida, mapa: &Mapa, sucesos: &[Suceso], bitacora: 
             }
             Suceso::FichaNueva { ficha } => fichas.push(ficha),
             Suceso::TiempoPasado { minutos } => {
-                bitacora.anotar(format!(
-                    "Te sentaste. Pasaron {}.",
-                    texto_plazo(*minutos as u32)
-                ));
+                bitacora.anotar(format!("Te sentaste. {}", texto_pasado(*minutos as u32)));
             }
             Suceso::LlaveLista => {
                 bitacora.anotar("Las piezas encajan: algo se puede abrir.".into());
@@ -1951,13 +1969,6 @@ fn aviso_de_atar(sucesos: &[Suceso]) -> String {
     aviso
 }
 
-fn plural_fichas(n: usize) -> String {
-    match n {
-        1 => "1 ficha".into(),
-        n => format!("{n} fichas"),
-    }
-}
-
 /// A dónde llevar una ficha para que alguien la relea: el sitio, no el
 /// nombre. Si nadie puede releerla todavía, lo dice.
 fn pista_de_relectura(p: &Partida, mapa: &Mapa, ficha: &str) -> String {
@@ -2124,90 +2135,101 @@ fn ficha_entera(p: &Partida, f: &guion::Ficha) -> String {
     s
 }
 
-/// El cuaderno abierto: el objetivo arriba, el cabo que se tiene en la mano
-/// siempre a la vista, y una ventana de fichas enteras alrededor del cursor.
+/// El cuaderno abierto, en una sola tira de texto (para las pruebas).
+#[cfg(test)]
 fn texto_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> String {
+    let (izquierda, derecha) = paginas_del_cuaderno(p, paneles, bitacora);
+    format!("{izquierda}\n\n{derecha}")
+}
+
+/// El cuaderno abierto. Página izquierda: el objetivo arriba, el cabo que se
+/// tiene en la mano siempre a la vista y una ventana de fichas alrededor del
+/// cursor. Página derecha: lo que pasó sin ti y las notas. Sin cifras: nadie
+/// cuenta fichas ni semanas en su propio cuaderno.
+fn paginas_del_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> (String, String) {
     let fichas = fichas_del_cuaderno(p);
-    let mut s = String::from("El cuaderno\n");
+    let mut s = String::new();
+    let mut d = String::new();
     if fichas.is_empty() {
-        return s + "\nTodavía está en blanco. Las fichas llegan al explorar.";
-    }
-    if let Some(objetivo) = p.objetivo() {
-        s += &format!("{objetivo}\n");
+        s += "Todavía está en blanco.\nLas fichas llegan al explorar.";
     } else {
-        match p.cabos_que_faltan() {
-            0 => {}
-            1 => s += "Falta un cabo.\n",
-            n => s += &format!("Faltan {n} cabos.\n"),
-        }
-    }
-    s += "W S  elegir     Enter  tomar un cabo y atarlo     L  llevar a la vista     Tab  cerrar\n";
-    let ficha = |id: &str| p.guion.fichas.iter().find(|f| f.id == id);
-    if let Some(cabo) = paneles.cabo.as_deref().and_then(ficha) {
-        s += &format!(
-            "\nCabo en la mano (Enter sobre otra ficha para atarlas; una hora cada intento):\n∞ {}\n",
-            ficha_entera(p, cabo)
-        );
-    }
-    let cursor = paneles.cursor.min(fichas.len() - 1);
-    let desde = cursor
-        .saturating_sub(1)
-        .min(fichas.len().saturating_sub(FICHAS_A_LA_VISTA));
-    if desde > 0 {
-        s += &format!("\n      ↑ {} más arriba", plural_fichas(desde));
-    }
-    for (i, f) in fichas
-        .iter()
-        .enumerate()
-        .skip(desde)
-        .take(FICHAS_A_LA_VISTA)
-    {
-        let cabo = paneles.cabo.as_deref() == Some(f.id.as_str());
-        let marca = match (i == cursor, cabo) {
-            (true, _) => "→",
-            (false, true) => "∞",
-            _ => "·",
-        };
-        if cabo {
-            // Ya está entera arriba: aquí basta con señalarla.
-            s += &format!("\n{marca} (el cabo que tienes en la mano; Enter para soltarlo)");
-            continue;
-        }
-        s += &format!("\n{marca} {}", ficha_entera(p, f));
-        for otra in p.mundo.atadas_a(&f.id) {
-            if let Some(o) = ficha(otra) {
-                s += &format!("\n      atada con «{}»", recortar(&o.texto, 70));
+        if let Some(objetivo) = p.objetivo() {
+            s += &format!("{objetivo}\n");
+        } else {
+            match p.cabos_que_faltan() {
+                0 => {}
+                1 => s += "Falta un cabo.\n",
+                _ => s += "Faltan cabos.\n",
             }
         }
-    }
-    let debajo = fichas.len().saturating_sub(desde + FICHAS_A_LA_VISTA);
-    if debajo > 0 {
-        s += &format!("\n      ↓ {} más abajo", plural_fichas(debajo));
-    }
-    s += &format!("\n\nFicha {} de {}", cursor + 1, fichas.len());
-    if !paneles.aviso.is_empty() {
-        s += &format!("\n\n{}", paneles.aviso);
-        return s;
-    }
-    if paneles.cabo.is_some() {
-        return s;
+        let ficha = |id: &str| p.guion.fichas.iter().find(|f| f.id == id);
+        if let Some(cabo) = paneles.cabo.as_deref().and_then(ficha) {
+            s += &format!(
+                "\nCabo en la mano (Enter sobre otra ficha para atarlas; cada intento lleva su rato):\n~ {}\n",
+                ficha_entera(p, cabo)
+            );
+        }
+        let cursor = paneles.cursor.min(fichas.len() - 1);
+        let desde = cursor
+            .saturating_sub(1)
+            .min(fichas.len().saturating_sub(FICHAS_A_LA_VISTA));
+        if desde > 0 {
+            s += "\n      (hay más arriba)";
+        }
+        for (i, f) in fichas
+            .iter()
+            .enumerate()
+            .skip(desde)
+            .take(FICHAS_A_LA_VISTA)
+        {
+            let cabo = paneles.cabo.as_deref() == Some(f.id.as_str());
+            let marca = match (i == cursor, cabo) {
+                (true, _) => "»",
+                (false, true) => "~",
+                _ => "·",
+            };
+            if cabo {
+                // Ya está entera arriba: aquí basta con señalarla.
+                s += &format!("\n{marca} (el cabo que tienes en la mano; Enter para soltarlo)");
+                continue;
+            }
+            s += &format!("\n{marca} {}", ficha_entera(p, f));
+            for otra in p.mundo.atadas_a(&f.id) {
+                if let Some(o) = ficha(otra) {
+                    s += &format!("\n      atada con «{}»", recortar(&o.texto, 70));
+                }
+            }
+        }
+        if fichas.len().saturating_sub(desde + FICHAS_A_LA_VISTA) > 0 {
+            s += "\n      (hay más abajo)";
+        }
+        if !paneles.aviso.is_empty() {
+            d += &format!("{}\n\n", paneles.aviso);
+        }
     }
     let sin_ti: Vec<_> = p.notas.iter().filter(|n| !n.texto.is_empty()).collect();
     if !sin_ti.is_empty() {
-        s += "\n\nLo que pasó sin ti";
+        d += "Lo que pasó sin ti";
         for n in sin_ti.iter().rev().take(3).rev() {
-            s += &format!("\n· {}", texto_nota(n));
+            d += &format!("\n· {}", texto_nota(n));
         }
+        d += "\n\n";
     }
     // Las notas al margen: con el cuaderno abierto el margen se aparta, así
     // que aquí va también la más nueva (si no, la última se perdía).
     if !bitacora.notas.is_empty() {
-        s += "\n\nNotas";
+        d += "Notas";
         for n in bitacora.notas.iter().take(4) {
-            s += &format!("\n· {}", recortar(&n.replace('\n', " "), 110));
+            d += &format!("\n· {}", recortar(&n.replace('\n', " "), 110));
         }
+        d += "\n\n";
     }
-    s
+    d += if fichas.is_empty() {
+        "Tab  cerrar"
+    } else {
+        "W S  elegir     Enter  tomar un cabo y atarlo\nL  llevar a la vista     Tab  cerrar"
+    };
+    (s, d)
 }
 
 pub fn seguir_al_narrador(
@@ -2320,12 +2342,14 @@ fn acercarse_a_la_gente(
     mut cercania: ResMut<Cercania>,
     narrador: Query<(&Figura, &Transform), With<Narrador>>,
     gente: Query<&GlobalTransform, (With<crate::reposo::EnReposo>, Without<NarradorQuieto>)>,
+    mut espera: Local<Option<f32>>,
 ) {
+    let espera = *espera.get_or_insert_with(quieto_para_acercar);
     let Ok((figura, n)) = narrador.single() else {
         return;
     };
     let aqui = n.translation.truncate();
-    let junto = figura.lleva_quieto() >= QUIETO_PARA_ACERCAR
+    let junto = figura.lleva_quieto() >= espera
         && gente
             .iter()
             .any(|g| g.translation().truncate().distance(aqui) <= JUNTO_A_ALGUIEN_PX);
@@ -2382,10 +2406,19 @@ fn disolver_la_llanura(
     }
 }
 
-fn desvanecer_al_subir(altura: Res<Altura>, mut cosas: Query<(&mut Sprite, &SeDesvanece)>) {
+fn desvanecer_al_subir(
+    altura: Res<Altura>,
+    cercania: Res<Cercania>,
+    mut cosas: Query<(&mut Sprite, &SeDesvanece, Has<Etiquetas>)>,
+) {
     let cerca = (1.0 - altura.s * 4.0).clamp(0.0, 1.0);
-    for (mut sprite, base) in &mut cosas {
-        sprite.color.set_alpha(base.0 * cerca);
+    for (mut sprite, base, rotulos) in &mut cosas {
+        let junto = if rotulos {
+            rotulos_al_acercarse(cercania.0)
+        } else {
+            1.0
+        };
+        sprite.color.set_alpha(base.0 * cerca * junto);
     }
 }
 
@@ -2401,6 +2434,20 @@ struct TextoDialogo;
 struct TextoAyuda;
 #[derive(Component)]
 struct PanelCentral;
+/// El papel apunta a la letra que lleva dentro.
+#[derive(Component)]
+struct Escrito(Entity);
+#[derive(Component)]
+struct RelojDelValle;
+#[derive(Component)]
+struct LuzDelReloj;
+#[derive(Component)]
+struct AgujaDeLaSala;
+/// El cuaderno abierto, con sus dos páginas (0 izquierda, 1 derecha).
+#[derive(Component)]
+struct Cuaderno;
+#[derive(Component)]
+struct Pagina(usize);
 /// Interfaz que solo se ve en el mapa.
 #[derive(Component)]
 struct SoloValle;
@@ -2408,87 +2455,289 @@ struct SoloValle;
 #[derive(Component)]
 pub struct SoloAcoplado;
 
-fn crear_interfaz(mut commands: Commands, assets: Res<AssetServer>) {
-    let cursiva: Handle<Font> = assets.load("fuentes/LiberationSerif-Italic.ttf");
-    let normal: Handle<Font> = assets.load("fuentes/LiberationSerif-Regular.ttf");
-    let caja = |nodo: Node| {
+fn crear_interfaz(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    piezas: Res<crate::interfaz::Piezas>,
+) {
+    use crate::interfaz::Letra;
+    // Un papel del diseñador con su texto dentro. El papel lleva la marca
+    // (para moverlo y esconderlo) y apunta a su letra con `Escrito`.
+    let papel = |commands: &mut Commands,
+                 pieza: &str,
+                 nodo: Node,
+                 letra: Letra,
+                 px: f32,
+                 relleno: (f32, f32)|
+     -> Entity {
+        let color = if letra == Letra::Mano {
+            piezas.mano()
+        } else {
+            piezas.tinta()
+        };
+        let texto = commands
+            .spawn((
+                Text::new(""),
+                piezas.letra(&assets, letra, px),
+                TextColor(color),
+            ))
+            .id();
+        commands
+            .spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    padding: UiRect::axes(Val::Px(relleno.0), Val::Px(relleno.1)),
+                    ..nodo
+                },
+                Escrito(texto),
+                // Acoplado no hay paneles: toda esta interfaz es del Valle.
+                SoloValle,
+            ))
+            .with_child(piezas.fondo(&assets, pieza))
+            .add_child(texto)
+            .id()
+    };
+
+    // El reloj del Valle, por partes: el anillo de los siete días, la luz
+    // que da una vuelta por semana, el sábado teñido y, en el centro, la
+    // esfera de ellos, cuya aguja solo se mueve cuando se mira.
+    let lado = RELOJ_PX;
+    let parte = |pieza: &str, centro: Vec2, tam: Vec2| {
         (
             Node {
                 position_type: PositionType::Absolute,
-                padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
-                border_radius: BorderRadius::all(Val::Px(6.0)),
-                ..nodo
+                left: Val::Px(centro.x - tam.x / 2.0),
+                top: Val::Px(centro.y - tam.y / 2.0),
+                width: Val::Px(tam.x),
+                height: Val::Px(tam.y),
+                ..default()
             },
-            BackgroundColor(FONDO),
-            Text::new(""),
-            TextColor(TINTA),
-            // Acoplado no hay paneles: toda esta interfaz es del Valle.
-            SoloValle,
+            ImageNode::new(piezas.imagen(&assets, pieza)),
         )
     };
-    let fuente = |f: &Handle<Font>, px: f32| TextFont {
-        font: f.clone().into(),
-        font_size: FontSize::Px(px),
-        ..default()
-    };
+    let k = lado / 256.0;
+    let centro = Vec2::splat(lado / 2.0);
+    let sabado = centro + sitio_del_dia(Dia::Sabado) * 92.0 * k;
+    let esfera = Vec2::splat(160.0 * 0.9 * k);
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(18.0),
+                top: Val::Px(14.0),
+                width: Val::Px(lado),
+                height: Val::Px(lado),
+                ..default()
+            },
+            RelojDelValle,
+            SoloValle,
+        ))
+        .with_children(|reloj| {
+            reloj.spawn(parte("valle_anillo", centro, Vec2::splat(lado)));
+            reloj.spawn((
+                parte("valle_luz", centro, Vec2::splat(lado)),
+                UiTransform::IDENTITY,
+                LuzDelReloj,
+            ));
+            reloj.spawn(parte("valle_dia_marcado", sabado, Vec2::splat(32.0 * k)));
+            reloj.spawn(parte("sala_esfera", centro, esfera));
+            // La aguja gira alrededor de su pivote, que cae en el centro de
+            // la esfera: se rota el cuadro entero que la contiene.
+            reloj
+                .spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(centro.x - esfera.x / 2.0),
+                        top: Val::Px(centro.y - esfera.y / 2.0),
+                        width: Val::Px(esfera.x),
+                        height: Val::Px(esfera.y),
+                        ..default()
+                    },
+                    UiTransform::IDENTITY,
+                    AgujaDeLaSala,
+                ))
+                .with_children(|cuadro| {
+                    let e = esfera.x / 160.0;
+                    cuadro.spawn((
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: Val::Px(72.0 * e),
+                            top: Val::Px(24.0 * e),
+                            width: Val::Px(16.0 * e),
+                            height: Val::Px(64.0 * e),
+                            ..default()
+                        },
+                        ImageNode::new(piezas.imagen(&assets, "sala_aguja")),
+                    ));
+                });
+        });
 
-    commands.spawn((
-        caja(Node {
-            left: Val::Px(20.0),
-            top: Val::Px(16.0),
+    let reloj = papel(
+        &mut commands,
+        "pastilla_tecla",
+        Node {
+            left: Val::Px(18.0 + lado + 6.0),
+            top: Val::Px(22.0),
+            max_width: Val::Px(330.0),
             ..default()
-        }),
-        fuente(&normal, 18.0),
-        TextoReloj,
-    ));
-    commands.spawn((
-        caja(Node {
+        },
+        Letra::Mano,
+        21.0,
+        (16.0, 8.0),
+    );
+    commands.entity(reloj).insert(TextoReloj);
+    let margen = papel(
+        &mut commands,
+        "ficha_1",
+        Node {
             right: Val::Px(20.0),
             top: Val::Px(16.0),
             width: Val::Px(360.0),
             ..default()
-        }),
-        fuente(&cursiva, 16.0),
-        TextoMargen,
-    ));
-    commands.spawn((
-        caja(Node {
+        },
+        Letra::Mano,
+        21.0,
+        (22.0, 16.0),
+    );
+    commands.entity(margen).insert(TextoMargen);
+    let dialogo = papel(
+        &mut commands,
+        "ficha_2",
+        Node {
             left: Val::Percent(18.0),
             right: Val::Percent(18.0),
             bottom: Val::Px(84.0),
             ..default()
-        }),
-        fuente(&normal, 21.0),
-        TextoDialogo,
-    ));
-    commands.spawn((
-        caja(Node {
+        },
+        Letra::Normal,
+        20.0,
+        (24.0, 16.0),
+    );
+    commands.entity(dialogo).insert(TextoDialogo);
+    let ayuda = papel(
+        &mut commands,
+        "pastilla_tecla",
+        Node {
             left: Val::Px(20.0),
             bottom: Val::Px(14.0),
             ..default()
-        }),
-        fuente(&cursiva, 16.0),
-        TextoAyuda,
-    ));
-    commands.spawn((
-        caja(Node {
+        },
+        Letra::Cursiva,
+        15.0,
+        (16.0, 9.0),
+    );
+    commands.entity(ayuda).insert(TextoAyuda);
+    let central = papel(
+        &mut commands,
+        "panel_pausa",
+        Node {
             left: Val::Percent(16.0),
             right: Val::Percent(16.0),
-            top: Val::Px(128.0),
+            top: Val::Px(110.0),
             ..default()
-        }),
-        fuente(&normal, 17.0),
-        // El cuaderno y el balance van encima de todo lo demás.
-        GlobalZIndex(10),
-        PanelCentral,
-    ));
+        },
+        Letra::Normal,
+        17.0,
+        (52.0, 44.0),
+    );
+    // El balance va encima de todo lo demás.
+    commands
+        .entity(central)
+        .insert((GlobalZIndex(10), PanelCentral));
+
+    // El cuaderno: dos páginas. A la izquierda las fichas; a la derecha, lo
+    // que pasó sin ti y las notas. Todo con la letra del narrador.
+    let cuaderno = piezas.pieza("cuaderno_doble");
+    let q = CUADERNO_PX / cuaderno.tam.0 as f32;
+    let alto = cuaderno.tam.1 as f32 * q;
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Percent(50.0),
+                margin: UiRect::left(Val::Px(-CUADERNO_PX / 2.0)),
+                top: Val::Px(84.0),
+                width: Val::Px(CUADERNO_PX),
+                height: Val::Px(alto),
+                ..default()
+            },
+            ImageNode::new(piezas.imagen(&assets, "cuaderno_doble")),
+            GlobalZIndex(10),
+            Visibility::Hidden,
+            Cuaderno,
+            SoloValle,
+        ))
+        .with_children(|hojas| {
+            for (pagina, area) in ["fichas", "notas"].into_iter().enumerate() {
+                let (x, y, ancho, alto) = cuaderno.areas[area];
+                hojas.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(x as f32 * q),
+                        top: Val::Px(y as f32 * q),
+                        width: Val::Px(ancho as f32 * q),
+                        height: Val::Px(alto as f32 * q),
+                        overflow: Overflow::clip(),
+                        ..default()
+                    },
+                    Text::new(""),
+                    piezas.letra(&assets, Letra::Mano, 19.0),
+                    TextColor(piezas.mano()),
+                    Pagina(pagina),
+                ));
+            }
+        });
 }
 
-fn texto_plazo(minutos: u32) -> String {
+/// Lado del reloj del Valle en pantalla.
+const RELOJ_PX: f32 = 112.0;
+/// Ancho del cuaderno abierto en pantalla.
+const CUADERNO_PX: f32 = 1060.0;
+
+/// Dónde cae cada día en el anillo del reloj: el lunes arriba y los demás
+/// en el sentido de las agujas (vector unitario, y hacia abajo).
+fn sitio_del_dia(dia: Dia) -> Vec2 {
+    let a = -std::f32::consts::FRAC_PI_2 + dia as u32 as f32 * std::f32::consts::TAU / 7.0;
+    Vec2::new(a.cos(), a.sin())
+}
+
+/// El reloj por partes: la luz da una vuelta por semana del Valle; la aguja
+/// del centro, una por minuto de ellos.
+fn mover_el_reloj(
+    juego: Res<Juego>,
+    reloj: Res<crate::reloj::Reloj>,
+    mut luz: Query<&mut UiTransform, (With<LuzDelReloj>, Without<AgujaDeLaSala>)>,
+    mut aguja: Query<&mut UiTransform, (With<AgujaDeLaSala>, Without<LuzDelReloj>)>,
+) {
+    let i = juego.partida.instante_visible();
+    let giro =
+        yssa_core::interfaz::giro_de_la_semana(i.dia as u32, i.hora.0.into(), i.hora.1.into());
+    if let Ok(mut t) = luz.single_mut() {
+        t.rotation = Rot2::radians(giro * std::f32::consts::TAU);
+    }
+    if let Ok(mut t) = aguja.single_mut() {
+        let vuelta = (reloj.tiempo.humano / 60.0).fract() as f32;
+        t.rotation = Rot2::radians(vuelta * std::f32::consts::TAU);
+    }
+}
+
+/// Cuánto falta, en palabras: en el Valle nadie lleva la cuenta en cifras.
+fn texto_plazo(minutos: u32) -> &'static str {
     match minutos {
-        0..=89 => format!("{minutos} min"),
-        90..=2879 => format!("{} h", (minutos as f32 / 60.0).round() as u32),
-        _ => format!("{} días", (minutos as f32 / 1440.0).round() as u32),
+        0..=89 => "enseguida",
+        90..=719 => "hoy",
+        720..=2879 => "de aquí a mañana",
+        _ => "estos días",
+    }
+}
+
+/// Cuánto pasó, en palabras.
+fn texto_pasado(minutos: u32) -> &'static str {
+    match minutos {
+        0..=89 => "Pasó un rato.",
+        90..=719 => "Pasaron unas horas.",
+        720..=2879 => "Pasó el día.",
+        _ => "Pasaron varios días.",
     }
 }
 
@@ -2549,7 +2798,7 @@ fn texto_balance(b: &Balance, partida: &Partida, mapa: &Mapa) -> String {
             .find(|e| &e.id == id)
             .map(|e| mapa.nombre_de_zona(&e.lugar).to_owned())
     };
-    let mut t = format!("Se cierra la semana {}.\n", b.semana + 1);
+    let mut t = String::from("Se cierra la semana.\n");
     let mut estuviste: Vec<String> = b.atendidos.iter().filter_map(lugar).collect();
     estuviste.dedup();
     if !estuviste.is_empty() {
@@ -2625,11 +2874,9 @@ fn lugar_del_globo(pies: Option<Vec2>, pantalla: Vec2) -> (Val, Val, Val, Val) {
 }
 
 fn texto_nota(n: &yssa_core::partida::Nota) -> String {
-    let cuando = format!(
-        "{} de la semana {}",
-        nombre_dia(n.cuando.dia),
-        n.cuando.semana + 1
-    );
+    // Sin cifras: el día basta. La semana se nota en lo que dicen.
+    let dia = nombre_dia(n.cuando.dia);
+    let cuando = format!("Un {dia}");
     if n.quien.is_empty() {
         format!("{cuando}. «{}»", n.texto)
     } else {
@@ -2661,7 +2908,7 @@ fn texto_regreso(balances: &[Balance]) -> String {
     orden.truncate(3);
     orden.sort_unstable();
     notas = orden.into_iter().map(|i| notas[i]).collect();
-    let mut t = format!("Volviste {} semanas después.\n", balances.len());
+    let mut t = String::from("Volviste semanas después.\n");
     if notas.is_empty() {
         t += "\nNadie dejó dicho nada.\n";
     }
@@ -2689,12 +2936,15 @@ fn pintar_interfaz(
     camara: Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
     ventana: Query<&Window>,
     mut textos: ParamSet<(
-        Query<&mut Text, With<TextoReloj>>,
-        Query<(&mut Text, &mut Visibility), With<TextoMargen>>,
-        Query<(&mut Text, &mut Visibility, &mut Node), With<TextoDialogo>>,
-        Query<&mut Text, With<TextoAyuda>>,
-        Query<(&mut Text, &mut Visibility), With<PanelCentral>>,
+        Query<(&Escrito, &mut Visibility), With<TextoReloj>>,
+        Query<(&Escrito, &mut Visibility), With<TextoMargen>>,
+        Query<(&Escrito, &mut Visibility, &mut Node), With<TextoDialogo>>,
+        Query<&Escrito, With<TextoAyuda>>,
+        Query<(&Escrito, &mut Visibility), With<PanelCentral>>,
+        Query<&mut Visibility, With<Cuaderno>>,
     )>,
+    mut letras: Query<&mut Text, Without<Pagina>>,
+    mut paginas: Query<(&mut Text, &Pagina)>,
 ) {
     let p = &juego.partida;
     let mapa = &mapa.0;
@@ -2702,35 +2952,6 @@ fn pintar_interfaz(
         .single()
         .map(|t| a_px(mapa, t.translation.truncate()))
         .unwrap_or_default();
-    let i = p.instante_visible();
-    if let Ok(mut t) = textos.p0().single_mut() {
-        let zona = p
-            .mundo
-            .zona
-            .as_deref()
-            .map(|z| mapa.nombre_de_zona(z))
-            .unwrap_or("En el camino");
-        let nudos = p.mundo.claves.get("nudos_ari").copied().unwrap_or(0);
-        let mut s = format!(
-            "Semana {} de {} · {} {:02}:{:02}\n{zona}\nNudos del cordel de Ari: {nudos}",
-            i.semana + 1,
-            p.guion.semanas,
-            nombre_dia(i.dia),
-            i.hora.0,
-            i.hora.1,
-        );
-        for (e, quedan) in p.eventos_abiertos() {
-            let hacia = rumbo(mapa, aqui, &e.lugar)
-                .map(|r| format!(", {r}"))
-                .unwrap_or_default();
-            s += &format!(
-                "\nTe esperan: {}{hacia} ({})",
-                mapa.nombre_de_zona(&e.lugar),
-                texto_plazo(quedan as u32)
-            );
-        }
-        t.0 = s;
-    }
     let ver = |si: bool| {
         if si {
             Visibility::Inherited
@@ -2738,7 +2959,34 @@ fn pintar_interfaz(
             Visibility::Hidden
         }
     };
-    if let Ok((mut t, mut v)) = textos.p1().single_mut() {
+    if let Ok((escrito, mut v)) = textos.p0().single_mut()
+        && let Ok(mut t) = letras.get_mut(escrito.0)
+    {
+        // Junto al reloj, dónde estás y quién te espera. Sin cifras: la
+        // hora la da la luz sobre el anillo.
+        let mut s = p
+            .mundo
+            .zona
+            .as_deref()
+            .map(|z| mapa.nombre_de_zona(z))
+            .unwrap_or("En el camino")
+            .to_owned();
+        for (e, quedan) in p.eventos_abiertos() {
+            let hacia = rumbo(mapa, aqui, &e.lugar)
+                .map(|r| format!(", {r}"))
+                .unwrap_or_default();
+            s += &format!(
+                "\nTe esperan: {}{hacia}, {}",
+                mapa.nombre_de_zona(&e.lugar),
+                texto_plazo(quedan as u32)
+            );
+        }
+        *v = ver(!paneles.cuaderno);
+        t.0 = s;
+    }
+    if let Ok((escrito, mut v)) = textos.p1().single_mut()
+        && let Ok(mut t) = letras.get_mut(escrito.0)
+    {
         // Con el cuaderno o el balance abiertos, las notas al margen se apartan.
         // Una sola nota a la vista, y solo un rato; las anteriores se leen
         // en el cuaderno.
@@ -2784,7 +3032,9 @@ fn pintar_interfaz(
         .single()
         .map(|v| Vec2::new(v.width(), v.height()))
         .unwrap_or(Vec2::new(1280.0, 800.0));
-    if let Ok((mut t, mut v, mut nodo)) = textos.p2().single_mut() {
+    if let Ok((escrito, mut v, mut nodo)) = textos.p2().single_mut()
+        && let Ok(mut t) = letras.get_mut(escrito.0)
+    {
         // Los globos no se montan sobre el balance ni sobre el cuaderno.
         *v = ver(!dialogo.cola.is_empty() && paneles.balances.is_empty() && !paneles.cuaderno);
         let (izquierda, derecha, ancho, abajo) = lugar_del_globo(ancla, pantalla);
@@ -2802,7 +3052,9 @@ fn pintar_interfaz(
             };
         }
     }
-    if let Ok(mut t) = textos.p3().single_mut() {
+    if let Ok(escrito) = textos.p3().single()
+        && let Ok(mut t) = letras.get_mut(escrito.0)
+    {
         let mut s =
             String::from("WASD o flechas  caminar     E  mirar de cerca     Tab  cuaderno     ");
         if camara_aqui(&progresion.0, p.mundo.zona.as_deref())
@@ -2851,7 +3103,9 @@ fn pintar_interfaz(
         }
         t.0 = s;
     }
-    if let Ok((mut t, mut v)) = textos.p4().single_mut() {
+    if let Ok((escrito, mut v)) = textos.p4().single_mut()
+        && let Ok(mut t) = letras.get_mut(escrito.0)
+    {
         if let Some(apertura) = &paneles.apertura {
             *v = ver(true);
             t.0 = apertura.clone();
@@ -2864,11 +3118,25 @@ fn pintar_interfaz(
         } else if p.terminada() {
             *v = ver(true);
             t.0 = texto_fin(p);
-        } else if paneles.cuaderno {
-            *v = ver(true);
-            t.0 = texto_cuaderno(p, &paneles, &bitacora);
         } else {
             *v = ver(false);
+        }
+    }
+    // El cuaderno se abre con sus dos páginas, si no hay nada que leer antes.
+    let abierto = paneles.cuaderno
+        && paneles.apertura.is_none()
+        && paneles.balances.is_empty()
+        && !p.terminada();
+    if let Ok(mut v) = textos.p5().single_mut() {
+        *v = ver(abierto);
+    }
+    if abierto {
+        let (izquierda, derecha) = paginas_del_cuaderno(p, &paneles, &bitacora);
+        for (mut t, pagina) in &mut paginas {
+            let texto = if pagina.0 == 0 { &izquierda } else { &derecha };
+            if t.0 != *texto {
+                t.0 = texto.clone();
+            }
         }
     }
 }
@@ -2885,7 +3153,13 @@ fn mostrar_segun_vista(
     perfil: Res<crate::grieta::Perfil>,
     terraza: Res<crate::terraza::Terraza>,
     mut solo_valle: Query<
-        (&mut Node, Has<PanelCentral>, Has<TextoReloj>),
+        (
+            &mut Node,
+            Has<PanelCentral>,
+            Has<TextoReloj>,
+            Has<RelojDelValle>,
+            Has<Cuaderno>,
+        ),
         (With<SoloValle>, Without<SoloAcoplado>),
     >,
     mut solo_acoplado: Query<&mut Node, (With<SoloAcoplado>, Without<SoloValle>)>,
@@ -2930,7 +3204,8 @@ fn mostrar_segun_vista(
     }
     let en_valle = *vista == Vista::Valle;
     let mostrar = |si: bool| if si { Display::Flex } else { Display::None };
-    for (mut n, central, reloj) in &mut solo_valle {
+    for (mut n, central, texto_reloj, esfera, cuaderno) in &mut solo_valle {
+        let (central, reloj) = (central || cuaderno, texto_reloj || esfera);
         // Dentro de una cámara no hay contadores ni notas: solo el cuaderno.
         // Y quien ha cruzado no vuelve a ver cifras del tiempo en la grieta:
         // lo que pasó se nota en la gente.
@@ -2969,6 +3244,26 @@ mod tests {
 
     use super::*;
     use yssa_core::partida::Nota;
+
+    #[test]
+    fn los_rotulos_del_mapa_se_atenuan_al_acercarse() {
+        assert_eq!(rotulos_al_acercarse(1.0), 1.0);
+        assert!(rotulos_al_acercarse(CERCANIA_JUNTO_A_ALGUIEN) < 0.25);
+        assert!(rotulos_al_acercarse(1.3) < 1.0);
+    }
+
+    #[test]
+    fn el_plazo_se_dice_en_palabras() {
+        for minutos in [0, 30, 180, 240, 1000, 5000, 20000] {
+            assert!(!texto_plazo(minutos).chars().any(|c| c.is_ascii_digit()));
+            assert!(!texto_pasado(minutos).chars().any(|c| c.is_ascii_digit()));
+        }
+        assert_eq!(texto_plazo(180), "hoy");
+        // El lunes cae arriba del anillo y el sábado, a la izquierda.
+        assert!(sitio_del_dia(Dia::Lunes).y < -0.99);
+        let s = sitio_del_dia(Dia::Sabado);
+        assert!(s.x < -0.9 && s.y > 0.0, "{s}");
+    }
 
     fn partida() -> Partida {
         Partida::nueva(guion::leer(GUION_CIRCULO_0).unwrap(), Mundo::default(), 7)
@@ -3359,7 +3654,9 @@ mod tests {
         }
         assert_eq!(balances.len(), 4);
         let t = texto_regreso(&balances);
-        assert!(t.starts_with("Volviste 4 semanas después."), "{t}");
+        assert!(t.starts_with("Volviste semanas después."), "{t}");
+        // Sin cifras: ni cuántas semanas ni de qué semana es cada nota.
+        assert!(!t.chars().any(|c| c.is_ascii_digit()), "{t}");
         assert_eq!(t.matches('«').count(), 3, "{t}");
         assert!(t.contains("Lo demás está en el cuaderno."), "{t}");
     }
@@ -3604,7 +3901,7 @@ mod tests {
         assert!(t.contains("Atadas."), "{t}");
         // Un cursor fuera de la lista no rompe nada.
         paneles.cursor = 99;
-        assert!(texto_cuaderno(&p, &paneles, &Bitacora::default()).contains("→ "));
+        assert!(texto_cuaderno(&p, &paneles, &Bitacora::default()).contains("» "));
     }
 
     #[test]

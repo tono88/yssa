@@ -1051,7 +1051,7 @@ fn crear(
         TextColor(TINTA),
         TextFont {
             font: assets
-                .load::<Font>("fuentes/LiberationSerif-Italic.ttf")
+                .load::<Font>("fuentes/Fraunces-Text-Italic.ttf")
                 .into(),
             font_size: FontSize::Px(20.0),
             ..default()
@@ -1069,7 +1069,7 @@ fn crear(
             TextColor(TINTA),
             TextFont {
                 font: assets
-                    .load::<Font>("fuentes/LiberationSerif-Italic.ttf")
+                    .load::<Font>("fuentes/Fraunces-Text-Italic.ttf")
                     .into(),
                 font_size: FontSize::Px(16.0),
                 ..default()

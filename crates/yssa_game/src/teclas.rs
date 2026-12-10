@@ -30,6 +30,16 @@ impl Pulsadas {
         teclas.iter().any(|t| self.una(*t))
     }
 
+    /// Todas, en el orden en que llegaron.
+    pub fn todas(&self) -> Vec<KeyCode> {
+        self.0.clone()
+    }
+
+    /// La pausa se las queda: ninguna llega al mundo.
+    pub fn vaciar(&mut self) {
+        self.0.clear();
+    }
+
     /// Apunta una pulsación; las repeticiones por mantener la tecla no cuentan.
     fn apuntar(&mut self, tecla: KeyCode, estado: ButtonState, repetida: bool) {
         if estado == ButtonState::Pressed && !repetida {
@@ -38,7 +48,7 @@ impl Pulsadas {
     }
 }
 
-fn leer(mut eventos: MessageReader<KeyboardInput>, mut pulsadas: ResMut<Pulsadas>) {
+pub fn leer(mut eventos: MessageReader<KeyboardInput>, mut pulsadas: ResMut<Pulsadas>) {
     pulsadas.0.clear();
     for e in eventos.read() {
         pulsadas.apuntar(e.key_code, e.state, e.repeat);

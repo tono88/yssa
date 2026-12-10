@@ -124,6 +124,7 @@ impl Default for Reposos {
         Reposos {
             hojas,
             cuenta: 0,
+            // Lo pone al día `animar` con la opción «reducir movimiento».
             quieto: crate::valle::parametro("reposo").as_deref() == Some("0"),
         }
     }
@@ -272,9 +273,27 @@ pub fn sitio_de_relleno(i: usize, separacion: f32) -> Vec2 {
 
 fn animar(
     time: Res<Time>,
-    reposos: Res<Reposos>,
+    movimiento: Res<crate::interfaz::Movimiento>,
+    mut reposos: ResMut<Reposos>,
     mut gente: Query<(&mut EnReposo, &mut Sprite, &ViewVisibility)>,
 ) {
+    // «Reducir movimiento» se puede cambiar en la pausa: al ponerla, todos
+    // vuelven al primer cuadro de su postura y se quedan en él.
+    if reposos.quieto != movimiento.reducido {
+        reposos.quieto = movimiento.reducido;
+        if reposos.quieto {
+            for (mut r, mut sprite, _) in &mut gente {
+                let Some(hoja) = reposos.hojas.get(&(r.quien, r.vista)) else {
+                    continue;
+                };
+                if r.puesto != (0, 0) {
+                    sprite.image = r.tiras[0].clone();
+                    sprite.rect = Some(recorte(hoja, 0, 0));
+                    r.puesto = (0, 0);
+                }
+            }
+        }
+    }
     if reposos.quieto {
         return;
     }

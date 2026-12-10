@@ -33,8 +33,8 @@ struct Ayuda;
 struct Coste;
 
 fn crear_hud(mut commands: Commands, assets: Res<AssetServer>) {
-    let cursiva: Handle<Font> = assets.load("fuentes/LiberationSerif-Italic.ttf");
-    let normal: Handle<Font> = assets.load("fuentes/LiberationSerif-Regular.ttf");
+    let cursiva: Handle<Font> = assets.load("fuentes/Fraunces-Text-Italic.ttf");
+    let normal: Handle<Font> = assets.load("fuentes/Fraunces-Text.ttf");
 
     commands.spawn((
         Node {

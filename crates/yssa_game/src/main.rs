@@ -15,6 +15,7 @@ mod capturas;
 mod cel;
 mod grieta;
 mod hud;
+mod interfaz;
 mod persona;
 mod reloj;
 mod reposo;
@@ -65,6 +66,7 @@ fn main() {
         grieta::GrietaPlugin,
         terraza::TerrazaPlugin,
         reposo::ReposoPlugin,
+        interfaz::InterfazPlugin,
     ));
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(capturas::CapturasPlugin);

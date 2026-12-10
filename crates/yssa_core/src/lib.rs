@@ -5,6 +5,7 @@
 
 pub mod circulo;
 pub mod guion;
+pub mod interfaz;
 pub mod mapa;
 pub mod mundo;
 pub mod partida;
