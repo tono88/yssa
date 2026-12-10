@@ -259,6 +259,15 @@ Guion(
             vuelve_a: None,
         ),
         Escena(
+            id: "final_antes_de_la_hora", lugar: "capsula", actividad: Pagar, cuando: Hizo("volvio_antes_del_limite"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Activé el retorno con nombres conocidos todavía en la baliza.", acotacion: Some("Final «Veinte minutos», variante tardía: entre cuarenta y cien años según `dias_abajo`. La Cinta existe; Ada se queda sin planos."), fuente: Nuevo),
+                Linea(quien: "noa", texto: "No atrasa. Lo arreglé yo.", acotacion: Some("Última imagen: una mujer mayor, en el taller, le pone en la mano un reloj de pared. Lo dice en persona. No lo abraza. Tampoco se va."), fuente: Nuevo),
+            ],
+            efectos: [Marcar("final_veinte_minutos_tardio")],
+            vuelve_a: None,
+        ),
+        Escena(
             id: "la_maquina_decide", lugar: "capsula", actividad: Pagar, cuando: Hizo("dejo_agotar_la_reserva"),
             lineas: [
                 Linea(quien: "narrador", texto: "No toqué nada. El tic de Mara llegó al final.", acotacion: Some("El retorno se ejecuta solo. Irene estaba mirando otra cosa."), fuente: Nuevo),
@@ -317,7 +326,7 @@ Guion(
         Descubrimiento(id: "envio_la_orden", zona: "capsula", que: "Una última comprobación. Enviar la orden de retorno.", requiere: Todas([Hizo("despedida"), NoHizo("dejo_agotar_la_reserva")]), da_ficha: None, efectos: [Marcar("envio_la_orden")], fuente: Libro),
         Descubrimiento(id: "dejo_agotar_la_reserva", zona: "capsula", que: "El asiento. No tocar nada y dejar que el tic de Mara llegue al final.", requiere: Todas([Hizo("la_ultima_hora"), NoHizo("envio_la_orden"), Quieto(segundos: 60)]), da_ficha: None, efectos: [Marcar("dejo_agotar_la_reserva")], fuente: Nuevo),
         // Volver antes del límite: menos años, menos futuro.
-        Descubrimiento(id: "volvio_antes_del_limite", zona: "capsula", que: "El control de retorno. Todavía hay nombres que conoces firmando los paquetes. Volver ya.", requiere: Todas([Hizo("verde"), NoHizo("paquete_ari_ochenta_y_dos"), NoHizo("la_ultima_hora")]), da_ficha: None, efectos: [Marcar("volvio_antes_del_limite"), AbrirCirculo(6)], fuente: Nuevo),
+        Descubrimiento(id: "volvio_antes_del_limite", zona: "capsula", que: "El control de retorno. Todavía hay nombres que conoces firmando los paquetes. Volver ya.", requiere: Todas([Hizo("verde"), NoHizo("paquete_ari_ochenta_y_dos"), NoHizo("la_ultima_hora")]), da_ficha: None, efectos: [Marcar("volvio_antes_del_limite")], fuente: Nuevo),
 
         // Rincones.
         Descubrimiento(id: "comen_fuera_de_la_cinta", zona: "capsula", que: "Ada e Irene comen algo que Nora trajo de afuera, sentadas en la primera hilera, fuera de la cinta. Quince minutos de ellas sin hablar con nadie.", requiere: Hizo("pero_no_tu"), da_ficha: None, efectos: [], fuente: Libro),
@@ -328,7 +337,7 @@ Guion(
         Rama(id: "rama_reserva_agotada", disparador: Hizo("dejo_agotar_la_reserva"), cambia: "Dejas que la reserva se agote y la máquina te devuelva.", precio: "El regreso cambia una línea: «No tomé la de volver». Elin no recibe el guerrero.", vuelve_a: "la_maquina_decide"),
         Rama(id: "rama_sin_planos", disparador: Todas([Hizo("envio_la_orden"), NoHizo("transfirio_todo")]), cambia: "Te vas sin transferirle nada a Ada.", precio: "Ada pone la Cinta pero no puede construir. En el regreso no llegan los tres pulsos.", vuelve_a: "volvieron_a_ser_arboles"),
         Rama(id: "rama_sin_tachar", disparador: Todas([Hizo("la_ultima_hora"), NoHizo("seis_minutos")]), cambia: "No aguantas los seis minutos de silencio.", precio: "«Contradicción» queda sin tachar. El regreso lo menciona.", vuelve_a: "la_ultima_hora"),
-        Rama(id: "rama_antes_del_limite", disparador: Hizo("volvio_antes_del_limite"), cambia: "Vuelves entre el minuto 20 y la hora 1:56.", precio: "Menos años perdidos; ves a menos gente del futuro y Ada se queda sin planos.", vuelve_a: "la_ultima_hora"),
+        Rama(id: "rama_antes_del_limite", disparador: Hizo("volvio_antes_del_limite"), cambia: "Vuelves entre el minuto 20 y la hora 1:56.", precio: "Menos años perdidos: Noa todavía vive. Ada se queda sin planos y nadie conoce a Elin. Es un final, no una derrota.", vuelve_a: "final_antes_de_la_hora"),
     ],
 
     enlaces: [

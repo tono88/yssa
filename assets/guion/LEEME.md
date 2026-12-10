@@ -206,3 +206,56 @@ El inglés irá en archivos paralelos con las mismas claves, sin tocar estos.
 Los archivos deben cargar con `ron` + `serde` en las estructuras de `yssa_core`, y cumplir:
 ids únicos entre todos los círculos (el estado `Hizo` y `TieneFicha` es global), toda ficha citada existe en algún círculo, toda ficha tiene quién la entregue, todo `une_con` tiene su `Enlace`, hay un `Objetivo` por cada valor de `faltan`, y todo
 `vuelve_a` / `si_atiendes` apunta a una escena existente en algún círculo.
+
+## Círculos 3 a 5: dentro de la cápsula
+
+`circulo_3.ron`, `circulo_4.ron` y `circulo_5.ron` ocurren enteros en la zona `capsula`. Reglas propias:
+
+- **Mirar cuesta; pensar no.** No hay citas ni `Momento`. El tiempo del Valle solo avanza con lo que el jugador
+  hace, y cada escena o descubrimiento lo cobra con `Sumar("dias_abajo", n)` (un segundo de la sala son once
+  días). Deducir en el cuaderno no cobra nada. Lo ideal es que el motor pare el reloj del Valle en la cápsula y
+  lo mueva solo con `dias_abajo`; mientras no lo haga, `semanas: 1` es un valor de trámite.
+- **Los paquetes de la baliza** son descubrimientos `paquete_*`: el texto corto va en `que`, y los que pesan dan
+  ficha. Leer es decisión del jugador y también cobra.
+- **Los puzles** de `assets/progresion/valle.ron` son descubrimientos con el mismo id (`mensajes_desordenados`,
+  `la_lupa`, `tres_destellos`, `numeros_y_formas`, `el_trapo`, `la_cinta`, `la_ventana`, `el_anillo_otra_vez`).
+  Hasta que exista el puzle 3D, explorarlos equivale a resolverlos.
+- **El lado de Irene se juega.** Sus acciones son descubrimientos en la zona `sala` (`irene_senala`,
+  `irene_toca_la_pantalla`, `irene_se_queda`, `irene_saluda`, `irene_ata_la_cinta`, `irene_corrige_el_cartel`,
+  `irene_se_sube_a_la_silla`, `irene_empuja_el_brote`). Mientras una está al alcance, la mirada pasa a la sala.
+  Varias se resuelven con `Quieto`: la que funciona es quedarse, no insistir.
+- **Un evento semanal por círculo** ocurre en un lugar del Valle al que ya no se puede llegar (el terreno, el
+  mirador, la meseta). Nunca se atiende: sus `sin_ti` son las notas de lo que pasa sin ti.
+- **Nombres.** En el círculo 3 el narrador dice «la cría», «el árbol de la plataforma», «el ser». Ada, Irene y
+  Nora tienen nombre desde el 4. El nombre del narrador no se escribe nunca: se oye.
+- **Fantasmas cerca, insectos lejos.** Desde la cápsula el Valle es enjambre; la casa deja una estela cálida
+  (`se_aleja_la_lupa`, `ningun_mensaje_mas`). El narrador no cambia.
+- Cada círculo termina con una decisión que es una acción: seguir (`siguio_enviando_senales`,
+  `miro_hacia_la_ventana`, `envio_la_orden`) o volver.
+
+## El regreso: `circulo_6.ron`
+
+Va como círculo 6 para el motor. Es el Valle en 2D doscientos veinte años después, con calendario otra vez: los
+sábados se mide con Elin en `patio_del_viajero` y los domingos hay mesa en la casa que fue de Edda. Zonas nuevas:
+`cobertizo`, `patio_del_viajero`, `gimnasio`. Su llave no abre nada (`abre: 6`): cierra el juego.
+
+Lo que el jugador hizo antes cambia líneas concretas: `comio_una_racion` (la pregunta de Leira),
+`se_lo_dijo_a_edda`, `erik_no_termino`, `irene_se_apoya`, `seis_minutos`, `volvio_sin_decidir` (el guerrero se
+queda en la caja) y `transfirio_todo` (sin planos no hay pulsos).
+
+## Finales
+
+Cada final es una escena que marca su id. Ninguno es una derrota.
+
+| Marca | Dónde | Cómo se llega |
+| --- | --- | --- |
+| `final_cuatro_nudos` | círculo 2 | No girar el seguro. |
+| `final_un_semestre` | círculo 3 | `volvio_en_el_proximo_paquete`, antes de que Ada te vea. |
+| `final_sobre_nosotros` | círculo 4 | `propuesta_estudiar_primero`. |
+| `final_veinte_minutos` | círculo 4 | `volvio_a_los_veinte_minutos`, tras leer los paquetes. |
+| `final_veinte_minutos_tardio` | círculo 5 | `volvio_antes_del_limite`: Noa vive todavía. |
+| `final_el_silencio_de_las_cosas` | regreso | Llave completa, la alerta y quedarse quieto. Canónico. |
+| `final_sin_pulsos` | regreso | Lo mismo sin haber transferido los planos. |
+
+El final «La silla de más» (solo en otro ciclo) queda por escribir cuando exista el sistema de ciclos.
+

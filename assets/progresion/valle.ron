@@ -19,7 +19,7 @@ Progresion(
     inicio: "barrios",
 
     // Zonas del guion que el mapa pintado todavía no tiene.
-    zonas_pendientes_de_mapa: ["plaza_mayor", "mercado_sur", "clinica_sur", "laboratorio", "laboratorio_biologia", "sotano", "direccion", "estacion_provisional", "borde_norte", "borde_poniente", "taller_arno", "hospital", "meseta", "capsula"],
+    zonas_pendientes_de_mapa: ["plaza_mayor", "mercado_sur", "clinica_sur", "laboratorio", "laboratorio_biologia", "sotano", "direccion", "estacion_provisional", "borde_norte", "borde_poniente", "taller_arno", "hospital", "meseta", "capsula", "sala", "cobertizo", "patio_del_viajero", "gimnasio"],
 
     // Toda puerta dice desde qué región se entra (`de`). Una puerta con `de` igual a su región es interior.
     regiones: [
