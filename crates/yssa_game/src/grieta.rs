@@ -20,7 +20,14 @@ impl Plugin for GrietaPlugin {
             .add_systems(Startup, crear)
             .add_systems(
                 Update,
-                (pasar_por_la_boca, aguada, mover, dibujar, dar_vida)
+                (
+                    pasar_por_la_boca,
+                    aguada,
+                    mover,
+                    hablar_con_el_maestro,
+                    dibujar,
+                    dar_vida,
+                )
                     .chain()
                     .after(crate::valle::seguir_al_narrador),
             );
@@ -57,6 +64,12 @@ pub struct Perfil {
     pub en_camara: bool,
     pub cuerpo: Cuerpo,
     pub escenario: Escenario,
+    /// El mismo nivel sin las cuerdas de oficio, para quien no sabe.
+    nivel_sin_oficio: perfil::Nivel,
+    /// El narrador ya tiene el saber de esta región (o se está probando).
+    sabe: bool,
+    /// Ya se dijo que por esa cuerda no sabe bajar.
+    avisado: bool,
     a_la_izquierda: bool,
     reloj: f32,
     /// Ya se soltó de la cuerda de la boca o bajó un trecho: desde
@@ -72,6 +85,9 @@ impl Perfil {
     fn nuevo() -> Perfil {
         let escenario = perfil::leer_escenario(ESCENARIO).expect("grieta_norte.ron debe cargar");
         Perfil {
+            nivel_sin_oficio: escenario.nivel.sin_oficio(),
+            sabe: false,
+            avisado: false,
             activo: false,
             en_camara: false,
             cuerpo: Cuerpo::default(),
@@ -98,6 +114,21 @@ impl Perfil {
     /// De pie junto a la cámara de la grieta.
     pub fn junto_a_la_camara(&self) -> bool {
         self.activo && self.cuerpo.en_suelo && self.escenario.junto_a_la_camara(&self.cuerpo)
+    }
+
+    /// De pie junto a quien enseña el saber de la región.
+    pub fn junto_al_maestro(&self, ya_miro: bool) -> bool {
+        self.activo
+            && !self.en_camara
+            && self.cuerpo.en_suelo
+            && self
+                .sitio_del_maestro(ya_miro)
+                .is_some_and(|s| self.escenario.a_mano(&self.cuerpo, s))
+    }
+
+    fn sitio_del_maestro(&self, ya_miro: bool) -> Option<(f32, f32)> {
+        let m = self.escenario.maestro.as_ref()?;
+        Some(if ya_miro { m.despues } else { m.espera })
     }
 
     /// Donde se puede volver a subir.
@@ -135,6 +166,39 @@ struct NarradorDePerfil;
 struct Capa(f32);
 #[derive(Component)]
 struct Aguada;
+/// Quien enseña el saber de la región (Joel, en las grietas del norte).
+#[derive(Component)]
+struct MaestroDePerfil;
+
+/// ¿Se pidió el tramo de la terraza? `?tramo=terraza` empieza junto a la
+/// boca con lo que el narrador llevaría a esas alturas del círculo 1 (el
+/// captador y el aviso de Emil), pero sin el saber de Joel: así se juega
+/// el recorrido entero sin el modo de pruebas.
+pub fn tramo_de_la_terraza() -> bool {
+    crate::valle::parametro("tramo").as_deref() == Some("terraza")
+}
+
+/// Lo que dice Joel, según lo que ya pasó. PROVISIONAL: texto de
+/// programación hasta que el guion lo fije («Está en la pared» es del libro).
+fn dice_el_maestro(
+    sabia: bool,
+    resultado: Option<yssa_core::trapo::Resultado>,
+) -> Vec<&'static str> {
+    match (sabia, resultado) {
+        (false, _) => vec![
+            "Está en la pared. Donde hay nudo, hay paso.",
+            "El torno aguanta. Baja y mira desde la cámara; yo voy revisando las rutas.",
+        ],
+        (true, None) => vec!["Baja y mira. Desde aquí arriba no se ve venir nada."],
+        (true, Some(r)) if r.atrapados == 0 && r.falsas == 0 => {
+            vec!["Salieron a tiempo. No sé qué viste, pero viste bien."]
+        }
+        (true, Some(r)) if r.atrapados == 0 => {
+            vec!["Salieron todos. Algunos sin motivo: la próxima vez preguntarán antes de correr."]
+        }
+        (true, Some(_)) => vec!["Los sacamos uno por uno. La próxima vez, avísame antes."],
+    }
+}
 /// Las lianas, que se mecen.
 #[derive(Component)]
 struct Liana;
@@ -177,7 +241,18 @@ fn crear(
     mapa: Res<MapaDelValle>,
     perfil: Res<Perfil>,
     mut atlas: ResMut<Assets<TextureAtlasLayout>>,
+    mut juego: ResMut<crate::valle::Juego>,
+    mut bitacora: ResMut<crate::valle::Bitacora>,
 ) {
+    if tramo_de_la_terraza() {
+        let m = &mut juego.partida.mundo;
+        m.habilidades.insert("captador".into());
+        m.hechos.insert("ev_arbol_solitario".into());
+        bitacora.anotar(
+            "Emil: «Llegó un árbol nuevo al borde norte. Solo. Grande. Avisa a Joel.» Joel está abajo, en la grieta."
+                .into(),
+        );
+    }
     let e = &perfil.escenario;
     // El dibujo va lejos del mapa, fuera de su encuadre: así, mientras se
     // está abajo, el motor no pinta las capas del mapa que no se ven.
@@ -214,7 +289,7 @@ fn crear(
                         ..default()
                     },
                     bevy::sprite::Anchor::BOTTOM_CENTER,
-                    Transform::from_translation(sitio(cx - 62.0, cy - 3.0, 2.2)),
+                    Transform::from_translation(sitio(cx - 4.0, cy - 3.0, 2.2)),
                 ));
             }
             n.spawn((
@@ -228,6 +303,29 @@ fn crear(
                 Transform::from_xyz(0.0, 0.0, 3.0),
                 NarradorDePerfil,
             ));
+            // Joel, con el dibujo que hay de él (de momento, el del mapa).
+            if let Some(m) = &e.maestro
+                && let Some(cuadro) = crate::valle::cuadro_de(&m.quien)
+            {
+                n.spawn((
+                    Sprite::from_atlas_image(
+                        assets.load("arte/sprites3d/personajes_64.png"),
+                        TextureAtlas {
+                            layout: atlas.add(TextureAtlasLayout::from_grid(
+                                UVec2::splat(64),
+                                4,
+                                25,
+                                None,
+                                None,
+                            )),
+                            index: cuadro,
+                        },
+                    ),
+                    Transform::from_translation(sitio(m.espera.0, m.espera.1 + 30.0 * 1.5, 2.9))
+                        .with_scale(Vec3::splat(1.5)),
+                    MaestroDePerfil,
+                ));
+            }
             // La cuerda del torno pasa por delante de quien trepa por ella.
             n.spawn((capa("capa_2b_torno"), Transform::from_xyz(0.0, 0.0, 3.5)));
             // Vida de fondo: luciérnagas en el hueco y lianas que se mecen.
@@ -308,8 +406,9 @@ fn pasar_por_la_boca(
         let pedido = crate::valle::parametro("perfil");
         let junto_a_la_camara = pedido.as_deref() == Some("camara");
         let abajo = junto_a_la_camara || pedido.as_deref() == Some("1");
-        let junto = crate::valle::parametro("inicio")
-            .is_some_and(|z| mapa.0.zona_en(bx, by).is_some_and(|zona| zona.id == z));
+        let junto = tramo_de_la_terraza()
+            || crate::valle::parametro("inicio")
+                .is_some_and(|z| mapa.0.zona_en(bx, by).is_some_and(|zona| zona.id == z));
         if *arranque == 1 && (abajo || junto) {
             // Junto a la boca: un paso al sur, si se puede pisar.
             let sitio = if !abajo && mapa.0.caminable(bx, by + 48.0) {
@@ -400,11 +499,20 @@ fn mover(
     pulsadas: Res<crate::teclas::Pulsadas>,
     vista: Res<Vista>,
     altura: Res<Altura>,
+    juego: Res<crate::valle::Juego>,
+    depurar: Res<crate::valle::Depurar>,
+    mut bitacora: ResMut<crate::valle::Bitacora>,
     mut perfil: ResMut<Perfil>,
 ) {
     if !perfil.activo || perfil.en_camara || *vista != Vista::Valle || altura.s > 0.0 {
         return;
     }
+    perfil.sabe = depurar.0
+        || perfil
+            .escenario
+            .oficio
+            .as_ref()
+            .is_none_or(|o| juego.partida.mundo.habilidades.contains(o));
     let eje = |menos: [KeyCode; 2], mas: [KeyCode; 2]| {
         f32::from(u8::from(teclado.any_pressed(mas)))
             - f32::from(u8::from(teclado.any_pressed(menos)))
@@ -422,9 +530,18 @@ fn mover(
     };
     let dt = time.delta_secs().min(0.1);
     let p = &mut *perfil;
-    p.escenario
-        .nivel
-        .avanzar(&mut p.cuerpo, mando, &p.escenario.andar, dt);
+    let nivel = if p.sabe {
+        &p.escenario.nivel
+    } else {
+        &p.nivel_sin_oficio
+    };
+    nivel.avanzar(&mut p.cuerpo, mando, &p.escenario.andar, dt);
+    // Quien no sabe y lo intenta, se entera de por qué no puede.
+    let lo_intenta = !p.sabe && mando.alto != 0.0 && p.escenario.cuerda_de_oficio_cerca(&p.cuerpo);
+    if lo_intenta && !p.avisado {
+        bitacora.anotar("Por esta cuerda baja la gente de la grieta. Joel sabría. Yo no.".into());
+    }
+    p.avisado = lo_intenta || (p.avisado && p.escenario.cuerda_de_oficio_cerca(&p.cuerpo));
     // Nadie se pierde por abajo: la cuerda de la boca lo devuelve arriba.
     if p.cuerpo.y < -150.0 {
         let (x, y) = p.escenario.entrada;
@@ -472,6 +589,41 @@ fn dar_vida(
         if let Some(atlas) = &mut sprite.texture_atlas {
             atlas.index = cuadro;
         }
+    }
+}
+
+/// Con E junto a Joel: la primera vez enseña su saber; después dice cómo
+/// va lo suyo.
+fn hablar_con_el_maestro(
+    pulsadas: Res<crate::teclas::Pulsadas>,
+    terraza: Res<crate::terraza::Terraza>,
+    perfil: Res<Perfil>,
+    mut juego: ResMut<crate::valle::Juego>,
+    mut bitacora: ResMut<crate::valle::Bitacora>,
+    mut dialogo: ResMut<crate::valle::Dialogo>,
+    mut maestro: Query<&mut Transform, With<MaestroDePerfil>>,
+) {
+    let ya_miro = terraza.visitada();
+    // Cuando el narrador ya miró, Joel ha bajado a la terraza de enfrente.
+    if let (Some((x, y)), Ok(mut tr)) = (perfil.sitio_del_maestro(ya_miro), maestro.single_mut()) {
+        let e = &perfil.escenario;
+        tr.translation.x = x - e.ancho / 2.0;
+        tr.translation.y = y + 30.0 * 1.5 - e.alto / 2.0;
+    }
+    if !pulsadas.una(KeyCode::KeyE) || !perfil.junto_al_maestro(ya_miro) {
+        return;
+    }
+    let (Some(m), Some(oficio)) = (&perfil.escenario.maestro, &perfil.escenario.oficio) else {
+        return;
+    };
+    let sabia = !juego.partida.mundo.habilidades.insert(oficio.clone());
+    if !sabia {
+        bitacora
+            .anotar("Joel te enseña a leer las marcas de la pared y a fiarte del torno.".into());
+    }
+    let quien = crate::valle::nombre(&m.quien);
+    for linea in dice_el_maestro(sabia, terraza.trapo.resultado) {
+        dialogo.decir(&quien, linea);
     }
 }
 
@@ -620,6 +772,38 @@ mod tests {
             }
             assert_eq!(cuadros.len(), 4, "late con sus cuatro cuadros");
         }
+    }
+
+    #[test]
+    fn joel_ensena_una_vez_y_luego_cuenta_como_fue() {
+        use yssa_core::trapo::Resultado;
+        assert_eq!(dice_el_maestro(false, None).len(), 2);
+        assert!(dice_el_maestro(false, None)[0].contains("Está en la pared"));
+        assert_eq!(dice_el_maestro(true, None).len(), 1);
+        let bien = Resultado {
+            atrapados: 0,
+            avisadas: 2,
+            falsas: 0,
+        };
+        let mal = Resultado {
+            atrapados: 40,
+            ..bien
+        };
+        assert_ne!(
+            dice_el_maestro(true, Some(bien)),
+            dice_el_maestro(true, Some(mal))
+        );
+        // Joel está donde se llega sin su saber, y luego baja.
+        let mut p = Perfil::nuevo();
+        p.activo = true;
+        let m = p.escenario.maestro.clone().unwrap();
+        p.cuerpo = Cuerpo {
+            en_suelo: true,
+            ..Cuerpo::en(m.espera.0 - 40.0, m.espera.1)
+        };
+        assert!(p.junto_al_maestro(false));
+        assert!(!p.junto_al_maestro(true));
+        assert!(crate::valle::cuadro_de(&m.quien).is_some());
     }
 
     #[test]

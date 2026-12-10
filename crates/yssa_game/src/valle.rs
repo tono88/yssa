@@ -441,6 +441,13 @@ pub(crate) struct Dialogo {
     restante: f32,
 }
 
+impl Dialogo {
+    /// Una línea que no viene del guion (alguien habla en una grieta).
+    pub(crate) fn decir(&mut self, quien: &str, texto: &str) {
+        self.cola.push((quien.to_owned(), texto.to_owned()));
+    }
+}
+
 #[derive(Resource, Default)]
 pub(crate) struct Paneles {
     pub(crate) cuaderno: bool,
@@ -1478,7 +1485,7 @@ pub(crate) fn contar(
     }
 }
 
-fn nombre(quien: &str) -> String {
+pub(crate) fn nombre(quien: &str) -> String {
     let mut c = quien.chars();
     match c.next() {
         Some(p) => p.to_uppercase().collect::<String>() + c.as_str(),
@@ -2437,6 +2444,7 @@ fn pintar_interfaz(
     paneles: Res<Paneles>,
     depurar: Res<Depurar>,
     perfil: Res<crate::grieta::Perfil>,
+    terraza: Res<crate::terraza::Terraza>,
     progresion: Res<ProgresionDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
     gente: Query<(&Personaje, &Transform)>,
@@ -2567,7 +2575,9 @@ fn pintar_interfaz(
         }
         if perfil.activo {
             s = String::from("A D  andar     W S  cuerdas     Espacio  saltar     ");
-            s += if perfil.junto_a_la_camara() {
+            s += if perfil.junto_al_maestro(terraza.visitada()) {
+                "E  hablar con Joel"
+            } else if perfil.junto_a_la_camara() {
                 "Quédate quieto junto a la cámara"
             } else if perfil.en_la_boca() {
                 "E o seguir subiendo  salir por la boca"
@@ -2627,7 +2637,11 @@ fn mostrar_segun_vista(
     >,
     mut camara_3d: Query<(Entity, &mut Camera), With<crate::camara::CamaraNarrador>>,
     perfil: Res<crate::grieta::Perfil>,
-    mut solo_valle: Query<(&mut Node, Has<PanelCentral>), (With<SoloValle>, Without<SoloAcoplado>)>,
+    terraza: Res<crate::terraza::Terraza>,
+    mut solo_valle: Query<
+        (&mut Node, Has<PanelCentral>, Has<TextoReloj>),
+        (With<SoloValle>, Without<SoloAcoplado>),
+    >,
     mut solo_acoplado: Query<&mut Node, (With<SoloAcoplado>, Without<SoloValle>)>,
 ) {
     let (Ok((valle, mut c2, interfaz_en_valle)), Ok((sala, mut c3))) =
@@ -2670,9 +2684,12 @@ fn mostrar_segun_vista(
     }
     let en_valle = *vista == Vista::Valle;
     let mostrar = |si: bool| if si { Display::Flex } else { Display::None };
-    for (mut n, central) in &mut solo_valle {
+    for (mut n, central, reloj) in &mut solo_valle {
         // Dentro de una cámara no hay contadores ni notas: solo el cuaderno.
-        n.display = mostrar(en_valle && (central || !perfil.en_camara));
+        // Y quien ha cruzado no vuelve a ver cifras del tiempo en la grieta:
+        // lo que pasó se nota en la gente.
+        let sin_cifras = reloj && perfil.activo && terraza.visitada();
+        n.display = mostrar(en_valle && !sin_cifras && (central || !perfil.en_camara));
     }
     for mut n in &mut solo_acoplado {
         n.display = mostrar(!en_valle);

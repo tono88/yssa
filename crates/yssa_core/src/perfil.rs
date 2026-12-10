@@ -44,6 +44,10 @@ pub struct Cuerda {
     pub x: f32,
     pub abajo: f32,
     pub arriba: f32,
+    /// Una cuerda de oficio: solo la usa quien tiene el saber de la región
+    /// (`Escenario::oficio`).
+    #[serde(default)]
+    pub oficio: bool,
 }
 
 /// Un puente de cuerda: se pisa desde arriba como una pasarela, pero cuelga
@@ -120,7 +124,22 @@ pub struct Escenario {
     /// El cuerpo del narrador a la escala de este dibujo.
     #[serde(default)]
     pub andar: Andar,
+    /// El saber (habilidad de la progresión) que piden las cuerdas de
+    /// oficio de esta región.
+    #[serde(default)]
+    pub oficio: Option<String>,
+    /// Quién enseña ese saber aquí dentro y dónde espera (los pies); y
+    /// adónde se va cuando el narrador ya ha mirado por la cámara.
+    #[serde(default)]
+    pub maestro: Option<Maestro>,
     pub nivel: Nivel,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Maestro {
+    pub quien: String,
+    pub espera: (f32, f32),
+    pub despues: (f32, f32),
 }
 
 pub fn leer_escenario(texto: &str) -> Result<Escenario, ron::error::SpannedError> {
@@ -130,6 +149,18 @@ pub fn leer_escenario(texto: &str) -> Result<Escenario, ron::error::SpannedError
 impl Escenario {
     pub fn en_la_boca(&self, c: &Cuerpo) -> bool {
         self.boca.toca(&Caja::nueva(c.x - 1.0, c.y, 2.0, 2.0))
+    }
+
+    /// ¿Está a mano un sitio? De pie en la misma terraza y a dos pasos.
+    pub fn a_mano(&self, c: &Cuerpo, (x, y): (f32, f32)) -> bool {
+        (c.x - x).abs() <= 80.0 && (c.y - y).abs() <= 24.0
+    }
+
+    /// ¿Hay junto al cuerpo una cuerda de oficio?
+    pub fn cuerda_de_oficio_cerca(&self, c: &Cuerpo) -> bool {
+        self.nivel.cuerdas.iter().any(|q| {
+            q.oficio && (c.x - q.x).abs() <= 30.0 && c.y >= q.abajo - 2.0 && c.y <= q.arriba + 2.0
+        })
     }
 
     /// ¿Está a mano la cámara? Hay que estar de pie junto a ella.
@@ -226,6 +257,14 @@ impl Cuerpo {
 pub const PASO: f32 = 1.0 / 120.0;
 
 impl Nivel {
+    /// El mismo nivel para quien no tiene el saber: sin cuerdas de oficio.
+    pub fn sin_oficio(&self) -> Nivel {
+        Nivel {
+            cuerdas: self.cuerdas.iter().copied().filter(|q| !q.oficio).collect(),
+            ..self.clone()
+        }
+    }
+
     fn cuerda_en(&self, c: &Cuerpo, a: &Andar) -> Option<&Cuerda> {
         self.cuerdas.iter().find(|q| {
             (c.x - q.x).abs() <= a.ancho / 2.0 + AGARRE
@@ -373,6 +412,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn sin_el_saber_de_joel_no_se_baja_por_el_torno() {
+        let e = leer_escenario(include_str!("../../../assets/mundo/grieta_norte.ron")).unwrap();
+        assert_eq!(e.oficio.as_deref(), Some("rutas_y_cuerdas"));
+        let torno = *e.nivel.cuerdas.iter().find(|c| c.oficio).unwrap();
+        let cerrado = e.nivel.sin_oficio();
+        assert_eq!(cerrado.cuerdas.len(), e.nivel.cuerdas.len() - 1);
+        // De pie arriba del torno, pidiendo bajar: sin el saber no pasa nada.
+        let baja = Mando {
+            lado: 0.0,
+            alto: -1.0,
+            saltar: false,
+        };
+        let mut c = Cuerpo::en(torno.x, torno.arriba);
+        assert!(e.cuerda_de_oficio_cerca(&c));
+        for _ in 0..120 {
+            cerrado.avanzar(&mut c, baja, &e.andar, 1.0 / 60.0);
+        }
+        assert!((c.y - torno.arriba).abs() < 1.0 && !c.en_cuerda);
+        for _ in 0..120 {
+            e.nivel.avanzar(&mut c, baja, &e.andar, 1.0 / 60.0);
+        }
+        assert!(c.y < torno.arriba - 100.0);
+        // Joel espera donde se llega sin su saber, y la cámara queda donde
+        // no se llega sin él: de pie en una terraza, a un paso del torno.
+        let m = e.maestro.as_ref().unwrap();
+        assert_eq!(m.quien, "joel");
+        assert!((m.espera.1 - torno.arriba).abs() < 1.0);
+        assert!(e.a_mano(&Cuerpo::en(torno.x, torno.arriba), m.espera));
+        assert!((m.despues.1 - torno.abajo).abs() < 1.0);
+    }
+
+    #[test]
     fn soltar_la_cuerda_dentro_de_una_losa_no_expulsa_del_nivel() {
         let e = leer_escenario(include_str!("../../../assets/mundo/grieta_norte.ron")).unwrap();
         let torno = e.nivel.cuerdas.iter().find(|c| c.x > 1200.0).unwrap();
@@ -417,6 +488,7 @@ mod tests {
                 x: 650.0,
                 abajo: 0.0,
                 arriba: 300.0,
+                oficio: false,
             }],
             ..Default::default()
         }

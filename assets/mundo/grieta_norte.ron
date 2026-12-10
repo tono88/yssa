@@ -20,8 +20,14 @@
     boca_en_el_mapa: (1440.0, 650.0),
     entrada: (930.0, 960.0),
     boca: (x: 870.0, y: 880.0, ancho: 120.0, alto: 200.0),
-    camara: Some((606.0, 390.0)),
+    // Los pies delante del hueco oscuro de la cámara.
+    camara: Some((548.0, 390.0)),
     andar: (velocidad: 210.0, trepar: 170.0, ancho: 26.0, alto: 95.0),
+    // El torno es de la gente de la grieta: hay que saber de rutas y cuerdas.
+    // Joel espera junto a él, en la terraza de arriba; cuando el narrador
+    // ya ha mirado por la cámara, baja a la de enfrente.
+    oficio: Some("rutas_y_cuerdas"),
+    maestro: Some((quien: "joel", espera: (1330.0, 720.0), despues: (1340.0, 490.0))),
     nivel: (
         macizos: [
             // Las dos paredes.
@@ -42,7 +48,7 @@
             // La de la boca cae sobre el puente de arriba.
             (x: 930.0, abajo: 616.0, arriba: 990.0),
             // La del torno une las dos terrazas de la derecha.
-            (x: 1262.0, abajo: 490.0, arriba: 720.0),
+            (x: 1262.0, abajo: 490.0, arriba: 720.0, oficio: true),
         ],
     ),
 )

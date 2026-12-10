@@ -82,7 +82,7 @@ const CUADROS: usize = 8;
 const REPOSO: usize = 0;
 const CAMINAR: usize = 1;
 /// Alto del narrador sobre la mesa.
-const ALTO_NARRADOR: f32 = 1.9;
+const ALTO_NARRADOR: f32 = 2.7;
 
 /// El estado del cruce y de lo que pasa dentro.
 #[derive(Resource, Default)]
@@ -111,6 +111,11 @@ pub struct Terraza {
 }
 
 impl Terraza {
+    /// El narrador ya cruzó alguna vez.
+    pub fn visitada(&self) -> bool {
+        self.vista
+    }
+
     /// Para las pruebas: lo que pasa dentro, como JSON.
     pub fn estado(&self) -> Option<String> {
         if !self.dentro {
@@ -157,6 +162,36 @@ fn velo(quieto: f32, cambio: Option<(f32, bool)>) -> f32 {
     }
 }
 
+/// Lo que el narrador anota al volver. Sin cifras del tiempo: lo que pasó
+/// con las rutas, que es lo que se lleva.
+fn nota_de_vuelta(t: &Trapo, dias_dentro: f32) -> String {
+    let paso = if dias_dentro < 0.05 {
+        "Vuelves. Aquí apenas ha pasado nada."
+    } else {
+        "Vuelves. Para ti fue un rato. Aquí no."
+    };
+    let rutas = match t.resultado {
+        Some(r) => r.texto(),
+        None => {
+            let sonando: Vec<&str> = RUTAS
+                .iter()
+                .zip(t.alarmas)
+                .filter(|(_, a)| a.is_some())
+                .map(|(r, _)| r.nombre)
+                .collect();
+            match sonando.as_slice() {
+                [] => "Aquello sigue bajando y no avisaste a nadie.".to_string(),
+                [una] => format!("Aquello sigue bajando. Dejas sonando la alarma de la {una}."),
+                varias => format!(
+                    "Aquello sigue bajando. Dejas sonando las alarmas de la {}.",
+                    varias.join(" y la ")
+                ),
+            }
+        }
+    };
+    format!("{paso} {rutas}")
+}
+
 /// Un paso por la mesa, sin salirse de ella.
 fn paso(pos: Vec2, hacia: Vec2, dt: f32) -> Vec2 {
     (pos + hacia.normalize_or_zero() * PASO * dt).clamp(-BORDE, BORDE)
@@ -175,10 +210,12 @@ fn en_la_salida(pos: Vec2) -> bool {
 
 /// Desde dónde y hacia dónde mira la cámara según por dónde va el narrador.
 fn encuadre(pos: Vec2) -> (Vec3, Vec3) {
-    let x = pos.x.clamp(-6.0, 5.0) * 0.55;
+    // De cerca: el narrador no se pierde entre los postes.
+    let x = pos.x.clamp(-8.0, 8.0) * 0.8;
+    let z = pos.y * 0.55;
     (
-        Vec3::new(x - 3.0, 10.5, pos.y * 0.3 + 17.0),
-        Vec3::new(x + 0.5, 3.2, -1.0),
+        Vec3::new(x - 2.0, 8.2, z + 13.0),
+        Vec3::new(x + 0.3, 2.6, z - 1.5),
     )
 }
 
@@ -238,10 +275,11 @@ fn cruzar(
                 terraza.a_la_izquierda = false;
                 terraza.andando = false;
                 terraza.dias_al_entrar = terraza.trapo.dias;
+                // Sugerir sin describir: lo que baja, que lo vea.
                 terraza.rotulo = if terraza.vista {
-                    "El mismo sitio, en el tiempo de ellos.".into()
+                    "Todo sigue donde lo dejaste.".into()
                 } else {
-                    camara.map(|c| c.se_ve.clone()).unwrap_or_default()
+                    "El mismo sitio. Otro tiempo.".into()
                 };
                 if !terraza.vista {
                     terraza.vista = true;
@@ -260,15 +298,8 @@ fn cruzar(
                 }
             } else {
                 terraza.armada = false;
-                let dias = (terraza.trapo.dias - terraza.dias_al_entrar).round() as u32;
-                let mut nota = match dias {
-                    0 => "Vuelves. Aquí apenas ha pasado nada.".to_string(),
-                    1 => "Vuelves. Para ti fue un rato; en el Valle pasó un día.".to_string(),
-                    n => format!("Vuelves. Para ti fue un rato; en el Valle pasaron {n} días."),
-                };
-                if let Some(r) = terraza.trapo.resultado {
-                    nota = format!("{nota} {}", r.texto());
-                }
+                let nota =
+                    nota_de_vuelta(&terraza.trapo, terraza.trapo.dias - terraza.dias_al_entrar);
                 bitacora.anotar(nota);
             }
         }
@@ -440,13 +471,17 @@ impl Azar {
 }
 
 const MESA_PX: (usize, usize) = (1024, 600);
+/// El color de la llanura, dentro y fuera de lo pintado.
+const LLANURA: [u8; 3] = [240, 210, 166];
+/// A cuántos px del borde de lo pintado empieza a fundirse con la llanura.
+const FUNDIDO_PX: f32 = 70.0;
 
 /// El Valle, pintado sobre la mesa: la grieta, las rutas y sus casas.
 fn pintar_la_mesa() -> Vec<u8> {
     let (ancho, alto) = MESA_PX;
     let mut px = vec![0u8; ancho * alto * 4];
     for p in px.as_chunks_mut::<4>().0 {
-        p.copy_from_slice(&[240, 210, 166, 255]);
+        p.copy_from_slice(&[LLANURA[0], LLANURA[1], LLANURA[2], 255]);
     }
     let mut mancha = |cx: f32, cy: f32, rx: f32, ry: f32, c: [u8; 3], alfa: f32| {
         let (x0, x1) = (
@@ -542,6 +577,18 @@ fn pintar_la_mesa() -> Vec<u8> {
                 tono,
                 0.9,
             );
+        }
+    }
+    // Hacia los bordes, lo pintado se funde con la llanura: no hay canto.
+    for y in 0..alto {
+        for x in 0..ancho {
+            let al_borde = x.min(ancho - 1 - x).min(y).min(alto - 1 - y) as f32;
+            let queda = (al_borde / FUNDIDO_PX).clamp(0.0, 1.0);
+            let i = (y * ancho + x) * 4;
+            for k in 0..3 {
+                px[i + k] =
+                    (f32::from(LLANURA[k]) * (1.0 - queda) + f32::from(px[i + k]) * queda) as u8;
+            }
         }
     }
     px
@@ -655,7 +702,7 @@ fn crear(
         TextureFormat::Rgba8UnormSrgb,
         RenderAssetUsages::default(),
     ));
-    let madera = pastel(Color::srgb_u8(230, 192, 142).into());
+    let madera = pastel(Color::srgb_u8(LLANURA[0], LLANURA[1], LLANURA[2]).into());
     let pintada = pastel(StandardMaterial {
         base_color_texture: Some(mesa),
         ..default()
@@ -671,7 +718,6 @@ fn crear(
         ..default()
     });
     let brote = pastel(Color::srgb_u8(143, 200, 106).into());
-    let suelo = pastel(Color::srgb_u8(239, 224, 204).into());
     let aro_de_vuelta = plano(Color::srgb_u8(164, 85, 58), false);
     let franja = plano(Color::srgba(1.0, 0.953, 0.659, 0.4), true);
     let sombra = plano(Color::srgba(0.416, 0.314, 0.533, 0.22), true);
@@ -698,30 +744,18 @@ fn crear(
     commands
         .spawn((Transform::default(), Visibility::Hidden, Escena))
         .with_children(|n| {
-            // La mesa: un tablero con el Valle pintado encima.
+            // La llanura: una superficie sin canto ni patas que se pierde
+            // en el papel. En los primeros círculos nunca se enseña el borde
+            // de nada: el Valle pintado se funde con ella.
             n.spawn((
-                Mesh3d(mallas.add(Cuboid::new(22.0, 0.7, 13.0))),
+                Mesh3d(mallas.add(Plane3d::new(Vec3::Y, Vec2::splat(400.0)))),
                 MeshMaterial3d(madera.clone()),
-                Transform::from_xyz(0.0, -0.36, 0.0),
+                Transform::from_xyz(0.0, -0.02, 0.0),
                 capa.clone(),
             ));
             n.spawn((
                 Mesh3d(mallas.add(Plane3d::new(Vec3::Y, Vec2::new(11.0, 6.5)))),
                 MeshMaterial3d(pintada),
-                capa.clone(),
-            ));
-            for (x, z) in [(-10.0, -6.0), (10.0, -6.0), (-10.0, 6.0), (10.0, 6.0)] {
-                n.spawn((
-                    Mesh3d(cilindro.clone()),
-                    MeshMaterial3d(madera.clone()),
-                    Transform::from_xyz(x, -8.6, z).with_scale(Vec3::new(0.45, 16.0, 0.45)),
-                    capa.clone(),
-                ));
-            }
-            n.spawn((
-                Mesh3d(mallas.add(Plane3d::new(Vec3::Y, Vec2::splat(80.0)))),
-                MeshMaterial3d(suelo),
-                Transform::from_xyz(0.0, -16.6, 0.0),
                 capa.clone(),
             ));
             // La luz que se corre: una franja sobre el borde.
@@ -1127,6 +1161,38 @@ mod tests {
     }
 
     #[test]
+    fn la_vuelta_no_da_cifras_y_dice_que_paso_con_las_rutas() {
+        let mut t = Trapo::default();
+        let nada = nota_de_vuelta(&t, 0.0);
+        assert!(nada.contains("apenas") && nada.contains("no avisaste a nadie"));
+        t.alternar(2);
+        t.pasar(1.5);
+        let una = nota_de_vuelta(&t, 1.5);
+        assert!(una.contains("alarma de la ruta de la línea roja"), "{una}");
+        t.alternar(3);
+        let dos = nota_de_vuelta(&t, 1.5);
+        assert!(
+            dos.contains("línea roja y la ruta de las terrazas bajas"),
+            "{dos}"
+        );
+        t.pasar(trapo::DIAS_DE_BAJADA);
+        let fin = nota_de_vuelta(&t, 5.0);
+        assert!(fin.contains("No quedó nadie debajo"));
+        for nota in [nada, una, dos, fin] {
+            assert!(!nota.chars().any(|c| c.is_ascii_digit()), "{nota}");
+        }
+    }
+
+    #[test]
+    fn lo_pintado_se_funde_con_la_llanura_sin_canto() {
+        let px = pintar_la_mesa();
+        for (x, y) in [(0, 0), (MESA_PX.0 - 1, 300), (500, 0), (500, MESA_PX.1 - 1)] {
+            let i = (y * MESA_PX.0 + x) * 4;
+            assert_eq!(px[i..i + 3], LLANURA, "borde en ({x}, {y})");
+        }
+    }
+
+    #[test]
     fn el_estado_de_dentro_es_json() {
         let mut t = Terraza::default();
         assert_eq!(t.estado(), None);
@@ -1153,7 +1219,7 @@ mod tests {
         // La grieta es oscura; la madera, clara.
         let (gx, gz) = (-0.4 + 1.6 * 0.5 + 0.7 * (3.5f32).sin(), 0.0);
         assert!(en(gx, gz)[0] < 140, "{:?}", en(gx, gz));
-        assert!(en(-9.5, 5.5)[0] > 190);
+        assert!(en(-8.0, 4.0)[0] > 190);
     }
 
     #[test]
