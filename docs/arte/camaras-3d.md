@@ -32,3 +32,21 @@ Las piezas son `.glb` con un material estándar por color base, para que el jueg
 El juego mueve `extremidad` y `superficie` juntas en vertical.
 
 Escala: 1 unidad es 1 m del Valle (el narrador mide 1,75).
+
+## mano_ocre (círculo 1, natural)
+
+`assets/arte/3d/camaras/mano_ocre/`. Es la sala baja de las galerías, con la misma disposición que la demo «La mano ocre»: cinco lumbreras en la bóveda, en x = −8, −4, 0, 4 y 8. Se abre solo una a la vez y la columna de luz cruza la sala en lo que dura una vela. Las tres láminas muestran la lumbrera 0 abierta, la 2 abierta y la sala a oscuras con la vela. Escala del Valle: 1 unidad = 1 m.
+
+| Pieza | Qué es |
+|---|---|
+| `sala` | Suelo, pared del fondo, paredes laterales y bóveda con cinco huecos de 2,3 m. Piedras sueltas |
+| `lumbreras` | Marco de piedra de cada hueco, poste con perilla y cuerda que sube a la tapa |
+| `tapas` | `tapa_0` a `tapa_4`, tapas de madera cerradas bajo cada hueco. Para abrirlas, se desplazan +2,45 m en x |
+| `haces` | `haz_0` a `haz_4`, columnas de luz amarilla (emisivas). El juego enciende la de la lumbrera abierta y le pone transparencia |
+| `placas` | Discos del suelo bajo cada lumbrera; se encienden cuando cae la luz |
+| `manos_ocre` | Dos manos ocre en el suelo, junto a la primera y la última lumbrera. Son las que laten como señal |
+| `escritura` | Estampas de manos y trazos de escritura de la gente del Valle en la pared del fondo |
+| `vela` | La vela de Orla con su plato y la llama (emisiva), junto a la salida |
+| `salida` | Aro de salida en el suelo |
+
+Las manos son estampas planas de la gente del Valle, no manos de los grandes: no hay tonos piel ni nada que se lea como humano gigante.

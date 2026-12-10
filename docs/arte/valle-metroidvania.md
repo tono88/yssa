@@ -83,6 +83,19 @@ Están en `assets/arte/valle/galerias_viejas/` y siguen el mismo esquema de tres
 
 `geometria.json` trae, en px de la imagen, los contornos de la roca maciza para las colisiones, las escalas, la cuerda de la boca, la puerta y la superficie del agua.
 
+
+### Tramo de la mano ocre (galería de abajo)
+
+La galería de abajo ya trae lo que pide el puzle de la cámara `mano_ocre`. Las piezas que se mueven van en capas propias de 1920×1080, alineadas con las demás. Las coordenadas están en `geometria.json`, en px de la imagen con la y hacia abajo.
+
+- `capa_2e_agua_alta.png` y `capa_2e_agua_baja.png`: el agua del nivel inundado, alta y baja. `capa_2_juego.png` ya no trae agua; el juego pone una de las dos o pasa de una a otra. La orilla derecha queda seca.
+- **La mancha** (lo que enseña Mara: «mira la pared, no el agua»): banda húmeda en la pared con una línea oscura hasta donde sube el agua. Va en la capa de juego. Su altura está en `agua.y_mancha`.
+- **Bomba vieja** en la orilla izquierda: el cuerpo y el caño van en la capa de juego. La palanca va aparte, en `capa_2f_bomba_palanca.png`, dibujada vertical; gira sobre `bomba.eje_palanca` (−0,9 rad para agua baja, +0,9 para agua alta).
+- **Balsa de Mara**, en `capa_2g_balsa.png`: troncos a lo largo, atados, con pértiga. Está dibujada sobre el agua alta; el juego la mueve en x y la baja con el agua.
+- **Cámara de la mano ocre** en la orilla derecha: un hueco oscuro en la roca, en la capa de juego. Al lado va una mano ocre grande, en `capa_2h_mano_camara.png`, que es la que late como señal.
+- Las manos de ocre de las paredes ahora son estampas planas (palma y cinco dedos en abanico), no bultos.
+- **Vela de Orla**: `assets/arte/valle/piezas/vela_orla/vela_{entera,media,cabo,apagada}.png`, de 256×512 con el pie abajo al centro. Sirve para la mano del narrador y para la interfaz. Generador: `tools/arte/3d/vela_orla.py`.
+
 ## Vida en las grietas
 
 Las grietas pasan a paleta cálida (sienas y ocres en lugar de grises azulados), con la misma geometría, así que `grieta_norte.ron` sigue valiendo. Llevan además:

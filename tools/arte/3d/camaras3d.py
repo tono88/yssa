@@ -157,7 +157,97 @@ def terraza_alta(out, figura):
             for nom in ('terraza', 'rutas', 'captador', 'lejos', 'extremidad', 'superficie'):
                 a_gltf(piezas[nom], f'{out}/terraza_alta_{nom}.glb')
 
+LX = [-8.0, -4.0, 0.0, 4.0, 8.0]   # las cinco lumbreras, como en la demo «La mano ocre»
+
+def mano_plana(nombre, c, s, mat, plano_xy=True, rot=0.0):
+    """mano de ocre estampada (de la gente del Valle): palma y cinco dedos planos en abanico"""
+    objs = []
+    def pieza(n, dx, dy, r, esc, ang):
+        if plano_xy:
+            x = dx * math.cos(rot) - dy * math.sin(rot); y = dx * math.sin(rot) + dy * math.cos(rot)
+            o = esfera(n, (c[0] + x, c[1] + y, c[2]), r, mat, esc=(esc[0], esc[1], 0.04)); o.rotation_euler = (0, 0, ang + rot)
+        else:
+            x = dx * math.cos(rot) - dy * math.sin(rot); z = dx * math.sin(rot) + dy * math.cos(rot)
+            o = esfera(n, (c[0] + x, c[1], c[2] + z), r, mat, esc=(esc[0], 0.04, esc[1])); o.rotation_euler = (0, -(ang + rot), 0)
+        objs.append(o)
+    pieza(nombre + '_palma', 0, 0, 0.34 * s, (0.9, 1.0), 0)
+    for f in range(5):
+        an = (f - 2) * 0.36
+        largo = [0.62, 0.9, 1.0, 0.92, 0.72][f]
+        dx = math.sin(an) * 0.52 * s; dy = math.cos(an) * 0.52 * s + (-0.12 * s if f in (0, 4) else 0)
+        pieza(nombre + f'_dedo{f}', dx, dy, 0.24 * s * largo, (0.36, 1.0), -an)
+    return objs
+
+def mano_ocre(out, figura):
+    """La cámara de la mano ocre (círculo 1, natural): la sala baja de las galerías con cinco lumbreras en la bóveda.
+    Solo una se abre a la vez; la columna de luz cruza la sala en lo que dura una vela. Junto a la primera y la
+    última, manos ocre en el suelo. Nada humano legible: las manos son estampas de la gente del Valle."""
+    rnd = random.Random(52)
+    estados = [(0, 0), (1, 2), (2, None)]   # lámina: qué lumbrera está abierta (None: a oscuras, con la vela)
+    for k, abierta in estados:
+        escena(1920, 1080, linea=0); M.clear()
+        piezas = dict(sala=[], lumbreras=[], tapas=[], haces=[], placas=[], manos_ocre=[], escritura=[], vela=[], salida=[])
+        suelo = m('suelo', '#8676a6'); pared = m('pared', '#9a8ab8'); techo = m('techo', '#6a5a8a'); lado = m('lado', '#75659a')
+        madera = m('madera', '#b08a5a'); ocre = plano('c_ocre', '#d8843a'); ocre_p = plano('c_ocre_pared', '#c9772e')
+        S = piezas['sala']
+        S.append(caja('suelo', (0, -1.0, -0.3), (26, 12, 0.6), suelo, 0.05))
+        S.append(caja('pared_fondo', (0, 4.4, 3.2), (26, 0.4, 8.0), pared, 0.05))
+        for sx in (-1, 1):
+            S.append(caja('pared_lado', (sx * 12.6, 0.7, 3.2), (1.2, 7.0, 8.0), lado, 0.1))
+        # bóveda con cinco huecos de 2,3 m: tiras delante y detrás, y tramos entre huecos
+        S.append(caja('techo_frente', (0, -1.975, 6.9), (26, 1.65, 0.7), techo, 0.05))
+        S.append(caja('techo_fondo', (0, 2.675, 6.9), (26, 3.05, 0.7), techo, 0.05))
+        bordes = [-13.0] + sum([[x - 1.15, x + 1.15] for x in LX], []) + [13.0]
+        for a, b in zip(bordes[0::2], bordes[1::2]):
+            S.append(caja('techo_tramo', ((a + b) / 2, 0, 6.9), (b - a, 2.3, 0.7), techo, 0.02))
+        for i in range(14):   # piedras sueltas y bultos del suelo, para que no sea un plano
+            S.append(esfera('piedra', (rnd.uniform(-12, 12), rnd.uniform(-5.5, 3.5), 0.02), rnd.uniform(0.15, 0.35), m('piedra', '#a496c0'), esc=(1.4, 1.1, 0.45)))
+        for i, x in enumerate(LX):
+            L = piezas['lumbreras']
+            for dx, dy, w, d in ((-1.25, 0, 0.2, 2.7), (1.25, 0, 0.2, 2.7), (0, -1.25, 2.7, 0.2), (0, 1.25, 2.7, 0.2)):
+                L.append(caja(f'marco_{i}', (x + dx, dy, 6.5), (w, d, 0.24), m('marco', '#8a7aa8'), 0.03))
+            L.append(cilindro(f'poste_{i}', (x, -1.6, 0.65), 0.08, 1.3, madera))
+            L.append(esfera(f'perilla_{i}', (x, -1.6, 1.4), 0.2, m('perilla', '#d8ccba')))
+            L += cuerda((x, -1.6, 1.4), (x, -0.3, 6.4), comba=0.05, r=0.025, mat=m('cuerda', '#c9a060'))
+            abierta_i = (abierta == i)
+            piezas['tapas'].append(caja(f'tapa_{i}', (x + (2.45 if abierta_i else 0), 0, 6.44), (2.4, 2.4, 0.16), madera, 0.03))
+            haz = caja(f'haz_{i}', (x, 0, 3.25), (2.1, 2.1, 6.5), plano(f'c_haz_{i}', '#fff3a8'), 0.0)
+            piezas['haces'].append(haz)
+            if not abierta_i and k < 2: haz.hide_render = True
+            if k == 2: haz.hide_render = True
+            piezas['placas'].append(cilindro(f'placa_{i}', (x, 0, 0.05), 1.15, 0.1, plano('c_placa_luz', '#fff3a8') if abierta_i else m('placa', '#6a5a8a')))
+        # manos ocre del suelo junto a la primera y la última lumbrera: laten como señal en el juego
+        piezas['manos_ocre'] += mano_plana('mano_suelo_0', (LX[0] - 1.9, -0.9, 0.03), 0.62, ocre, rot=0.2)
+        piezas['manos_ocre'] += mano_plana('mano_suelo_4', (LX[4] + 1.9, -0.9, 0.03), 0.62, ocre, rot=-0.2)
+        # la pared del fondo: estampas de manos y escritura de la gente del Valle
+        piezas['escritura'] += mano_plana('mano_pared', (0.0, 4.18, 3.4), 0.9, ocre_p, plano_xy=False)
+        for j in range(9):
+            piezas['escritura'] += mano_plana(f'mano_pared{j}', (rnd.uniform(-11, 11), 4.18, rnd.uniform(1.6, 5.4)), rnd.uniform(0.35, 0.6), ocre_p, plano_xy=False, rot=rnd.uniform(-0.4, 0.4))
+        for j in range(26):
+            x0, z0 = rnd.uniform(-11.5, 11.5), rnd.uniform(1.2, 5.8)
+            piezas['escritura'] += cuerda((x0, 4.17, z0), (x0 + 0.55, 4.17, z0 + rnd.uniform(-0.1, 0.1)), comba=-0.08, r=0.025, mat=plano('c_escritura', '#5a3a2a' if j % 4 else '#f0e0c8'))
+        # la vela de Orla, junto a la salida
+        V = piezas['vela']
+        V.append(cilindro('plato', (-11.2, -3.0, 0.04), 0.32, 0.06, m('plato', '#c9b08a')))
+        V.append(cilindro('cera', (-11.2, -3.0, 0.55), 0.17, 1.0, m('cera', '#fff6e0')))
+        V.append(esfera('llama', (-11.2, -3.0, 1.18), 0.14, plano('c_llama', '#ffd23a'), esc=(0.8, 0.8, 1.4)))
+        piezas['salida'].append(caja('_', (0, 0, -50), (0.01, 0.01, 0.01), techo))   # marcador vacío para no exportar nada si falta
+        bpy.ops.mesh.primitive_torus_add(location=(-10, -4, 0.06), major_radius=0.85, minor_radius=0.09)
+        t = bpy.context.object; t.data.materials.append(plano('c_aro', '#ffb7a0')); piezas['salida'] = [t]
+        if figura and k == 0:
+            import narrador3d
+            narrador3d.narrador(loc=(-6.0, -2.4, 0.0), rotz=math.pi * 0.6)
+        sol((0.3, 0.5, -0.7), 2.6 if k < 2 else 1.2); relleno(0.6 if k < 2 else 0.35)
+        if k == 2:
+            bpy.ops.object.light_add(type='POINT', location=(-11.2, -3.2, 1.6)); bpy.context.object.data.energy = 400; bpy.context.object.data.color = (1.0, 0.85, 0.6)
+        cam_ = camara((0.0, -6.6, 2.9), (0.0, 4.0, 2.9), lente=13)
+        r = f'{out}/mano_ocre_lamina_{k + 1}.png'; render(r); mancha(r, r, 1.0, semilla=53)
+        if k == 0:
+            for hz in piezas['haces']: hz.hide_render = False
+            for nom, objs in piezas.items():
+                a_gltf(objs, f'{out}/mano_ocre_{nom}.glb')
+
 if __name__ == '__main__':
     cid, out = sys.argv[1], sys.argv[2]; os.makedirs(out, exist_ok=True)
     fig = '--con-figura' in sys.argv
-    dict(hueco_del_grande=hueco_del_grande, terraza_alta=terraza_alta)[cid](out, fig)
+    dict(hueco_del_grande=hueco_del_grande, terraza_alta=terraza_alta, mano_ocre=mano_ocre)[cid](out, fig)

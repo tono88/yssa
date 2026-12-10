@@ -859,7 +859,32 @@
  },
  "agua": {
   "x0": 878,
-  "x1": 1975,
-  "y_superficie": 957
+  "x1": 1607,
+  "y_superficie_alta": 929,
+  "y_superficie_baja": 1009,
+  "y_mancha": 916
+ },
+ "bomba": {
+  "x": 784,
+  "y_suelo": 1034,
+  "eje_palanca": [
+   784,
+   962
+  ],
+  "nota_palanca": "la capa de la palanca est\u00e1 vertical; gira sobre eje_palanca (-0,9 rad agua baja, +0,9 agua alta)"
+ },
+ "balsa": {
+  "x_centro": 1097,
+  "y_linea_de_agua": 929,
+  "ancho": 132,
+  "nota": "dibujada sobre el agua alta: moverla en x y bajarla con el agua"
+ },
+ "camara_mano_ocre": {
+  "x": 1695,
+  "y_suelo": 1034,
+  "mano": [
+   1786,
+   951
+  ]
  }
 }

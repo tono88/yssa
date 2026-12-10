@@ -1,13 +1,14 @@
 """Región de perfil: galerías viejas (#69). Tres capas como las grietas del norte.
 Roca húmeda en túneles a varios niveles, lumbreras por donde baja una columna de luz, manos de ocre y
 escritura en las paredes, nivel inundado abajo, la boca del túnel arriba a la izquierda y el halo ámbar
-de la lámpara alrededor del narrador. Uso: python3 galerias.py [--con-figura] -> /tmp/galerias_{fondo,juego,frente}.png
+de la lámpara alrededor del narrador. Uso: python3 galerias.py [--con-figura] -> /tmp/galerias_{fondo,juego,frente,agua_alta,agua_baja,palanca,balsa,senal}.png
 """
 import bpy, math, random, sys
 from mathutils import Vector
 from lib3d import *
 from narrador3d import narrador
 from grietas import cuerda, capa, roca, ruido_contorno
+from camaras3d import mano_plana
 
 def m(n, c): return toon('ga_' + n, c)
 
@@ -61,19 +62,45 @@ def escena_galerias():
     for z0, h in ((1.0, 3.2), (6.4, 3.2), (11.8, 3.2)):
         for k in range(4):
             x = rnd.uniform(-14, 14); z = z0 + rnd.uniform(1.0, h - 0.8)
-            juego.append(esfera('mano_ocre', (x, -1.45, z), 0.22, ocre, esc=(1.0, 0.05, 1.05)))
-            for d, ang in enumerate((-0.35, -0.12, 0.1, 0.32)):   # dedos en abanico, largos: mano estampada, no bulbo
-                o = esfera('dedo', (x + math.sin(ang) * 0.36, -1.45, z + math.cos(ang) * 0.36), 0.055, ocre, esc=(0.75, 0.05, 2.6))
-                o.rotation_euler = (0, ang, 0); juego.append(o)
-            o = esfera('pulgar', (x - 0.3, -1.45, z + 0.02), 0.055, ocre, esc=(0.75, 0.05, 2.2)); o.rotation_euler = (0, -1.0, 0); juego.append(o)
+            if z0 == 1.0 and x > 12: x -= 6   # la orilla de la cámara lleva su propia mano
+            juego.extend(mano_plana('mano_ocre', (x, -1.45, z), rnd.uniform(0.42, 0.55), ocre, plano_xy=False, rot=rnd.uniform(-0.4, 0.4)))
         for k in range(3):
             x = rnd.uniform(-14, 14); z = z0 + rnd.uniform(1.2, h - 0.5)
             for l in range(3):
                 for c in range(rnd.randint(4, 8)):
                     juego.append(caja('signo', (x + c * 0.18, -1.47, z - l * 0.26), (0.1, 0.01, rnd.choice([0.06, 0.12, 0.17])), tinta))
-    # nivel inundado: agua quieta en la galería de abajo, con su línea de superficie
-    juego.append(caja('agua', (8.5, -0.2, 1.7), (20, 3.2, 1.4), agua))
-    juego.append(caja('agua_brillo', (8.5, -1.65, 2.38), (19, 0.02, 0.06), plano('ga_brillo', '#dfe9ee')))
+    # nivel inundado (tramo de la mano ocre): el agua va en capas propias (alta y baja) para que el juego la suba y la baje
+    AX0, AX1, ALTA, BAJA = -1.5, 11.8, 2.9, 1.45
+    agua_alta, agua_baja, palanca, balsa, senal = [], [], [], [], []
+    for lista, zs in ((agua_alta, ALTA), (agua_baja, BAJA)):
+        lista.append(caja('agua', ((AX0 + AX1) / 2, -0.2, (1.0 + zs) / 2), (AX1 - AX0, 3.2, zs - 1.0), agua))
+        lista.append(caja('agua_brillo', ((AX0 + AX1) / 2, -1.65, zs - 0.02), (AX1 - AX0 - 0.4, 0.02, 0.06), plano('ga_brillo', '#dfe9ee')))
+    # la mancha: hasta dónde sube el agua (Mara: «mira la pared, no el agua»)
+    juego.append(caja('mancha_humeda', ((AX0 + AX1) / 2, -1.44, (1.0 + ALTA + 0.25) / 2), (AX1 - AX0, 0.01, ALTA + 0.25 - 1.0), plano('ga_mancha_h', '#a99a92')))
+    juego.append(caja('mancha_linea', ((AX0 + AX1) / 2, -1.46, ALTA + 0.25), (AX1 - AX0, 0.01, 0.09), plano('ga_mancha_l', '#5a6a7a')))
+    # la bomba vieja en la orilla izquierda: cuerpo y caño en la capa de juego, palanca aparte (gira en su eje)
+    BX = -3.2
+    juego.append(cilindro('bomba_cuerpo', (BX, -0.6, 1.0 + 0.6), 0.32, 1.2, m('bomba', '#6a7a8a')))
+    juego.append(cilindro('bomba_tapa', (BX, -0.6, 2.25), 0.36, 0.1, m('bomba2', '#55626e')))
+    juego.append(cilindro('bomba_cano', (BX + 1.0, -0.6, 1.9), 0.09, 2.0, m('cobre', '#b8704e'), rot=(0, math.pi / 2, 0)))
+    juego.append(cilindro('bomba_bajada', (AX0 + 0.25, -0.6, 1.45), 0.09, 0.9, m('cobre', '#b8704e')))
+    EJE = (BX, -0.75, 2.3)
+    palanca.append(caja('palanca', (BX, -0.75, 2.3 + 0.65), (0.1, 0.1, 1.3), m('palanca', '#8a5a2c'), 0.02))
+    palanca.append(esfera('pomo', (BX, -0.75, 2.3 + 1.32), 0.11, m('pomo', '#e05a5a')))
+    palanca.append(esfera('eje', EJE, 0.08, m('bomba2', '#55626e')))
+    # la balsa de Mara, sobre el agua alta (el juego la mueve en x y la sube y baja con el agua)
+    BAX = 2.5
+    for t, yy in enumerate((-1.0, -0.45, 0.1)):   # troncos a lo largo, atados: de perfil se lee como plataforma
+        balsa.append(cilindro('tronco_balsa', (BAX, yy, ALTA + 0.1 + 0.03 * (t % 2)), 0.17, 2.4, m('balsa' if t != 1 else 'balsa2', '#a8783e' if t != 1 else '#94683a'), rot=(0, math.pi / 2, 0)))
+    for dx in (-0.8, 0.0, 0.8):
+        balsa.append(caja('atadura', (BAX + dx, -1.2, ALTA + 0.1), (0.07, 0.04, 0.4), m('canamo', '#c9b07a')))
+        balsa.append(cilindro('pertiga', (BAX + 0.6, -1.0, ALTA + 1.2), 0.04, 2.6, madera, rot=(0, 0.3, 0)))
+    # la cámara de la mano ocre en la otra orilla: hueco oscuro natural en la roca y una mano ocre grande que late
+    CX = 13.4
+    juego.append(esfera('hueco_camara', (CX, -1.4, 2.45), 1.05, plano('ga_hueco', '#2e2440'), esc=(0.95, 0.05, 1.35)))
+    juego.append(esfera('borde_hueco', (CX, -1.38, 2.45), 1.25, m('borde_hueco', '#9a7a6a'), esc=(0.95, 0.04, 1.35)))
+    senal.extend(mano_plana('mano_camara', (CX + 1.65, -1.5, 2.5), 0.7, plano('ga_ocre_vivo', '#d8843a'), plano_xy=False, rot=0.1))
+    senal.append(caja('mano_suelo', (CX + 1.6, -1.6, 1.03), (0.7, 0.02, 0.06), plano('ga_ocre_vivo', '#d8843a')))
     # la boca arriba a la izquierda: el mismo umbral (anillo de piedras, poste, banderola) y la cuerda que baja
     for i in range(5):
         juego.append(esfera('piedra_boca', (-15.3 + i * 0.95 + (1.9 if i > 1 else 0), -0.3, SUELO + 0.3), 0.36, m('piedra_boca', '#b9b2a4'), esc=(1.2, 1, 0.7)))
@@ -97,7 +124,7 @@ def escena_galerias():
             frente.append(caja('poste_e', (x, -5, z0 + 1.6), (0.45, 0.45, 3.2), m('viga', '#6e5240'), 0.05))
             frente.append(caja('dintel_e', (x + (0.9 if x < 0 else -0.9), -5, z0 + 3.1), (2.4, 0.45, 0.4), m('viga', '#6e5240'), 0.05))
     frente.append(roca('esquina_i', ruido_contorno([(-18.5, -2.5), (-12, -2.5), (-13.5, 0.2), (-18.5, 1.6)], rnd, 0.3), -6, 1, m('frente', '#4e3e36')))
-    frente.append(roca('esquina_d', ruido_contorno([(18.5, -2.5), (11, -2.5), (13, 0.5), (18.5, 2.2)], rnd, 0.3), -6, 1, m('frente', '#4e3e36')))
+    frente.append(roca('esquina_d', ruido_contorno([(18.5, -2.5), (14.5, -2.5), (16.0, 0.2), (18.5, 0.9)], rnd, 0.3), -6, 1, m('frente', '#4e3e36')))
     for x in (-7.2, -1.8, 3.2, 10.4):   # estalactitas bajo la roca del techo, fuera de los pozos
         for z in (9.6, 15.0):
             if rnd.random() < 0.6:
@@ -110,12 +137,16 @@ def escena_galerias():
                escalas=[dict(x=px(x, 0)[0], y_arriba=px(0, z1 + 1.0)[1], y_abajo=px(0, z0 - 0.6)[1]) for x, z0, z1 in ((-9.0, 4.2, 6.4), (8.5, 9.6, 11.8))],
                cuerda_boca=dict(x=px(-13.4, 0)[0], y_arriba=px(0, SUELO + 0.3)[1], y_abajo=px(0, 11.8)[1]),
                puerta_cerrada=dict(x=px(12.65, 0)[0], y_suelo=px(0, 6.4)[1], ancho=round(1.3 * 1920 / 36), alto=round(2.4 * 1920 / 36)),
-               agua=dict(x0=px(-1.5, 0)[0], x1=px(18.5, 0)[0], y_superficie=px(0, 2.4)[1]))
+               agua=dict(x0=px(AX0, 0)[0], x1=px(AX1, 0)[0], y_superficie_alta=px(0, ALTA)[1], y_superficie_baja=px(0, BAJA)[1], y_mancha=px(0, ALTA + 0.25)[1]),
+               bomba=dict(x=px(BX, 0)[0], y_suelo=px(0, 1.0)[1], eje_palanca=px(EJE[0], EJE[2]), nota_palanca='la capa de la palanca está vertical; gira sobre eje_palanca (-0,9 rad agua baja, +0,9 agua alta)'),
+               balsa=dict(x_centro=px(BAX, 0)[0], y_linea_de_agua=px(0, ALTA)[1], ancho=round(2.4 * 1920 / 35), nota='dibujada sobre el agua alta: moverla en x y bajarla con el agua'),
+               camara_mano_ocre=dict(x=px(CX, 0)[0], y_suelo=px(0, 1.0)[1], mano=px(CX + 1.65, 2.5)))
     json.dump(geo, open('/tmp/galerias_geometria.json', 'w'), indent=1)
-    capas = dict(fondo=capa(fondo, 'fondo'), juego=capa(juego, 'juego'), frente=capa(frente, 'frente'))
+    capas = dict(fondo=capa(fondo, 'fondo'), juego=capa(juego, 'juego'), frente=capa(frente, 'frente'), agua_alta=capa(agua_alta, 'agua_alta'),
+                 agua_baja=capa(agua_baja, 'agua_baja'), palanca=capa(palanca, 'palanca'), balsa=capa(balsa, 'balsa'), senal=capa(senal, 'senal'))
     sol((-0.25, 0.3, -0.92), 2.8); relleno(0.45)
     camara((0, -40, 10.0), (0, 0, 10.0), orto=35)   # misma escala que las grietas: el narrador mide lo mismo en todo el Valle
-    for nom in ('fondo', 'juego', 'frente'):
+    for nom in capas:
         for k, c in capas.items(): c.hide_render = (k != nom)
         render(f'/tmp/galerias_{nom}.png')
 
