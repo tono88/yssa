@@ -247,7 +247,140 @@ def mano_ocre(out, figura):
             for nom, objs in piezas.items():
                 a_gltf(objs, f'{out}/mano_ocre_{nom}.glb')
 
+def reloj_pared(pref, c, r, piezas, nom_mat):
+    """esfera de reloj con agujas sueltas (el juego las gira): devuelve nada, añade a piezas['relojes']"""
+    piezas['relojes'].append(cilindro(f'{pref}_caja', c, r, 0.12, m('reloj_caja', '#b08a5a'), rot=(math.pi / 2, 0, 0)))
+    piezas['relojes'].append(cilindro(f'{pref}_esfera', (c[0], c[1] - 0.07, c[2]), r * 0.86, 0.02, m('reloj_esfera', '#f4ead6'), rot=(math.pi / 2, 0, 0)))
+    for h in range(12):
+        a = h / 12 * 2 * math.pi
+        piezas['relojes'].append(caja(f'{pref}_marca', (c[0] + math.sin(a) * r * 0.72, c[1] - 0.09, c[2] + math.cos(a) * r * 0.72), (0.03, 0.01, 0.07 if h % 3 else 0.12), plano('c_marca', '#3a2e28'), rot=(0, a, 0)))
+    piezas['agujas'].append(caja(f'{pref}_aguja_hora', (c[0], c[1] - 0.1, c[2] + r * 0.22), (0.05, 0.01, r * 0.44), plano('c_aguja', '#3a2e28')))
+    piezas['agujas'].append(caja(f'{pref}_aguja_minuto', (c[0] + r * 0.32, c[1] - 0.11, c[2]), (r * 0.64, 0.01, 0.035), plano('c_aguja', '#3a2e28')))
+
+def camara_del_laboratorio(out, figura):
+    """La cámara del laboratorio (círculo 1, construida, factor 1): una cabina de acoplamiento en el laboratorio de Emil.
+    Dentro y fuera, los gemelos: reloj, reacción y levadura. Se descartan cable, humedad y enchufe.
+    Por dentro no se ve nada distinto: por eso hacen falta dos relojes. Todo es de la gente del Valle."""
+    rnd = random.Random(61)
+    escena(1920, 1080, linea=0); M.clear()
+    piezas = dict(sala=[], cabina=[], puerta=[], mesas=[], relojes=[], agujas=[], reacciones=[], levaduras=[], masas=[], cable=[], higrometros=[], enchufe=[])
+    S = piezas['sala']
+    S.append(caja('suelo', (0, -3, -0.1), (14, 16, 0.2), m('suelo_lab', '#cfc2ae'), 0.02))
+    S.append(caja('pared_fondo', (0, 5.0, 2.0), (14, 0.2, 4.0), m('pared_lab', '#dfe6e2'), 0.02))
+    S.append(caja('pared_izq', (-7.0, 0, 2.0), (0.2, 10, 4.0), m('pared_lab2', '#d3dcd8'), 0.02))
+    S.append(caja('zocalo', (0, 4.85, 0.25), (14, 0.12, 0.5), m('zocalo', '#a8b8b2'), 0.01))
+    for x in (-3.5, 3.5):   # ventanas altas con luz pálida
+        S.append(caja('ventana', (x, 4.88, 2.9), (1.8, 0.05, 1.1), plano('c_ventana', '#f6efd2')))
+        S.append(caja('marco_v', (x, 4.86, 2.9), (2.0, 0.06, 1.3), m('marco_v', '#9a8a74'), 0.02))
+    S.append(caja('estante', (-5.5, 4.6, 1.6), (2.4, 0.5, 0.06), m('madera_lab', '#b08a5a'), 0.01))
+    for k in range(6):
+        S.append(cilindro('frasco', (-6.4 + k * 0.36, 4.6, 1.78), 0.1, 0.3, m(f'frasco{k % 3}', ['#c7d9d3', '#e2d3b4', '#d6c7e0'][k % 3])))
+    # la cabina: un cilindro de chapa con puerta, ojo de buey y remaches; dentro una repisa con el gemelo de dentro
+    C = (2.6, 2.0); R = 1.7
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=R, depth=2.8, location=(C[0], C[1], 1.4))
+    cab = bpy.context.object; cab.name = 'cabina'
+    sol_ = cab.modifiers.new('grosor', 'SOLIDIFY'); sol_.thickness = 0.08
+    bpy.ops.mesh.primitive_cube_add(location=(C[0], C[1] - R, 1.15), scale=(0.55, 0.6, 1.1))
+    hueco = bpy.context.object; bo = cab.modifiers.new('puerta', 'BOOLEAN'); bo.object = hueco; bo.operation = 'DIFFERENCE'
+    bpy.context.view_layer.objects.active = cab
+    for md in list(cab.modifiers): bpy.ops.object.modifier_apply(modifier=md.name)
+    bpy.data.objects.remove(hueco)
+    cab.data.materials.append(m('chapa', '#9fb3b8')); bpy.ops.object.shade_smooth(); piezas['cabina'].append(cab)
+    piezas['cabina'].append(cilindro('techo_cabina', (C[0], C[1], 2.85), R + 0.08, 0.12, m('chapa2', '#86999e')))
+    for k in range(16):
+        a = k / 16 * 2 * math.pi
+        if abs(math.sin(a) + 1) < 0.2: continue
+        piezas['cabina'].append(esfera('remache', (C[0] + math.cos(a) * (R + 0.04), C[1] + math.sin(a) * (R + 0.04), 2.5), 0.04, m('remache', '#6e7f84')))
+    piezas['cabina'].append(cilindro('ojo_de_buey', (C[0] + 1.2, C[1] - 1.22, 1.9), 0.3, 0.1, m('laton', '#d9a84e'), rot=(math.pi / 2, 0, -0.8)))
+    piezas['puerta'].append(caja('puerta', (C[0] - 0.62, C[1] - R - 0.35, 1.15), (0.06, 1.1, 2.2), m('chapa', '#9fb3b8'), 0.02, rot=(0, 0, 0.5)))
+    piezas['puerta'].append(cilindro('pomo_puerta', (C[0] - 0.3, C[1] - R - 0.75, 1.15), 0.05, 0.12, m('laton', '#d9a84e'), rot=(0, math.pi / 2, 0.5)))
+    # mesas: la de fuera, junto a la pared; la de dentro, una repisa en la cabina
+    ME = piezas['mesas']
+    for nom, c, w in (('mesa_fuera', (-2.6, 1.4, 0.9), 2.2), ('repisa_dentro', (C[0], C[1] + 0.9, 0.9), 1.6)):
+        ME.append(caja(nom, c, (w, 0.8, 0.07), m('madera_lab', '#b08a5a'), 0.01))
+        for dx in (-w / 2 + 0.1, w / 2 - 0.1):
+            ME.append(caja(nom + '_pata', (c[0] + dx, c[1], 0.45), (0.07, 0.6, 0.9), m('madera_lab', '#b08a5a'), 0.01))
+    # los gemelos: reloj, reacción y levadura, fuera y dentro
+    for pref, (mx, my) in (('fuera', (-2.6, 1.4)), ('dentro', (C[0], C[1] + 0.9))):
+        reloj_pared(f'reloj_{pref}', (mx - 0.55, my - 0.1, 1.25), 0.28, piezas, 'reloj')
+        piezas['reacciones'].append(esfera(f'matraz_{pref}', (mx + 0.05, my, 1.08), 0.14, m('vidrio', '#d9ecef')))
+        piezas['reacciones'].append(cilindro(f'cuello_{pref}', (mx + 0.05, my, 1.27), 0.04, 0.18, m('vidrio', '#d9ecef')))
+        piezas['reacciones'].append(esfera(f'liquido_{pref}', (mx + 0.05, my - 0.02, 1.04), 0.11, m('liquido', '#e8a8b8'), esc=(1, 1, 0.7)))
+        piezas['levaduras'].append(cilindro(f'cuenco_{pref}', (mx + 0.55, my, 1.0), 0.2, 0.14, m('cuenco', '#c98a5a')))
+        piezas['masas'].append(esfera(f'masa_{pref}', (mx + 0.55, my, 1.08), 0.17, m('masa', '#f0dcb4'), esc=(1, 1, 0.55)))
+        piezas['higrometros'].append(cilindro(f'higrometro_{pref}', (mx + 0.95, my + 0.25, 1.06), 0.09, 0.05, m('laton', '#d9a84e'), rot=(1.2, 0, 0)))
+    # el cable: de la cabina al enchufe de la pared (lo que se descarta)
+    piezas['enchufe'].append(caja('enchufe', (-0.6, 4.88, 0.45), (0.22, 0.06, 0.3), m('enchufe', '#efe9dc'), 0.02))
+    piezas['cable'] += cuerda((C[0] - 0.6, C[1] + 1.4, 0.05), (-0.6, 4.84, 0.4), comba=-0.05, r=0.025, mat=m('cable', '#4a4a52'))
+    if figura:
+        import narrador3d
+        narrador3d.narrador(loc=(0.2, -1.2, 0.0), rotz=math.pi * 0.85)
+    sol((0.3, 0.6, -0.7), 2.8); relleno(0.6)
+    camara((-4.6, -4.6, 2.3), (0.9, 2.3, 1.1), lente=19)
+    r = f'{out}/camara_del_laboratorio_lamina.png'; render(r); mancha(r, r, 1.0, semilla=62)
+    for nom, objs in piezas.items():
+        if objs: a_gltf(objs, f'{out}/camara_del_laboratorio_{nom}.glb')
+
+def bajo_la_rama(out, figura):
+    """Bajo la rama (círculo 1, natural, borde poniente): una rama enorme cortada baja en diagonal sobre el sitio de la
+    tala; en el juego se recoge sola del lugar del corte. Corte de madera clara, sin rojo ni piel; ninguna forma de dedos.
+    En el suelo: tocones, troncos, la máquina alquilada y tres sitios para los captadores."""
+    rnd = random.Random(71)
+    escena(1920, 1080, linea=0); M.clear()
+    piezas = dict(rama=[], bandas=[], corte=[], suelo=[], tala=[], maquina=[], captadores=[], lejos=[])
+    corteza = m('corteza_r', '#9c8574', 0.15); corteza2 = m('corteza_r2', '#8c7666', 0.12)
+    eje = Vector((math.sin(0.55), -0.35, -math.cos(0.55))).normalized()
+    punta = Vector((2.0, 30.0, 6.0))           # el corte, cerca del suelo
+    centro = punta - eje * 45
+    rot = eje.to_track_quat('Z', 'Y').to_euler()
+    r_ = cilindro('rama', centro, 6.0, 90, corteza, seg=64); r_.rotation_euler = rot; piezas['rama'].append(r_)
+    for i in range(26):   # vetas de corteza a lo largo
+        a = rnd.uniform(0, 2 * math.pi); d = rnd.uniform(5, 80)
+        u_ = eje.cross(Vector((0, 0, 1))).normalized(); w_ = eje.cross(u_).normalized()
+        v = caja('veta_r', punta - eje * d + (u_ * math.cos(a) + w_ * math.sin(a)) * 5.95, (0.4, 0.4, rnd.uniform(3, 9)), corteza2, 0.1)
+        v.rotation_euler = rot
+        piezas['rama'].append(v)
+    cols = ['#c7b3d6', '#a9c3d9', '#e2c79e', '#b5cfae']
+    for i in range(4):
+        b = cilindro(f'banda_r{i}', punta - eje * (9 + i * 7), 6.15, 2.4, m(f'banda_r{i}', cols[i]), seg=64); b.rotation_euler = rot; piezas['bandas'].append(b)
+    # el corte: madera clara con anillos, un poco hundido; nada rojo
+    for k, (rr, c) in enumerate(((5.9, '#e8d6b0'), (4.2, '#dcc59a'), (2.6, '#e8d6b0'), (1.0, '#cdb58a'))):
+        d = cilindro(f'anillo_corte{k}', punta + eje * (0.02 + 0.01 * k), rr, 0.05, plano(f'c_corte{k}', c), seg=64); d.rotation_euler = rot; piezas['corte'].append(d)
+    # el suelo de la tala y la máquina
+    piezas['suelo'].append(caja('suelo', (0, 20, -0.5), (140, 120, 1), m('tierra_p', '#c9b08e'), 0.2))
+    for k in range(7):
+        x, y = rnd.uniform(-14, 14), rnd.uniform(-6, 12)
+        piezas['tala'].append(cilindro('tocon', (x, y, 0.35), rnd.uniform(0.5, 0.9), 0.7, m('tocon', '#a08060')))
+        piezas['tala'].append(cilindro('tocon_corte', (x, y, 0.71), 0.45, 0.02, plano('c_tocon', '#e8d6b0')))
+    for k in range(5):
+        t = cilindro('tronco_tumbado', (rnd.uniform(-12, 12), rnd.uniform(-4, 10), 0.4), 0.4, rnd.uniform(4, 7), m('tronco_t', '#8f7460'), rot=(math.pi / 2, 0, rnd.uniform(0, 3.14)))
+        piezas['tala'].append(t)
+    MQ = piezas['maquina']
+    MQ.append(caja('maquina_cuerpo', (6.0, 6.0, 1.0), (3.2, 2.0, 1.6), m('maquina', '#d4a040'), 0.15))
+    MQ.append(caja('maquina_cabina', (5.2, 6.0, 2.3), (1.4, 1.6, 1.2), m('maquina2', '#b88a3a'), 0.1))
+    for dx in (-1.2, 1.2):
+        for dy in (-1.0, 1.0):
+            MQ.append(cilindro('rueda', (6.0 + dx, 6.0 + dy, 0.45), 0.45, 0.3, m('rueda', '#3e3a36'), rot=(math.pi / 2, 0, 0)))
+    MQ.append(caja('maquina_brazo', (8.2, 6.0, 2.6), (3.6, 0.3, 0.3), m('maquina2', '#b88a3a'), 0.05, rot=(0, -0.5, 0)))
+    MQ.append(caja('maquina_hoja', (9.8, 6.0, 3.6), (0.1, 1.0, 1.0), m('hoja_m', '#c4c9d0'), 0.02))
+    # tres sitios para los captadores (el puzle): trípodes con tubo de latón, apuntando a la rama
+    for i, (x, y) in enumerate(((-4.0, 2.0), (0.5, 0.0), (5.0, 2.5))):
+        for a in (0, 2.1, 4.2):
+            piezas['captadores'].append(cilindro(f'pie_captador_{i}', (x + 0.3 * math.cos(a), y + 0.3 * math.sin(a), 0.55), 0.03, 1.2, m('madera', '#a08060'),
+                                                 rot=(0.25 * math.sin(a), -0.25 * math.cos(a), 0)))
+        piezas['captadores'].append(cilindro(f'tubo_captador_{i}', (x, y + 0.2, 1.25), 0.07, 0.7, m('laton', '#d9a84e'), rot=(1.1, 0, 0)))
+    for x, y, r in ((-60, 120, 14), (55, 140, 18), (-10, 180, 22)):
+        piezas['lejos'].append(cilindro('tronco_lejos', (x, y, 200), r, 400, m('lejos_p', '#d8cec2', 0.3), seg=48))
+    if figura:
+        import narrador3d
+        narrador3d.narrador(loc=(-1.5, -3.0, 0.0), rotz=math.pi * 0.95)
+    sol((0.35, 0.5, -0.6), 3.0); relleno(0.55)
+    cam_ = camara((-3.0, -16.0, 2.2), (1.0, 20.0, 9.0), lente=22); cam_.data.clip_end = 2000
+    r = f'{out}/bajo_la_rama_lamina.png'; render(r); mancha(r, r, 1.0, semilla=72)
+    for nom, objs in piezas.items():
+        a_gltf(objs, f'{out}/bajo_la_rama_{nom}.glb')
+
 if __name__ == '__main__':
     cid, out = sys.argv[1], sys.argv[2]; os.makedirs(out, exist_ok=True)
     fig = '--con-figura' in sys.argv
-    dict(hueco_del_grande=hueco_del_grande, terraza_alta=terraza_alta, mano_ocre=mano_ocre)[cid](out, fig)
+    dict(hueco_del_grande=hueco_del_grande, terraza_alta=terraza_alta, mano_ocre=mano_ocre, camara_del_laboratorio=camara_del_laboratorio, bajo_la_rama=bajo_la_rama)[cid](out, fig)

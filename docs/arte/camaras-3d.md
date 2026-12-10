@@ -50,3 +50,37 @@ Escala: 1 unidad es 1 m del Valle (el narrador mide 1,75).
 | `salida` | Aro de salida en el suelo |
 
 Las manos son estampas planas de la gente del Valle, no manos de los grandes: no hay tonos piel ni nada que se lea como humano gigante.
+
+## camara_del_laboratorio (círculo 1, construida)
+
+`assets/arte/3d/camaras/camara_del_laboratorio/`. Es la cabina de acoplamiento del laboratorio de Emil: un cilindro de chapa con la puerta abierta, en una sala de paredes claras. Tiene los gemelos fuera y dentro (reloj, reacción y levadura), porque por dentro no se nota nada distinto y solo comparando los dos relojes se sabe que el tiempo corrió de otra forma. El cable, el higrómetro y el enchufe son las pistas que se descartan. Todo es de la gente del Valle: no aparece nada de los grandes. Escala: 1 unidad = 1 m del Valle.
+
+| Pieza | Qué es |
+|---|---|
+| `sala` | Suelo, pared del fondo y lateral, zócalo, dos ventanas altas, estante con frascos |
+| `cabina` | Cabina de chapa con hueco de puerta, techo, remaches y ojo de buey |
+| `puerta` | Hoja de la puerta, abierta 0,5 rad, y pomo. Se gira en z alrededor de su canto |
+| `mesas` | `mesa_fuera` junto a la pared y `repisa_dentro` en la cabina, con sus patas |
+| `relojes` | `reloj_fuera` y `reloj_dentro`: esfera y marcas |
+| `agujas` | Agujas de cada reloj como objetos aparte, para que el juego las gire por separado |
+| `reacciones` | Matraz, cuello y líquido rosado, fuera y dentro |
+| `levaduras` / `masas` | Cuenco y masa, fuera y dentro. El juego escala la masa en z para enseñar cuánto subió |
+| `higrometros` | Un higrómetro en cada mesa (pista que se descarta) |
+| `cable` / `enchufe` | Cable de la cabina al enchufe de la pared (pista que se descarta) |
+
+## bajo_la_rama (círculo 1, natural, borde poniente)
+
+`assets/arte/3d/camaras/bajo_la_rama/`. Una rama enorme baja en diagonal sobre el sitio de la tala y termina en un corte limpio de madera clara con anillos, de cara a quien llega. En el juego la rama se recoge sola desde el lugar del corte. No hay rojo, tonos piel ni formas de dedos: el extremo es un corte plano, y los troncos del fondo salen del cuadro por arriba para que no se lea ninguna punta redondeada. Escala: 1 unidad = 1 m del Valle; la rama mide 12 m de grueso.
+
+| Pieza | Qué es |
+|---|---|
+| `rama` | Cilindro de corteza con vetas pegadas a la superficie |
+| `bandas` | Cuatro bandas pastel alrededor de la rama, como las de los troncos del círculo 1 |
+| `corte` | Anillos del corte (planos, sin luz), en el extremo bajo |
+| `suelo` | Suelo del claro |
+| `tala` | Tocones con su corte y troncos tumbados |
+| `maquina` | La máquina alquilada: cabina, brazo y ruedas |
+| `captadores` | Tres trípodes con tubo de latón, en los tres sitios posibles para los captadores |
+| `lejos` | Tres troncos pálidos al fondo, muy altos |
+
+El eje de la rama es (sen 0,55; −0,35; −cos 0,55) y el corte está en (2, 30, 6). Para que se recoja, el juego desplaza `rama`, `bandas` y `corte` juntos a lo largo de ese eje, hacia arriba.
