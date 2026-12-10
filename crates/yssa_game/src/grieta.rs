@@ -209,28 +209,31 @@ pub fn tramo_de_la_terraza() -> bool {
     crate::valle::parametro("tramo").as_deref() == Some("terraza")
 }
 
-/// El aviso de Emil (círculo 1) abre el tramo de la terraza. Se dice cuando
-/// la apertura del círculo ya se cerró y el jugador tiene el mando: antes,
-/// la apertura se lo llevaba por delante y nadie lo leía.
+/// El aviso de Emil (círculo 1) abre el tramo de la terraza. Se dice en
+/// cuanto el jugador toca la primera tecla y no hay apertura ni balance
+/// delante: dicho al arrancar, pasaba mientras la página cargaba y nadie lo
+/// leía.
 fn aviso_del_tramo(
+    teclado: Res<ButtonInput<KeyCode>>,
     vista: Res<crate::valle::Vista>,
     paneles: Res<crate::valle::Paneles>,
     mut dialogo: ResMut<crate::valle::Dialogo>,
-    mut cuadros: Local<u32>,
+    mut ya_juega: Local<bool>,
     mut dicho: Local<bool>,
 ) {
     if *dicho || !tramo_de_la_terraza() {
         return;
     }
-    *cuadros += 1;
-    if *cuadros < 10 || crate::valle::leyendo_balance(&vista, &paneles) {
-        return;
+    // Un cuadro después de la primera tecla: así esa pulsación (un Enter,
+    // por ejemplo) no se lo salta.
+    if *ya_juega && !crate::valle::leyendo_balance(&vista, &paneles) {
+        *dicho = true;
+        dialogo.decir_primero(
+            "Emil",
+            "Llegó un árbol nuevo al borde norte. Solo. Grande. Avisa a Joel.",
+        );
     }
-    *dicho = true;
-    dialogo.decir_primero(
-        "Emil",
-        "Llegó un árbol nuevo al borde norte. Solo. Grande. Avisa a Joel.",
-    );
+    *ya_juega |= teclado.get_just_pressed().next().is_some();
 }
 
 /// Los guiones donde viven los secretos de sala de las regiones de perfil.
