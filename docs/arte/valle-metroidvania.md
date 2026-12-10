@@ -120,3 +120,22 @@ Escala: 54,86 px por metro, con el centro de cámara en z = 9 m. `geometria.json
 | `tramos_rotos` | Las simas |
 | `refugios` | Los tres nichos |
 | `argollas` | Las argollas a cada lado de las simas |
+
+## Borde poniente (#69, región mixta)
+
+`assets/arte/valle/borde_poniente/` está a la misma escala que las demás regiones, con el centro de cámara en z = 9 m y el suelo a 3 m. De izquierda a derecha:
+
+- **Hospital:** lonas, catres y una cruz roja.
+- **Puente de la carpintería:** cruza una zanja y le faltan tablones; se abre con `madera_y_espera`. Al lado hay una pila de tablones.
+- **Taller de Arno:** dos alturas, con escalera de mano, banco y el controlador de corte en la pared.
+- **Línea de la cuadrilla:** una cuerda con banderas rojas entre dos estacas.
+- **La rama:** un tronco tumbado de corteza con bandas. Tiene el corte con resina ámbar y el andamio de la cuadrilla con la sierra de dos mangos. No se lee nada humano.
+
+`geometria.json` trae:
+
+| Clave | Qué es |
+|---|---|
+| `macizo` | Suelo y rama |
+| `plataformas` | Pares de puntos: el piso del taller, el tejado y el andamio |
+| `escalas` | Las escaleras de mano |
+| `puertas` | El puente y la línea de la cuadrilla |
