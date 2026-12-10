@@ -33,6 +33,8 @@ const ESCENARIO: &str = include_str!("../../../assets/mundo/grieta_norte.ron");
 const CERCA_DE_LA_BOCA: f32 = 72.0;
 /// Lo que dura la aguada de papel que cambia de vista, en segundos.
 const AGUADA_S: f32 = 0.8;
+/// Cuánto se acerca la cámara abajo: el narrador tiene que leerse bien.
+const ACERCAMIENTO: f32 = 1.5;
 const LEJOS_DEL_MAPA: Vec2 = Vec2::new(40_000.0, 0.0);
 const PAPEL_GRIETA: Color = Color::srgb(0.941, 0.910, 0.843);
 
@@ -222,21 +224,34 @@ fn pasar_por_la_boca(
     mut perfil: ResMut<Perfil>,
     mut arranque: Local<u8>,
 ) {
-    // Para pruebas: `?perfil=1` (o YSSA_PERFIL=1) empieza ya abajo. Primero
-    // se lleva al narrador a la boca, para que el mapa sepa en qué zona
-    // está, y un par de cuadros después se baja.
-    if *arranque < 3 && crate::valle::parametro("perfil").as_deref() == Some("1") {
+    // Para pruebas: `?perfil=1` (o YSSA_PERFIL=1) empieza ya abajo, y
+    // `?inicio=<zona de la boca>` empieza junto a ella. Primero se lleva al
+    // narrador a la boca, para que el mapa sepa en qué zona está, y un par
+    // de cuadros después, si se pidió, se baja.
+    if *arranque < 3 {
         *arranque += 1;
-        if *arranque == 1 {
+        let (bx, by) = perfil.escenario.boca_en_el_mapa;
+        let abajo = crate::valle::parametro("perfil").as_deref() == Some("1");
+        let junto = crate::valle::parametro("inicio")
+            .is_some_and(|z| mapa.0.zona_en(bx, by).is_some_and(|zona| zona.id == z));
+        if *arranque == 1 && (abajo || junto) {
+            // Junto a la boca: un paso al sur, si se puede pisar.
+            let sitio = if !abajo && mapa.0.caminable(bx, by + 48.0) {
+                (bx, by + 48.0)
+            } else {
+                (bx, by)
+            };
             if let Ok(mut n) = narrador.single_mut() {
-                let boca = a_mundo(&mapa.0, perfil.escenario.boca_en_el_mapa);
-                n.translation.x = boca.x;
-                n.translation.y = boca.y;
+                let donde = a_mundo(&mapa.0, sitio);
+                n.translation.x = donde.x;
+                n.translation.y = donde.y;
             }
-        } else if *arranque == 3 {
+        } else if *arranque == 3 && abajo {
             perfil.cambio = Some((AGUADA_S / 2.0 - 0.001, true));
         }
-        return;
+        if abajo {
+            return;
+        }
     }
     if *vista != Vista::Valle || altura.s > 0.0 || perfil.cambio.is_some() {
         return;
@@ -358,7 +373,7 @@ fn dibujar(
     >,
     mut capas: Query<(&mut Transform, &Capa), (Without<Escena>, Without<NarradorDePerfil>)>,
     mut camara: Query<
-        &mut Transform,
+        (&mut Transform, &mut Projection),
         (
             With<CamaraValle>,
             Without<Escena>,
@@ -399,14 +414,18 @@ fn dibujar(
     let vista = ventana
         .single()
         .map(|v| Vec2::new(v.width(), v.height()))
-        .unwrap_or(Vec2::new(1280.0, 800.0));
+        .unwrap_or(Vec2::new(1280.0, 800.0))
+        / ACERCAMIENTO;
     let mira = Vec2::new(
         encuadre(pies.x, e.ancho / 2.0, vista.x / 2.0),
-        encuadre(pies.y + e.andar.alto, e.alto / 2.0, vista.y / 2.0),
+        encuadre(pies.y + e.andar.alto * 0.6, e.alto / 2.0, vista.y / 2.0),
     );
-    if let Ok(mut cam) = camara.single_mut() {
+    if let Ok((mut cam, mut proyeccion)) = camara.single_mut() {
         cam.translation.x = raiz.translation.x + mira.x;
         cam.translation.y = raiz.translation.y + mira.y;
+        if let Projection::Orthographic(o) = proyeccion.as_mut() {
+            o.scale = 1.0 / ACERCAMIENTO;
+        }
     }
     // El fondo se mueve menos que el plano de juego y el frente, más.
     for (mut tr, capa) in &mut capas {
