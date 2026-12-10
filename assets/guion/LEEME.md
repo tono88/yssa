@@ -60,7 +60,7 @@ Guion(
 ### Condiciones (`Cond`)
 
 `Siempre`, `LlaveLista`, `EnZona("zona")`, `Cerca("personaje")`, `Hizo("id")`, `NoHizo("id")`,
-`TieneFicha("id")`, `Momento(semana, dia, desde: (h, m), hasta: (h, m))`,
+`TieneFicha("id")`, `Tiene("habilidad")`, `Circulo(n)`, `Momento(semana, dia, desde: (h, m), hasta: (h, m))`,
 `CadaSemana(dia, desde, hasta)`, `Cuando(Cond)`, `Quieto(segundos)`, `Todas([Cond])`.
 
 `Hizo` vale para tres cosas: una escena ya vista (su `id`), un evento ya disparado (su `id`)
@@ -71,7 +71,7 @@ Las acciones del mundo las registra el juego o un efecto `Marcar`.
 ### Efectos (`Efecto`)
 
 `DarFicha("id")`, `Marcar("accion")`, `Sumar("clave", n)`, `Fijar("clave", n)`,
-`Vinculo("personaje", n)`, `Promesa(id, texto)`, `Cumplir("id")`, `AbrirCirculo(n)`.
+`Vinculo("personaje", n)`, `Promesa(id, texto)`, `Cumplir("id")`, `AbrirCirculo(n)`, `DarHabilidad("id")` (las habilidades y cámaras están en `assets/progresion/`).
 
 Claves de estado que pasan de un círculo a otro: `nudos_ari`, `nudos_con_papa`, `nudos_chuecos`,
 `sesgo_vigilancia`, `secreto_erik`, `tardanzas`, `silencios`, `comidas_perdidas`,

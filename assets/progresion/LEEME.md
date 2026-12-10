@@ -24,8 +24,18 @@ El mirador no es una cámara: es un punto de observación del Valle 2D, con el v
 
 ## Cómo se une con el guion
 
-- Una habilidad se gana sola en cuanto se cumple su `se_gana`; el guion no la entrega con un efecto. En
-  `assets/guion` se usa `Tiene("habilidad")` solo donde una acción concreta la necesita (conectar el registrador).
+- Una habilidad la entrega el guion con `DarHabilidad("id")` en la escena o descubrimiento que nombra su
+  `se_gana` (así se juega ya con el motor de hoy). `se_gana` queda como referencia para el mapa.
+- Las habilidades del círculo 0 que alguien pudo saltarse tienen una segunda vía, más cara, en el círculo 1
+  (`cuerda_de_joel`, `lampara_de_orla`, `niveles_de_mara`): ninguna cámara se pierde para siempre.
 - Las puertas son cosa del mundo: una escena no repite el requisito de la región en la que ocurre.
-- Al resolver el puzle de una cámara, el motor marca su `id` como hecho (`Hizo("terraza_alta")`), entrega
-  `da_ficha` ya como prueba y cobra el `coste`. Los cortes a la sala (Irene) cuelgan de esa marca.
+- Cada cámara tiene en el guion algo con su mismo `id` o que lo marca: las naturales son un
+  `Descubrimiento` con ese id (`hueco_del_grande` en el círculo 0; `terraza_alta` y `mano_ocre` en el 1);
+  las que ya eran una escena del libro la marcan desde ella (`ocho_por_ciento` marca `camara_del_laboratorio`,
+  `tala_senal` marca `bajo_la_rama`, `factor_millon` marca `camara_grande`, `luz_granulosa` marca `capsula`).
+  Cuando el motor tenga el puzle 3D, resolverlo es lo que hace ese descubrimiento o dispara esa escena.
+- Ninguna ficha de llave pasa solo por una cámara natural: dan una prueba más y abaratan lo que viene
+  (quien mira desde `terraza_alta` antes de la alarma deja a Joel con las rutas revisadas).
+- Los cortes a la sala (Irene) son miradas del otro lado, sin viaje: siguen colgando de lo que ocurre en el Valle.
+- Del círculo 3 en adelante todo ocurre en la zona `capsula`; los puzles de `puzles` son descubrimientos con
+  el mismo id en `circulo_3.ron` a `circulo_5.ron`.
