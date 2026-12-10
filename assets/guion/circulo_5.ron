@@ -1,0 +1,402 @@
+// Círculo 5 · Los árboles de los otros. Tomo II, capítulos XI a XV.
+// Formato: ver LEEME.md. Las líneas con fuente Libro se usan tal cual.
+// Dentro de la cápsula (zona "capsula"): del minuto 20 a la hora 1:56. Unos ciento ochenta años en el Valle.
+// Es el círculo más quieto y más caro. «Mirar cuesta; pensar no»: cada acción cobra en `dias_abajo`.
+// La incertidumbre no se acaba: cambia de escala. El narrador decide volver él solo.
+// Reloj de la sala durante este círculo: de 12:20 a 13:56.
+Guion(
+    circulo: 5,
+    titulo: "Los árboles de los otros",
+    pregunta: "¿Hay alguien para quien ellos también sean árboles?",
+    semanas: 1,
+
+    fichas: [
+        Ficha(id: "la_misma_palabra", texto: "Por la cámara de Nora: verde por todas partes, troncos gruesos, miles de láminas que se mueven con el aire. Elegí nuestra palabra grande, la que usábamos para ellos. El procesador tradujo las dos con el mismo término. Ellos también tienen árboles.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["animales_lentos", "nos_ven_despacito"], fuente: Libro),
+        Ficha(id: "animales_lentos", texto: "Grabaciones aceleradas: brotes que se retuercen buscando la luz, raíces que se desvían ante una piedra, una planta que cierra las hojas cuando la tocan. A la velocidad de los humanos parecen inmóviles. Aceleradas, se mueven como animales lentos.", observador: "Nora", lugar: "capsula", anio: None, marca: Prueba, une_con: ["la_misma_palabra", "no_demuestra"], fuente: Libro),
+        Ficha(id: "no_demuestra", texto: "Nora insistió varias veces: nada de eso demuestra que las plantas tengan conciencia ni que existan otros círculos. Solo que el ritmo al que alguien percibe depende de cómo está hecho.", observador: "Nora", lugar: "capsula", anio: None, marca: Prueba, une_con: ["animales_lentos", "hacia_afuera"], fuente: Libro),
+        Ficha(id: "mide_su_brote", texto: "Un recipiente de plástico con tierra y un brote. En un costado, una tira de papel con marcas horizontales a lápiz y una fecha al lado de cada una. Irene mide su brote.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["rayitas_con_fecha"], fuente: Libro),
+        Ficha(id: "se_cansan", texto: "«¿Los árboles se cansan de estar de pie?» Ada le contestó algo. No lo traduje. No quise saber si le había dicho lo mismo que yo le dije a Ari.", observador: "Irene", lugar: "capsula", anio: None, marca: Prueba, une_con: ["nos_ven_despacito"], fuente: Libro),
+        Ficha(id: "tu_tambien_llegas_tarde", texto: "El padre de Irene trabaja lejos. Prometió venir y mandó un mensaje: la semana que viene. «Irene lo espera igual. Yo ya no.» Miró la silla vacía de mi foto. «¿Tú también llegas tarde?»", observador: "Ada", lugar: "capsula", anio: None, marca: Prueba, une_con: [], fuente: Libro),
+        Ficha(id: "voy_a_escucharla", texto: "«Ella te vio primero. La luz. Me la enseñó tres veces. Yo le dije que no era nada.» Un rato largo. «Voy a escucharla más.»", observador: "Ada", lugar: "capsula", anio: None, marca: Prueba, une_con: [], fuente: Libro),
+        Ficha(id: "sin_comillas", texto: "Abrí el registro donde anoté el nombre que Emil le dio al fenómeno. Acoplamiento temporal, entre comillas. Las quité.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: [], fuente: Libro),
+        Ficha(id: "mil_anos_un_dia", texto: "Un canto antiguo de ellos: mil años son como el día de ayer que ya pasó; las vidas, como la hierba que florece por la mañana y por la tarde se seca. Es el pasaje que Aron leía en la carpintería. No uno parecido: el mismo, con otras palabras.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["dos_lecturas"], fuente: Libro),
+        Ficha(id: "dos_lecturas", texto: "Dos maneras de leerlo. Una: la misma verdad vista desde dos círculos. Otra: cada especie, al descubrir que es breve, mira a lo más lento y lo llama Dios. Y la siguiente escala tiene hijas, derrama agua, limpia mesas.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["mil_anos_un_dia", "error_de_categoria"], fuente: Libro),
+        Ficha(id: "rezo_igual", texto: "«Yo rezo. No sé a quién le llega. Nunca lo he sabido. Rezo igual. Porque si espero a entender a quién le hablo antes de hablarle, no voy a hablar nunca.»", observador: "Nora", lugar: "capsula", anio: None, marca: Prueba, une_con: [], fuente: Libro),
+        Ficha(id: "vuelve_todo", texto: "El anillo de Emil junto a las eras de Nora. «Vuelve todo. Pero no tú. Lo que vuelve no sabe que ya estuvo.» Y después: «Pero eso tampoco está demostrado».", observador: "Nora", lugar: "capsula", anio: None, marca: Prueba, une_con: ["una_tarde"], fuente: Libro),
+        Ficha(id: "una_tarde", texto: "«¿Y si hay algo para lo que todo esto, el universo entero, es una tarde?» Se rió al decirlo. Después se puso seria.", observador: "Nora", lugar: "capsula", anio: None, marca: Prueba, une_con: ["vuelve_todo", "hacia_afuera"], fuente: Libro),
+        Ficha(id: "error_de_categoria", texto: "Dibujé círculos hasta que no cupieron en la hoja. Había puesto a Dios en el último: el más grande y, por la ley de Emil, el más lento. Pero la lentitud no da visión. Ada es un millón de veces más lenta que yo y no supo que existía hasta que su hija señaló.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["dos_lecturas", "hacia_afuera"], fuente: Libro),
+        Ficha(id: "hacia_afuera", texto: "Ni nuestro Libro ni sus cantos dicen que sea muy grande o muy lento. Dicen que para él mil años y un día son lo mismo. Las dos civilizaciones, desde dos escalas, señalaron hacia afuera de las escalas. Una coincidencia no demuestra nada.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["no_demuestra", "una_tarde", "error_de_categoria", "la_quise_antes"], fuente: Libro),
+        Ficha(id: "la_quise_antes", texto: "Nunca supe qué quería Noa cuando lloraba. La quise antes de entenderla, y sin necesidad de entenderla. La pregunta no era cómo saber que te quieren. Era si uno es capaz de querer sin saber.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["hacia_afuera", "una_sola_linea", "como_eras"], fuente: Libro),
+        Ficha(id: "una_sola_linea", texto: "Hice la hora del silencio. Duré más de seis minutos. En el Valle pasaron once años. Lo supe y lo guardé igual. Después taché la palabra con una sola línea, de modo que todavía pudiera leerse debajo.", observador: "Narrador", lugar: "capsula", anio: None, marca: Prueba, une_con: ["la_quise_antes"], fuente: Libro),
+        Ficha(id: "con_ustedes", texto: "Le transferí todo, salvo los mensajes de la baliza. «Voy a contarlo. Tengo que contarlo. Pero lo voy a contar con ustedes. No sobre ustedes.» Eran mis palabras. Me las devolvía como una promesa.", observador: "Ada", lugar: "capsula", anio: None, marca: Prueba, une_con: ["construir"], fuente: Libro),
+        Ficha(id: "construir", texto: "Nora señaló los planos, la secuencia resonante, la ley de Emil. Después su cabeza y la de Ada. Una sola palabra: construir. Para ellas, semanas. Para el Valle, siglos.", observador: "Nora", lugar: "capsula", anio: None, marca: Prueba, une_con: ["con_ustedes"], fuente: Libro),
+        Ficha(id: "aqui_sigo", texto: "Tres destellos. Una pausa. Tres destellos. Fue lo primero que me dijo. Ahora es otra cosa: una seña. Aquí estoy, aquí sigo. Seguiré diciendo esto.", observador: "Ada", lugar: "capsula", anio: None, marca: Prueba, une_con: [], fuente: Libro),
+        // Últimos paquetes.
+        Ficha(id: "etiqueta_de_mara", texto: "«Se reemplazó la batería de reserva por una nueva. La vieja tenía una etiqueta con letra de alguien que firmaba Mara. La guardamos.»", observador: "Observatorio", lugar: "meseta", anio: None, marca: Prueba, une_con: [], fuente: Libro),
+        Ficha(id: "enterramos_a_mama", texto: "«Tengo cincuenta y un años. Hoy enterramos a mamá. Tenía ochenta. Me pidió que te escribiera una cosa y no me dijo cuál. Te escribo esto.»", observador: "Ari", lugar: "casa_orla", anio: None, marca: Prueba, une_con: ["como_eras"], fuente: Libro),
+        Ficha(id: "como_eras", texto: "«Soy Ari. Tengo ochenta y dos. Noa vino a vivir conmigo. Mi nieta Elin quiere saber cómo eras. Le digo que medías las cosas. Ella dice que eso no es cómo es alguien. Tiene razón. No sé qué más decirle.»", observador: "Ari", lugar: "terreno", anio: None, marca: Prueba, une_con: ["enterramos_a_mama", "la_quise_antes"], fuente: Libro),
+        // Lado de Irene.
+        Ficha(id: "nos_ven_despacito", texto: "Me subí a la silla de la ventana. Afuera hay árboles de verdad. Le pregunté a la doctora si ellos también nos ven despacito. Dijo que no lo sabemos. Entonces hay que esperar a ver si contestan.", observador: "Irene", lugar: "sala", anio: None, marca: Prueba, une_con: ["la_misma_palabra", "se_cansan"], fuente: Nuevo),
+        Ficha(id: "rayitas_con_fecha", texto: "Le enseñé mi brote a la lucecita. Lo empujé por el suelo, sin pasar la cinta. Tiene rayitas con fecha. La lucecita dejó de contestar un rato. Mamá dijo que la dejara.", observador: "Irene", lugar: "sala", anio: None, marca: Prueba, une_con: ["mide_su_brote"], fuente: Nuevo),
+    ],
+
+    escenas: [
+        // ---------- XI · Los árboles de Nora ----------
+        Escena(
+            id: "me_dieron_la_espalda", lugar: "capsula", actividad: Pagar, cuando: Todas([Circulo(5), EnZona("capsula")]),
+            lineas: [
+                Linea(quien: "narrador", texto: "Me dieron la espalda para que yo pudiera estar solo. Lo entendí porque era lo que hacían los vecinos en el Valle cuando alguien lloraba en una galería.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Yo tenía muchas cosas que pedirles todavía. No encontré una sola que justificara lo que acababa de hacer.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Fue Nora quien rompió el silencio. No con palabras. Con una cámara.", fuente: Libro),
+            ],
+            efectos: [],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "verde", lugar: "capsula", actividad: Observar, cuando: Hizo("la_ventana"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Nunca había visto ese color en esa cantidad. En el Valle, el verde existía en los brotes como el de Ari, siempre en manchas pequeñas. Aquí el verde lo ocupaba todo.", acotacion: Some("La cámara sale por la ventana. Desde arriba, los árboles verdes vuelven a ser copas: la misma composición que el mapa del círculo 0."), fuente: Libro),
+                Linea(quien: "narrador", texto: "No se movían. Es decir: sus láminas se movían con el aire, pero ellos no.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Ada señaló los dos conjuntos de imágenes: los gigantes verdes de la ventana y las hileras de humanos inmóviles vistos desde el mirador de Emil. Y sonrió de una forma que el programa todavía no podía interpretar, y que yo sí.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Nosotros los llamábamos árboles. Ellos también tenían árboles.", fuente: Libro),
+            ],
+            efectos: [DarFicha("la_misma_palabra"), Sumar("dias_abajo", 4000)],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "punto_de_partida", lugar: "capsula", actividad: Deducir, cuando: Hizo("miro_las_grabaciones_de_nora"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Aceleradas, se movían como animales lentos, con algo que, si yo no hubiera sido ingeniero, habría llamado intención.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Para una mosca, me explicó Nora con dibujos, el mundo de un humano debía parecer más lento que para el humano mismo.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Nada de aquello demostraba que existieran otros círculos. Nora insistió en eso varias veces, con una honestidad que me recordó a Vera. Me pareció un punto de partida mejor que muchos de nuestros primeros experimentos.", fuente: Libro),
+            ],
+            efectos: [DarFicha("animales_lentos"), DarFicha("no_demuestra"), Sumar("dias_abajo", 3000)],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "sala_la_ventana", lugar: "sala", actividad: Observar, cuando: Hizo("irene_se_sube_a_la_silla"),
+            lineas: [
+                Linea(quien: "irene", texto: "¿Ellos también nos ven despacito?", acotacion: Some("Vista de Irene. Reloj de la sala: 12:31. De pie en la silla, la cara pegada al vidrio, como Ari en el corredor de Edda: la misma toma en otra escala."), fuente: Nuevo),
+                Linea(quien: "nora", texto: "No lo sabemos.", fuente: Nuevo),
+                Linea(quien: "irene", texto: "Entonces hay que esperar a ver si contestan.", acotacion: Some("Nora se frota la yema del dedo con el pulgar. No dice nada."), fuente: Nuevo),
+            ],
+            efectos: [DarFicha("nos_ven_despacito")],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "el_brote_de_irene", lugar: "capsula", actividad: Vivir, cuando: Hizo("irene_empuja_el_brote"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Lo puso en el suelo, fuera de la cinta amarilla, y lo empujó hacia la cápsula para que yo pudiera verlo.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Fechas al lado de cada marca. Irene medía su brote.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Tuve que dejar de mirar la pantalla durante un rato.", acotacion: Some("La cámara se aparta sola de la pantalla. El jugador no puede volver a mirarla hasta que pasa el rato; el contador corre igual."), fuente: Libro),
+            ],
+            efectos: [DarFicha("mide_su_brote"), DarFicha("rayitas_con_fecha"), Sumar("dias_abajo", 2000)],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "se_cansan_de_estar_de_pie", lugar: "capsula", actividad: Vivir, cuando: Hizo("el_brote_de_irene"),
+            lineas: [
+                Linea(quien: "irene", texto: "¿Los árboles se cansan de estar de pie?", acotacion: Some("Se lo dice a su madre. Ada se lo traduce a Nora, y Nora al procesador, en un lenguaje más simple."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Supongo que es la pregunta que hacen todos los niños de todas las escalas, frente a cualquier cosa que no se mueve.", fuente: Libro),
+                Linea(quien: "ada", texto: "…", acotacion: Some("Ada le contesta. El procesador no traduce: el narrador no quiso saberlo. Irene se duerme sobre la mochila de su madre. Ada la cubre con su abrigo."), fuente: Libro),
+            ],
+            efectos: [DarFicha("se_cansan")],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "llegas_tarde", lugar: "capsula", actividad: Vivir, cuando: Todas([Hizo("se_cansan_de_estar_de_pie"), Hizo("escucho_a_ada")]),
+            lineas: [
+                Linea(quien: "ada", texto: "Irene lo espera igual. Siempre lo espera igual. Yo ya no. Ella sí.", acotacion: Some("Sentada frente a la cápsula, fuera de la cinta. Habla despacio, con pausas largas. Se toca el bolsillo del teléfono sin sacarlo."), fuente: Libro),
+                Linea(quien: "ada", texto: "¿Tú también llegas tarde?", acotacion: Some("No es una acusación. Lo pregunta como quien pregunta si en otro país también llueve."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Le dije que sí. Que siempre. Que en ese momento estaba llegando más tarde que nadie en la historia de mi especie.", fuente: Libro),
+                Linea(quien: "ada", texto: "Ella te vio primero. La luz. Me la enseñó tres veces. Yo le dije que no era nada.", fuente: Libro),
+                Linea(quien: "ada", texto: "Voy a escucharla más.", acotacion: Some("El procesador lo traduce con alta confianza."), fuente: Libro),
+            ],
+            efectos: [DarFicha("tu_tambien_llegas_tarde"), DarFicha("voy_a_escucharla"), Sumar("dias_abajo", 4000)],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "las_quite", lugar: "capsula", actividad: Deducir, cuando: Hizo("quito_las_comillas"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Pensé en Emil. Había sido el primero en dibujar la circunferencia. Yo había elegido el instante en que aquella circunferencia iba a separarnos.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Acoplamiento temporal, entre comillas. Las quité.", fuente: Libro),
+            ],
+            efectos: [DarFicha("sin_comillas")],
+            vuelve_a: None,
+        ),
+        // ---------- XII · Los libros de los otros ----------
+        Escena(
+            id: "los_libros_de_los_otros", lugar: "capsula", actividad: Deducir, cuando: Hizo("tabla_de_correspondencias"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Le pedí que buscara lo que más me perturbaba. No los árboles, ni la escala, ni el tiempo. Le pedí que buscara a Dios.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Era el pasaje del Libro que Aron leía en la carpintería. No uno parecido: el mismo, con otras palabras. Ellos tenían guardias de noche, nosotros tardes. La consolación era la misma.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Durante un rato largo no supe qué sentir. Después supe, y fue peor.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Si la segunda lectura era cierta, Dios era la siguiente escala. Y la siguiente escala, por lo que yo acababa de aprender, no era sagrada. Tenía hijas, derramaba agua, limpiaba mesas.", fuente: Libro),
+            ],
+            efectos: [DarFicha("mil_anos_un_dia"), DarFicha("dos_lecturas"), Sumar("dias_abajo", 9000)],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "nora_reza", lugar: "capsula", actividad: Vivir, cuando: Hizo("pregunto_si_rezan"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Intenté hacer la hora del silencio, con la espalda contra el asiento y la vista en el suelo. No pude. Cada vez que empezaba, me preguntaba hacia dónde dirigía la oración.", fuente: Libro),
+                Linea(quien: "ada", texto: "Mi abuela rezaba. Yo no sé. A veces, cuando Irene está enferma.", fuente: Libro),
+                Linea(quien: "nora", texto: "Yo rezo. No sé a quién le llega. Nunca lo he sabido. Rezo igual.", acotacion: Some("Lo dice sin volverse, ajustando la cámara de la ventana. Ada la mira con sorpresa."), fuente: Libro),
+                Linea(quien: "nora", texto: "Porque si espero a entender a quién le hablo antes de hablarle, no voy a hablar nunca.", acotacion: Some("Tres ráfagas. Nota de baja confianza."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Anoté la frase. Anoté, al lado, la palabra que había escrito en la carpintería de Aron: contradicción. No la taché todavía.", fuente: Libro),
+            ],
+            efectos: [DarFicha("rezo_igual"), Sumar("dias_abajo", 3000)],
+            vuelve_a: None,
+        ),
+        // ---------- XIII · El anillo otra vez ----------
+        Escena(
+            id: "pariente_lejano", lugar: "capsula", actividad: Deducir, cuando: Hizo("el_anillo_otra_vez"),
+            lineas: [
+                Linea(quien: "narrador", texto: "La rosquilla, como habría dicho Ari. Y debajo, subrayada dos veces, la palabra: conjetura.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Nora se rió. No con burla. Con la risa de alguien que encuentra a un pariente lejano en un lugar inesperado.", fuente: Libro),
+                Linea(quien: "nora", texto: "Cuando no hay nadie para medir, lo grande y lo pequeño son lo mismo.", fuente: Libro),
+                Linea(quien: "narrador", texto: "La mayoría de los que habían imaginado universos cíclicos lo habían hecho por la misma razón que Emil. Porque no soportaban que algo terminara del todo.", fuente: Libro),
+            ],
+            efectos: [Sumar("dias_abajo", 6000)],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "pero_no_tu", lugar: "capsula", actividad: Pagar, cuando: Hizo("pregunto_si_vuelven"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Le pregunté lo que no me había atrevido a preguntarle a Emil. Si en otra era podría existir otra vez una mesa en un auditorio, un Valle en sus juntas, una familia sentada alrededor.", fuente: Libro),
+                Linea(quien: "nora", texto: "Vuelve todo. Pero no tú. Lo que vuelve no sabe que ya estuvo.", acotacion: Some("Tarda mucho. Se quita los aros y se frota los ojos con dos dedos."), fuente: Libro),
+                Linea(quien: "nora", texto: "Pero eso tampoco está demostrado.", fuente: Libro),
+                Linea(quien: "nora", texto: "¿Y si hay algo para lo que todo esto, el universo entero, es una tarde?", acotacion: Some("Se ríe al decirlo, como quien se avergüenza de una ocurrencia. Después se pone seria."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Por primera vez desde que había entrado en la cápsula, la palabra contradicción, en mi libreta, me pareció menos firme.", fuente: Libro),
+            ],
+            efectos: [DarFicha("vuelve_todo"), DarFicha("una_tarde"), Sumar("dias_abajo", 3000)],
+            vuelve_a: None,
+        ),
+        // ---------- XIV · El límite de los radios ----------
+        Escena(
+            id: "el_limite_de_los_radios", lugar: "capsula", actividad: Deducir, cuando: Hizo("dibujo_circulos_hasta_el_borde"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Con la libreta abierta sobre las rodillas, haciendo lo único que sé hacer cuando algo me supera: dibujarlo.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Eso era lo que me había aterrado: la idea de que Dios fuera solo la siguiente escala. Un árbol muy grande, en una sala muy grande, que limpiaba sus mesas sin mirar.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Pero había un error en el dibujo. Tardé en verlo porque era un error de categoría, no de cálculo, y esos me cuestan más.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Las dos civilizaciones, desde dos escalas, habían señalado hacia afuera de las escalas. Una coincidencia no demuestra nada; Vera me lo habría dicho con fecha y firma.", fuente: Libro),
+            ],
+            efectos: [DarFicha("error_de_categoria"), DarFicha("hacia_afuera"), Sumar("dias_abajo", 10000)],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "abrazala_otra_vez", lugar: "capsula", actividad: Vivir, cuando: Todas([Hizo("el_limite_de_los_radios"), Hizo("releyo_a_noa")]),
+            lineas: [
+                Linea(quien: "narrador", texto: "La respuesta que encontré no estaba en ninguna de las ecuaciones. Tampoco en los libros.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Estaba en una hija a la que había cargado en la casa de Orla buscando una causa de su llanto, y que se calmó cuando dejé de buscar. Que ahora me había escrito que no se acordaba de mí. Que había arreglado mi reloj.", fuente: Libro),
+                Linea(quien: "narrador", texto: "La quise antes de entenderla, y sin necesidad de entenderla.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Y si yo, que soy breve y torpe y llego tarde a todas las comidas, era capaz de eso, entonces no era absurdo pensar que lo que mira todos los círculos también lo fuera.", fuente: Libro),
+            ],
+            efectos: [DarFicha("la_quise_antes"), Vinculo("noa", 1)],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "tacho_la_palabra", lugar: "capsula", actividad: Vivir, cuando: Hizo("seis_minutos"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Cerré la libreta. Hice la hora del silencio. Esta vez duré más de seis minutos. En el Valle, mientras yo guardaba silencio, pasaron once años. Lo supe y lo guardé igual.", acotacion: Some("Silencio real del jugador. Un contador discreto muestra los años del Valle que pasan."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Taché la palabra. No la borré. La taché con una sola línea, de modo que todavía pudiera leerse debajo. Me pareció más honesto.", fuente: Libro),
+            ],
+            efectos: [DarFicha("una_sola_linea"), Sumar("silencios", 1), Sumar("dias_abajo", 4000)],
+            vuelve_a: None,
+        ),
+        // ---------- Últimos paquetes ----------
+        Escena(
+            id: "ningun_mensaje_mas", lugar: "capsula", actividad: Pagar, cuando: Hizo("paquete_ari_ochenta_y_dos"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Después de ese, ningún mensaje firmado por Ari.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Pedí el aumento sobre el terreno. Entre el polvo con prisa quedaba una estela más quieta que las otras, junto a un árbol que ya no reconocí. No supe si era de los míos o de alguien que se les parecía al quedarse quieto.", acotacion: Some("Fantasmas cerca, insectos lejos: es la última estela cálida. El gesto dentro de ella es el de contar nudos con el pulgar."), fuente: Nuevo),
+            ],
+            efectos: [],
+            vuelve_a: None,
+        ),
+        // ---------- XV · La última hora ----------
+        Escena(
+            id: "la_ultima_hora", lugar: "capsula", actividad: Pagar, cuando: LlaveLista,
+            lineas: [
+                Linea(quien: "narrador", texto: "El temporizador de emergencia marcaba una hora y cincuenta y seis minutos de exposición. El tic mecánico que Mara había dejado audible a propósito seguía ahí.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Podía haber esperado a que ocurriera. Dejar que la máquina decidiera por mí, como había dejado que el temporizador decidiera los primeros dos segundos.", acotacion: Some("Tres cosas a la vista: la consola de transferencia, el control de retorno y el asiento."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Había tomado solo la decisión de quedarme. Tenía que tomar solo la de volver.", fuente: Libro),
+            ],
+            efectos: [Marcar("puede_elegir_c5")],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "todo_salvo_los_mensajes", lugar: "capsula", actividad: Acoplarse, cuando: Hizo("transfirio_todo"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Le transferí, en una sola ráfaga, todo lo que tenía: los planos de la cápsula, las mediciones de Emil, la ley de los radios con sus decimales, el mapa del Valle sobre la mesa. Todo, salvo los mensajes de la baliza.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Ada miró cómo se llenaba su objeto. No sonrió. Me pareció que entendía lo que le estaba dando y lo que eso le iba a costar.", fuente: Libro),
+                Linea(quien: "ada", texto: "Voy a contarlo. Tengo que contarlo. Pero lo voy a contar con ustedes. No sobre ustedes.", fuente: Libro),
+                Linea(quien: "narrador", texto: "¿Cómo, si para nosotros vas a ser otra vez un árbol durante siglos?", fuente: Libro),
+                Linea(quien: "nora", texto: "Construir.", acotacion: Some("Señala los planos. Después su cabeza y la de Ada."), fuente: Libro),
+            ],
+            efectos: [DarFicha("con_ustedes"), DarFicha("construir")],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "despedida", lugar: "capsula", actividad: Vivir, cuando: Hizo("dijo_volver"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Volver. Mi casa. Ahora.", acotacion: Some("Con las palabras que tienen. Ada se arrodilla del otro lado de la cinta. Nora detrás. Irene se mete entre las dos."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Tres destellos. Una pausa. Tres destellos. Era lo primero que me había dicho. Ahora era otra cosa. Una seña: aquí estoy, aquí sigo.", fuente: Libro),
+            ],
+            efectos: [DarFicha("aqui_sigo")],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "volvieron_a_ser_arboles", lugar: "capsula", actividad: Pagar, cuando: Hizo("envio_la_orden"),
+            lineas: [
+                Linea(quien: "narrador", texto: "Irene levantó las dos extremidades por encima de la cabeza. Saqué el guerrero rojo del bolsillo y lo puse frente a la cubierta, de pie, con su brazo nuevo de madera clara levantado, la mano abierta.", fuente: Libro),
+                Linea(quien: "narrador", texto: "Hice una última comprobación y envié la orden.", fuente: Libro),
+                Linea(quien: "narrador", texto: "La cara de Ada se volvió lenta. Su extremidad, a mitad del gesto de despedida, se detuvo en el aire. Las regiones brillantes de Irene dejaron de parpadear.", acotacion: Some("La cámara se queda con Irene: el brazo a mitad del gesto. Después colapsa de golpe a 2D cenital."), fuente: Libro),
+                Linea(quien: "narrador", texto: "Volvieron a ser árboles.", fuente: Libro),
+                Linea(quien: "narrador", texto: "El reloj de mi padre seguía avanzando con su cadencia de siempre. Desde dentro, todo funcionaba igual. Era la comparación.", fuente: Libro),
+            ],
+            efectos: [Marcar("volvio_por_decision"), AbrirCirculo(6)],
+            vuelve_a: None,
+        ),
+        Escena(
+            id: "la_maquina_decide", lugar: "capsula", actividad: Pagar, cuando: Hizo("dejo_agotar_la_reserva"),
+            lineas: [
+                Linea(quien: "narrador", texto: "No toqué nada. El tic de Mara llegó al final.", acotacion: Some("El retorno se ejecuta solo. Irene estaba mirando otra cosa."), fuente: Nuevo),
+                Linea(quien: "narrador", texto: "Había tomado solo la decisión de quedarme. No tomé la de volver.", fuente: Nuevo),
+            ],
+            efectos: [Sumar("tardanzas", 1), Marcar("volvio_sin_decidir"), AbrirCirculo(6)],
+            vuelve_a: None,
+        ),
+    ],
+
+    // La telemetría sigue llegando. Son las notas de lo que pasa sin ti cuando ya nadie te conoce.
+    eventos: [
+        Evento(id: "ev_telemetria_c5", disparador: CadaSemana(dia: Lunes, desde: (9, 0), hasta: (10, 0)), actividad: Vivir,
+            aviso: None, lugar: "meseta", ventana_min: 60, si_atiendes: None, si_no_atiendes: [Sumar("sin_novedad", 1)], interrumpe: false,
+            sin_ti: [
+                Linea(quien: "observatorio", texto: "Telemetría. Recinto de retorno: estable. Sin novedad.", fuente: Libro),
+                Linea(quien: "observatorio", texto: "Telemetría. Sin novedad.", fuente: Libro),
+                Linea(quien: "observatorio", texto: "A quien corresponda, si alguien lee: aquí seguimos.", fuente: Libro),
+                Linea(quien: "observatorio", texto: "Telemetría. Sin novedad.", fuente: Libro),
+            ]),
+    ],
+
+    descubrimientos: [
+        // Puzle «La ventana» (assets/progresion/valle.ron).
+        Descubrimiento(id: "la_ventana", zona: "capsula", que: "Nora puso un aparato junto a una de las ventanas altas, las aberturas de la bóveda, apuntando hacia afuera. Seguir su mirada: de la pantalla de la pared a la consola, de la consola a lo que hay del otro lado del vidrio.", requiere: Hizo("me_dieron_la_espalda"), da_ficha: None, efectos: [Marcar("la_ventana")], fuente: Libro),
+        Descubrimiento(id: "miro_las_grabaciones_de_nora", zona: "capsula", que: "Nora enseña grabaciones aceleradas: brotes, raíces, una planta que cierra las hojas. Y un artículo con las gráficas de la charla de Ada.", requiere: Hizo("verde"), da_ficha: None, efectos: [Marcar("miro_las_grabaciones_de_nora")], fuente: Libro),
+
+        // Del otro lado (zona "sala").
+        Descubrimiento(id: "irene_se_sube_a_la_silla", zona: "sala", que: "Subirse a la silla junto a la ventana donde la doctora puso la cámara. Pegar la cara al vidrio.", requiere: Hizo("verde"), da_ficha: None, efectos: [Marcar("irene_se_sube_a_la_silla")], fuente: Nuevo),
+        Descubrimiento(id: "irene_empuja_el_brote", zona: "sala", que: "El vasito con el brote, el de la escuela. Ponerlo en el suelo, fuera de la cinta, y empujarlo hacia la lucecita.", requiere: Hizo("verde"), da_ficha: None, efectos: [Marcar("irene_empuja_el_brote")], fuente: Libro),
+
+        Descubrimiento(id: "escucho_a_ada", zona: "capsula", que: "Ada se sienta frente a la cápsula, fuera de la cinta. Habla de algo que no es su trabajo ni tu mundo. Dejarla hablar sin preparar una respuesta.", requiere: Todas([Hizo("se_cansan_de_estar_de_pie"), Quieto(segundos: 15)]), da_ficha: None, efectos: [Marcar("escucho_a_ada")], fuente: Libro),
+        Descubrimiento(id: "quito_las_comillas", zona: "capsula", que: "El registro de hace meses. «Acoplamiento temporal», entre comillas. Borrarlas.", requiere: Todas([Hizo("llegas_tarde"), TieneFicha("quita_las_comillas")]), da_ficha: None, efectos: [Marcar("quito_las_comillas"), Vinculo("emil", 1)], fuente: Libro),
+
+        // Los libros de los otros: emparejar lo que leía Aron con lo que cantan ellos.
+        Descubrimiento(id: "tabla_de_correspondencias", zona: "capsula", que: "Ada abre una biblioteca entera en su objeto plano. Pedirle al procesador las palabras tiempo, eternidad, día, mil años, y poner al lado de cada fragmento el pasaje del Libro que Aron leía en la carpintería.", requiere: Hizo("llegas_tarde"), da_ficha: None, efectos: [Marcar("tabla_de_correspondencias")], fuente: Libro),
+        Descubrimiento(id: "pregunto_si_rezan", zona: "capsula", que: "Preguntarle a Ada si ella reza. Cuesta varios intentos construir la pregunta.", requiere: Hizo("los_libros_de_los_otros"), da_ficha: None, efectos: [Marcar("pregunto_si_rezan")], fuente: Libro),
+        Descubrimiento(id: "un_filosofo_en_prision", zona: "capsula", que: "Un fragmento más, de una lengua muerta: la posesión entera, simultánea y perfecta de una vida sin término. Como se tiene una tarde que ya pasó. Es lo que dijo Aron barnizando una mesa.", requiere: Hizo("los_libros_de_los_otros"), da_ficha: None, efectos: [Sumar("dias_abajo", 1000)], fuente: Libro),
+
+        // Puzle «El anillo otra vez».
+        Descubrimiento(id: "el_anillo_otra_vez", zona: "capsula", que: "La foto de la libreta de Emil, la del cajón equivocado. Enseñársela a Nora y dibujar con ella: tus flechas que vuelven a entrar, sus eras una detrás de otra. No son lo mismo; hay que encontrar en qué se tocan.", requiere: Hizo("nora_reza"), da_ficha: None, efectos: [Marcar("el_anillo_otra_vez")], fuente: Libro),
+        Descubrimiento(id: "pregunto_si_vuelven", zona: "capsula", que: "Preguntarle a Nora si, en un universo que se recicla, las cosas vuelven.", requiere: Hizo("pariente_lejano"), da_ficha: None, efectos: [Marcar("pregunto_si_vuelven")], fuente: Libro),
+        Descubrimiento(id: "dibujo_circulos_hasta_el_borde", zona: "capsula", que: "La libreta sobre las rodillas. Dibujar los círculos de Emil: el nuestro, el de ellos, el de los árboles verdes, y otro, y otro, hasta que no quepan en la hoja.", requiere: Hizo("pero_no_tu"), da_ficha: None, efectos: [Marcar("dibujo_circulos_hasta_el_borde")], fuente: Libro),
+        Descubrimiento(id: "releyo_a_noa", zona: "capsula", que: "El mensaje de Noa, guardado. «No me acuerdo de ti.» «Lo arreglé yo.» Volver a leerlo.", requiere: Hizo("el_limite_de_los_radios"), da_ficha: None, efectos: [Marcar("releyo_a_noa")], fuente: Libro),
+        Descubrimiento(id: "seis_minutos", zona: "capsula", que: "Cerrar la libreta. La espalda contra el asiento, la vista en el suelo. La hora del silencio. No hacer nada durante seis minutos de verdad.", requiere: Todas([Hizo("abrazala_otra_vez"), Quieto(segundos: 360)]), da_ficha: None, efectos: [Marcar("seis_minutos")], fuente: Libro),
+
+        // Últimos paquetes. Llegan solos; leerlos es decisión del jugador.
+        Descubrimiento(id: "paquete_bateria_de_mara", zona: "capsula", que: "Telemetría, con una nota del técnico de turno.", requiere: Hizo("verde"), da_ficha: Some("etiqueta_de_mara"), efectos: [Vinculo("mara", 1)], fuente: Libro),
+        Descubrimiento(id: "paquete_ari_cincuenta_y_uno", zona: "capsula", que: "Un mensaje de Ari. Corto.", requiere: Hizo("verde"), da_ficha: Some("enterramos_a_mama"), efectos: [Marcar("paquete_ari_cincuenta_y_uno")], fuente: Libro),
+        Descubrimiento(id: "paquete_ari_ochenta_y_dos", zona: "capsula", que: "Otro de Ari. Empieza diciendo quién es.", requiere: Todas([Hizo("paquete_ari_cincuenta_y_uno"), Hizo("los_libros_de_los_otros")]), da_ficha: Some("como_eras"), efectos: [Marcar("paquete_ari_ochenta_y_dos")], fuente: Libro),
+
+        // La última hora.
+        Descubrimiento(id: "transfirio_todo", zona: "capsula", que: "Conectar la consola al objeto plano de Ada por el emisor de Niko y pasarle todo: planos, mediciones, la ley de los radios, la señal, el mapa del Valle sobre la mesa. Todo, salvo los mensajes de la baliza.", requiere: Hizo("la_ultima_hora"), da_ficha: None, efectos: [Marcar("transfirio_todo")], fuente: Libro),
+        Descubrimiento(id: "dijo_volver", zona: "capsula", que: "Decírselo con las palabras que tienen: volver, mi casa, ahora.", requiere: Hizo("la_ultima_hora"), da_ficha: None, efectos: [Marcar("dijo_volver")], fuente: Libro),
+        Descubrimiento(id: "respondio_tres_pausa_tres", zona: "capsula", que: "La matriz de luces: tres, pausa, tres.", requiere: Hizo("despedida"), da_ficha: None, efectos: [Marcar("respondio_tres_pausa_tres")], fuente: Libro),
+        Descubrimiento(id: "envio_la_orden", zona: "capsula", que: "Una última comprobación. Enviar la orden de retorno.", requiere: Todas([Hizo("despedida"), NoHizo("dejo_agotar_la_reserva")]), da_ficha: None, efectos: [Marcar("envio_la_orden")], fuente: Libro),
+        Descubrimiento(id: "dejo_agotar_la_reserva", zona: "capsula", que: "El asiento. No tocar nada y dejar que el tic de Mara llegue al final.", requiere: Todas([Hizo("la_ultima_hora"), NoHizo("envio_la_orden"), Quieto(segundos: 60)]), da_ficha: None, efectos: [Marcar("dejo_agotar_la_reserva")], fuente: Nuevo),
+        // Volver antes del límite: menos años, menos futuro.
+        Descubrimiento(id: "volvio_antes_del_limite", zona: "capsula", que: "El control de retorno. Todavía hay nombres que conoces firmando los paquetes. Volver ya.", requiere: Todas([Hizo("verde"), NoHizo("paquete_ari_ochenta_y_dos"), NoHizo("la_ultima_hora")]), da_ficha: None, efectos: [Marcar("volvio_antes_del_limite"), AbrirCirculo(6)], fuente: Nuevo),
+
+        // Rincones.
+        Descubrimiento(id: "comen_fuera_de_la_cinta", zona: "capsula", que: "Ada e Irene comen algo que Nora trajo de afuera, sentadas en la primera hilera, fuera de la cinta. Quince minutos de ellas sin hablar con nadie.", requiere: Hizo("pero_no_tu"), da_ficha: None, efectos: [], fuente: Libro),
+        Descubrimiento(id: "tic_de_mara", zona: "capsula", que: "El compartimento sellado de la energía de retorno. El tic mecánico que Mara dejó audible a propósito. Sigue.", requiere: Siempre, da_ficha: None, efectos: [], fuente: Libro),
+    ],
+
+    ramas: [
+        Rama(id: "rama_reserva_agotada", disparador: Hizo("dejo_agotar_la_reserva"), cambia: "Dejas que la reserva se agote y la máquina te devuelva.", precio: "El regreso cambia una línea: «No tomé la de volver». Elin no recibe el guerrero.", vuelve_a: "la_maquina_decide"),
+        Rama(id: "rama_sin_planos", disparador: Todas([Hizo("envio_la_orden"), NoHizo("transfirio_todo")]), cambia: "Te vas sin transferirle nada a Ada.", precio: "Ada pone la Cinta pero no puede construir. En el regreso no llegan los tres pulsos.", vuelve_a: "volvieron_a_ser_arboles"),
+        Rama(id: "rama_sin_tachar", disparador: Todas([Hizo("la_ultima_hora"), NoHizo("seis_minutos")]), cambia: "No aguantas los seis minutos de silencio.", precio: "«Contradicción» queda sin tachar. El regreso lo menciona.", vuelve_a: "la_ultima_hora"),
+        Rama(id: "rama_antes_del_limite", disparador: Hizo("volvio_antes_del_limite"), cambia: "Vuelves entre el minuto 20 y la hora 1:56.", precio: "Menos años perdidos; ves a menos gente del futuro y Ada se queda sin planos.", vuelve_a: "la_ultima_hora"),
+    ],
+
+    enlaces: [
+        Enlace(a: "la_misma_palabra", b: "animales_lentos", deduce: "Ellos miran a sus árboles como nosotros los mirábamos a ellos: quietos. Acelerados, se mueven. Alguien tendría que avisarles."),
+        Enlace(a: "la_misma_palabra", b: "nos_ven_despacito", deduce: "Yo tardé una vida en preguntarme si los árboles nos veían. Irene lo preguntó de los suyos en una tarde."),
+        Enlace(a: "animales_lentos", b: "no_demuestra", deduce: "Se mueven como si quisieran algo. Nora dice que eso no prueba que quieran. Vera habría dicho lo mismo, con fecha."),
+        Enlace(a: "animales_lentos", b: "el_tronco_respira", deduce: "Yo até un cordel a un tronco y esperé a que la banda pasara el nudo. Nora acelera una grabación. Es el mismo experimento."),
+        Enlace(a: "no_demuestra", b: "hacia_afuera", deduce: "Lo de las plantas no demuestra otros círculos. Lo de los libros no demuestra a Dios. Me quedo con dos cosas sin demostrar que apuntan al mismo lado."),
+        Enlace(a: "mide_su_brote", b: "rayitas_con_fecha", deduce: "Marcas con fecha en una tira de papel. Nudos en un cordel. Ella me lo enseñó porque es lo que tiene para enseñar."),
+        Enlace(a: "mide_su_brote", b: "la_vara", deduce: "Ari midió con cordel y después con vara. Irene mide con lápiz. Ninguno de los dos necesita que el brote crezca rápido: necesitan saber cuánto."),
+        Enlace(a: "se_cansan", b: "ya_no_esta_cansado", deduce: "Ari preguntó si el del lindero estaba cansado. Irene pregunta si los suyos se cansan. No traduje la respuesta de Ada porque me acuerdo de la mía."),
+        Enlace(a: "se_cansan", b: "nos_ven_despacito", deduce: "Dos preguntas de la misma niña. La primera es de quien mira un árbol. La segunda, de quien ya sabe que la miran."),
+        Enlace(a: "tu_tambien_llegas_tarde", b: "papa_vio", deduce: "Irene preguntó si su papá había visto. No había venido. Ada me lo cuenta a mí, que tampoco fui."),
+        Enlace(a: "tu_tambien_llegas_tarde", b: "silla_de_la_foto", deduce: "Ada miró la silla vacía antes de preguntar. En su casa también hay una."),
+        Enlace(a: "voy_a_escucharla", b: "tres_veces", deduce: "Tres veces se lo enseñó. Ada lo sabe y lo dice. Yo todavía no le he dicho a nadie cuántas veces me señalaron algo."),
+        Enlace(a: "sin_comillas", b: "quita_las_comillas", deduce: "Emil me dio permiso con la letra temblando. Tardé cuarenta años suyos en usarlo."),
+        Enlace(a: "mil_anos_un_dia", b: "esta_mirando", deduce: "Aron dijo que ese lugar no es un círculo, que está mirando. Un canto de otra especie dice que mil años son un día que ya pasó. Hablan de lo mismo."),
+        Enlace(a: "mil_anos_un_dia", b: "dos_lecturas", deduce: "El mismo pasaje en dos mundos. O vieron lo mismo, o se consolaron igual. No sé distinguir una cosa de la otra desde aquí."),
+        Enlace(a: "dos_lecturas", b: "alguien_limpio", deduce: "Si Dios es la siguiente escala, es alguien con un trapo. Eso es lo que no me deja rezar."),
+        Enlace(a: "dos_lecturas", b: "error_de_categoria", deduce: "La segunda lectura pone a Dios en el círculo de afuera. Pero estar más afuera es ser más lento, no ver más. Ada no me vio hasta que una niña señaló."),
+        Enlace(a: "rezo_igual", b: "primero_esperar", deduce: "Niko: primero saber si te responden. Nora: si espero a saber a quién le hablo, no hablo nunca. Las dos cosas me han servido."),
+        Enlace(a: "rezo_igual", b: "para_que_quede", deduce: "Nora reza sin saber a quién le llega. Ari escribe sin saber si leo. Yo era, para mi hijo, lo que no contesta."),
+        Enlace(a: "vuelve_todo", b: "conjetura", deduce: "Emil lo dibujó porque no soportaba que algo terminara del todo. Nora dice que los suyos también. Y que vuelve todo menos uno."),
+        Enlace(a: "vuelve_todo", b: "una_tarde", deduce: "Primero dijo que yo no vuelvo. Después preguntó si todo esto no será la tarde de alguien. La segunda frase no borra la primera."),
+        Enlace(a: "una_tarde", b: "una_manana_de_ellos", deduce: "Nuestra historia escrita es una mañana de ellos. Nora se pregunta de quién es la tarde en la que caben ellos."),
+        Enlace(a: "una_tarde", b: "hacia_afuera", deduce: "Si hay algo para lo que todo es una tarde, no es el círculo más grande. Una tarde que ya pasó se ve entera: eso no es ir despacio."),
+        Enlace(a: "error_de_categoria", b: "circulo_grande", deduce: "Emil dibujó círculos y los unió con una ley: a más radio, más lento. La ley mide ritmos. Nunca dijo nada de ver."),
+        Enlace(a: "error_de_categoria", b: "hacia_afuera", deduce: "Si lo que busco no es el último círculo, no hay que seguir dibujando hacia el borde de la hoja. Hay que mirar la hoja."),
+        Enlace(a: "hacia_afuera", b: "la_quise_antes", deduce: "Si algo nos ve enteros desde fuera de las escalas, la pregunta es cómo quiere a lo que apenas dura. Yo tengo una hija que no se acuerda de mí."),
+        Enlace(a: "la_quise_antes", b: "lo_arregle_yo", deduce: "No me recuerda y arregló mi reloj. Yo no la entendí nunca y la cargué igual. Ninguno de los dos esperó a saber."),
+        Enlace(a: "la_quise_antes", b: "una_sola_linea", deduce: "Con eso pude callarme seis minutos sabiendo lo que costaban. Y tachar sin borrar."),
+        Enlace(a: "una_sola_linea", b: "contradiccion", deduce: "La escribí en la carpintería porque no supe seguir. La taché con una línea para que se lea debajo. Una fe que no recuerda haber dudado no me sirve."),
+        Enlace(a: "con_ustedes", b: "con_nosotros", deduce: "Se lo di con dibujos y en mal idioma. Me lo devuelve entero. Es de Vera, y ya es de las tres."),
+        Enlace(a: "con_ustedes", b: "construir", deduce: "Contarlo con nosotros exige poder oírnos. Para eso son los planos. Para ellas, semanas; abajo, lo que tarde."),
+        Enlace(a: "aqui_sigo", b: "tres_y_tres", deduce: "La primera vez quiso decir «te veo». Ahora quiere decir «sigo». Es la misma luz y no dice lo mismo."),
+        Enlace(a: "aqui_sigo", b: "aqui_seguimos", deduce: "Un técnico que no conozco escribió «aquí seguimos». Ada lo dice con tres destellos. Las dos orillas usan la misma frase."),
+        Enlace(a: "etiqueta_de_mara", b: "mismo_bus", deduce: "Mara revisó tres veces un retorno que ni yo pudiera abrir. La batería llevaba su letra. Guardaron la etiqueta sin saber quién era."),
+        Enlace(a: "enterramos_a_mama", b: "las_dos_cosas", deduce: "Sigo aquí, sigo viviendo. Vivió hasta los ochenta. Le pidió a Ari que me escribiera una cosa y no le dijo cuál."),
+        Enlace(a: "enterramos_a_mama", b: "como_eras", deduce: "A los cincuenta y uno me escribe lo que su madre no dijo. A los ochenta y dos, lo que él no sabe decir. Sigue firmando."),
+        Enlace(a: "como_eras", b: "la_quise_antes", deduce: "Elin dice que medir cosas no es cómo es alguien. Tiene razón. Lo que fui de verdad no lo midió nadie, yo tampoco."),
+    ],
+
+    fallos: [
+        Fallo(tipo: SinRelacion, lineas: [
+            Linea(quien: "narrador", texto: "Una coincidencia no demuestra nada. Dos cosas que no coinciden, menos.", fuente: Nuevo),
+            Linea(quien: "narrador", texto: "No encajan. Tengo todo el tiempo para pensarlo: el que corre es el de mirar.", fuente: Nuevo),
+        ]),
+        Fallo(tipo: FaltaPuente, lineas: [
+            Linea(quien: "narrador", texto: "Entre estas dos falta algo que no está en las ecuaciones ni en los libros. Lo tengo guardado en la baliza.", fuente: Nuevo),
+        ]),
+    ],
+
+    objetivos: [
+        Objetivo(faltan: 3, texto: "Faltan tres cabos: dónde está el error del dibujo, qué queda cuando no se puede saber, y una pregunta que no hice yo."),
+        Objetivo(faltan: 2, texto: "Faltan dos cabos. Ninguno se resuelve mirando más."),
+        Objetivo(faltan: 1, texto: "Falta un cabo."),
+        Objetivo(faltan: 0, texto: "La lentitud no da visión. Se puede querer sin saber. Hay que esperar a ver si contestan. Queda una hora, y es mía."),
+    ],
+
+    fin_de_tramo: [
+        Linea(quien: "narrador", texto: "Si yo podía ver la vida entera de un humano como veía una charla, y ellos nuestra historia escrita como una mañana, ¿qué seríamos todos para algo que viera todas las mañanas a la vez?", fuente: Libro),
+        Linea(quien: "narrador", texto: "Una chispa. Menos.", fuente: Libro),
+    ],
+
+    llave: Llave(
+        fichas_valle: ["error_de_categoria", "la_quise_antes"],
+        fichas_sala: ["nos_ven_despacito"],
+        nota: "La incertidumbre no se acaba: cambia de escala. Lo que busca no es el círculo más grande; se puede querer sin saber; y del otro lado una niña decide esperar a ver si contestan. Con las tres llega la última hora. Volver es una decisión: enviar la orden, o dejar que la máquina decida.",
+        abre: 6,
+    ),
+)
