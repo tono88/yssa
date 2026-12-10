@@ -52,6 +52,15 @@ Están en `tools/arte/3d/`: `lib3d.py`, `narrador3d.py`, `poses.py`, `sala.py`, 
 - `assets/arte/valle/grietas_del_norte/capa_2_juego.png` ya sale **sin narrador** (el juego pone el suyo). Para láminas con figura: `python3 tools/arte/3d/grietas.py --con-figura`. La geometría jugable no cambia, así que `assets/mundo/grieta_norte.ron` sigue valiendo.
 - `capa_2b_torno.png`: la cuerda del torno de la derecha con su gancho, en capa propia de 1920×1080 alineada con las demás (contenido en x 1249-1264, y 154-585). Va entre la capa de juego y la de primer plano; se puede mover o animar aparte.
 - `narrador_perfil/narrador_perfil_hoja_200x300.png`: la misma hoja de 8 cuadros reducida a 200×300 por cuadro (1600×300), para gráficas que no pasan de 4096 px.
+- **La pasarela de abajo** (la que lleva a la cámara) sale ya de `capa_2_juego.png` y va en capa propia de 1920×1080, alineada con las demás, entre la de juego y la de primer plano. Hay tres versiones; el juego pone una:
+  - `capa_2d_pasarela_rota.png`: partida en el centro, con cabos sueltos, una tabla colgando y el pasamanos caído. El hueco mide unos 103 px (1,9 m), así que se salta. El borde derecho queda unos 23 px más alto que el izquierdo.
+  - `capa_2d_pasarela_rehecha.png`: la rehizo Joel mientras el narrador miraba. Lleva cuerda y tablas nuevas, más claras y cálidas (alguna tabla vieja aprovechada), ataduras, pasamanos doble y una estaca con nudo en cada anclaje.
+  - `capa_2d_pasarela_entera.png`: la original, por si hace falta.
+  - Las coordenadas están en `pasarela.json`, en px del dibujo con la y hacia arriba, como en `grieta_norte.ron`: extremos de cada mitad y ancho del hueco.
+- **Huellas de la vuelta de la cámara** (lo que cambió mientras no estabas), cada una en su capa para encenderla aparte:
+  - `capa_2d_huella_nudo.png`: una estaca nueva con vueltas de cuerda y un nudo, junto al torno, en la terraza de Joel.
+  - `capa_2d_huella_marcas.png`: palotes en la pared, encima de la terraza de Joel, en los colores de las rutas (rojo, azul y ocre) y uno de carbón. Los pinta él.
+- Generador: `python3 tools/arte/3d/grietas_pasarela.py <salida>`. `grietas.py` acepta `--solo=juego,pasarela` para rehacer solo esas capas.
 - `elenco_perfil/<id>/`: el elenco de perfil con el mismo modelo, cámara y escala que el narrador (mismas 8 poses, mismos nombres: `<id>_perfil_reposo.png`, `<id>_perfil_hoja.png`, `<id>_perfil_hoja_200x300.png`). Hecho: `joel` (cinturón de herramientas, correa en bandolera y rollo de cuerda a la cadera). Su reposo animado está en `assets/arte/personajes/joel/reposo/`.
 - `piezas/`: con alfa, ancla abajo al centro.
   - `camara_natural_perfil.png` y `camara_construida_perfil.png`: a la escala de las capas de perfil (54,86 px por metro); `@2x` al doble.

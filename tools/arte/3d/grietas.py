@@ -1,7 +1,7 @@
 """Región de muestra de perfil (#69): las grietas del norte, en tres capas (fondo, plano de juego, primer plano)
 con terrazas, pasarelas de cuerda, poleas de Mara y la bomba vieja. Arriba se ve la boca, el mismo umbral
 que en el mapa cenital (anillo de piedras y banderola roja), con la cuerda que baja.
-Uso: python3 grietas.py [--con-figura]  ->  /tmp/grietas_{fondo,juego,frente,torno,lianas}.png (con alfa)
+Uso: python3 grietas.py [--con-figura]  [--solo=juego,pasarela]  ->  /tmp/grietas_{fondo,juego,frente,torno,lianas,pasarela}.png (con alfa)
 La capa de juego sale sin narrador (el juego pone el suyo); --con-figura lo pinta para láminas.
 La cuerda del torno de la derecha va en su propia capa (torno), alineada con las demás, para moverla aparte.
 """
@@ -53,7 +53,7 @@ def escena_grietas():
     rnd = random.Random(8)
     piedra = m('piedra', '#b8977a'); piedra2 = m('piedra2', '#a07e66'); lejos = m('lejos', '#dcc6a6'); musgo = m('musgo', '#9cb48e')
     canamo = m('canamo', '#c9b07a'); oxido = m('oxido', '#b8704e'); madera = m('madera', '#a08060')
-    fondo, juego, frente, torno, lianas = [], [], [], [], []
+    fondo, juego, frente, torno, lianas, pasarela = [], [], [], [], [], []
     # ---- fondo: la pared lejana de la grieta y la luz que cae
     fondo.append(roca('pared_lejana', [(-17, -1), (17, -1), (17, 18), (-17, 18)], 12, 1, lejos))
     for i in range(6):
@@ -77,9 +77,10 @@ def escena_grietas():
     for k in range(0):
         juego.append(esfera('musgo_pared', (rnd.choice([-1, 1]) * rnd.uniform(7.5, 12), -1.6, rnd.uniform(1, 17)), rnd.uniform(0.3, 0.6), musgo, esc=(1.5, 0.3, 1)))
     # pasarelas de cuerda de Joel entre terrazas
-    juego += cuerda((-5.0, -0.3, 6.65), (4.4, -0.3, 8.45), comba=0.9, r=0.035, mat=canamo, tablas=True)
+    # la de abajo (la que lleva a la cámara) va en capa propia: entera, rota o rehecha (grietas_pasarela.py)
+    pasarela += cuerda((-5.0, -0.3, 6.65), (4.4, -0.3, 8.45), comba=0.9, r=0.035, mat=canamo, tablas=True)
     juego += cuerda((-4.6, -0.3, 10.45), (4.2, -0.3, 12.65), comba=0.7, r=0.035, mat=canamo, tablas=True)
-    juego += cuerda((-5.0, -0.6, 7.6), (4.4, -0.6, 9.4), comba=0.9, r=0.02, mat=canamo)
+    pasarela += cuerda((-5.0, -0.6, 7.6), (4.4, -0.6, 9.4), comba=0.9, r=0.02, mat=canamo)
     # poleas de Mara: rueda, cuerda vertical y cesta
     for x, z in ((-4.8, 14.8), (4.6, 16.4)):
         bpy.ops.mesh.primitive_torus_add(location=(x + 0.4, -0.6, z), major_radius=0.45, minor_radius=0.08, rotation=(math.pi / 2, 0, 0))
@@ -136,10 +137,12 @@ def escena_grietas():
                 hj = esfera('hoja_liana', p + Vector((0.14 * lado, -0.05, 0)), 0.09, hoja if i % 3 else hoja2, esc=(1.6, 0.4, 0.8))
                 hj.rotation_euler = (0, 0.5 * lado, 0); lianas.append(hj)
     capas = dict(fondo=capa(fondo, 'fondo'), juego=capa(juego, 'juego'), frente=capa(frente, 'frente'), torno=capa(torno, 'torno'),
-                 lianas=capa(lianas, 'lianas'))
+                 lianas=capa(lianas, 'lianas'), pasarela=capa(pasarela, 'pasarela'))
     sol((-0.35, 0.25, -0.9), 3.4); relleno(0.5)
     camara((0, -40, 9.4), (0, 0, 9.4), orto=35)
-    for nom in ('fondo', 'juego', 'frente', 'torno', 'lianas'):
+    solo = next((a.split('=')[1].split(',') for a in sys.argv if a.startswith('--solo=')), None)
+    for nom in ('fondo', 'juego', 'frente', 'torno', 'lianas', 'pasarela'):
+        if solo and nom not in solo: continue
         for k, c in capas.items(): c.hide_render = (k != nom)
         render(f'/tmp/grietas_{nom}.png')
 
