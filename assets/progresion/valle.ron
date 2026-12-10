@@ -1,0 +1,183 @@
+// Progresión del Valle tras el replanteo del 8 de diciembre de 2026 (issues 64 y 65).
+// Datos de diseño: el motor todavía no los lee. Explicación en LEEME.md y en la biblia,
+// sección «Replanteo: dos juegos que se tocan en las cámaras».
+// Los ids de zonas, escenas, fichas y acciones son los de assets/guion/.
+Progresion(
+    habilidades: [
+        Habilidad(id: "taladro", tipo: Instrumento, de: "taller", zona: "casa_narrador", se_gana: Siempre, abre: "Tableros, bisagras, el portón de Edda.", mirada: "Ninguna."),
+        Habilidad(id: "registrador", tipo: Instrumento, de: "taller", zona: "taller", se_gana: Hizo("armo_registrador"), abre: "Puertas con horario; la estación de bombeo.", mirada: "El mapa enseña qué cambió en un sitio desde la última visita."),
+        Habilidad(id: "lampara", tipo: Instrumento, de: "orla", zona: "casa_orla", se_gana: Hizo("abrazala"), abre: "Galerías y sótanos a oscuras.", mirada: "Aparecen las escrituras de las paredes."),
+        Habilidad(id: "visor_de_placas", tipo: Instrumento, de: "emil", zona: "mirador", se_gana: Hizo("mirador_ciento_trece"), abre: "El mirador; apoyos firmes.", mirada: "Lo que no se movió entre dos visitas queda resaltado."),
+        Habilidad(id: "captador", tipo: Instrumento, de: "vera", zona: "laboratorio", se_gana: Hizo("cuaderno_de_vera"), abre: "Las cámaras.", mirada: "Se oye la señal: guía hacia las cámaras y hacia lo vivo."),
+        Habilidad(id: "leer_el_agua", tipo: Saber, de: "mara", zona: "estacion_bombeo", se_gana: Hizo("terminal_floja"), abre: "Pozos y niveles bajos; bomba vieja, poleas y compuertas.", mirada: "El mapa muestra hasta dónde llegará el agua esta estación."),
+        Habilidad(id: "rutas_y_cuerdas", tipo: Saber, de: "joel", zona: "grieta_bomba", se_gana: Hizo("bomba_grieta"), abre: "Grietas del norte y borde norte: trepar y tender cuerdas.", mirada: "Las marcas de la pared se vuelven legibles."),
+        Habilidad(id: "madera_y_espera", tipo: Saber, de: "aron", zona: "carpinteria_sala", se_gana: Hizo("hora_del_silencio"), abre: "Pasarelas, andamios, el puente del poniente.", mirada: "Quedarse quieto revela lo lento: bandas, sombras, la luz que se corre."),
+        Habilidad(id: "leer_legajos", tipo: Saber, de: "ilse", zona: "archivo", se_gana: Hizo("archivo_ilse"), abre: "Sótanos del archivo; la escritura de las galerías.", mirada: "Las fichas antiguas muestran año y testigo."),
+        Habilidad(id: "preguntar_antes_de_cortar", tipo: Saber, de: "arno", zona: "borde_poniente", se_gana: Hizo("reparo_controlador_de_corte"), abre: "Pasar entre las cuadrillas del borde poniente.", mirada: "Se distingue lo vivo de lo que no en la base de los árboles."),
+    ],
+
+    inicio: "barrios",
+
+    // Zonas del guion que el mapa pintado todavía no tiene.
+    zonas_pendientes_de_mapa: ["plaza_mayor", "mercado_sur", "clinica_sur", "laboratorio", "laboratorio_biologia", "sotano", "direccion", "estacion_provisional", "borde_norte", "borde_poniente", "taller_arno", "hospital", "meseta", "capsula", "casa_emil", "casa_orla_entrada", "escuela_tecnica", "sala", "cobertizo", "patio_del_viajero", "gimnasio"],
+
+    // Toda puerta dice desde qué región se entra (`de`). Una puerta con `de` igual a su región es interior.
+    regiones: [
+        Region(id: "barrios", vista: Cenital, zonas: ["casa_narrador", "taller", "barrio_luz", "escuela", "casa_orla", "casa_edda", "casa_edda_fondo", "casa_edda_corredor", "plaza_mayor", "casa_emil", "casa_orla_entrada"], puertas: [
+        ]),
+        Region(id: "lindero_y_terreno", vista: Cenital, zonas: ["lindero", "terreno", "terreno_base_arbol"], puertas: [
+            Puerta(id: "camino_del_lindero", de: "barrios", umbral: Paso, abre: Siempre, cerrada_dice: ""),
+            Puerta(id: "base_del_grande", de: "lindero_y_terreno", umbral: Paso, abre: Hizo("terreno_sembrar"), cerrada_dice: "Ari no me ha traído todavía hasta aquí."),
+        ]),
+        Region(id: "carpinteria_y_viejo_camino", vista: Cenital, zonas: ["carpinteria", "carpinteria_sala", "comedor_viejo_camino"], puertas: [
+            Puerta(id: "viejo_camino", de: "barrios", umbral: Paso, abre: Siempre, cerrada_dice: ""),
+        ]),
+        Region(id: "estacion_y_ramal_sur", vista: Cenital, zonas: ["estacion_bombeo", "mercado_sur", "clinica_sur"], puertas: [
+            Puerta(id: "ramal_sur", de: "barrios", umbral: Paso, abre: Siempre, cerrada_dice: ""),
+            Puerta(id: "tablero_de_la_estacion", de: "estacion_y_ramal_sur", umbral: Paso, abre: Tiene("registrador"), cerrada_dice: "Se reinicia sola. Así no voy a verla fallar: habría que dejar algo midiendo."),
+        ]),
+        Region(id: "galerias_viejas", vista: Perfil, zonas: ["galerias_viejas"], puertas: [
+            Puerta(id: "boca_del_tunel", de: "barrios", umbral: Boca, abre: Siempre, cerrada_dice: ""),
+            Puerta(id: "galeria_oscura", de: "galerias_viejas", umbral: Paso, abre: Tiene("lampara"), cerrada_dice: "Hace falta luz."),
+            Puerta(id: "nivel_inundado", de: "galerias_viejas", umbral: Paso, abre: Todas([Tiene("lampara"), Tiene("leer_el_agua"), Tiene("leer_legajos")]), cerrada_dice: "Hay escritura bajo el agua. No sé leerla ni sé cuándo se seca."),
+            Puerta(id: "pozo_de_la_bomba_vieja", de: "estacion_y_ramal_sur", umbral: Boca, abre: Todas([Tiene("leer_el_agua"), Tiene("lampara")]), cerrada_dice: "El agua está alta y no sé cuándo baja. Alguien de aquí lo sabrá.", solo_ida: true),
+        ]),
+        Region(id: "instituto_y_archivo", vista: Mixta, zonas: ["archivo", "archivo_tercer_sotano", "instituto_estacionamiento", "laboratorio", "laboratorio_biologia", "sotano", "direccion", "escuela_tecnica"], puertas: [
+            Puerta(id: "entrada_del_instituto", de: "barrios", umbral: Paso, abre: Siempre, cerrada_dice: ""),
+            Puerta(id: "escalera_del_archivo", de: "instituto_y_archivo", umbral: Boca, abre: Tiene("leer_legajos"), cerrada_dice: "Abajo solo baja quien sabe qué busca."),
+            Puerta(id: "puerta_del_laboratorio", de: "instituto_y_archivo", umbral: Paso, abre: Circulo(1), cerrada_dice: "Emil no me ha pedido que venga."),
+            Puerta(id: "sotano_de_la_camara", de: "instituto_y_archivo", umbral: Boca, abre: Hizo("sala_en_el_sotano"), cerrada_dice: "Un depósito. Todavía."),
+        ]),
+        Region(id: "salon", vista: Cenital, zonas: ["mirador", "salon"], puertas: [
+            Puerta(id: "pasarela_del_mirador", de: "barrios", umbral: Paso, abre: Hizo("ev_emil_se_acerca"), cerrada_dice: "Emil tiene la llave de la pasarela."),
+            Puerta(id: "entre_las_hileras", de: "salon", umbral: Paso, abre: TieneFicha("soportes_en_serie"), cerrada_dice: "Nadie camina bajo las copas. No sé qué se mueve ahí y qué no."),
+        ]),
+        Region(id: "grietas_del_norte", vista: Perfil, zonas: ["grietas_norte", "grieta_bomba", "estacion_provisional"], puertas: [
+            Puerta(id: "boca_de_la_grieta", de: "barrios", umbral: Boca, abre: Siempre, cerrada_dice: ""),
+            Puerta(id: "terrazas_altas", de: "grietas_del_norte", umbral: Paso, abre: Tiene("rutas_y_cuerdas"), cerrada_dice: "Joel sabría subir. Yo no."),
+        ]),
+        Region(id: "borde_norte", vista: Perfil, zonas: ["borde_norte"], puertas: [
+            Puerta(id: "cornisa", de: "grietas_del_norte", umbral: Paso, abre: Todas([Tiene("rutas_y_cuerdas"), TieneFicha("llega_ocurre_se_va")]), cerrada_dice: "No sé cuándo es seguro pasar por aquí."),
+        ]),
+        Region(id: "borde_poniente", vista: Mixta, zonas: ["borde_poniente", "taller_arno", "hospital"], puertas: [
+            Puerta(id: "puente_de_la_carpinteria", de: "carpinteria_y_viejo_camino", umbral: Paso, abre: Tiene("madera_y_espera"), cerrada_dice: "Faltan tablones. Aron sabría tenderlos."),
+            Puerta(id: "linea_de_la_cuadrilla", de: "borde_poniente", umbral: Paso, abre: Tiene("preguntar_antes_de_cortar"), cerrada_dice: "La cuadrilla de Arno no deja pasar a nadie mientras corta."),
+        ]),
+        Region(id: "meseta", vista: Cenital, zonas: ["meseta", "capsula"], puertas: [
+            Puerta(id: "montacargas", de: "instituto_y_archivo", umbral: Boca, abre: Todas([Hizo("firma_de_mara"), Hizo("tres_condiciones")]), cerrada_dice: "Falta una firma. Y falta decírselo a Clara."),
+        ]),
+    ],
+
+    camaras: [
+        Camara(id: "hueco_del_grande", zona: "terreno_base_arbol", tipo: Natural, circulo: 0, factor: 300,
+            se_gana: Todas([Hizo("terreno_sembrar"), Tiene("madera_y_espera")]),
+            se_ve: "El tronco respira. Las bandas de color suben y bajan.",
+            puzle: "El cordel contra el reloj: atar al tronco nudos del cordel a las alturas que dan los registros con año (cuaderno del lindero, dibujo propio, placa de Emil) y contar en el reloj del padre cuánto tarda la banda entre dos marcas. Más registros traídos del Valle, menos mediciones.",
+            da_ficha: Some("el_tronco_respira"), coste: "Cada medición es un sábado fuera. Con buenos registros bastan dos."),
+        Camara(id: "mano_ocre", zona: "galerias_viejas", tipo: Natural, circulo: 1, factor: 300,
+            se_gana: Todas([Tiene("lampara"), Tiene("leer_el_agua"), Tiene("leer_legajos")]),
+            se_ve: "La columna de luz cruza la bóveda entera en lo que dura una vela.",
+            puzle: "La luz que se corre: cinco lumbreras, solo una abierta a la vez. Se registra por dónde entra y por dónde sale la luz. Cuando se apaga hay que decidir: velar la oscuridad gastando la vela de Orla, o salir a vivir y volver a comprobar si regresó. La prueba es verla irse por la última y encontrarla otra vez. Junto a la primera y la última lumbrera hay manos ocre en el suelo que laten como señal.",
+            da_ficha: Some("la_luz_cruza"), coste: "Lo que dure la vela, que avisa al pasar de la mitad. Velar la noche entera cuesta el domingo en casa de Edda; salir y volver cuesta cera, porque tras la primera visita la vela también se gasta al andar la galería. Velar cuesta el domingo; salir cuesta cera. Si la vela se acaba sin resolver nunca queda sin salida: Orla da la vela de sus cuentas a cambio de un día entero de trabajo con ella (otra_vela_de_orla) y, desde la tercera, velas de cabos que duran menos pero siempre alcanzan para ver irse y volver la luz una vez; cada una cuesta otro día y una olla menos para Orla (vela_de_cabos, repetible). Lo ya registrado de las lumbreras se conserva entre velas. La vela de Ari no se toca: es para el árbol."),
+        Camara(id: "camara_del_laboratorio", zona: "laboratorio", tipo: Construida, circulo: 1, factor: 1,
+            se_gana: Circulo(1),
+            se_ve: "Nada distinto. Por eso hacen falta dos relojes.",
+            puzle: "Los gemelos: reloj, reacción y levadura dentro y fuera; descartar cable, humedad y enchufe.",
+            da_ficha: Some("ocho_por_ciento"), coste: "Diez días de dar cuerda."),
+        Camara(id: "terraza_alta", zona: "grietas_norte", tipo: Natural, circulo: 1, factor: 1000,
+            se_gana: Todas([Tiene("rutas_y_cuerdas"), Tiene("captador"), Hizo("ev_arbol_solitario"), NoHizo("ev_alarma")]),
+            se_ve: "Una superficie enorme baja pegada a una extremidad, se apoya y se levanta.",
+            puzle: "El trapo: tres miradas por el captador, cada una un instante de la superficie que baja. Entre miradas no corre el tiempo: se piensa con el cuaderno. Después se decide a qué rutas mandar a la gente de Joel, que no alcanza para todas.",
+            da_ficha: Some("baja_despacio"), coste: "Cada mirada, un día. Pensar no cuesta. Si llegas antes de la alarma, Joel revisa las rutas a tiempo."),
+        Camara(id: "bajo_la_rama", zona: "borde_poniente", tipo: Natural, circulo: 1, factor: 1000,
+            se_gana: Todas([Hizo("conecto_captador"), Tiene("captador")]),
+            se_ve: "La rama se recoge sola del lugar del corte.",
+            puzle: "El gesto: colocar tres captadores para registrar la retirada completa antes del siguiente corte.",
+            da_ficha: Some("esta_inflamado"), coste: "Un día de alquiler de la máquina, firmado sin permiso."),
+        Camara(id: "camara_grande", zona: "sotano", tipo: Construida, circulo: 2, factor: 1000,
+            se_gana: Hizo("error_de_niko"),
+            se_ve: "La plataforma: uno aparte que levanta una extremidad.",
+            puzle: "La señal: afinar el captador hasta que la presión se parte en pulsos y contar cuánto dura cada uno.",
+            da_ficha: Some("once_dias"), coste: "Una hora dentro son seis semanas."),
+        Camara(id: "capsula", zona: "capsula", tipo: Construida, circulo: 2, factor: 1000000,
+            se_gana: Hizo("entro_en_la_capsula"),
+            se_ve: "Todo: dedos, ojos, caras, nombres, la ventana.",
+            puzle: "Los de los círculos 2 a 5 (lista en puzles).",
+            da_ficha: None, coste: "Un segundo son once días."),
+    ],
+
+    // Regla de todos los puzles: mirar cuesta, pensar no. El tiempo solo corre mientras se mira por el
+    // captador o se actúa; el coste lo fijan las decisiones. Se resuelven con lo que solo el Valle sabe.
+    // Puzles 3D dentro de la cápsula. El narrador no sale: explora su mirada.
+    puzles: [
+        Puzle(id: "primer_movimiento", circulo: 2, fuente: "Tomo I, XXII", hace: "Girar el captador hasta la plataforma y sostenerlo.", coste: "Las cuatro semanas prometidas."),
+        Puzle(id: "el_seguro", circulo: 2, fuente: "Tomo II, I", hace: "Girarlo, o no tocar nada: final «Cuatro nudos».", coste: "Un segundo más: once días."),
+        Puzle(id: "mensajes_desordenados", circulo: 3, fuente: "Tomo II, III", hace: "Recomponer los paquetes de la baliza; nunca se llega a todos.", coste: "Meses mientras lees."),
+        Puzle(id: "tres_destellos", circulo: 3, fuente: "Tomo II, V", hace: "Protocolo de Espera: contestar a las luces de Ada con pausas, no con prisa.", coste: "Cada fallo, semanas."),
+        Puzle(id: "la_lupa", circulo: 3, fuente: "Tomo II, V y VII", hace: "Guiar con destellos el aparato de aumento hasta que el Valle aparece en la pared.", coste: "Dos años en total."),
+        Puzle(id: "numeros_y_formas", circulo: 4, fuente: "Tomo II, VI", hace: "Construir con luz primos, círculo y triángulo; Ada devuelve círculos concéntricos.", coste: "Años por intercambio."),
+        Puzle(id: "el_trapo", circulo: 4, fuente: "Tomo II, VIII", hace: "Lo que para ella fue un segundo: deslizar el calendario del Valle contra el reloj de la sala hasta que un gesto de la grabación de Ada coincide con una ficha fechada del cuaderno (11:59:53 y la línea roja; 11:59:56 y Mats). Solo se enseña lo anotado abajo; se elige mostrar sus heridas, las nuestras o las dos.", coste: "Años por cada ficha enviada."),
+        Puzle(id: "la_cinta", circulo: 4, fuente: "Tomo II, IX", hace: "Marcar con la baliza hasta dónde llega el Valle para que la cinta amarilla no deje a nadie fuera.", coste: "Abajo nace la Cinta."),
+        Puzle(id: "la_ventana", circulo: 5, fuente: "Tomo II, XI", hace: "Seguir la mirada de Nora hasta el verde de fuera.", coste: "Ciento ochenta años."),
+        Puzle(id: "el_anillo_otra_vez", circulo: 5, fuente: "Tomo II, XIII y XIV", hace: "Dibujar con Ada círculos dentro de círculos hasta el límite de los radios.", coste: "La última hora."),
+    ],
+
+    // Orden querido (lo lee y lo comprueba el motor): sin la habilidad, lo que nombra `abre`
+    // (una región, una puerta o una cámara) tiene que seguir cerrado. Si se borra un requisito
+    // por descuido, `cargo test -p yssa_core progresion` lo dice.
+    orden_querido: [
+        Antes(habilidad: "registrador", abre: "tablero_de_la_estacion"),
+        Antes(habilidad: "lampara", abre: "galeria_oscura"),
+        Antes(habilidad: "lampara", abre: "nivel_inundado"),
+        Antes(habilidad: "leer_el_agua", abre: "nivel_inundado"),
+        Antes(habilidad: "leer_legajos", abre: "nivel_inundado"),
+        Antes(habilidad: "leer_el_agua", abre: "pozo_de_la_bomba_vieja"),
+        Antes(habilidad: "leer_legajos", abre: "escalera_del_archivo"),
+        Antes(habilidad: "rutas_y_cuerdas", abre: "terrazas_altas"),
+        Antes(habilidad: "rutas_y_cuerdas", abre: "borde_norte"),
+        Antes(habilidad: "madera_y_espera", abre: "borde_poniente"),
+        Antes(habilidad: "preguntar_antes_de_cortar", abre: "linea_de_la_cuadrilla"),
+        Antes(habilidad: "madera_y_espera", abre: "hueco_del_grande"),
+        Antes(habilidad: "lampara", abre: "mano_ocre"),
+        Antes(habilidad: "leer_el_agua", abre: "mano_ocre"),
+        Antes(habilidad: "leer_legajos", abre: "mano_ocre"),
+        Antes(habilidad: "rutas_y_cuerdas", abre: "terraza_alta"),
+        Antes(habilidad: "captador", abre: "terraza_alta"),
+        Antes(habilidad: "captador", abre: "bajo_la_rama"),
+    ],
+
+    // Requisitos queridos que no son habilidades: fichas, hechos y círculos. Lo que nombra `abre`
+    // (una puerta o una cámara) tiene que seguir pidiendo exactamente esa condición, sola o dentro
+    // de un Todas. Es una comprobación literal: no hace falta simular nada.
+    requisitos_queridos: [
+        Pide(abre: "base_del_grande", cond: Hizo("terreno_sembrar")),
+        Pide(abre: "puerta_del_laboratorio", cond: Circulo(1)),
+        Pide(abre: "sotano_de_la_camara", cond: Hizo("sala_en_el_sotano")),
+        Pide(abre: "pasarela_del_mirador", cond: Hizo("ev_emil_se_acerca")),
+        Pide(abre: "entre_las_hileras", cond: TieneFicha("soportes_en_serie")),
+        Pide(abre: "cornisa", cond: TieneFicha("llega_ocurre_se_va")),
+        Pide(abre: "montacargas", cond: Hizo("firma_de_mara")),
+        Pide(abre: "montacargas", cond: Hizo("tres_condiciones")),
+        Pide(abre: "hueco_del_grande", cond: Hizo("terreno_sembrar")),
+        Pide(abre: "camara_del_laboratorio", cond: Circulo(1)),
+        Pide(abre: "terraza_alta", cond: Hizo("ev_arbol_solitario")),
+        Pide(abre: "terraza_alta", cond: NoHizo("ev_alarma")),
+        Pide(abre: "bajo_la_rama", cond: Hizo("conecto_captador")),
+        Pide(abre: "camara_grande", cond: Hizo("error_de_niko")),
+        Pide(abre: "capsula", cond: Hizo("entro_en_la_capsula")),
+    ],
+
+    // Secretos de sala (issue 76). Cada uno se encuentra de una manera distinta: que ninguna región
+    // repita el patrón de la anterior. Los textos y requisitos están en assets/guion (mismo id).
+    secretos: [
+        Secreto(id: "cordel_de_otro", circulo: 1, region: "grietas_del_norte", se_llega: "Subir por cuerda a una repisa fuera de ruta (rutas_y_cuerdas)."),
+        Secreto(id: "rincon_del_perro", circulo: 1, region: "grietas_del_norte", se_llega: "Rodear el torno: está detrás de algo que se usa sin mirar."),
+        Secreto(id: "raya_sin_nombre", circulo: 0, region: "grietas_del_norte", se_llega: "Pisar solo las líneas que los niños enseñaron a Ari: el camino lo da otra persona."),
+        Secreto(id: "vaso_boca_arriba", circulo: 0, region: "grietas_del_norte", se_llega: "Cruzar por la fibra azul, el puente que solo usan los niños: un salto que los mayores no hacen."),
+        Secreto(id: "atril_de_piedra", circulo: 0, region: "galerias_viejas", se_llega: "Mirar con luz: seguir la música de los domingos hasta el fondo de lo oscuro con la lámpara."),
+        Secreto(id: "frascos_de_edda", circulo: 0, region: "galerias_viejas", se_llega: "Usar una herramienta: la tabla suelta se quita con el taladro, al final del túnel."),
+        Secreto(id: "nombres_del_archivero", circulo: 0, region: "instituto_y_archivo", se_llega: "Volver con un saber (leer_legajos) y bajar hasta lo más hondo, más allá de lo que se venía a buscar."),
+        Secreto(id: "plomada_del_borde", circulo: 1, region: "borde_norte", se_llega: "Llegar al final de la cornisa y quedarse quieto: solo se ve al dejar de andar."),
+        Secreto(id: "tablon_de_muescas", circulo: 1, region: "borde_poniente", se_llega: "Pasar entre la cuadrilla con el saber de Arno: se llega preguntando, no trepando."),
+    ],
+)
