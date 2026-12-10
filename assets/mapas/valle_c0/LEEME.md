@@ -85,3 +85,16 @@ Los nombres que ve el jugador nunca nombran el objeto humano (nudo, clavo, botó
   - Las dos máscaras salen de `zonas.png`, dilatadas con borde irregular. La receta es `mascara()` en `tools/arte/mapa_revelado.py`.
   - Hay muestras de tres estados en `arte/valle-metroidvania/mapa-revelado/v2/`.
 - El mapa de antes de este cambio está en `arte/mapa-valle-anterior-2026-12-10/`.
+
+## Zonas añadidas para los círculos 1 y 2 (2026-12-10)
+
+- **Instituto** (región Mixta `instituto_y_archivo`). Está entre el archivo y el estacionamiento y se ve en planta, sin techo.
+  - Salas: `laboratorio_biologia`, `direccion`, `escuela_tecnica` (el aula del tercer piso, con ventanas al norte) y `laboratorio` (con la cámara).
+  - Abajo, `instituto_pasillo`, con la entrada `entrada_del_instituto` al sur.
+  - `sotano` es la bajada del extremo este del pasillo (Boca `sotano_de_la_camara`).
+  - Las salas se comunican con el pasillo por vanos; los muros entre salas bloquean.
+- **`casa_emil`**: una casa pequeña de una sola ventana, con macetas al lado sin luz. Está al este del archivo.
+- **`casa_orla_entrada`**: el escalón de la puerta de Orla.
+- **`camino_del_lindero`**: también es una zona. Es el tramo del carro detenido, al este del lindero, y usa el mismo id que la ruta.
+- **Puente de tablones** (`puente_de_la_carpinteria`): cruza la zanja del poniente, al oeste de la escuela y de la casa de Orla. Su puerta en `zonas.ron` es la última, de zona `piedra_poniente`, en (30, 2108), y lleva a la hoja `assets/mapas/borde_poniente/`. Las imágenes de esa hoja están en project files `arte/borde-poniente/`.
+- El mapa anterior está en project files `arte/mapa-valle-anterior-2026-12-10b/`. Al regenerar cambian los colores de `zonas.png`, así que hay que leerlos de `zonas.ron`.

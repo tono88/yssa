@@ -101,6 +101,7 @@ pore_m = np.zeros((H, W), np.float32)
 for x, y, r, gal in pores:
     bb = LZ.bbox([(x - r, y - r), (x + r, y + r)], 14)
     m = LZ.ell(bb, (x, y), r, r * rng.uniform(0.7, 1.0), rng.uniform(0, 3))
+    if (380 < x < 820 and 1790 < y < 2010) or (990 < x < 1130 and 1530 < y < 1650) or (x < 170 and y > 1940): continue   # suelo de instituto, casa de Emil y zanja (sin cambiar el azar del resto)
     pore_m[bb[1]:bb[1] + bb[3], bb[0]:bb[0] + bb[2]] = np.maximum(pore_m[bb[1]:bb[1] + bb[3], bb[0]:bb[0] + bb[2]], m)
     paint('grietas', bb, m, '#6e6070' if gal else '#8a7f80', ink=0.35 if r > 15 else 0, opacity=0.6, bloom=0.4, reserve=0.3)
 tick('poros')
@@ -256,9 +257,56 @@ house(290, 1760, 200, 120, '#e6b05a', ink=0.75); polyp('cultivos', [(200, 1840),
 house(820, 1690, 210, 140, '#9a6ab0', rot=0.03, ink=0.8); ellp('grietas', (900, 1800), 34, 30, '#5a4050', opacity=0.7, ink=0.6)  # archivo + bajada al tercer sotano
 house(660, 2060, 170, 90, '#7f9a4e', ink=0.7)
 for q in range(6): polyp('edificios', [(600 + q * 24, 2140), (618 + q * 24, 2140), (618 + q * 24, 2190), (600 + q * 24, 2190)], '#8fc7e8', opacity=0.5, pad=4)  # estacionamiento
+# el instituto (región Mixta instituto_y_archivo, círculo 1): edificio largo visto en planta, sin techo, para que se lean
+# las salas del guion: laboratorio de biología, dirección y laboratorio (con la cámara), y el pasillo con la bajada al sótano
+IX0, IY0, IX1, IY1 = 400, 1810, 800, 1990
+polyp('sombras', [(IX0 + 10, IY0 + 10), (IX1 + 10, IY0 + 10), (IX1 + 10, IY1 + 12), (IX0 + 10, IY1 + 12)], '#a99cc8', opacity=0.32, pad=6)
+polyp('edificios', [(IX0, IY0), (IX1, IY0), (IX1, IY1), (IX0, IY1)], '#b9ad98', ink=0.8, opacity=0.85, pad=6, bloom=0.2)   # muros
+SALAS_INST = [('laboratorio_biologia', (408, 1822, 512, 1924), '#d3e6c6'), ('direccion', (518, 1822, 584, 1924), '#ecd9b6'),
+              ('escuela_tecnica', (590, 1822, 688, 1924), '#f0e4c8'), ('laboratorio', (694, 1822, 792, 1924), '#d8e4ec'),
+              ('instituto_pasillo', (408, 1932, 792, 1982), '#f1e8d6')]
+VANOS_INST = (460, 551, 639, 743)
+for _, (a0, b0, a1, b1), c in SALAS_INST:
+    polyp('edificios', [(a0, b0), (a1, b0), (a1, b1), (a0, b1)], c, opacity=0.9, pad=4, bloom=0.15, reserve=0.15, gran=0.04)
+for gx in VANOS_INST:   # vanos de las salas al pasillo
+    polyp('edificios', [(gx - 18, 1923), (gx + 18, 1923), (gx + 18, 1933), (gx - 18, 1933)], '#f1e8d6', opacity=0.95, pad=3, bloom=0)
+for q in range(3):   # biología: mesas con frascos
+    house(428 + q * 32, 1850, 20, 40, '#9ac2a8', ink=0.4)
+    for k_ in range(3): ellp('edificios', (422 + q * 32 + k_ * 6, 1886), 3, 3, '#7f9a4e', opacity=0.8, pad=2, bloom=0)
+house(551, 1858, 44, 24, '#a07a4e', ink=0.5)                                                                     # dirección: el escritorio
+polyp('edificios', [(524, 1900), (578, 1900), (578, 1914), (524, 1914)], '#c9b48a', opacity=0.7, pad=3)        # estante
+for r_ in range(3):   # aula del tercer piso (escuela_tecnica): pupitres en filas y la pizarra; ventanas al norte
+    for c_ in range(3): house(612 + c_ * 26, 1866 + r_ * 18, 16, 9, '#c9a46a', ink=0.3)
+polyp('edificios', [(606, 1832), (672, 1832), (672, 1838), (606, 1838)], '#4a5a52', opacity=0.8, pad=3, bloom=0)
+for k_ in range(4): polyp('edificios', [(596 + k_ * 24, 1806), (612 + k_ * 24, 1806), (612 + k_ * 24, 1814), (596 + k_ * 24, 1814)], '#bfe0f0', ink=0.5, opacity=0.95, pad=3, bloom=0)
+ellp('edificios', (750, 1864), 28, 24, '#c9d4cd', ink=0.75, opacity=0.9, reserve=0.3)                          # laboratorio: la cámara
+ellp('edificios', (750, 1864), 9, 11, '#d9a84e', opacity=0.9, pad=3, bloom=0)
+for k_ in range(3): house(708, 1840 + k_ * 24, 14, 12, '#e6b05a', ink=0.35)                                     # los relojes y la levadura
+linep('edificios', [(722, 1864), (716, 1864)], 2, '#4a4a52', opacity=0.6, pad=3, bloom=0)
+ellp('grietas', (760, 1958), 18, 15, '#5a4050', opacity=0.75, ink=0.6)                                         # bajada al sótano
+for k_ in range(3): linep('edificios', [(748, 1950 + k_ * 6), (772, 1950 + k_ * 6)], 2, '#b9ad98', opacity=0.7, pad=2, bloom=0)
+BLOCK.append(('poly', [(IX0, IY0), (IX1, IY0), (IX1, IY1), (IX0, IY1)]))
 house(1070, 2160, 180, 110, '#e08a3a', rot=-0.05, ink=0.75)
 for q in range(5): linep('edificios', [(1000 + q * 12, 2240), (1150 + q * 12, 2235)], 5, '#b08a4e', opacity=0.6, pad=4)  # madera apilada
 house(260, 2340, 140, 95, '#d9653f', rot=0.08, ink=0.75)                                                          # casa de Orla
+ellp('caminos', (266, 2272), 22, 10, '#d8ccb4', opacity=0.6, ink=0.3, pad=4)                                         # el escalón de la entrada
+# casa de Emil (cap. X): casa pequeña de una sola ventana, con las macetas en el lado sin luz
+house(1060, 1590, 96, 66, '#c79a62', rot=0.06, ink=0.75)
+polyp('edificios', [(1036, 1554), (1060, 1555), (1060, 1561), (1036, 1560)], '#bfe0f0', ink=0.5, opacity=0.95, pad=3, bloom=0)   # la ventana
+for k_ in range(3): ellp('edificios', (1022 + k_ * 16, 1540), 6, 6, '#7f9a4e', ink=0.4, opacity=0.85, pad=3, bloom=0)
+# la zanja del poniente y el puente de tablones de Aron (puerta puente_de_la_carpinteria): salida a la hoja del borde poniente
+zanja_p = [(70 + 18 * math.sin(y / 150.0), y) for y in range(1960, H + 1, 40)]
+linep('grietas', zanja_p, 40, '#6e5a5a', opacity=0.6, ink=0.4)
+BLOCK.append(('poly', [(20, 1960), (125, 1960), (125, H), (20, H)]))
+PUY = 2100
+for q in range(6):
+    y_ = PUY - 45 + q * 18
+    polyp('edificios', [(10, y_), (150, y_ + 3), (150, y_ + 15), (10, y_ + 12)], '#c49a62', ink=0.6, opacity=0.85, pad=4)
+linep('caminos', smooth_path([(150, PUY + 8), (220, PUY + 20), (300, 2150)]), 11, ROAD, opacity=0.5, ink=0.25)
+# camino del lindero, el tramo de la escena del vehículo de Clara (círculo 1): un carro detenido a un lado
+VX, VY = 1760, 1610
+house(VX, VY, 70, 40, '#7fa8c2', rot=-0.2, ink=0.7)
+for (dx_, dy_) in ((-24, -22), (24, -30), (-18, 26), (30, 18)): ellp('edificios', (VX + dx_, VY + dy_), 8, 6, '#3e3a36', opacity=0.8, pad=3, bloom=0)
 house(1150, 1880, 140, 90, '#7f9a4e', rot=-0.12, ink=0.75); ellp('edificios', (1225, 1930), 16, 16, '#9aa3ae', opacity=0.6)  # taller (Bruno)
 house(600, 960, 120, 80, '#e6b05a', ink=0.7); ellp('edificios', (680, 1000), 20, 20, '#d9653f', opacity=0.6)     # comedor del viejo camino
 house(1700, jy(J2, 1700) - 30, 160, 80, '#8fc7e8', ink=0.8)                                                       # estacion de bombeo (en la grieta)
@@ -381,6 +429,15 @@ zone('terreno_base_arbol', 'Terreno · base del gran árbol', 'ellipse', [2800, 
 zone('plaza_mayor', 'Plaza mayor', 'ellipse', [740, 1140, 95, 68], nota='donde se cruzan el viejo camino y el del lindero')
 zone('mercado_sur', 'Mercado del sur', 'ellipse', [1285, 2290, 85, 58], nota='puestos al aire libre, a un lado del ramal sur')
 zone('clinica_sur', 'Clínica del sur', 'ellipse', [1205, 2445, 80, 55])
+zone('casa_emil', 'Casa de Emil', 'ellipse', [1060, 1590, 70, 52], nota='una sola ventana; macetas lejos de la luz')
+zone('casa_orla_entrada', 'Casa de Orla · escalón', 'ellipse', [266, 2272, 34, 22], nota='el escalón de la puerta, donde el narrador espera de noche')
+zone('camino_del_lindero', 'Tramo del carro', 'rect', [1670, 1520, 1900, 1650], nota='mismo id que la ruta: el tramo donde se detiene el vehículo de Clara')
+zone('instituto_pasillo', 'Instituto', 'rect', [408, 1932, 792, 1982], nota='vestíbulo y pasillo del instituto; no lo usa el guion')
+zone('laboratorio_biologia', 'Instituto · laboratorio de biología', 'rect', [408, 1822, 512, 1924])
+zone('direccion', 'Instituto · dirección', 'rect', [518, 1822, 584, 1924])
+zone('escuela_tecnica', 'Instituto · aula del tercer piso', 'rect', [590, 1822, 688, 1924], nota='donde el narrador da clase; ventanas al norte (se ve el borde norte). En el libro está en el tercer piso')
+zone('laboratorio', 'Instituto · laboratorio', 'rect', [694, 1822, 792, 1924], nota='la cámara del laboratorio (cámara de círculo 1)')
+zone('sotano', 'Instituto · bajada al sótano', 'ellipse', [760, 1958, 24, 20], nota='Boca sotano_de_la_camara: abajo, la sala de la cámara grande; de ahí sale el montacargas a la meseta')
 zone('salon', 'Salón', 'fondo', [], nota='todo el piso de vetas que no es otra zona')
 zone('piedra_poniente', 'Piedra del Valle viejo', 'fondo', [], nota='la piedra porosa al poniente del lindero que no es otra zona')
 
@@ -415,7 +472,7 @@ def center(z):
     if z['forma'] == 'ellipse': return (d[0], d[1])
     return (1950, 1250)
 for z in ZONES:
-    if z['id'] in ('casa_edda_fondo', 'carpinteria_sala', 'archivo_tercer_sotano', 'mirador'): continue
+    if z['id'] in ('casa_edda_fondo', 'carpinteria_sala', 'archivo_tercer_sotano', 'mirador', 'laboratorio_biologia', 'direccion', 'laboratorio', 'sotano', 'escuela_tecnica', 'casa_orla_entrada'): continue
     cx_, cy_ = center(z); t = z['nombre']; w_ = dr.textlength(t, font=fZ)
     dr.text((cx_ - w_ / 2 + 2, cy_ - 80 + 2), t, font=fZ, fill=(255, 255, 255, 200))
     dr.text((cx_ - w_ / 2, cy_ - 80), t, font=fZ, fill=(84, 52, 34, 235))
@@ -442,6 +499,12 @@ for (x0_, y0_, x1_, y1_) in [(2180, int(J1 - 120), 2260, int(J1 + 120)), (2370, 
                              (1420, int(J2 - 120), 1560, int(J2 + 120)), (3600, int(J2 - 120), 3700, int(J2 + 20)), (2560, 0, 2640, int(J1 + 120))]:
     walk[y0_:y1_, x0_:x1_] |= (cm_[y0_:y1_, x0_:x1_] > 0.5)
 
+# interiores del instituto: salas y pasillo pisables, unidos por los vanos; los muros entre salas siguen bloqueando
+for _, (a0, b0, a1, b1), _c in SALAS_INST:
+    walk[b0 + 3:b1 - 2, a0 + 3:a1 - 2] = True
+for gx in VANOS_INST:
+    walk[1918:1938, gx - 16:gx + 16] = True
+
 # ================= puertas: cada edificio con zona tiene una entrada que se ve =================
 # (zona, casa: centro, ancho, alto, giro; lado de la puerta; sala interior que se abre o None)
 DOOR_SPECS = [
@@ -457,6 +520,8 @@ DOOR_SPECS = [
     ('taller', (1150, 1880, 140, 90, -0.12), 'O', None),
     ('estacion_bombeo', (1700, jy(J2, 1700) - 30, 160, 80, 0.0), 'N', None),
     ('clinica_sur', (1205, 2445, 130, 80, 0.04), 'N', None),
+    ('instituto_pasillo', (600, 1900, 400, 180, 0.0), 'S', None),   # entrada_del_instituto
+    ('casa_emil', (1060, 1590, 96, 66, 0.06), 'S', None),
 ]
 SIDE = {'N': (0, -1), 'S': (0, 1), 'E': (1, 0), 'O': (-1, 0)}
 ROUTE_PTS = np.array([p for r_ in (viejo, este, ramal, norte, sur, mercado) for p in r_], np.float32)
@@ -472,7 +537,7 @@ for zid, (hx, hy, hw, hh, rot), side, sala in DOOR_SPECS:
     ux, uy = SIDE[side]; half = hh / 2 if uy else hw / 2
     nx, ny = ux * ca - uy * sa, ux * sa + uy * ca            # normal hacia afuera, ya girada
     tx, ty = -ny, nx                                          # a lo largo del muro
-    off = {'carpinteria': 28}.get(zid, 0)                    # la puerta de la carpinteria queda frente a la sala
+    off = {'carpinteria': 28, 'instituto_pasillo': 120}.get(zid, 0)                    # la puerta de la carpinteria queda frente a la sala
     wx, wy = R(ux * half, uy * half); wx, wy = wx + tx * off, wy + ty * off   # punto del muro donde va la puerta
     def Q(a, b): return (wx + tx * a + nx * b, wy + ty * a + ny * b)   # a: a lo largo, b: hacia afuera
     # sombra y escalon de piedra clara afuera
@@ -506,6 +571,8 @@ for zid, (hx, hy, hw, hh, rot), side, sala in DOOR_SPECS:
     ang = math.atan2(ny, nx)
     DOORS.append(dict(zona=zid, x=int(round(out[0])), y=int(round(out[1])), umbral=(int(round(wx)), int(round(wy))), lado=side,
                       angulo=round(ang, 3), interior=sala))
+walk[PUY - 40:PUY + 52, 0:160] = True   # el puente
+DOORS.append(dict(zona='piedra_poniente', x=30, y=PUY + 8, umbral=(0, PUY + 8), lado='O', angulo=round(math.pi, 3), interior=None))   # puente_de_la_carpinteria
 print('puertas', len(DOORS), flush=True)
 
 # borde para Bevy: el mapa se pinta hasta la orilla y una mascara de borde de acuarela lo funde con la madera de la sala
