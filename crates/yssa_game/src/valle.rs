@@ -37,7 +37,10 @@ impl Plugin for VallePlugin {
             .init_resource::<Bitacora>()
             .init_resource::<Dialogo>()
             .init_resource::<Paneles>()
-            .add_systems(Startup, (crear_mapa, crear_interfaz))
+            .add_systems(
+                Startup,
+                (crear_mapa, crear_interfaz, poner_gente_de_relleno),
+            )
             .add_systems(
                 Update,
                 (
@@ -876,6 +879,34 @@ fn crear_mapa(
         });
 }
 
+/// `?gente=<n>`: n personas de más, quietas alrededor de donde empieza el
+/// narrador, respirando y haciendo sus gestos. No son del guion: sirven
+/// para medir cuánto cuesta un Valle lleno.
+fn poner_gente_de_relleno(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    mapa: Res<MapaDelValle>,
+    mut reposos: ResMut<crate::reposo::Reposos>,
+) {
+    const ELENCO_CON_REPOSO: [&str; 6] = ["clara", "ari", "joel", "edda", "orla", "mara"];
+    let centro = a_mundo(&mapa.0, salida(&mapa.0));
+    for i in 0..crate::reposo::gente_pedida() {
+        let quien = ELENCO_CON_REPOSO[i % ELENCO_CON_REPOSO.len()];
+        let Some(dibujo) = reposos.dibujo(&assets, quien, crate::reposo::Vista::Cenital) else {
+            continue;
+        };
+        let pies = centro + crate::reposo::sitio_de_relleno(i, 30.0);
+        commands.spawn((
+            dibujo,
+            // Los de más abajo tapan a los de más arriba.
+            Transform::from_xyz(pies.x, pies.y, 1.8 - pies.y * 1e-5)
+                .with_scale(Vec3::splat(crate::reposo::ESCALA_CENITAL)),
+            crate::reposo::DeRelleno,
+            DelMapa,
+        ));
+    }
+}
+
 // --- sistemas --------------------------------------------------------------
 
 /// ¿Hay un balance de semana a la vista? Solo en el Valle.
@@ -1380,12 +1411,23 @@ fn poblar_el_mapa(
     mut commands: Commands,
     time: Res<Time>,
     hoja: Res<HojaPersonajes>,
+    assets: Res<AssetServer>,
+    mut reposos: ResMut<crate::reposo::Reposos>,
     mapa: Res<MapaDelValle>,
     mut dialogo: ResMut<Dialogo>,
     mut bitacora: ResMut<Bitacora>,
     mut juego: ResMut<Juego>,
     narrador: Query<&Transform, (With<Narrador>, Without<Personaje>)>,
-    mut gente: Query<(Entity, &mut Personaje, &mut Transform, &mut Sprite), Without<Narrador>>,
+    mut gente: Query<
+        (
+            Entity,
+            &mut Personaje,
+            &mut Transform,
+            &mut Sprite,
+            Option<&mut crate::reposo::EnReposo>,
+        ),
+        Without<Narrador>,
+    >,
 ) {
     let mapa = &mapa.0;
     let Ok(n) = narrador.single() else {
@@ -1402,12 +1444,19 @@ fn poblar_el_mapa(
 
     let mut presentes: Vec<String> = Vec::new();
     let mut cerca = std::collections::HashSet::new();
-    for (entidad, mut p, mut tr, mut sprite) in &mut gente {
+    for (entidad, mut p, mut tr, mut sprite, mut reposo) in &mut gente {
         if let Some((_, donde)) = escena.iter().find(|(q, _)| *q == p.quien) {
             p.sobra = 2.5;
             // Si lo necesitan en otra parte (viene a hablar), va.
             let pies = a_mundo(mapa, *donde);
-            let sitio = Vec2::new(pies.x, pies.y + CUADRO_PX as f32 / 2.0 - 2.0);
+            // Los de la hoja vieja llevan el centro del cuadro; los que
+            // reposan con las tiras de arte, los pies.
+            let alza = if reposo.is_some() {
+                0.0
+            } else {
+                CUADRO_PX as f32 / 2.0 - 2.0
+            };
+            let sitio = Vec2::new(pies.x, pies.y + alza);
             if tr.translation.truncate().distance(sitio) > 120.0 {
                 tr.translation.x = sitio.x;
                 tr.translation.y = sitio.y;
@@ -1421,6 +1470,12 @@ fn poblar_el_mapa(
         }
         presentes.push(p.quien.clone());
         p.reloj += time.delta_secs();
+        // Quien tiene la palabra hace su gesto propio.
+        if p.quien == habla_ahora
+            && let Some(r) = &mut reposo
+        {
+            r.gesto_propio();
+        }
         if let (Some(base), Some(atlas)) = (cuadro_de(&p.quien), &mut sprite.texture_atlas) {
             // Quien tiene la palabra hace su gesto; los demás, reposo.
             let (fila, fps) = if p.quien == habla_ahora {
@@ -1442,6 +1497,22 @@ fn poblar_el_mapa(
             continue;
         };
         let pies = a_mundo(mapa, *donde);
+        let persona = Personaje {
+            quien: quien.clone(),
+            reloj: 0.0,
+            sobra: 2.5,
+        };
+        // Quien tiene tiras de reposo de arte respira y hace sus gestos.
+        if let Some(dibujo) = reposos.dibujo(&assets, quien, crate::reposo::Vista::Cenital) {
+            commands.spawn((
+                dibujo,
+                Transform::from_xyz(pies.x, pies.y, 1.9)
+                    .with_scale(Vec3::splat(crate::reposo::ESCALA_CENITAL)),
+                persona,
+                DelMapa,
+            ));
+            continue;
+        }
         commands.spawn((
             Sprite::from_atlas_image(
                 hoja.imagen.clone(),
@@ -1452,11 +1523,7 @@ fn poblar_el_mapa(
             ),
             // Como el narrador: los pies del dibujo en el punto que pisa.
             Transform::from_xyz(pies.x, pies.y + CUADRO_PX as f32 / 2.0 - 2.0, 1.9),
-            Personaje {
-                quien: quien.clone(),
-                reloj: 0.0,
-                sobra: 2.5,
-            },
+            persona,
             DelMapa,
         ));
     }

@@ -74,6 +74,8 @@ pub struct Perfil {
     avisado: bool,
     a_la_izquierda: bool,
     reloj: f32,
+    /// Segundos que lleva de pie sin moverse: pasado un rato, reposa.
+    quieto_s: f32,
     /// Ya se soltó de la cuerda de la boca o bajó un trecho: desde
     /// entonces, trepar hasta arriba es salir. Antes no, para que una W
     /// recién llegado no eche a nadie.
@@ -97,6 +99,7 @@ impl Perfil {
             escenario,
             a_la_izquierda: false,
             reloj: 0.0,
+            quieto_s: 0.0,
             ha_bajado: false,
             empieza_en_la_camara: false,
             cambio: None,
@@ -164,6 +167,12 @@ impl Perfil {
 struct Escena;
 #[derive(Component)]
 struct NarradorDePerfil;
+/// El narrador cuando lleva un rato quieto: respira y hace sus gestos, los
+/// mismos en todas partes.
+#[derive(Component)]
+struct NarradorEnReposo;
+/// Cuánto tarda en pasar de la pose de la hoja a reposar.
+const TARDA_EN_REPOSAR: f32 = 0.6;
 /// Una capa que se mueve a otro ritmo que el plano de juego.
 #[derive(Component)]
 struct Capa(f32);
@@ -204,10 +213,8 @@ fn dice_el_maestro(
         (true, Some(r)) if r.atrapados == 0 => vec![
             "Salieron todos. Algunos dejaron la olla en el fuego por nada. Mañana me lo cobran a mí.",
         ],
-        // PROVISIONAL, pendiente del guion: si no sonó ninguna alarma no
-        // «faltó una ruta».
         (true, Some(r)) if r.avisadas == 0 => {
-            vec!["Los sacamos uno por uno. Están vivos. No sonó ni una alarma."]
+            vec!["Los sacamos uno por uno. Están vivos. No oyeron nada hasta tenerlo encima."]
         }
         (true, Some(_)) => {
             vec!["Los sacamos uno por uno. Están vivos. Faltó una ruta por avisar."]
@@ -255,6 +262,7 @@ fn crear(
     assets: Res<AssetServer>,
     mapa: Res<MapaDelValle>,
     perfil: Res<Perfil>,
+    mut reposos: ResMut<crate::reposo::Reposos>,
     mut atlas: ResMut<Assets<TextureAtlasLayout>>,
     mut juego: ResMut<crate::valle::Juego>,
     mut bitacora: ResMut<crate::valle::Bitacora>,
@@ -340,31 +348,53 @@ fn crear(
                 Transform::from_xyz(0.0, 0.0, 3.0),
                 NarradorDePerfil,
             ));
-            // Joel, de perfil: la misma hoja, cámara y escala que el narrador.
-            if let Some(m) = &e.maestro {
-                let escala = e.andar.alto / ALTO_EN_LA_HOJA;
-                let mut dibujo = Sprite::from_atlas_image(
-                    assets.load(format!(
-                        "arte/valle/elenco_perfil/{0}/{0}_perfil_hoja_200x300.png",
-                        m.quien
-                    )),
-                    TextureAtlas {
-                        layout: atlas.add(TextureAtlasLayout::from_grid(CUADRO, 8, 1, None, None)),
-                        index: REPOSO,
-                    },
-                );
-                // Mira hacia el torno, por donde llega el narrador.
-                dibujo.flip_x = true;
+            if let Some(dibujo) = reposos.dibujo(&assets, "narrador", crate::reposo::Vista::Perfil)
+            {
                 n.spawn((
                     dibujo,
-                    Transform::from_translation(sitio(
-                        m.espera.0,
-                        m.espera.1 + PIES_EN_LA_HOJA * escala,
-                        2.9,
-                    ))
-                    .with_scale(Vec3::splat(escala)),
-                    MaestroDePerfil,
+                    Transform::from_xyz(0.0, 0.0, 3.0)
+                        .with_scale(Vec3::splat(crate::reposo::ESCALA_DE_PERFIL)),
+                    Visibility::Hidden,
+                    NarradorEnReposo,
                 ));
+            }
+            // Joel, de perfil: la misma hoja, cámara y escala que el narrador.
+            if let Some(m) = &e.maestro {
+                let pies = Transform::from_translation(sitio(m.espera.0, m.espera.1, 2.9));
+                // Mira hacia el torno, por donde llega el narrador. Con las
+                // tiras de reposo de arte respira y hace sus gestos; si no
+                // las hubiera, la pose quieta de su hoja.
+                if let Some((mut dibujo, ancla, reposo)) =
+                    reposos.dibujo(&assets, &m.quien, crate::reposo::Vista::Perfil)
+                {
+                    dibujo.flip_x = true;
+                    n.spawn((
+                        dibujo,
+                        ancla,
+                        reposo,
+                        pies.with_scale(Vec3::splat(crate::reposo::ESCALA_DE_PERFIL)),
+                        MaestroDePerfil,
+                    ));
+                } else {
+                    let mut dibujo = Sprite::from_atlas_image(
+                        assets.load(format!(
+                            "arte/valle/elenco_perfil/{0}/{0}_perfil_hoja_200x300.png",
+                            m.quien
+                        )),
+                        TextureAtlas {
+                            layout: atlas
+                                .add(TextureAtlasLayout::from_grid(CUADRO, 8, 1, None, None)),
+                            index: REPOSO,
+                        },
+                    );
+                    dibujo.flip_x = true;
+                    n.spawn((
+                        dibujo,
+                        bevy::sprite::Anchor(Vec2::new(0.0, -PIES_EN_LA_HOJA / CUADRO.y as f32)),
+                        pies.with_scale(Vec3::splat(e.andar.alto / ALTO_EN_LA_HOJA)),
+                        MaestroDePerfil,
+                    ));
+                }
             }
             // La cuerda del torno pasa por delante de quien trepa por ella.
             n.spawn((capa("capa_2b_torno"), Transform::from_xyz(0.0, 0.0, 3.5)));
@@ -604,6 +634,7 @@ fn mover(
     let quieto = p.cuerpo.en_suelo && p.cuerpo.vx.abs() <= 1.0;
     let colgado = p.cuerpo.en_cuerda && mando.alto == 0.0;
     p.reloj = if quieto || colgado { 0.0 } else { p.reloj + dt };
+    p.quieto_s = if quieto { p.quieto_s + dt } else { 0.0 };
 }
 
 /// La vida de fondo de la grieta. Tiene su propio reloj, que se para
@@ -666,7 +697,7 @@ fn hablar_con_el_maestro(
     if let (Some((x, y)), Ok(mut tr)) = (perfil.sitio_del_maestro(ya_miro), maestro.single_mut()) {
         let e = &perfil.escenario;
         tr.translation.x = x - e.ancho / 2.0;
-        tr.translation.y = y + PIES_EN_LA_HOJA * e.andar.alto / ALTO_EN_LA_HOJA - e.alto / 2.0;
+        tr.translation.y = y - e.alto / 2.0;
     }
     if !pulsadas.una(KeyCode::KeyE) || !perfil.junto_al_maestro(ya_miro) {
         return;
@@ -697,11 +728,34 @@ fn dibujar(
     altura: Res<Altura>,
     ventana: Query<&Window>,
     mut escena: Query<(&Transform, &mut Visibility), With<Escena>>,
+    reposos: Res<crate::reposo::Reposos>,
     mut narrador: Query<
-        (&mut Transform, &mut Sprite),
-        (With<NarradorDePerfil>, Without<Escena>, Without<Capa>),
+        (&mut Transform, &mut Sprite, &mut Visibility),
+        (
+            With<NarradorDePerfil>,
+            Without<Escena>,
+            Without<Capa>,
+            Without<NarradorEnReposo>,
+        ),
     >,
-    mut capas: Query<(&mut Transform, &Capa), (Without<Escena>, Without<NarradorDePerfil>)>,
+    mut en_reposo: Query<
+        (&mut Transform, &mut Sprite, &mut Visibility),
+        (
+            With<NarradorEnReposo>,
+            Without<NarradorDePerfil>,
+            Without<Escena>,
+            Without<Capa>,
+            Without<CamaraValle>,
+        ),
+    >,
+    mut capas: Query<
+        (&mut Transform, &Capa),
+        (
+            Without<Escena>,
+            Without<NarradorDePerfil>,
+            Without<NarradorEnReposo>,
+        ),
+    >,
     mut camara: Query<
         (&mut Transform, &mut Projection),
         (
@@ -709,6 +763,7 @@ fn dibujar(
             Without<Escena>,
             Without<Capa>,
             Without<NarradorDePerfil>,
+            Without<NarradorEnReposo>,
         ),
     >,
 ) {
@@ -739,13 +794,35 @@ fn dibujar(
     let c = &perfil.cuerpo;
     let escala = e.andar.alto / ALTO_EN_LA_HOJA;
     let pies = Vec2::new(c.x - e.ancho / 2.0, c.y - e.alto / 2.0);
-    if let Ok((mut tr, mut sprite)) = narrador.single_mut() {
+    // Tras un momento quieto, el narrador pasa a sus tiras de reposo.
+    let reposa = perfil.quieto_s >= TARDA_EN_REPOSAR && !reposos.parado() && !en_reposo.is_empty();
+    let ver = |si: bool| {
+        if si {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        }
+    };
+    if let Ok((mut tr, mut sprite, mut v)) = narrador.single_mut() {
         tr.translation.x = pies.x;
         tr.translation.y = pies.y + PIES_EN_LA_HOJA * escala;
         tr.scale = Vec3::splat(escala);
         sprite.flip_x = perfil.a_la_izquierda;
         if let Some(atlas) = &mut sprite.texture_atlas {
             atlas.index = perfil.cuadro();
+        }
+        if *v != ver(!reposa) {
+            *v = ver(!reposa);
+        }
+    }
+    if let Ok((mut tr, mut sprite, mut v)) = en_reposo.single_mut() {
+        tr.translation.x = pies.x;
+        tr.translation.y = pies.y;
+        if sprite.flip_x != perfil.a_la_izquierda {
+            sprite.flip_x = perfil.a_la_izquierda;
+        }
+        if *v != ver(reposa) {
+            *v = ver(reposa);
         }
     }
     let vista = ventana

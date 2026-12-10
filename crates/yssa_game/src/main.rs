@@ -17,6 +17,7 @@ mod grieta;
 mod hud;
 mod persona;
 mod reloj;
+mod reposo;
 mod teclas;
 mod terraza;
 mod valle;
@@ -59,7 +60,12 @@ fn main() {
             valle::VallePlugin,
             viajero::ViajeroPlugin,
         ));
-    app.add_plugins((cel::CelPlugin, grieta::GrietaPlugin, terraza::TerrazaPlugin));
+    app.add_plugins((
+        cel::CelPlugin,
+        grieta::GrietaPlugin,
+        terraza::TerrazaPlugin,
+        reposo::ReposoPlugin,
+    ));
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(capturas::CapturasPlugin);
     app.run();

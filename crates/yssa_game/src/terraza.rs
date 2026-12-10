@@ -214,15 +214,22 @@ fn mediciones_perdidas(desde: f64, ahora: f64) -> u64 {
 }
 
 /// Lo que se pagó en casa: los sábados de Ari que empezaron mientras se
-/// miraba. Sin cifras.
+/// miraba. Sin cifras. Líneas del guion (fuente Nuevo).
 fn nota_del_sabado(sabados: u64) -> Option<&'static str> {
     match sabados {
         0 => None,
-        1 => Some("Mientras mirabas pasó el sábado. Ari midió en el terreno sin ti."),
-        _ => Some(
-            "Mientras mirabas pasó más de un sábado. Ari midió en el terreno sin ti, cada vez.",
-        ),
+        1 => Some("Mientras mirabas pasó el sábado. Ari midió sin ti. El nudo se lo hizo Joel."),
+        _ => Some("Mientras mirabas pasó más de un sábado. Ari ya no espera para medir."),
     }
+}
+
+/// ¿Tiene el narrador la tela encima? Entonces no se le ve a él: solo el
+/// bulto que hace debajo.
+fn lo_cubre(pos: Vec2, p: &trapo::Postura) -> bool {
+    const ORILLA: f32 = 0.4;
+    (pos.x - p.x).abs() < trapo::MEDIA_TELA.0 - ORILLA
+        && (pos.y - p.z).abs() < trapo::MEDIA_TELA.1 - ORILLA
+        && p.altura + 1.5 < ALTO_NARRADOR + 0.3
 }
 
 /// Un paso por la mesa, sin salirse de ella.
@@ -337,10 +344,15 @@ fn cruzar(
                 let nota =
                     nota_de_vuelta(&terraza.trapo, terraza.trapo.dias - terraza.dias_al_entrar);
                 bitacora.anotar(nota);
-                if let Some(sabado) = nota_del_sabado(mediciones_perdidas(
-                    terraza.segundos_al_entrar,
-                    juego.partida.segundos,
-                )) {
+                // Antes de la primera escena del terreno no hay medición que
+                // perder (regla del guion).
+                let mide = juego.partida.mundo.promesas.contains_key("sabado_medir");
+                if mide
+                    && let Some(sabado) = nota_del_sabado(mediciones_perdidas(
+                        terraza.segundos_al_entrar,
+                        juego.partida.segundos,
+                    ))
+                {
                     bitacora.anotar(sabado.to_string());
                 }
             }
@@ -467,7 +479,7 @@ fn actuar(
     if let Some(r) = t.trapo.pasar(dias) {
         t.rotulo = if trapo::bajo_la_tela(t.pos.into()) {
             // Sin describir qué es: solo lo que se siente debajo.
-            format!("Se apoya, y tú debajo. No pesa: tarda. {}", r.texto())
+            format!("Se apoya, y tú debajo. No pesa. Tarda. {}", r.texto())
         } else {
             format!("Se apoya. {}", r.texto())
         };
@@ -516,6 +528,8 @@ enum Pieza {
     Sombra,
     /// El bulto liso en que acaba la extremidad.
     Bulto,
+    /// El narrador, cuando la tela lo cubre: solo se le adivina.
+    BultoDelNarrador,
     Extremidad,
     /// Una banda de la extremidad: a qué altura de ella va.
     BandaDeLaExtremidad(f32),
@@ -896,8 +910,17 @@ fn crear(
             // La tela, su sombra y la extremidad que la sostiene.
             n.spawn((
                 Mesh3d(mallas.add(malla_de_la_tela())),
-                MeshMaterial3d(tela),
+                MeshMaterial3d(tela.clone()),
                 Pieza::Tela,
+                capa.clone(),
+            ));
+            // Lo que abulta la tela cuando se apoya sobre el narrador.
+            n.spawn((
+                Mesh3d(esfera.clone()),
+                MeshMaterial3d(tela),
+                Transform::from_scale(Vec3::new(1.0, ALTO_NARRADOR * 0.56, 1.0)),
+                Visibility::Hidden,
+                Pieza::BultoDelNarrador,
                 capa.clone(),
             ));
             n.spawn((
@@ -1076,8 +1099,12 @@ fn dibujar(
     >,
     mut piezas: Query<(&Pieza, &mut Transform, &mut Visibility), Without<Escena>>,
     mut narrador: Query<
-        (&mut Transform, &MeshMaterial3d<StandardMaterial>),
-        (With<NarradorDentro>, Without<Pieza>),
+        (
+            &mut Transform,
+            &MeshMaterial3d<StandardMaterial>,
+            &mut Visibility,
+        ),
+        (With<NarradorDentro>, Without<Pieza>, Without<Escena>),
     >,
     mut velo: Query<&mut BackgroundColor, With<Velo>>,
     mut rotulo: Query<(&mut Text, &mut Node), With<Rotulo>>,
@@ -1155,7 +1182,16 @@ fn dibujar(
         }
     }
 
-    if let Ok((mut tr, material)) = narrador.single_mut() {
+    let cubierto = lo_cubre(terraza.pos, &terraza.trapo.postura());
+    if let Ok((mut tr, material, mut visible)) = narrador.single_mut() {
+        let quiere = if cubierto {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        };
+        if *visible != quiere {
+            *visible = quiere;
+        }
         let alto = ALTO_NARRADOR * 300.0 / 224.0;
         // Los pies del dibujo caen 126 px por debajo del centro del cuadro.
         tr.translation = Vec3::new(terraza.pos.x, alto * 126.0 / 300.0, terraza.pos.y);
@@ -1187,6 +1223,17 @@ fn dibujar(
                 let lejos = (p.altura / 9.0).clamp(0.0, 1.2);
                 tr.translation = Vec3::new(p.x, 0.03, p.z);
                 tr.scale = Vec3::splat(1.0 + lejos * 0.25);
+            }
+            Pieza::BultoDelNarrador => {
+                tr.translation = Vec3::new(terraza.pos.x, ALTO_NARRADOR * 0.5, terraza.pos.y);
+                let quiere = if cubierto {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                };
+                if *visible != quiere {
+                    *visible = quiere;
+                }
             }
             Pieza::Bulto => {
                 tr.translation = centro + Vec3::Y * 0.5;
@@ -1239,6 +1286,19 @@ mod tests {
         assert_eq!(mediciones_perdidas(0.4 * dia, 5.51 * dia), 1);
         assert_eq!(mediciones_perdidas(5.6 * dia, 6.5 * dia), 0);
         assert_eq!(mediciones_perdidas(0.4 * dia, 12.6 * dia), 2);
+    }
+
+    #[test]
+    fn la_tela_cubre_al_narrador_solo_cuando_baja_sobre_el() {
+        let mut t = Trapo::default();
+        let debajo = Vec2::from(trapo::APOYO);
+        assert!(!lo_cubre(debajo, &t.postura()), "arriba no cubre");
+        t.pasar(trapo::DIAS_DE_BAJADA);
+        assert!(lo_cubre(debajo, &t.postura()));
+        assert!(!lo_cubre(SALIDA, &t.postura()), "fuera de la tela no");
+        // Cuando se levanta, vuelve a vérsele.
+        t.pasar(trapo::DIAS_DE_BAJADA);
+        assert!(!lo_cubre(debajo, &t.postura()));
     }
 
     #[test]

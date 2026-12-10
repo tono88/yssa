@@ -1,0 +1,13 @@
+// Animaciones de reposo de «edda» (#77). Tiras horizontales de fotogramas con alfa;
+// el personaje mide 256 px; ancla = pies, en px desde arriba a la izquierda del fotograma. dur en segundos por fotograma. Generado por tools/arte/3d/anim.py.
+Reposo(
+    personaje: "edda",
+    anims: [
+        Anim(nombre: "respirar", vista: "perfil", archivo: "perfil_respirar.png", fotogramas: 8, ancho: 84, alto: 242, ancla: (42, 237), bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+        Anim(nombre: "respirar", vista: "cenital", archivo: "cenital_respirar.png", fotogramas: 8, ancho: 84, alto: 172, ancla: (42, 167), bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+        Anim(nombre: "alisar_mantel", vista: "perfil", archivo: "perfil_alisar_mantel.png", fotogramas: 8, ancho: 84, alto: 242, ancla: (42, 237), bucle: false, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
+        Anim(nombre: "alisar_mantel", vista: "cenital", archivo: "cenital_alisar_mantel.png", fotogramas: 8, ancho: 84, alto: 172, ancla: (42, 167), bucle: false, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
+        Anim(nombre: "enderezar_silla", vista: "perfil", archivo: "perfil_enderezar_silla.png", fotogramas: 7, ancho: 84, alto: 242, ancla: (42, 237), bucle: false, dur: [0.35, 0.35, 0.5, 0.35, 0.5, 0.4, 0.35]),
+        Anim(nombre: "enderezar_silla", vista: "cenital", archivo: "cenital_enderezar_silla.png", fotogramas: 7, ancho: 84, alto: 172, ancla: (42, 167), bucle: false, dur: [0.35, 0.35, 0.5, 0.35, 0.5, 0.4, 0.35]),
+    ],
+)
