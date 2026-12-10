@@ -19,9 +19,22 @@ ELENCO = {
                 pelo='#3d2b1d', estilo='corto', ojo='#3b2a1e', zap='#8a4a3a', mandibula=0.16, nariz=0.65, labio='#c98070',
                 ancho_cara=1.1, largo_cara=0.9, pestanas=False, ojos=1.3, nino=True, semilla=5),
     # Joel: el hermano; ropa de obra, cinturón de herramientas y un rollo de cuerda al hombro (rutas y cuerdas)
-    'joel': dict(altura=1.8, ancho=1.04, cadera=1.0, hombro=1.06, cabeza=0.98, ropa='#8f9a72', pant='#6f6458', piel='#d3a27e',
-                 pelo='#4a3222', estilo='corto', ojo='#3b2a1e', zap='#5e4232', mandibula=0.42, nariz=1.08, labio='#b07466',
+    'joel': dict(altura=1.8, ancho=1.04, cadera=1.0, hombro=1.06, cabeza=0.98, ropa='#d98a46', pant='#5f6f8a', piel='#d3a27e',
+                 pelo='#4a3020', estilo='corto', ojo='#3b2a1e', zap='#5e4232', mandibula=0.42, nariz=1.08, labio='#b07466',
                  ancho_cara=1.02, largo_cara=1.04, pestanas=False, ojos=0.95, cinturon='#6a4a34', cuerda_hombro=True, semilla=7),
+    # Edda: la vecina mayor; pelo blanco recogido, blusa malva, falda y chal ocre, algo encorvada
+    'edda': dict(altura=1.58, ancho=0.98, cadera=1.1, hombro=0.9, cabeza=1.0, ropa='#9a6ab0', pant='#6f5a7a', piel='#ecc2a0',
+                 pelo='#e2ddd4', estilo='recogido', mono=True, ojo='#4a3a30', zap='#5a4438', mandibula=0.34, nariz=0.95, labio='#b98078',
+                 ancho_cara=1.0, largo_cara=0.98, pestanas=False, ojos=0.85, falda='#6f5a7a', chal='#e0aa58', mayor=1.0, encorvada=0.05, semilla=11),
+    # Orla: la madre de Clara; cocinera que calcula precios en voz alta; delantal sobre vestido verde oliva, pelo canoso recogido
+    'orla': dict(altura=1.6, ancho=1.06, cadera=1.15, hombro=0.96, cabeza=1.0, ropa='#7c8a5a', pant='#6a5a48', piel='#dcae8a',
+                 pelo='#9a8f86', estilo='recogido', mono=True, ojo='#4a3424', zap='#6a4a36', mandibula=0.3, nariz=0.9, labio='#c07a6e',
+                 ancho_cara=1.06, largo_cara=0.96, pestanas=True, ojos=0.95, falda='#6a5a48', delantal='#efe4cc', mayor=0.7, semilla=13),
+    # Mara: unos 50 años, la más corpulenta; pelo gris muy corto, camisa verde, pantalón azul, chaleco ocre de trabajo
+    'mara': dict(altura=1.7, ancho=1.16, cadera=1.08, hombro=1.08, cabeza=1.0, ropa='#6f8f6a', pant='#6f86a8', piel='#a8714f',
+                 pelo='#c9c0b0', estilo='corto', ojo='#3a281c', zap='#4e3a2e', mandibula=0.36, nariz=1.0, labio='#8a5448',
+                 ancho_cara=1.06, largo_cara=1.0, pestanas=False, ojos=0.82, rapado=True, mayor=0.8, semilla=17),
+
 }
 
 def _nodos(p):
@@ -47,6 +60,10 @@ def _nodos(p):
         (0.085 * w * hc, 0, 0.48 * f, 0.06 * w, 0.06 * w),
         (0.08 * w, 0, 0.08 * f, 0.048 * w, 0.048 * w),
     ]
+    if p.get('encorvada'):   # la espalda se curva: hombros y cuello adelante y abajo
+        e = p['encorvada']
+        for i in (2, 3, 4, 7):
+            x, y, z, *r = n[i]; n[i] = (x, y - e * (1.4 if i == 3 else 1.0), z - e * 0.4, *r)
     if p.get('brazos') == 'noa':   # sostiene a Noa contra el pecho
         n[5] = (-0.17 * w, -0.1, (zs - 0.3) * f, *n[5][3:]); n[6] = (-0.05 * w, -0.2, (zs - 0.24) * f, *n[6][3:])
         n[8] = (0.17 * w, -0.1, (zs - 0.26) * f, *n[8][3:]); n[9] = (0.04 * w, -0.21, (zs - 0.16) * f, *n[9][3:])
@@ -93,6 +110,27 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
     if p.get('bufanda'):
         bpy.ops.mesh.primitive_torus_add(location=(0, 0.0, zcue + 0.03), major_radius=0.062 * p['ancho'], minor_radius=0.028)
         t = bpy.context.object; t.scale = (1.15, 1.05, 0.9); t.data.materials.append(toon(pid + '_bufanda', p['bufanda'])); cuerpo.append(t)
+    if p.get('falda'):   # falda acampanada de la cadera a media pierna, centrada entre las caderas de la pose
+        W = p['ancho'] * p['cadera']; cx = (Vector(n[10][:3]) + Vector(n[13][:3])) / 2; largo = zcad - 0.3 * p['altura'] / 1.75
+        r_ab, r_ar = 0.21 * W, 0.135 * W
+        bpy.ops.mesh.primitive_cone_add(vertices=32, radius1=r_ab, radius2=r_ar, depth=largo, location=(cx.x, cx.y, zcad + 0.02 - largo / 2))
+        t = bpy.context.object; t.scale = (1.0, 0.82, 1.0); bpy.ops.object.shade_smooth()
+        t.data.materials.append(toon(pid + '_falda', p['falda'])); cuerpo.append(t)
+        if p.get('delantal'):   # el faldón del delantal va pegado a la falda por delante, con su misma caída
+            yt, yb = -r_ar * 0.82 - 0.012, -r_ab * 0.82 - 0.012; la = largo * 0.85
+            d = caja('delantal_falda', (cx.x, (yt + yb) / 2 - 0.004, zcad + 0.02 - la / 2), (0.27 * W, 0.012, la), toon(pid + '_delantal', p['delantal']), 0.01,
+                     rot=(-math.atan2(yt - yb, largo), 0, 0)); cuerpo.append(d)
+    if p.get('delantal'):   # peto y cinta a la cintura
+        y0 = -0.1 * p['ancho'] - 0.006; alto = (zcue - 0.1) - (zcad + 0.02)
+        cuerpo.append(caja('delantal_peto', (0, y0, zcad + 0.02 + alto / 2), (0.15 * p['ancho'], 0.012, alto), toon(pid + '_delantal', p['delantal']), 0.01))
+        bpy.ops.mesh.primitive_torus_add(location=(0, 0, zcad + 0.03), major_radius=0.13 * p['ancho'] * p['cadera'], minor_radius=0.012)
+        t = bpy.context.object; t.scale = (1.0, 0.82, 1.0); t.data.materials.append(toon(pid + '_delantal', p['delantal'])); cuerpo.append(t)
+    if p.get('chal'):   # chal: una capa corta en cono que cae del cuello sobre hombros y brazos
+        h = Vector(n[3][:3]); alto = 0.3 * p['altura'] / 1.75
+        bpy.ops.mesh.primitive_cone_add(vertices=40, radius1=0.27 * p['ancho'], radius2=0.205 * p['ancho'], depth=alto, location=(h.x, h.y + 0.01, h.z - alto / 2 - 0.0))
+        t = bpy.context.object; t.scale = (1.0, 0.72, 1.0); t.rotation_euler = (0.12, 0, 0); bpy.ops.object.shade_smooth()
+        t.data.materials.append(toon(pid + '_chal', p['chal'])); cuerpo.append(t)
+        cuerpo.append(esfera('chal_hombros', h + Vector((0, 0.01, -0.005)), 0.205 * p['ancho'], toon(pid + '_chal', p['chal']), esc=(1.0, 0.72, 0.32)))
     if p.get('brazos') == 'noa':
         c = (Vector(n[6][:3]) + Vector(n[9][:3])) / 2 + Vector((0.0, 0.03, 0.07))
         m_ = esfera('noa_manta', c, 0.1, toon('noa_manta', '#f2e3c4'), esc=(1.45, 0.8, 0.85)); m_.rotation_euler = (0, 0.25, 0); cuerpo.append(m_)
@@ -121,6 +159,11 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
             cuerpo.append(esfera('nudo', pts[(i + vuelta) % 10], 0.012, toon('cordel_nudo', '#b98c46')))
         # cabo enrollado en la mano derecha
         cuerpo.append(esfera('ovillo', b + Vector((0, 0, 0.01)), 0.022 + 0.004 * (vuelta % 2), toon('cordel', '#d9b26a'), esc=(1, 1, 0.8)))
+    if EXTRA.get('contar', -1) >= 0:   # dedos que tocan el pulgar uno a uno (Orla cuenta)
+        d = Vector(n[9][:3]) + Vector((-0.03, -0.03, 0.03))
+        for j in range(4):
+            arriba = 0.0 if j == EXTRA['contar'] else 0.012
+            cuerpo.append(esfera('dedo', d + Vector((0.011 * j - 0.016, 0, arriba)), 0.009, toon(pid + '_piel', p['piel']), esc=(0.8, 0.8, 1.8)))
     if EXTRA.get('guerrero'):   # el guerrero rojo de Ari en la mano derecha
         c = Vector(n[9][:3]) + Vector((0, -0.04, 0.0))
         cuerpo.append(esfera('guerrero', c, 0.025, toon('guerrero', '#c8463a'), esc=(0.8, 0.7, 1.6)))
@@ -130,9 +173,17 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
     cab = cabeza(pid, Vector((0, 0, 0)), p['piel'], p['pelo'], rnd, ojo=p['ojo'], estilo=p['estilo'],
                  ancho=p.get('ancho_cara', 1.0), largo=p.get('largo_cara', 1.0), mandibula=p['mandibula'], nariz=p['nariz'], labio=p['labio'],
                  lados=p.get('lados', False), ojos=p.get('ojos', 1.0), pestanas=p.get('pestanas', False), mono=p.get('mono', False))
+    if p.get('mayor'):   # años: ojeras, surcos junto a la boca y patas de gallo (más marcados con mayor)
+        k = p['mayor']; sur = plano(pid + '_surco', darken(p['piel'], 0.78)); oje = toon(pid + '_ojera', darken(p['piel'], 0.88))
+        ac = p.get('ancho_cara', 1.0); cz = (hcz - zcue) / hs * 0 
+        for sx in (-1, 1):
+            cab.append(esfera(pid + '_ojera', Vector((sx * 0.031 * ac, -0.094, -0.012)), 0.014, oje, esc=(1.3, 0.35, 0.45)))
+            su = esfera(pid + '_surco', Vector((sx * 0.026 * ac, -0.093, -0.055)), 0.022, sur, esc=(0.12 + 0.05 * k, 0.3, 0.9)); su.rotation_euler = (0, sx * 0.35, 0); cab.append(su)
+            for j in (-1, 1):
+                pg = esfera(pid + '_pata', Vector((sx * 0.06 * ac, -0.072, 0.006 + j * 0.006)), 0.01, sur, esc=(1.2, 0.3, 0.12 * k + 0.05)); pg.rotation_euler = (0, sx * j * 0.3, 0); cab.append(pg)
     piv = bpy.data.objects.new(pid + '_cuello', None); link(piv)
     raiz = bpy.data.objects.new(pid, None); link(raiz)
-    piv.location = (0, 0, zcue + CABEZA[2]); piv.rotation_euler = (CABEZA[0], 0, CABEZA[1]); piv.parent = raiz
+    piv.location = (n[3][0], n[3][1], zcue + CABEZA[2]); piv.rotation_euler = (CABEZA[0], CABEZA[3] if len(CABEZA) > 3 else 0, CABEZA[1]); piv.parent = raiz
     piv.scale = (hs,) * 3
     for o in cab:
         o.parent = piv; o.location = o.location + Vector((0, 0, (hcz - zcue) / hs))

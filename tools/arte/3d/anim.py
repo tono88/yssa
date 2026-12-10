@@ -122,12 +122,75 @@ def mirar_marcas():
     return [dict(nodos={i: (0.03 * a * (1 if i < 10 else 0.4), 0, 0) for i in range(10)} | {4: (0.06 * a, 0, 0.02 * a), 5: (0.07 * a, 0, 0.02 * a), 6: (0.07 * a, 0, 0.02 * a)},
                  cabeza=(-0.35 * a, 0.0, 0.0), dur=[0.3, 0.3, 0.6, 0.6, 0.5, 0.4, 0.3][k]) for k, a in enumerate(curva)]
 
+def ida(n, sube=2, baja=3):
+    """curva de gesto: sube en `sube` cuadros, se queda y vuelve en `baja`"""
+    return [min(1, k / sube) if k < n - baja else (n - k) / (baja + 1) for k in range(n)]
+
+def alisar_mantel():
+    """Edda alisa el mantel con la palma: la mano derecha baja a la mesa y barre de lado a lado (3,2 s)"""
+    out = []
+    for k, a in enumerate(ida(8)):
+        b = math.sin(2 * math.pi * k / 4) * a
+        out.append(dict(nodos={0: (0, -0.02 * a, 0), 2: (0, -0.03 * a, -0.01 * a), 3: (0, -0.04 * a, -0.012 * a),
+                               8: (-0.02 * a, -0.12 * a, 0.08 * a), 9: (-0.08 * a + 0.07 * b, -0.3 * a, 0.2 * a)},
+                        cabeza=(0.3 * a, 0.0, -0.01 * a), dur=0.4))
+    return out
+
+def enderezar_silla():
+    """Edda se inclina y endereza una silla que ya estaba derecha: las dos manos adelante y abajo, un tirón pequeño (3 s)"""
+    out = []
+    for k, a in enumerate(ida(7, 2, 2)):
+        t = 0.03 if k in (3, 4) else 0.0
+        out.append(dict(nodos={2: (0, -0.06 * a, -0.03 * a), 3: (0, -0.09 * a, -0.04 * a), 4: (0, -0.06 * a, -0.03 * a), 7: (0, -0.06 * a, -0.03 * a),
+                               5: (0.02 * a, -0.14 * a, 0.0), 6: (0.05 * a, -0.3 * a + t, 0.1 * a), 8: (-0.02 * a, -0.14 * a, 0.0), 9: (-0.05 * a, -0.3 * a + t, 0.1 * a)},
+                        cabeza=(0.35 * a, 0.0, -0.02 * a), dur=[0.35, 0.35, 0.5, 0.35, 0.5, 0.4, 0.35][k]))
+    return out
+
+def contar_dedos():
+    """Orla cuenta con los dedos contra el pulgar, las manos juntas delante del pecho; mueve los labios (3,2 s)"""
+    out = []
+    for k, a in enumerate(ida(8)):
+        out.append(dict(nodos={5: (0.03 * a, -0.1 * a, 0.08 * a), 6: (0.12 * a, -0.2 * a, 0.3 * a), 8: (-0.03 * a, -0.1 * a, 0.08 * a), 9: (-0.12 * a, -0.2 * a, 0.32 * a)},
+                        cabeza=(0.18 * a, -0.1 * a, 0.0), extra={'contar': (k % 4) if a > 0.5 else -1}, dur=0.4))
+    return out
+
+def oler_olla():
+    """Orla se inclina sobre la olla, levanta la tapa con la derecha y huele, con los ojos medio cerrados (3 s)"""
+    out = []
+    for k, a in enumerate(ida(7, 2, 2)):
+        tapa = 1.0 if 2 <= k <= 4 else 0.0
+        out.append(dict(nodos={2: (0, -0.05 * a, -0.02 * a), 3: (0, -0.08 * a, -0.03 * a), 4: (0, -0.04 * a, -0.02 * a), 7: (0, -0.04 * a, -0.02 * a),
+                               5: (0.01 * a, -0.1 * a, 0.05 * a), 6: (0.03 * a, -0.24 * a, 0.18 * a),
+                               8: (-0.02 * a, -0.12 * a, 0.08 * a + 0.05 * tapa), 9: (-0.05 * a, -0.26 * a, 0.22 * a + 0.1 * tapa)},
+                        cabeza=(0.28 * a, 0.0, -0.02 * a), dur=[0.3, 0.3, 0.6, 0.6, 0.5, 0.4, 0.3][k]))
+    return out
+
+def escuchar_pared():
+    """Mara apoya la palma abierta en la pared y escucha con la cabeza ladeada (3,6 s)"""
+    out = []
+    for k, a in enumerate(ida(8, 2, 2)):
+        out.append(dict(nodos={8: (-0.02 * a, -0.16 * a, 0.2 * a), 9: (-0.03 * a, -0.32 * a, 0.48 * a), 0: (0, -0.02 * a, 0), 3: (0, -0.02 * a, 0)},
+                        cabeza=(0.05 * a, -0.15 * a, 0.0, 0.28 * a), dur=[0.3, 0.3, 0.6, 0.6, 0.6, 0.5, 0.4, 0.3][k]))
+    return out
+
+def brazos_cruzados():
+    """Mara cruza los brazos y carga el peso en una pierna (2,8 s)"""
+    out = []
+    for k, a in enumerate(ida(7, 2, 2)):
+        out.append(dict(nodos={5: (0.01 * a, -0.1 * a, 0.08 * a), 6: (0.2 * a, -0.16 * a, 0.3 * a), 8: (-0.01 * a, -0.1 * a, 0.1 * a), 9: (-0.2 * a, -0.18 * a, 0.33 * a),
+                               0: (0.02 * a, 0, -0.006 * a), 10: (0.02 * a, 0, -0.01 * a), 13: (0.02 * a, 0, -0.01 * a)},
+                        cabeza=(-0.05 * a, 0.08 * a, 0.0), dur=0.4))
+    return out
+
 ANIMS_DE = {
     # gestos de la biblia («Gestos de reposo»): el propio de cada uno + uno secundario; respirar siempre
     'narrador': dict(respirar=(respirar, True), mirar_reloj=(mirar_reloj, False), palpar_bolsillo=(palpar_bolsillo, False), acomodarse=(acomodarse, False)),
     'clara': dict(respirar=(respirar, True), mecer_a_compas=(mecer_a_compas, True), mirar_a_noa=(mirar_a_noa, False), noa_mano=(noa_mano, False)),
     'ari': dict(respirar=(respirar, True), cordel=(cordel, False), balancearse=(balancearse, False)),
     'joel': dict(respirar=(respirar, True), nudo=(nudo, False), mirar_marcas=(mirar_marcas, False)),
+    'edda': dict(respirar=(respirar, True), alisar_mantel=(alisar_mantel, False), enderezar_silla=(enderezar_silla, False)),
+    'orla': dict(respirar=(respirar, True), contar_dedos=(contar_dedos, False), oler_olla=(oler_olla, False)),
+    'mara': dict(respirar=(respirar, True), escuchar_pared=(escuchar_pared, False), brazos_cruzados=(brazos_cruzados, False)),
 }
 ANIMS = ANIMS_DE['narrador']
 PERSONAJE = 'narrador'
@@ -165,7 +228,7 @@ def hacer(personaje, salida, solo=None):
                 continue
             tiras = []
             for k, fr in enumerate(frs):
-                r = f'/tmp/an_{nombre}_{vista}_{k}.png'
+                r = f'/tmp/an_{personaje}_{nombre}_{vista}_{k}.png'
                 render_frame(fr, vista, r)
                 mancha_capa(r, r, 0.6, semilla=50 + k % 3, fondo=False)   # misma semilla en bucle: la mancha no «hierve»
                 tiras.append(Image.open(r))
