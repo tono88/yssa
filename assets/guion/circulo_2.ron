@@ -47,7 +47,7 @@ Guion(
                 Linea(quien: "narrador", texto: "No podemos construir una cámara que aguante eso.", fuente: Libro),
                 Linea(quien: "emil", texto: "No una cámara convencional.", fuente: Libro),
             ],
-            efectos: [DarFicha("once_dias"), Fijar("factor_pct", 100000000)],
+            efectos: [Marcar("camara_grande"), DarFicha("once_dias"), Fijar("factor_pct", 100000000)],
             vuelve_a: None,
         ),
         Escena(
@@ -484,7 +484,7 @@ Guion(
                 Linea(quien: "narrador", texto: "No se estaban yendo. El que se iba era yo, y eso era lo que quedaba de mirarlos.", fuente: Nuevo),
                 Linea(quien: "narrador", texto: "Desde dentro, todo funcionaba igual. Era la comparación.", acotacion: Some("El reloj de tu padre avanza como siempre. El narrador se ve y se mueve igual que en el Valle: lo único que cambió es todo lo demás."), fuente: Libro),
             ],
-            efectos: [],
+            efectos: [Marcar("capsula")],
             vuelve_a: None,
         ),
         Escena(
@@ -685,6 +685,12 @@ Guion(
         Linea(quien: "narrador", texto: "El tic de Mara llegó al final antes de que yo entendiera lo que estaba viendo.", fuente: Nuevo),
         Linea(quien: "narrador", texto: "Cuatro nudos. Volví a tiempo. Es lo que prometí.", fuente: Nuevo),
     ],
+
+
+
+
+
+
 
 
 
