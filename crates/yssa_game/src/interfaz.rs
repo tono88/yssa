@@ -274,6 +274,9 @@ fn crear_pausa(mut commands: Commands, assets: Res<AssetServer>, piezas: Res<Pie
                 display: Display::None,
                 ..default()
             },
+            // El papel del velo es muy fino: debajo va una aguada del color
+            // del papel para que los rótulos del mapa no compitan con el panel.
+            BackgroundColor(Color::srgba(0.95, 0.91, 0.83, 0.55)),
             GlobalZIndex(40),
             PanelDePausa,
         ))

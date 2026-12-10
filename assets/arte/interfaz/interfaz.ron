@@ -1,9 +1,9 @@
-// Manifiesto de la interfaz (#72), v1.1. Generado por generador/a_ron.py desde interfaz.json.
+// Manifiesto de la interfaz (#72), v1.2. Generado por generador/a_ron.py desde interfaz.json.
 // Rutas relativas a assets/arte/interfaz/. Escritorio: archivo_2x desde 2560 px de ancho. Web: archivo_web si existe, si no archivo (@1x); nunca @2x.
 // Animación en rejilla: índice = fila * columnas + columna; celda en px @1x. nueve_cortes = (arriba, derecha, abajo, izquierda) en px @1x.
 // pivote y ancla en px @1x desde la esquina superior izquierda de la pieza. areas = (x, y, ancho, alto) en px @1x. Lado máximo 4096.
 (
-    version: "1.1",
+    version: "1.2",
     referencia: (1920, 1080),
     fuentes: (normal: "Fraunces-Text.ttf", cursiva: "Fraunces-Text-Italic.ttf", mano: "Caveat-Medium.ttf"),
     colores: {"tinta": "#3d2618", "mano": "#5a3420", "tinta_pastel": "#6d5d90", "papel": "#f8efdc"},
@@ -22,7 +22,7 @@
         "cordel_tramo": (grupo: "cuaderno", archivo: "cuaderno/cordel_tramo.png", archivo_2x: Some("cuaderno/cordel_tramo@2x.png"), archivo_web: None, tam: (256, 24), nueve_cortes: None, pivote: None, ancla: Some((0.0, 12.0)), 
             areas: {}, medidas: {}, animacion: None),
         "cuaderno_doble": (grupo: "cuaderno", archivo: "cuaderno/cuaderno_doble.png", archivo_2x: None, archivo_web: Some("cuaderno/cuaderno_doble_web.png"), tam: (1600, 980), nueve_cortes: None, pivote: None, ancla: None, 
-            areas: {"fichas": (70, 90, 700, 820), "notas": (910, 120, 620, 780)}, medidas: {"lomo_x": 800.0}, animacion: None),
+            areas: {"fichas": (80, 100, 620, 800), "notas": (920, 128, 600, 782)}, medidas: {"renglon_y0": 150.0, "renglon_paso": 46.0, "lomo_x": 800.0}, animacion: None),
         "ficha_1": (grupo: "cuaderno", archivo: "cuaderno/ficha_1.png", archivo_2x: Some("cuaderno/ficha_1@2x.png"), archivo_web: None, tam: (300, 200), nueve_cortes: Some((24, 24, 24, 24)), pivote: None, ancla: None, 
             areas: {"texto": (28, 64, 244, 116), "titulo": (28, 22, 244, 34)}, medidas: {}, animacion: None),
         "ficha_2": (grupo: "cuaderno", archivo: "cuaderno/ficha_2.png", archivo_2x: Some("cuaderno/ficha_2@2x.png"), archivo_web: None, tam: (300, 200), nueve_cortes: Some((24, 24, 24, 24)), pivote: None, ancla: None, 
@@ -184,5 +184,23 @@
         // retrato_narrador: Arte, desde el modelo 3D en mancha suelta. En reposo, respirar siempre; cada 6-12 s al azar, gesto_mirar_reloj una vez y vuelve a respirar. Saca el reloj de su padre, lo mira y lo guarda sin darle cuerda.
         "retrato_narrador": (grupo: "retratos", archivo: "retratos/retrato_narrador.png", archivo_2x: None, archivo_web: Some("retratos/retrato_narrador_web.png"), tam: (1024, 640), nueve_cortes: None, pivote: None, ancla: None, 
             areas: {}, medidas: {}, animacion: Some((columnas: 4, celda: (256, 320), filas: [(nombre: "respirar", fila: 0, cuadros: 4, fps: 3.0, bucle: true), (nombre: "gesto_mirar_reloj", fila: 1, cuadros: 4, fps: 4.0, bucle: false)]))),
+        // barra_ayuda: Ayuda de teclas abajo a la izquierda; cada tecla en pastilla_tecla y la acción en Fraunces cursiva 22
+        "barra_ayuda": (grupo: "textos", archivo: "textos/barra_ayuda.png", archivo_2x: Some("textos/barra_ayuda@2x.png"), archivo_web: None, tam: (480, 56), nueve_cortes: Some((18, 24, 18, 24)), pivote: None, ancla: None, 
+            areas: {"texto": (24, 12, 432, 32)}, medidas: {}, animacion: None),
+        // globo_dialogo: Diálogo: el nombre va aparte en area_nombre (Caveat 26, mano) y el texto en Fraunces 28, tinta; sin «Nombre:» dentro del texto
+        "globo_dialogo": (grupo: "textos", archivo: "textos/globo_dialogo.png", archivo_2x: Some("textos/globo_dialogo@2x.png"), archivo_web: None, tam: (640, 170), nueve_cortes: Some((60, 34, 34, 34)), pivote: None, ancla: None, 
+            areas: {"texto": (44, 64, 552, 80), "nombre": (44, 24, 300, 34)}, medidas: {}, animacion: None),
+        // nota_margen: Nota del cuaderno en pantalla (lo que el narrador apunta); Caveat 30, mano
+        "nota_margen": (grupo: "textos", archivo: "textos/nota_margen.png", archivo_2x: Some("textos/nota_margen@2x.png"), archivo_web: None, tam: (600, 150), nueve_cortes: Some((36, 34, 34, 34)), pivote: None, ancla: None, 
+            areas: {"texto": (40, 40, 520, 84)}, medidas: {}, animacion: None),
+        // pagina_fin_tramo: Fin de tramo: arriba el cordel de Ari con un nudo por semana (cordel_tramo + nudo, sin números); en area_texto las líneas fin_de_tramo del guion en Caveat sobre los renglones (cada 46 px desde y=330); abajo dos botones. Sin pantalla de derrota ni cifras
+        "pagina_fin_tramo": (grupo: "textos", archivo: "textos/pagina_fin_tramo.png", archivo_2x: Some("textos/pagina_fin_tramo@2x.png"), archivo_web: Some("textos/pagina_fin_tramo_web.png"), tam: (1100, 960), nueve_cortes: None, pivote: None, ancla: None, 
+            areas: {"cordel": (110, 110, 880, 90), "texto": (170, 300, 820, 460), "botones": (170, 790, 820, 100)}, medidas: {}, animacion: None),
+        // rotulo_camara: Rótulo dentro de la cámara (círculo de los árboles): Fraunces cursiva 34 en tinta_pastel #6d5d90; aparece con fundido lento y se va solo. Sin cifras de tiempo
+        "rotulo_camara": (grupo: "textos", archivo: "textos/rotulo_camara.png", archivo_2x: Some("textos/rotulo_camara@2x.png"), archivo_web: None, tam: (540, 128), nueve_cortes: Some((40, 60, 40, 60)), pivote: None, ancla: None, 
+            areas: {"texto": (60, 30, 420, 60)}, medidas: {}, animacion: None),
+        // rotulo_zona: Nombre de la zona del Valle junto al reloj; Caveat 30
+        "rotulo_zona": (grupo: "textos", archivo: "textos/rotulo_zona.png", archivo_2x: Some("textos/rotulo_zona@2x.png"), archivo_web: None, tam: (360, 64), nueve_cortes: Some((20, 24, 20, 24)), pivote: None, ancla: None, 
+            areas: {"texto": (22, 12, 316, 40)}, medidas: {}, animacion: None),
     },
 )

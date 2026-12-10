@@ -42,7 +42,7 @@ impl Plugin for VallePlugin {
                 Startup,
                 (crear_mapa, crear_interfaz, poner_gente_de_relleno),
             )
-            .add_systems(Update, mover_el_reloj)
+            .add_systems(Update, (mover_el_reloj, montar_la_ayuda))
             .add_systems(
                 Update,
                 (
@@ -2224,12 +2224,7 @@ fn paginas_del_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> 
         }
         d += "\n\n";
     }
-    d += if fichas.is_empty() {
-        "Tab  cerrar"
-    } else {
-        "W S  elegir     Enter  tomar un cabo y atarlo\nL  llevar a la vista     Tab  cerrar"
-    };
-    (s, d)
+    (s, d.trim_end().to_owned())
 }
 
 pub fn seguir_al_narrador(
@@ -2448,6 +2443,87 @@ struct AgujaDeLaSala;
 struct Cuaderno;
 #[derive(Component)]
 struct Pagina(usize);
+/// La letra con el nombre de quien habla, encima del globo.
+#[derive(Component)]
+struct NombreDelGlobo(Entity);
+/// Lo que la barra de ayuda tiene que decir, en una tira: teclas y acciones
+/// separadas por dos espacios, y pares separados por cinco.
+#[derive(Component)]
+struct AyudaPedida(String);
+#[derive(Component)]
+struct FilasDeAyuda;
+
+/// Parte la tira de ayuda en filas de pares (tecla, acción). Lo que no
+/// lleva tecla es solo una frase.
+fn pares_de_ayuda(tira: &str) -> Vec<Vec<(Option<&str>, &str)>> {
+    tira.lines()
+        .map(|linea| {
+            linea
+                .split("     ")
+                .map(str::trim)
+                .filter(|par| !par.is_empty())
+                .map(|par| match par.split_once("  ") {
+                    Some((tecla, accion)) => (Some(tecla.trim()), accion.trim()),
+                    None => (None, par),
+                })
+                .collect::<Vec<_>>()
+        })
+        .filter(|fila| !fila.is_empty())
+        .collect()
+}
+
+fn montar_la_ayuda(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    piezas: Res<crate::interfaz::Piezas>,
+    pedida: Query<&AyudaPedida, Changed<AyudaPedida>>,
+    filas: Query<Entity, With<FilasDeAyuda>>,
+) {
+    use crate::interfaz::Letra;
+    let (Ok(pedida), Ok(filas)) = (pedida.single(), filas.single()) else {
+        return;
+    };
+    commands.entity(filas).despawn_children();
+    for fila in pares_de_ayuda(&pedida.0) {
+        let fila_nodo = commands
+            .spawn(Node {
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(7.0),
+                ..default()
+            })
+            .id();
+        commands.entity(filas).add_child(fila_nodo);
+        for (i, (tecla, accion)) in fila.into_iter().enumerate() {
+            if let Some(tecla) = tecla {
+                let letra = commands
+                    .spawn((
+                        Text::new(tecla),
+                        piezas.letra(&assets, Letra::Normal, 14.0),
+                        TextColor(piezas.tinta()),
+                    ))
+                    .id();
+                let pastilla = commands
+                    .spawn(Node {
+                        padding: UiRect::axes(Val::Px(9.0), Val::Px(3.0)),
+                        margin: UiRect::left(Val::Px(if i == 0 { 0.0 } else { 12.0 })),
+                        ..default()
+                    })
+                    .with_child(piezas.fondo(&assets, "pastilla_tecla"))
+                    .add_child(letra)
+                    .id();
+                commands.entity(fila_nodo).add_child(pastilla);
+            }
+            let accion = commands
+                .spawn((
+                    Text::new(accion),
+                    piezas.letra(&assets, Letra::Cursiva, 15.0),
+                    TextColor(piezas.tinta()),
+                ))
+                .id();
+            commands.entity(fila_nodo).add_child(accion);
+        }
+    }
+}
 /// Interfaz que solo se ve en el mapa.
 #[derive(Component)]
 struct SoloValle;
@@ -2574,10 +2650,10 @@ fn crear_interfaz(
 
     let reloj = papel(
         &mut commands,
-        "pastilla_tecla",
+        "rotulo_zona",
         Node {
             left: Val::Px(18.0 + lado + 6.0),
-            top: Val::Px(22.0),
+            top: Val::Px(26.0),
             max_width: Val::Px(330.0),
             ..default()
         },
@@ -2588,45 +2664,71 @@ fn crear_interfaz(
     commands.entity(reloj).insert(TextoReloj);
     let margen = papel(
         &mut commands,
-        "ficha_1",
+        "nota_margen",
         Node {
             right: Val::Px(20.0),
             top: Val::Px(16.0),
-            width: Val::Px(360.0),
+            width: Val::Px(380.0),
             ..default()
         },
         Letra::Mano,
-        21.0,
-        (22.0, 16.0),
+        22.0,
+        (26.0, 22.0),
     );
     commands.entity(margen).insert(TextoMargen);
     let dialogo = papel(
         &mut commands,
-        "ficha_2",
+        "globo_dialogo",
         Node {
             left: Val::Percent(18.0),
             right: Val::Percent(18.0),
             bottom: Val::Px(84.0),
+            flex_direction: FlexDirection::Column,
             ..default()
         },
         Letra::Normal,
         20.0,
-        (24.0, 16.0),
+        (28.0, 16.0),
     );
-    commands.entity(dialogo).insert(TextoDialogo);
-    let ayuda = papel(
-        &mut commands,
-        "pastilla_tecla",
-        Node {
-            left: Val::Px(20.0),
-            bottom: Val::Px(14.0),
-            ..default()
-        },
-        Letra::Cursiva,
-        15.0,
-        (16.0, 9.0),
-    );
-    commands.entity(ayuda).insert(TextoAyuda);
+    // El nombre de quien habla va aparte, encima, con la letra a mano.
+    let nombre = commands
+        .spawn((
+            Text::new(""),
+            piezas.letra(&assets, Letra::Mano, 21.0),
+            TextColor(piezas.mano()),
+        ))
+        .id();
+    commands
+        .entity(dialogo)
+        .insert_children(1, &[nombre])
+        .insert((TextoDialogo, NombreDelGlobo(nombre)));
+    // La barra de ayuda: cada tecla en su pastilla y la acción en cursiva.
+    // Se monta sola cuando cambia lo que hay que decir (`montar_la_ayuda`).
+    let filas = commands
+        .spawn((
+            Node {
+                flex_direction: FlexDirection::Column,
+                row_gap: Val::Px(4.0),
+                ..default()
+            },
+            FilasDeAyuda,
+        ))
+        .id();
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(20.0),
+                bottom: Val::Px(12.0),
+                padding: UiRect::axes(Val::Px(14.0), Val::Px(7.0)),
+                ..default()
+            },
+            TextoAyuda,
+            AyudaPedida(String::new()),
+            SoloValle,
+        ))
+        .with_child(piezas.fondo(&assets, "barra_ayuda"))
+        .add_child(filas);
     let central = papel(
         &mut commands,
         "panel_pausa",
@@ -2650,6 +2752,9 @@ fn crear_interfaz(
     let cuaderno = piezas.pieza("cuaderno_doble");
     let q = CUADERNO_PX / cuaderno.tam.0 as f32;
     let alto = cuaderno.tam.1 as f32 * q;
+    // La letra cae sobre los renglones pintados: un renglón por línea.
+    let paso = cuaderno.medidas["renglon_paso"] * q;
+    let primer_renglon = cuaderno.medidas["renglon_y0"] * q;
     commands
         .spawn((
             Node {
@@ -2670,18 +2775,20 @@ fn crear_interfaz(
         .with_children(|hojas| {
             for (pagina, area) in ["fichas", "notas"].into_iter().enumerate() {
                 let (x, y, ancho, alto) = cuaderno.areas[area];
+                let arriba = primer_renglon - paso * LINEA_BASE;
                 hojas.spawn((
                     Node {
                         position_type: PositionType::Absolute,
                         left: Val::Px(x as f32 * q),
-                        top: Val::Px(y as f32 * q),
+                        top: Val::Px(arriba),
                         width: Val::Px(ancho as f32 * q),
-                        height: Val::Px(alto as f32 * q),
+                        height: Val::Px((y + alto) as f32 * q - arriba),
                         overflow: Overflow::clip(),
                         ..default()
                     },
                     Text::new(""),
-                    piezas.letra(&assets, Letra::Mano, 19.0),
+                    piezas.letra(&assets, Letra::Mano, paso * 0.74),
+                    bevy::text::LineHeight::Px(paso),
                     TextColor(piezas.mano()),
                     Pagina(pagina),
                 ));
@@ -2689,8 +2796,10 @@ fn crear_interfaz(
         });
 }
 
-/// Lado del reloj del Valle en pantalla.
-const RELOJ_PX: f32 = 112.0;
+/// Lado del reloj del Valle en pantalla: a 1080 px de alto mide unos 220.
+const RELOJ_PX: f32 = 162.0;
+/// A qué altura de la línea cae la base de la letra a mano (Caveat).
+const LINEA_BASE: f32 = 0.76;
 /// Ancho del cuaderno abierto en pantalla.
 const CUADERNO_PX: f32 = 1060.0;
 
@@ -2938,8 +3047,8 @@ fn pintar_interfaz(
     mut textos: ParamSet<(
         Query<(&Escrito, &mut Visibility), With<TextoReloj>>,
         Query<(&Escrito, &mut Visibility), With<TextoMargen>>,
-        Query<(&Escrito, &mut Visibility, &mut Node), With<TextoDialogo>>,
-        Query<&Escrito, With<TextoAyuda>>,
+        Query<(&Escrito, &NombreDelGlobo, &mut Visibility, &mut Node), With<TextoDialogo>>,
+        Query<&mut AyudaPedida, With<TextoAyuda>>,
         Query<(&Escrito, &mut Visibility), With<PanelCentral>>,
         Query<&mut Visibility, With<Cuaderno>>,
     )>,
@@ -3032,9 +3141,7 @@ fn pintar_interfaz(
         .single()
         .map(|v| Vec2::new(v.width(), v.height()))
         .unwrap_or(Vec2::new(1280.0, 800.0));
-    if let Ok((escrito, mut v, mut nodo)) = textos.p2().single_mut()
-        && let Ok(mut t) = letras.get_mut(escrito.0)
-    {
+    if let Ok((escrito, nombre_del_globo, mut v, mut nodo)) = textos.p2().single_mut() {
         // Los globos no se montan sobre el balance ni sobre el cuaderno.
         *v = ver(!dialogo.cola.is_empty() && paneles.balances.is_empty() && !paneles.cuaderno);
         let (izquierda, derecha, ancho, abajo) = lugar_del_globo(ancla, pantalla);
@@ -3045,16 +3152,19 @@ fn pintar_interfaz(
             nodo.bottom = abajo;
         }
         if let Some((quien, texto)) = dialogo.cola.first() {
-            t.0 = if quien.is_empty() {
-                texto.clone()
-            } else {
-                format!("{quien}: {texto}")
-            };
+            if let Ok(mut t) = letras.get_mut(escrito.0)
+                && t.0 != *texto
+            {
+                t.0 = texto.clone();
+            }
+            if let Ok(mut t) = letras.get_mut(nombre_del_globo.0)
+                && t.0 != *quien
+            {
+                t.0 = quien.clone();
+            }
         }
     }
-    if let Ok(escrito) = textos.p3().single()
-        && let Ok(mut t) = letras.get_mut(escrito.0)
-    {
+    if let Ok(mut pedida) = textos.p3().single_mut() {
         let mut s =
             String::from("WASD o flechas  caminar     E  mirar de cerca     Tab  cuaderno     ");
         if camara_aqui(&progresion.0, p.mundo.zona.as_deref())
@@ -3101,7 +3211,21 @@ fn pintar_interfaz(
             };
             s = format!("E  {que}\n{s}");
         }
-        t.0 = s;
+        // Con el cuaderno abierto, la barra dice cómo se usa.
+        if paneles.cuaderno {
+            s = if fichas_del_cuaderno(p).is_empty() {
+                String::from("Tab  cerrar")
+            } else {
+                String::from(
+                    "W S  elegir     Enter  tomar un cabo y atarlo     L  llevar a la vista     Tab  cerrar",
+                )
+            };
+        } else if !perfil.en_camara {
+            s += "     Esc  pausa";
+        }
+        if pedida.0 != s {
+            pedida.0 = s;
+        }
     }
     if let Ok((escrito, mut v)) = textos.p4().single_mut()
         && let Ok(mut t) = letras.get_mut(escrito.0)
@@ -3244,6 +3368,24 @@ mod tests {
 
     use super::*;
     use yssa_core::partida::Nota;
+
+    #[test]
+    fn la_barra_de_ayuda_separa_teclas_y_acciones() {
+        let filas =
+            pares_de_ayuda("E  Bajar por la boca\nWASD o flechas  caminar     Tab  cuaderno     ");
+        assert_eq!(filas.len(), 2);
+        assert_eq!(filas[0], vec![(Some("E"), "Bajar por la boca")]);
+        assert_eq!(
+            filas[1],
+            vec![
+                (Some("WASD o flechas"), "caminar"),
+                (Some("Tab"), "cuaderno")
+            ]
+        );
+        // Una frase sin tecla va sola.
+        let filas = pares_de_ayuda("A D  andar     Quédate quieto junto a la cámara");
+        assert_eq!(filas[0][1], (None, "Quédate quieto junto a la cámara"));
+    }
 
     #[test]
     fn los_rotulos_del_mapa_se_atenuan_al_acercarse() {

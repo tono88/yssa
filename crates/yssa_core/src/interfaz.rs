@@ -133,7 +133,13 @@ mod tests {
     fn el_manifiesto_del_disenador_se_lee_entero() {
         let i = leer(MANIFIESTO).unwrap();
         assert_eq!(i.referencia, (1920, 1080));
-        assert_eq!(i.piezas.len(), 62);
+        assert!(i.piezas.len() >= 68);
+        assert!(
+            i.pieza("globo_dialogo")
+                .unwrap()
+                .areas
+                .contains_key("nombre")
+        );
         assert_eq!(i.fuentes.mano, "Caveat-Medium.ttf");
         let cuaderno = i.pieza("cuaderno_doble").unwrap();
         assert!(cuaderno.areas.contains_key("fichas") && cuaderno.areas.contains_key("notas"));

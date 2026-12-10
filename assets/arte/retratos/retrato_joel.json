@@ -1,0 +1,23 @@
+{
+ "imagen": "retrato_joel.png",
+ "celda": [
+  256,
+  320
+ ],
+ "columnas": 4,
+ "animaciones": {
+  "respirar": {
+   "fila": 0,
+   "cuadros": 4,
+   "fps": 3,
+   "bucle": true
+  },
+  "gesto_nudo": {
+   "fila": 1,
+   "cuadros": 4,
+   "fps": 4,
+   "bucle": false
+  }
+ },
+ "nota": "Desde el modelo 3D en mancha suelta. En reposo, respirar siempre; cada 6-12 s al azar, gesto_cordel una vez y vuelve a respirar. Enrolla el cordel y cuenta los nudos con el pulgar."
+}
