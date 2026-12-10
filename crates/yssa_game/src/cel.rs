@@ -42,8 +42,9 @@ impl Default for Pastel {
     fn default() -> Self {
         Pastel {
             ajustes: Vec4::new(ESCALONES, LAVADO, SOMBRA, GROSOR),
-            // Sepia, como el trazo de los dibujos del Valle.
-            contorno: Vec4::new(0.30, 0.20, 0.15, 0.85),
+            // Sin línea de contorno: Ana pidió el 3D en mancha suelta, sin
+            // contornos ni aristas marcadas. La opacidad (w) va a cero.
+            contorno: Vec4::new(0.30, 0.20, 0.15, 0.0),
             luz: Vec4::new(0.3, 1.0, 0.4, BRILLO),
         }
     }
@@ -226,7 +227,7 @@ mod tests {
         assert!((1.0..=3.0).contains(&p.ajustes.x));
         // Pastel, pero con color: nunca blanco.
         assert!(p.ajustes.y > 0.0 && p.ajustes.y < 0.5);
-        // El contorno se ve sin comerse la forma.
-        assert!(p.ajustes.w > 0.1 && p.ajustes.w < 0.5 && p.contorno.w > 0.5);
+        // Mancha suelta: ninguna línea de contorno.
+        assert_eq!(p.contorno.w, 0.0);
     }
 }

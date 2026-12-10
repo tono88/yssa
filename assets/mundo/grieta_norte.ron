@@ -1,0 +1,45 @@
+// Las grietas del norte, de perfil: la primera región jugable del replanteo.
+// Las medidas siguen el dibujo de arte (assets/arte/valle/grietas_del_norte/,
+// 1920×1080). Unidades: px del dibujo, con la y hacia arriba y el origen
+// abajo a la izquierda (y = 1080 - y de la imagen).
+//
+// Recorrido: se baja por la cuerda de la boca al puente de arriba; el puente
+// sube a la terraza del torno; por la cuerda del torno se baja a la terraza
+// de enfrente y el puente de abajo lleva a la cámara. Se vuelve por donde se
+// vino: no hay pasos de solo ida ni caídas.
+//
+// PROVISIONAL: el sitio de la cámara y el de la boca en el mapa los decide
+// el guion (assets/progresion/valle.ron).
+(
+    region: "grieta_norte",
+    ancho: 1920.0,
+    alto: 1080.0,
+    boca_en_el_mapa: (1440.0, 650.0),
+    entrada: (930.0, 960.0),
+    boca: (x: 870.0, y: 880.0, ancho: 120.0, alto: 200.0),
+    camara: Some((606.0, 390.0)),
+    andar: (velocidad: 210.0, trepar: 170.0, ancho: 26.0, alto: 95.0),
+    nivel: (
+        macizos: [
+            // Las dos paredes.
+            (x: -200.0, y: -200.0, ancho: 700.0, alto: 1500.0),
+            (x: 1400.0, y: -200.0, ancho: 700.0, alto: 1500.0),
+            // Terrazas de la izquierda: la alta y la de la cámara.
+            (x: 500.0, y: 570.0, ancho: 208.0, alto: 30.0),
+            (x: 500.0, y: 360.0, ancho: 177.0, alto: 30.0),
+            // Terrazas de la derecha: la del torno y la de debajo.
+            (x: 1193.0, y: 690.0, ancho: 207.0, alto: 30.0),
+            (x: 1222.0, y: 460.0, ancho: 178.0, alto: 30.0),
+        ],
+        puentes: [
+            (de: (708.0, 600.0), a: (1193.0, 720.0), comba: 40.0),
+            (de: (677.0, 390.0), a: (1222.0, 490.0), comba: 40.0),
+        ],
+        cuerdas: [
+            // La de la boca cae sobre el puente de arriba.
+            (x: 930.0, abajo: 616.0, arriba: 990.0),
+            // La del torno une las dos terrazas de la derecha.
+            (x: 1262.0, abajo: 490.0, arriba: 720.0),
+        ],
+    ),
+)

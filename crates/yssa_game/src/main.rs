@@ -13,6 +13,7 @@ mod camara;
 #[cfg(not(target_arch = "wasm32"))]
 mod capturas;
 mod cel;
+mod grieta;
 mod hud;
 mod persona;
 mod reloj;
@@ -57,7 +58,7 @@ fn main() {
             valle::VallePlugin,
             viajero::ViajeroPlugin,
         ));
-    app.add_plugins(cel::CelPlugin);
+    app.add_plugins((cel::CelPlugin, grieta::GrietaPlugin));
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(capturas::CapturasPlugin);
     app.run();

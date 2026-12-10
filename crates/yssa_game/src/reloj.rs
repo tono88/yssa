@@ -20,8 +20,13 @@ pub struct Reloj {
     pub en_pausa: bool,
 }
 
-fn pausa(pulsadas: Res<crate::teclas::Pulsadas>, mut reloj: ResMut<Reloj>) {
-    if pulsadas.una(KeyCode::Space) {
+fn pausa(
+    pulsadas: Res<crate::teclas::Pulsadas>,
+    perfil: Res<crate::grieta::Perfil>,
+    mut reloj: ResMut<Reloj>,
+) {
+    // De perfil, la barra espaciadora es saltar.
+    if pulsadas.una(KeyCode::Space) && !perfil.activo {
         reloj.en_pausa = !reloj.en_pausa;
     }
 }

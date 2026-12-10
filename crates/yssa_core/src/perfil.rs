@@ -46,6 +46,36 @@ pub struct Cuerda {
     pub arriba: f32,
 }
 
+/// Un puente de cuerda: se pisa desde arriba como una pasarela, pero cuelga
+/// entre dos puntos y se anda por su curva. No deja caer a quien lo cruza.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Puente {
+    pub de: (f32, f32),
+    pub a: (f32, f32),
+    /// Cuánto cuelga en el centro, en px.
+    #[serde(default)]
+    pub comba: f32,
+}
+
+impl Puente {
+    /// La altura de las tablas en `x`, si el puente pasa por ahí.
+    pub fn altura(&self, x: f32) -> Option<f32> {
+        let (x0, x1) = (self.de.0.min(self.a.0), self.de.0.max(self.a.0));
+        if x < x0 || x > x1 || x1 <= x0 {
+            return None;
+        }
+        let t = (x - self.de.0) / (self.a.0 - self.de.0);
+        Some(self.de.1 + (self.a.1 - self.de.1) * t - self.comba * 4.0 * t * (1.0 - t))
+    }
+}
+
+/// A cuánto del cuerpo puede quedar una cuerda para agarrarla: con margen,
+/// para no pedir puntería.
+const AGARRE: f32 = 12.0;
+
+/// Lo que se sube de un paso sin saltar: el desnivel de un puente.
+const ESCALON: f32 = 16.0;
+
 /// Una región de perfil: lo que se pisa y por donde se trepa.
 #[derive(Debug, Clone, PartialEq, Deserialize, Default)]
 pub struct Nivel {
@@ -57,15 +87,57 @@ pub struct Nivel {
     pub pasarelas: Vec<Caja>,
     #[serde(default)]
     pub cuerdas: Vec<Cuerda>,
+    #[serde(default)]
+    pub puentes: Vec<Puente>,
 }
 
 pub fn leer(texto: &str) -> Result<Nivel, ron::error::SpannedError> {
     ron::from_str(texto)
 }
 
+/// Una región de perfil lista para jugar: el nivel, por dónde se entra y
+/// se sale, y dónde está su cámara.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Escenario {
+    /// La región del mundo a la que pertenece (id de `mundo`).
+    pub region: String,
+    pub ancho: f32,
+    pub alto: f32,
+    /// Dónde está la boca en el mapa cenital, en px del mapa pintado.
+    pub boca_en_el_mapa: (f32, f32),
+    /// Dónde aparece el narrador al bajar (los pies).
+    pub entrada: (f32, f32),
+    /// Desde dónde se vuelve a subir.
+    pub boca: Caja,
+    /// Los pies de quien mira por la cámara, si la región tiene una.
+    #[serde(default)]
+    pub camara: Option<(f32, f32)>,
+    /// El cuerpo del narrador a la escala de este dibujo.
+    #[serde(default)]
+    pub andar: Andar,
+    pub nivel: Nivel,
+}
+
+pub fn leer_escenario(texto: &str) -> Result<Escenario, ron::error::SpannedError> {
+    ron::from_str(texto)
+}
+
+impl Escenario {
+    pub fn en_la_boca(&self, c: &Cuerpo) -> bool {
+        self.boca.toca(&Caja::nueva(c.x - 1.0, c.y, 2.0, 2.0))
+    }
+
+    /// ¿Está a mano la cámara? Hay que estar de pie junto a ella.
+    pub fn junto_a_la_camara(&self, c: &Cuerpo) -> bool {
+        self.camara
+            .is_some_and(|(x, y)| (c.x - x).abs() <= 48.0 && (c.y - y).abs() <= 24.0)
+    }
+}
+
 /// Cómo se mueve el narrador de perfil. Es el mismo en todas las regiones:
 /// el viajero no cambia.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(default)]
 pub struct Andar {
     pub velocidad: f32,
     pub gravedad: f32,
@@ -151,7 +223,7 @@ pub const PASO: f32 = 1.0 / 120.0;
 impl Nivel {
     fn cuerda_en(&self, c: &Cuerpo, a: &Andar) -> Option<&Cuerda> {
         self.cuerdas.iter().find(|q| {
-            (c.x - q.x).abs() <= a.ancho / 2.0 + 4.0
+            (c.x - q.x).abs() <= a.ancho / 2.0 + AGARRE
                 && c.y >= q.abajo - 2.0
                 && c.y <= q.arriba + 2.0
         })
@@ -173,9 +245,12 @@ impl Nivel {
         // Cuerdas: se agarran pidiendo subir o bajar junto a una.
         if let Some(cuerda) = self.cuerda_en(c, a) {
             let quiere = mando.alto.abs() > 0.3;
-            if c.en_cuerda
-                || (quiere && !(c.en_suelo && mando.alto < 0.0 && c.y <= cuerda.abajo + 1.0))
-            {
+            // En los extremos, pidiendo seguir, se suelta y pisa como
+            // cualquiera; de lado, sin subir ni bajar, también se suelta.
+            let al_pie = mando.alto < 0.0 && c.y <= cuerda.abajo + 1.0;
+            let en_la_cima = mando.alto > 0.0 && c.y >= cuerda.arriba - 0.5;
+            let de_lado = !quiere && mando.lado.abs() > 0.3;
+            if (c.en_cuerda || quiere) && !al_pie && !en_la_cima && !de_lado {
                 if mando.saltar {
                     c.en_cuerda = false;
                     c.vy = a.salto * 0.7;
@@ -188,15 +263,10 @@ impl Nivel {
                         .clamp(cuerda.abajo, cuerda.arriba);
                     c.en_suelo = false;
                     c.en_el_aire = 0.0;
-                    // Al llegar a un extremo se suelta sola si hay donde pisar.
-                    if (c.y >= cuerda.arriba && mando.alto > 0.0)
-                        || (c.y <= cuerda.abajo && mando.alto < 0.0)
-                    {
-                        c.en_cuerda = false;
-                    }
                     return;
                 }
             }
+            c.en_cuerda = false;
         } else {
             c.en_cuerda = false;
         }
@@ -214,6 +284,13 @@ impl Nivel {
         let caja = c.caja(a);
         for m in &self.macizos {
             if caja.toca(m) {
+                // Un reborde bajo se sube andando: así se pasa del puente
+                // a la terraza sin tropezar.
+                if c.vy <= 0.0 && m.arriba() - c.y <= ESCALON {
+                    c.y = m.arriba();
+                    c.vy = 0.0;
+                    continue;
+                }
                 if c.vx > 0.0 {
                     c.x = m.x - a.ancho / 2.0;
                 } else if c.vx < 0.0 {
@@ -252,6 +329,19 @@ impl Nivel {
                 }
             }
         }
+        // Puentes: sostienen a quien viene de arriba o los va andando.
+        if c.vy <= 0.0 {
+            for p in &self.puentes {
+                if let Some(tablas) = p.altura(c.x)
+                    && c.y <= tablas
+                    && antes >= tablas - ESCALON
+                {
+                    c.y = tablas;
+                    c.vy = 0.0;
+                    pisa = true;
+                }
+            }
+        }
         c.en_suelo = pisa;
         c.en_el_aire = if pisa { 0.0 } else { c.en_el_aire + h };
     }
@@ -275,6 +365,7 @@ mod tests {
                 abajo: 0.0,
                 arriba: 300.0,
             }],
+            ..Default::default()
         }
     }
 
@@ -288,6 +379,154 @@ mod tests {
             };
             n.avanzar(c, m, &a, 1.0 / 60.0);
         }
+    }
+
+    const GRIETA: &str = include_str!("../../../assets/mundo/grieta_norte.ron");
+
+    /// Juega con un mando fijo hasta que se cumple algo, con tope de tiempo.
+    fn hasta(
+        e: &Escenario,
+        c: &mut Cuerpo,
+        mando: Mando,
+        segundos: f32,
+        fin: impl Fn(&Cuerpo) -> bool,
+    ) -> bool {
+        for _ in 0..(segundos * 60.0) as usize {
+            if fin(c) {
+                return true;
+            }
+            e.nivel.avanzar(c, mando, &e.andar, 1.0 / 60.0);
+        }
+        fin(c)
+    }
+
+    #[test]
+    fn en_la_grieta_del_norte_se_llega_a_la_camara_y_se_vuelve() {
+        let e = leer_escenario(GRIETA).unwrap();
+        let lado = |l: f32| Mando {
+            lado: l,
+            ..Default::default()
+        };
+        let alto = |v: f32| Mando {
+            alto: v,
+            ..Default::default()
+        };
+        let camara = e.camara.unwrap();
+        let mut cuerdas = e.nivel.cuerdas.clone();
+        cuerdas.sort_by(|p, q| p.x.total_cmp(&q.x));
+        let (de_la_boca, del_torno) = (cuerdas[0], cuerdas[1]);
+
+        // Se aparece agarrado a la cuerda de la boca y se baja al puente.
+        let mut c = Cuerpo::en(e.entrada.0, e.entrada.1);
+        c.en_cuerda = true;
+        assert!(e.en_la_boca(&c), "se aparece en la boca: {c:?}");
+        assert!(hasta(&e, &mut c, alto(-1.0), 8.0, |c| c.en_suelo), "{c:?}");
+        // Puente arriba hasta la terraza del torno, y por su cuerda abajo.
+        assert!(
+            hasta(&e, &mut c, lado(1.0), 8.0, |c| (c.x - del_torno.x).abs()
+                < 4.0
+                && c.en_suelo),
+            "{c:?}"
+        );
+        assert!(
+            hasta(&e, &mut c, alto(-1.0), 8.0, |c| c.en_suelo
+                && c.y < del_torno.abajo + 2.0),
+            "{c:?}"
+        );
+        // El puente de abajo lleva a la cámara.
+        assert!(
+            hasta(&e, &mut c, lado(-1.0), 12.0, |c| e.junto_a_la_camara(c)
+                && (c.x - camara.0).abs() < 6.0),
+            "{c:?}"
+        );
+        assert!(c.en_suelo, "{c:?}");
+        // Y se vuelve por donde se vino, hasta salir por la boca.
+        assert!(
+            hasta(&e, &mut c, lado(1.0), 12.0, |c| (c.x - del_torno.x).abs()
+                < 4.0
+                && c.en_suelo),
+            "{c:?}"
+        );
+        assert!(
+            hasta(&e, &mut c, alto(1.0), 8.0, |c| c.en_suelo
+                && c.y >= del_torno.arriba - 1.0),
+            "{c:?}"
+        );
+        assert!(
+            hasta(&e, &mut c, lado(-1.0), 8.0, |c| (c.x - de_la_boca.x).abs()
+                < 4.0),
+            "{c:?}"
+        );
+        assert!(
+            hasta(&e, &mut c, alto(1.0), 8.0, |c| e.en_la_boca(c)
+                && c.y >= de_la_boca.arriba - 1.0),
+            "{c:?}"
+        );
+    }
+
+    #[test]
+    fn de_la_grieta_no_se_cae_nadie() {
+        // Andando a un lado u otro sin parar, y saltando, nunca se sale del
+        // dibujo por abajo: no hay caídas sin vuelta.
+        let e = leer_escenario(GRIETA).unwrap();
+        for sentido in [-1.0, 1.0] {
+            let mut c = Cuerpo::en(e.entrada.0, e.entrada.1);
+            c.en_cuerda = true;
+            hasta(
+                &e,
+                &mut c,
+                Mando {
+                    alto: -1.0,
+                    ..Default::default()
+                },
+                8.0,
+                |c| c.en_suelo,
+            );
+            for cuadro in 0..60 * 30 {
+                let mando = Mando {
+                    lado: sentido,
+                    alto: 0.0,
+                    saltar: cuadro % 45 == 0,
+                };
+                e.nivel.avanzar(&mut c, mando, &e.andar, 1.0 / 60.0);
+                assert!(c.y > 0.0 && c.x > 0.0 && c.x < e.ancho, "{c:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn el_escenario_cabe_en_sus_medidas() {
+        let e = leer_escenario(GRIETA).unwrap();
+        for m in &e.nivel.pasarelas {
+            assert!(m.x >= 0.0 && m.derecha() <= e.ancho, "{m:?}");
+        }
+        for q in &e.nivel.cuerdas {
+            assert!(q.x > 0.0 && q.x < e.ancho && q.arriba <= e.alto, "{q:?}");
+        }
+        let mundo = crate::mundo::leer(include_str!("../../../assets/mundo/valle.ron")).unwrap();
+        let region = mundo.region(&e.region).expect("la región existe");
+        assert_eq!(region.vista, crate::mundo::Vista::Perfil);
+    }
+
+    #[test]
+    fn un_puente_se_anda_cuesta_arriba_y_no_deja_caer() {
+        let n = Nivel {
+            macizos: vec![Caja::nueva(0.0, -40.0, 100.0, 40.0)],
+            puentes: vec![Puente {
+                de: (100.0, 0.0),
+                a: (500.0, 120.0),
+                comba: 30.0,
+            }],
+            ..Default::default()
+        };
+        let mut c = Cuerpo::en(50.0, 0.0);
+        let derecha = Mando {
+            lado: 1.0,
+            alto: -1.0,
+            ..Default::default()
+        };
+        correr(&n, &mut c, derecha, 2.0);
+        assert!(c.en_suelo && c.x > 380.0 && c.y > 60.0, "{c:?}");
     }
 
     #[test]

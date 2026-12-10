@@ -58,7 +58,9 @@
         (id: "camara_del_mirador", nombre: "La cámara del mirador", region: "lindero",
          zona: Some("mirador"), circulo: 2),
         (id: "camara_de_la_grieta", nombre: "La cámara de la grieta", region: "grieta_norte",
-         zona: Some("grietas_norte"), requiere: Clave("lupa"), circulo: 2),
+         // PROVISIONAL: libre hasta que se lean las cámaras del guion
+         // (assets/progresion/valle.ron), para poder probar la grieta.
+         zona: Some("grietas_norte"), circulo: 2),
         (id: "camara_del_arbol", nombre: "La cámara del gran árbol", region: "terreno",
          zona: Some("terreno_base_arbol"), requiere: Todas([Clave("lupa"), Clave("cinta")]), circulo: 3),
     ],

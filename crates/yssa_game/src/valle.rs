@@ -72,7 +72,7 @@ const GUION_CIRCULO_0: &str = include_str!("../../../assets/guion/circulo_0.ron"
 const ZONAS_RON: &str = include_str!("../../../assets/mapas/valle_c0/zonas.ron");
 /// El Valle por regiones: puertas, claves y cámaras (provisional hasta que
 /// el motor lea assets/progresion/valle.ron del guion).
-const MUNDO_RON: &str = include_str!("../../../assets/mundo/valle.ron");
+pub(crate) const MUNDO_RON: &str = include_str!("../../../assets/mundo/valle.ron");
 const RINCONES_RON: &str = include_str!("../../../assets/mapas/valle_c0/rincones.ron");
 /// Rejilla de zonas y colisión que genera tools/mapa_a_juego.py.
 const REJILLA: &[u8] = include_bytes!("../../../assets/mapas/valle_c0/rejilla.bin");
@@ -92,7 +92,7 @@ const PAPEL_MAPA: Color = Color::srgb(0.96, 0.94, 0.90);
 const TINTA: Color = Color::srgb(0.22, 0.16, 0.12);
 const FONDO: Color = Color::srgba(0.96, 0.91, 0.81, 0.95);
 
-fn cargar_mapa() -> Mapa {
+pub(crate) fn cargar_mapa() -> Mapa {
     let datos = mapa::leer_zonas(ZONAS_RON).expect("zonas.ron debe cargar");
     let rincones = mapa::leer_rincones(RINCONES_RON).expect("rincones.ron debe cargar");
     Mapa::nuevo(datos, rincones, CELDA_PX, REJILLA.to_vec()).expect("rejilla.bin debe encajar")
@@ -198,10 +198,46 @@ fn texto_estado(p: &Partida, (x, y): (f32, f32), vista: Vista) -> String {
     )
 }
 
+/// Añade al estado lo que piden las pruebas del replanteo: la región, su
+/// vista, lo que el narrador lleva y, si está abajo, dónde pisa de perfil.
+fn con_el_mundo(
+    estado: String,
+    p: &Partida,
+    mundo: &MundoValle,
+    de_perfil: Option<(f32, f32)>,
+) -> String {
+    let region = p
+        .mundo
+        .zona
+        .as_deref()
+        .and_then(|z| mundo.region_de_zona(z));
+    let lleva = p
+        .mundo
+        .habilidades
+        .iter()
+        .map(|h| format!(r#""{h}""#))
+        .collect::<Vec<_>>()
+        .join(",");
+    let perfil = match de_perfil {
+        Some((x, y)) => format!(r#"{{"x":{x:.0},"y":{y:.0}}}"#),
+        None => "null".into(),
+    };
+    format!(
+        r#"{},"region":"{}","vista_region":"{:?}","habilidades":[{}],"perfil":{}}}"#,
+        estado.strip_suffix('}').unwrap_or(&estado),
+        region.map_or("", |r| r.id.as_str()),
+        region.map_or(mundo::Vista::Cenital, |r| r.vista),
+        lleva,
+        perfil,
+    )
+}
+
 fn publicar_estado(
     juego: Res<Juego>,
     mapa: Res<MapaDelValle>,
     vista: Res<Vista>,
+    mundo: Res<MundoDelValle>,
+    perfil: Res<crate::grieta::Perfil>,
     narrador: Query<&Transform, With<Narrador>>,
     mut ultimo: Local<String>,
 ) {
@@ -212,6 +248,12 @@ fn publicar_estado(
         &juego.partida,
         a_px(&mapa.0, n.translation.truncate()),
         *vista,
+    );
+    let estado = con_el_mundo(
+        estado,
+        &juego.partida,
+        &mundo.0,
+        perfil.activo.then_some((perfil.cuerpo.x, perfil.cuerpo.y)),
     );
     if estado == *ultimo {
         return;
@@ -856,6 +898,7 @@ fn cambiar_de_vista(
     mut paneles: ResMut<Paneles>,
     mapa: Res<MapaDelValle>,
     mundo: Res<MundoDelValle>,
+    perfil: Res<crate::grieta::Perfil>,
     narrador: Query<&Transform, With<Narrador>>,
 ) {
     if pulsadas.una(KeyCode::F1) && pruebas_permitidas() {
@@ -868,7 +911,19 @@ fn cambiar_de_vista(
         Vista::Valle if pulsadas.una(KeyCode::KeyQ) => {
             // Solo se pasa al círculo de los árboles desde una cámara que
             // el narrador ya sepa usar.
-            let camara = camara_aqui(&mundo.0, juego.partida.mundo.zona.as_deref());
+            // La cámara de una grieta está abajo: hay que llegar hasta ella
+            // de perfil. Las del Valle abierto no se usan desde abajo.
+            let camara =
+                camara_aqui(&mundo.0, juego.partida.mundo.zona.as_deref()).filter(|c| match mundo
+                    .0
+                    .region(&c.region)
+                    .map(|r| r.vista)
+                {
+                    Some(mundo::Vista::Perfil) => {
+                        perfil.region() == c.region && perfil.junto_a_la_camara()
+                    }
+                    _ => !perfil.activo,
+                });
             let abierta = camara.filter(|c| c.requiere.se_cumple(&claves_del_narrador(&juego)));
             if let Some(cerrada) = camara.filter(|_| abierta.is_none() && !depurar.0) {
                 bitacora.anotar(format!(
@@ -909,6 +964,8 @@ fn cambiar_de_vista(
                 mirada.senalado = None;
                 mirada.dada = false;
                 bitacora.anotar("Te asomas. Abajo, el Valle sigue corriendo.".into());
+            } else if perfil.activo {
+                bitacora.anotar("Desde aquí no se ve nada. La cámara está más adentro.".into());
             } else {
                 let hacia = narrador
                     .single()
@@ -945,10 +1002,16 @@ fn caminar(
     mut juego: ResMut<Juego>,
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
+    perfil: Res<crate::grieta::Perfil>,
     mut narrador: Query<(&mut Transform, &mut Figura), With<Narrador>>,
 ) {
-    // Con el cuaderno abierto, las teclas de andar recorren las fichas.
-    if *vista != Vista::Valle || leyendo_balance(&vista, &paneles) || paneles.cuaderno {
+    // Con el cuaderno abierto, las teclas de andar recorren las fichas; y
+    // quien está abajo, en una grieta, no se mueve de la boca en el mapa.
+    if *vista != Vista::Valle
+        || leyendo_balance(&vista, &paneles)
+        || paneles.cuaderno
+        || perfil.ocupado()
+    {
         return;
     }
     let mapa = &mapa.0;
@@ -1146,10 +1209,12 @@ fn explorar(
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
+    perfil: Res<crate::grieta::Perfil>,
 ) {
     if *vista != Vista::Valle
         || leyendo_balance(&vista, &paneles)
         || paneles.cuaderno
+        || perfil.ocupado()
         || !pulsadas.una(KeyCode::KeyE)
     {
         return;
@@ -1158,6 +1223,10 @@ fn explorar(
         return;
     };
     let aqui = a_px(&mapa.0, tr.translation.truncate());
+    // Junto a una boca, la acción es bajar por ella.
+    if perfil.boca_cerca(aqui) {
+        return;
+    }
     let Some(id) = a_mano(&juego.partida, &mapa.0, aqui).map(str::to_owned) else {
         return;
     };
@@ -2370,6 +2439,7 @@ fn pintar_interfaz(
     dialogo: Res<Dialogo>,
     paneles: Res<Paneles>,
     depurar: Res<Depurar>,
+    perfil: Res<crate::grieta::Perfil>,
     narrador: Query<&Transform, With<Narrador>>,
     gente: Query<(&Personaje, &Transform)>,
     camara: Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
@@ -2500,7 +2570,20 @@ fn pintar_interfaz(
         if depurar.0 {
             s += "     Pruebas (F1): Q desde cualquier sitio";
         }
-        if let Some(id) = a_mano(p, mapa, aqui) {
+        if perfil.activo {
+            s = String::from(
+                "A D o flechas  andar     W S  cuerdas     Espacio  saltar     Tab  cuaderno     ",
+            );
+            s += if perfil.junto_a_la_camara() {
+                "Q  mirar por la cámara"
+            } else if perfil.en_la_boca() {
+                "E o seguir subiendo  salir por la boca"
+            } else {
+                "La cámara está al otro lado, abajo"
+            };
+        } else if perfil.boca_cerca(aqui) {
+            s = format!("E  Bajar por la boca de la grieta\n{s}");
+        } else if let Some(id) = a_mano(p, mapa, aqui) {
             let que = match mapa.rincon(id) {
                 Some(r) => r.nombre.clone(),
                 None => p
@@ -2598,6 +2681,26 @@ fn mostrar_segun_vista(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn el_estado_para_pruebas_sigue_siendo_json_con_el_mundo() {
+        let guion = guion::leer(GUION_CIRCULO_0).unwrap();
+        let mut p = Partida::nueva(guion, Mundo::default(), 7);
+        p.mundo.zona = Some("grietas_norte".into());
+        p.mundo.habilidades.insert("lampara".into());
+        let mundo = mundo::leer(MUNDO_RON).unwrap();
+        let base = texto_estado(&p, (1.0, 2.0), Vista::Valle);
+        let s = con_el_mundo(base, &p, &mundo, Some((930.0, 616.0)));
+        assert!(
+            s.contains(r#""claves":{},"region":"grieta_norte","vista_region":"Perfil""#),
+            "{s}"
+        );
+        assert!(
+            s.ends_with(r#""habilidades":["lampara"],"perfil":{"x":930,"y":616}}"#),
+            "{s}"
+        );
+        assert_eq!(s.matches('{').count(), s.matches('}').count());
+    }
+
     use super::*;
     use yssa_core::partida::Nota;
 
