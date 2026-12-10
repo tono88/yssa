@@ -58,6 +58,8 @@ pub struct Galerias {
     pub visitas: u32,
     sin_luz_dicho: bool,
     bomba_dicho: bool,
+    /// Cuántas veces se ha mirado cada cosa de las paredes.
+    leidas: Vec<u32>,
 }
 
 impl Default for Galerias {
@@ -71,6 +73,7 @@ impl Default for Galerias {
             visitas: 0,
             sin_luz_dicho: false,
             bomba_dicho: false,
+            leidas: Vec::new(),
         }
     }
 }
@@ -187,7 +190,6 @@ impl Galerias {
 
     /// Al volver de la bóveda: empezó la condensación, el agua subió hasta
     /// la mancha y Mara trajo la balsa a la orilla de la cámara.
-    #[allow(dead_code)] // lo llama la bóveda en cuanto exista
     pub fn volver_de_la_boveda(&mut self) -> bool {
         self.visitas += 1;
         self.agua = 1.0;
@@ -216,8 +218,14 @@ fn reglas(
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
     depurar: Res<crate::valle::Depurar>,
+    mut boveda: ResMut<crate::boveda::MirarLaLuz>,
 ) {
     perfil.pista_de_region = None;
+    // El papel en blanco del rato de secarse se va solo.
+    if boveda.velo_de_fuera > 0.0 {
+        boveda.velo_de_fuera =
+            (boveda.velo_de_fuera - time.delta_secs().min(0.1) / SE_VA_EL_PAPEL).max(0.0);
+    }
     if !perfil.activo || perfil.en_camara || perfil.cual() != GALERIAS {
         return;
     }
@@ -250,22 +258,49 @@ fn reglas(
         perfil.cuerpo.vx = 0.0;
         if !galerias.sin_luz_dicho {
             galerias.sin_luz_dicho = true;
-            dialogo.decir("Narrador", "No veo nada. Sin luz no paso de aquí.");
+            dialogo.decir("Narrador", "Sin luz no paso de aquí.");
         }
     }
     // El agua alta cubre: se sale empapado, junto a la bomba.
     if agua.cubre(&perfil.cuerpo, &andar, galerias.agua) {
         perfil.llevar_a(bomba.x - 70.0, bomba.y);
+        // Con la tecla mantenida volvería a entrar: no anda hasta soltarla.
+        perfil.hasta_soltar = true;
+        // Que se note que se fue medio día: el papel se queda en blanco
+        // un momento, como al cruzar, y el reloj aparece más adelante.
+        boveda.velo_de_fuera = 0.9;
         juego.partida.avanzar(DIAS_DE_SECARSE * 86_400.0);
-        bitacora.anotar("El agua me cubrió. Medio día secándome junto a la bomba.".into());
-        dialogo.decir("Narrador", "Me empapé hasta el cuello.");
+        bitacora
+            .anotar("Me cubrió el agua. Medio día secando la ropa junto a la bomba vieja.".into());
+        dialogo.decir("Narrador", "Hasta el cuello.");
         if !sabe {
-            dialogo.decir("Mara", "Bajo el agua no se pasa. Sécate y ven.");
+            dialogo.decir("Mara", "Debajo no se pasa. Sécate y ven.");
         }
         return;
     }
     let gesto = galerias.gesto(&perfil.cuerpo, &agua, &bomba, &balsa, sabe);
     perfil.pista_de_region = gesto.map(|g| g.pista(galerias.agua_alta()));
+    // Sin nada que hacer, lo que haya en la pared se mira de cerca. Un
+    // secreto de sala va antes: lo anota la grieta.
+    if gesto.is_none() && perfil.secreto_a_mano().is_none() {
+        let agua_baja = !galerias.agua_alta();
+        let a_mano = perfil
+            .escenario
+            .lectura_a_mano(&perfil.cuerpo, agua_baja)
+            .map(|(i, l)| (i, l.lineas.clone()));
+        if let Some((i, lineas)) = a_mano {
+            perfil.pista_de_region = Some("E  mirar de cerca");
+            if pulsadas.una(KeyCode::KeyE) && !lineas.is_empty() {
+                if galerias.leidas.len() <= i {
+                    galerias.leidas.resize(i + 1, 0);
+                }
+                let vez = galerias.leidas[i] as usize;
+                galerias.leidas[i] += 1;
+                dialogo.decir("Narrador", &lineas[vez % lineas.len()]);
+            }
+            return;
+        }
+    }
     if !pulsadas.una(KeyCode::KeyE) {
         return;
     }
@@ -278,17 +313,17 @@ fn reglas(
                 .insert(LEER_EL_AGUA.to_owned());
             dialogo.decir(
                 "Mara",
-                "Mira la pared, no el agua. La mancha dice hasta dónde sube. La bomba vieja todavía obedece.",
+                "No mires el agua. Mira la pared: la mancha dice hasta dónde sube. La bomba vieja todavía obedece a quien la escucha.",
             );
             bitacora.anotar(
-                "Saber de Mara: leer el agua. La mancha de la pared marca hasta dónde sube; la bomba vieja la sube y la baja.".into(),
+                "Mara me enseñó a leer el agua: la mancha de la pared dice hasta dónde sube, y la bomba vieja la sube y la baja.".into(),
             );
         }
         Some(Gesto::HablarConMara) => {
             let linea = if galerias.visitas > 0 {
-                "Empezó la condensación. La balsa cruza: súbete y empuja."
+                "Ya empezó la condensación. Con el agua así, la balsa cruza. Súbete y empuja."
             } else if galerias.agua_alta() {
-                "Dale a la bomba y espera a que baje. Lo que tarda, lo dice la mancha."
+                "Dale a la bomba y espera. Lo que tarda te lo dice la mancha."
             } else {
                 "Ya baja. Cruza cuando no te pase de la rodilla."
             };
@@ -301,7 +336,7 @@ fn reglas(
             if !galerias.bomba_dicho {
                 galerias.bomba_dicho = true;
                 bitacora.anotar(
-                    "Una bomba vieja. No sé cuándo sube el agua ni cuándo baja: no la toco.".into(),
+                    "Una bomba vieja. No sé cuándo sube el agua ni cuándo baja. No la toco.".into(),
                 );
             }
             dialogo.decir("Narrador", "No sé leer esta agua. Alguien de aquí sabrá.");
@@ -332,6 +367,7 @@ fn crear(
     assets: Res<AssetServer>,
     perfil: Res<Perfil>,
     mut reposos: ResMut<crate::reposo::Reposos>,
+    mut imagenes: ResMut<Assets<Image>>,
     grupos: Query<(Entity, &DeRegion)>,
 ) {
     let Some((grupo, _)) = grupos.iter().find(|(_, r)| r.0 == GALERIAS) else {
@@ -342,6 +378,24 @@ fn crear(
     };
     let e = perfil.escenario_de(GALERIAS);
     commands.entity(grupo).with_children(|n| {
+        // El secreto de sala, con el dibujo de arte.
+        let piezas = yssa_core::reposo::Secretos::leer(include_str!(
+            "../../../assets/arte/secretos/secretos.ron"
+        ))
+        .expect("secretos.ron de arte");
+        for s in &e.secretos {
+            let (x, y) = s.pieza.unwrap_or(s.sitio);
+            if let Some(p) = piezas.pieza(&s.id) {
+                n.spawn((
+                    Sprite::from_image(assets.load(format!("arte/secretos/{}", p.archivo))),
+                    bevy::sprite::Anchor(Vec2::new(
+                        p.ancla.0 as f32 / p.ancho as f32 - 0.5,
+                        0.5 - p.ancla.1 as f32 / p.alto as f32,
+                    )),
+                    Transform::from_xyz(x - e.ancho / 2.0, y - e.alto / 2.0, 2.45),
+                ));
+            }
+        }
         n.spawn((
             capa("capa_2e_agua_baja"),
             Transform::from_xyz(0.0, 0.0, 2.3),
@@ -367,6 +421,15 @@ fn crear(
             Transform::from_xyz(0.0, 0.0, 2.15),
             ManoDeLaCamara,
         ));
+        n.spawn((
+            Sprite {
+                image: imagenes.add(pintar_la_oscuridad()),
+                custom_size: Some(Vec2::splat(4000.0)),
+                ..default()
+            },
+            Transform::from_xyz(0.0, 0.0, 6.0),
+            Oscuridad,
+        ));
         // Mara, en la orilla de la bomba, mirando hacia quien llega.
         if let Some((mut dibujo, ancla, reposo)) =
             reposos.dibujo(&assets, "mara", crate::reposo::Vista::Perfil)
@@ -381,6 +444,71 @@ fn crear(
             ));
         }
     });
+}
+
+/// Segundos que tarda en irse el papel en blanco de secarse.
+const SE_VA_EL_PAPEL: f32 = 1.6;
+
+// --- la oscuridad ----------------------------------------------------------
+
+/// La oscuridad de las galerías: un paño oscuro con un claro alrededor
+/// del narrador, tan ancho como alumbre lo que lleva.
+#[derive(Component)]
+struct Oscuridad;
+/// El claro ocupa esta parte del medio lado del paño: así el paño, que
+/// sigue al narrador, tapa siempre toda la pantalla.
+const CLARO: f32 = 1.0 / 12.0;
+const LADO_DEL_PAÑO: u32 = 384;
+/// Por encima de esta altura entra la luz de la boca.
+const LUZ_DE_LA_BOCA: (f32, f32) = (720.0, 900.0);
+const NEGRURA: f32 = 0.94;
+
+/// Cuántos px del dibujo alumbra lo que lleva el narrador: sin lámpara,
+/// casi nada; con la lámpara, un buen trecho; con la vela de Orla (tras la
+/// primera visita a la bóveda), lo que le quede de cera.
+fn radio_de_luz(lampara: bool, vela: Option<f32>) -> f32 {
+    match (lampara, vela) {
+        (_, Some(v)) => 130.0 + 190.0 * v.clamp(0.0, 1.0),
+        (true, None) => 320.0,
+        (false, None) => 110.0,
+    }
+}
+
+/// Cuánta oscuridad hay a la altura `y`: junto a la boca entra el día.
+fn negrura_a(y: f32) -> f32 {
+    let (abajo, arriba) = LUZ_DE_LA_BOCA;
+    NEGRURA * (1.0 - ((y - abajo) / (arriba - abajo)).clamp(0.0, 1.0))
+}
+
+/// El paño: transparente en el centro y oscuro, de un pardo caliente,
+/// fuera del claro, con el borde muy difuminado.
+fn pintar_la_oscuridad() -> Image {
+    use bevy::asset::RenderAssetUsages;
+    use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+    let n = LADO_DEL_PAÑO;
+    let medio = n as f32 / 2.0;
+    let mut datos = Vec::with_capacity((n * n * 4) as usize);
+    for y in 0..n {
+        for x in 0..n {
+            let r = Vec2::new(x as f32 + 0.5 - medio, y as f32 + 0.5 - medio).length() / medio;
+            let t = ((r - CLARO * 0.35) / (CLARO * 0.9)).clamp(0.0, 1.0);
+            let alfa = t * t * (3.0 - 2.0 * t);
+            datos.extend_from_slice(&[26, 18, 14, (alfa * 255.0) as u8]);
+        }
+    }
+    let mut imagen = Image::new(
+        Extent3d {
+            width: n,
+            height: n,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        datos,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    );
+    imagen.sampler = bevy::image::ImageSampler::linear();
+    imagen
 }
 
 /// La palanca está dibujada vertical en una capa del tamaño del dibujo:
@@ -404,10 +532,70 @@ fn dibujar(
     mut baja: Query<&mut Sprite, (With<AguaBaja>, Without<AguaAlta>, Without<ManoDeLaCamara>)>,
     mut mano: Query<&mut Sprite, (With<ManoDeLaCamara>, Without<AguaAlta>, Without<AguaBaja>)>,
     mut palanca: Query<&mut Transform, (With<Palanca>, Without<BalsaDeMara>)>,
-    mut balsa_dibujo: Query<&mut Transform, (With<BalsaDeMara>, Without<Palanca>)>,
+    mut balsa_dibujo: Query<
+        &mut Transform,
+        (With<BalsaDeMara>, Without<Palanca>, Without<Oscuridad>),
+    >,
+    juego: Res<Juego>,
+    boveda: Res<crate::boveda::MirarLaLuz>,
+    mut oscuridad: Query<
+        (&mut Transform, &mut Sprite),
+        (
+            With<Oscuridad>,
+            Without<Palanca>,
+            Without<BalsaDeMara>,
+            Without<AguaAlta>,
+            Without<AguaBaja>,
+            Without<ManoDeLaCamara>,
+            Without<crate::grieta::PrimerPlano>,
+        ),
+    >,
+    mut primer_plano: Query<
+        (&mut Sprite, &ChildOf),
+        (
+            With<crate::grieta::PrimerPlano>,
+            Without<Oscuridad>,
+            Without<AguaAlta>,
+            Without<AguaBaja>,
+            Without<ManoDeLaCamara>,
+        ),
+    >,
+    grupos: Query<&DeRegion>,
 ) {
     if !perfil.activo || perfil.cual() != GALERIAS {
         return;
+    }
+    // La oscuridad sigue al narrador; el claro es lo que alumbra.
+    if let Ok((mut t, mut paño)) = oscuridad.single_mut() {
+        let e = &perfil.escenario;
+        let c = &perfil.cuerpo;
+        let radio = radio_de_luz(
+            juego.partida.mundo.habilidades.contains(LAMPARA),
+            boveda.vela(),
+        );
+        t.translation.x = c.x - e.ancho / 2.0;
+        t.translation.y = c.y + e.andar.alto * 0.6 - e.alto / 2.0;
+        let lado = Vec2::splat(2.0 * radio / CLARO);
+        if paño.custom_size != Some(lado) {
+            paño.custom_size = Some(lado);
+        }
+        paño.color.set_alpha(negrura_a(c.y));
+    }
+    // El entibado de primer plano corre más que el dibujo y, cerca de los
+    // dos extremos, se pone delante del narrador, de la boca y del hueco
+    // de la cámara: allí se aclara.
+    for (mut frente, padre) in &mut primer_plano {
+        if grupos.get(padre.parent()).is_ok_and(|r| r.0 == GALERIAS) {
+            let c = &perfil.cuerpo;
+            let quiere = if c.y > 700.0 || c.x < 420.0 || c.x > 1500.0 {
+                0.25
+            } else {
+                1.0
+            };
+            let ahora = frente.color.alpha();
+            let k = (6.0 * time.delta_secs()).min(1.0);
+            frente.color.set_alpha(ahora + (quiere - ahora) * k);
+        }
     }
     let e = &perfil.escenario;
     let (Some(agua), Some(bomba), Some(balsa)) = (e.agua, e.bomba, e.balsa) else {
@@ -457,6 +645,26 @@ mod tests {
         let mut c = Cuerpo::en(x, y);
         c.en_suelo = true;
         c
+    }
+
+    #[test]
+    fn a_oscuras_se_ve_lo_que_alumbra_lo_que_se_lleva() {
+        // Sin lámpara casi nada; con ella, un buen trecho; con la vela de
+        // Orla, cada vez menos.
+        assert!(radio_de_luz(false, None) < radio_de_luz(true, None) / 2.0);
+        assert!(radio_de_luz(true, Some(1.0)) >= radio_de_luz(true, None));
+        assert!(radio_de_luz(true, Some(0.2)) < radio_de_luz(true, Some(0.8)));
+        assert!(radio_de_luz(true, Some(0.0)) > radio_de_luz(false, None));
+        // Junto a la boca entra el día; abajo, la negrura entera.
+        assert_eq!(negrura_a(965.0), 0.0);
+        assert_eq!(negrura_a(46.0), NEGRURA);
+        // El paño es transparente en el centro y oscuro en el borde.
+        let paño = pintar_la_oscuridad();
+        let datos = paño.data.as_ref().unwrap();
+        let n = LADO_DEL_PAÑO as usize;
+        assert_eq!(datos[(n / 2 * n + n / 2) * 4 + 3], 0);
+        assert_eq!(datos[3], 255);
+        assert_eq!(datos[(n / 2 * n + n - 1) * 4 + 3], 255);
     }
 
     #[test]

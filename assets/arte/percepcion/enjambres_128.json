@@ -64,5 +64,5 @@
    "bucle": true
   }
  },
- "nota": "Opcion B para extranos y multitudes lejanas (Ana: fantasmas cerca, insectos lejos). c1: personas pequenas y nerviosas; c2: luciernagas que avanzan a tirones hacia la derecha (voltear en x para la izquierda; mover el sprite un paso por ciclo); c3: nube que tiembla, colocarla sobre la fuente de luz mas cercana (el ancla es el suelo bajo la nube)."
+ "nota": "Opción B para extraños y multitudes lejanas (Ana: fantasmas cerca, insectos lejos), desde el modelo 3D. c1: personas pequeñas y nerviosas con dobles cortados; c2: luciérnagas que avanzan a tirones hacia la derecha (voltear en x para la izquierda; mover el sprite un paso por ciclo); c3: nube que tiembla sobre la luz más cercana (el ancla es el suelo bajo la nube). Nada en el círculo 0."
 }

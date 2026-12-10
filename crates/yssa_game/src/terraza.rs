@@ -102,11 +102,11 @@ fn mostrar_la_caja_del_rotulo(
 }
 
 /// Segundos que hay que estar quieto junto a la cámara para cruzar.
-const QUIETO_S: f32 = 1.4;
+pub(crate) const QUIETO_S: f32 = 1.4;
 /// Lo que dura el papel en blanco.
-const PAPEL_S: f32 = 1.2;
+pub(crate) const PAPEL_S: f32 = 1.2;
 /// Hasta dónde se aclara el papel mientras uno espera quieto.
-const VELO_DE_ESPERA: f32 = 0.45;
+pub(crate) const VELO_DE_ESPERA: f32 = 0.45;
 /// Andando por la mesa, unidades por segundo.
 const PASO: f32 = 3.4;
 /// Un día del Valle por cada tantos segundos andando.
@@ -124,12 +124,12 @@ const INSECTOS_POR_RUTA: usize = 18;
 /// En qué punto de la bajada ya se levantó del todo y no queda qué mirar.
 const FIN_DE_LA_VISITA: f32 = 1.5;
 /// Cuadros que se pinta la escena a escondidas al entrar en la grieta.
-const CUADROS_DE_CALENTAR: u8 = 4;
+pub(crate) const CUADROS_DE_CALENTAR: u8 = 4;
 
 const CAPA: usize = 5;
 /// Desde qué distancia se lee el letrero de un poste.
 const LETRERO_A_LA_VISTA: f32 = 4.5;
-const PAPEL: Color = Color::srgb(0.992, 0.933, 0.867);
+pub(crate) const PAPEL: Color = Color::srgb(0.992, 0.933, 0.867);
 const TINTA: Color = Color::srgb(0.22, 0.16, 0.12);
 /// Un color por ruta, para su aro y su camino pintado.
 const COLORES: [[u8; 3]; 5] = [
@@ -142,10 +142,10 @@ const COLORES: [[u8; 3]; 5] = [
 
 /// Los cuadros de la hoja de perfil que se usan aquí.
 const CUADROS: usize = 8;
-const REPOSO: usize = 0;
-const CAMINAR: usize = 1;
+pub(crate) const REPOSO: usize = 0;
+pub(crate) const CAMINAR: usize = 1;
 /// Alto del narrador sobre la mesa.
-const ALTO_NARRADOR: f32 = 2.7;
+pub(crate) const ALTO_NARRADOR: f32 = 2.7;
 
 /// El estado del cruce y de lo que pasa dentro.
 #[derive(Resource, Default)]
@@ -228,7 +228,7 @@ impl Terraza {
 
 /// Lo que tapa el papel: crece mientras se espera y lo cubre todo a medio
 /// cruce.
-fn velo(quieto: f32, cambio: Option<(f32, bool)>) -> f32 {
+pub(crate) fn velo(quieto: f32, cambio: Option<(f32, bool)>) -> f32 {
     match cambio {
         Some((t, _)) => {
             let mitad = PAPEL_S / 2.0;
@@ -348,7 +348,11 @@ fn pista(t: &Terraza) -> String {
 /// ¿Sigue «recién vuelto»? Solo deja de estarlo al apartarse del zócalo.
 /// Con el juego en pausa el tiempo no corre y la física no dice dónde pisa:
 /// entonces no cambia nada (si no, Esc y Esc rearmaban el cruce).
-fn sigue_recien_vuelto(recien_vuelto: bool, junto_a_la_camara: bool, en_pausa: bool) -> bool {
+pub(crate) fn sigue_recien_vuelto(
+    recien_vuelto: bool,
+    junto_a_la_camara: bool,
+    en_pausa: bool,
+) -> bool {
     recien_vuelto && (junto_a_la_camara || en_pausa)
 }
 
@@ -446,7 +450,7 @@ fn cruzar(
     // al narrador.
     terraza.recien_vuelto = sigue_recien_vuelto(
         terraza.recien_vuelto,
-        perfil.junto_a_la_camara(),
+        perfil.en_el_zocalo(),
         time.delta_secs() == 0.0,
     );
     let quieto = teclado.get_pressed().next().is_none();
@@ -1130,7 +1134,7 @@ fn se_lee_el_letrero(pos: Vec2, ruta: usize) -> bool {
 }
 
 /// La parte de la hoja que toca a un cuadro.
-fn uv_del_cuadro(cuadro: usize) -> Affine2 {
+pub(crate) fn uv_del_cuadro(cuadro: usize) -> Affine2 {
     let ancho = 1.0 / CUADROS as f32;
     Affine2::from_scale_angle_translation(
         Vec2::new(ancho, 1.0),
@@ -1327,6 +1331,35 @@ fn dibujar(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pausa_y_reanudacion_en_el_zocalo_no_rearman_el_cruce() {
+        // El caso que encontró el tester 1 en la web: recién vuelto, Esc y
+        // Esc. En pausa la física deja «en el suelo» en falso, y el primer
+        // cuadro al seguir (ya con dt > 0) el cruce puede mirar antes de
+        // que la física lo reponga. El rearme mira dónde está, no si pisa.
+        let mut p = Perfil::nuevo();
+        p.activo = true;
+        let (x, y) = p.escenario.camara.expect("la grieta tiene cámara");
+        p.llevar_a(x, y);
+        assert!(p.junto_a_la_camara());
+        let mut recien = true;
+        // Quieto, sin pausa.
+        recien = sigue_recien_vuelto(recien, p.en_el_zocalo(), false);
+        // Pausa: dt = 0 y sin suelo.
+        p.cuerpo.en_suelo = false;
+        assert!(!p.junto_a_la_camara());
+        recien = sigue_recien_vuelto(recien, p.en_el_zocalo(), true);
+        // Primer cuadro al seguir: dt > 0 y todavía sin suelo.
+        recien = sigue_recien_vuelto(recien, p.en_el_zocalo(), false);
+        // La física lo repone.
+        p.cuerpo.en_suelo = true;
+        recien = sigue_recien_vuelto(recien, p.en_el_zocalo(), false);
+        assert!(recien, "pausar y seguir no cuenta como apartarse");
+        // Apartarse del zócalo sí.
+        p.llevar_a(x + 80.0, y);
+        assert!(!sigue_recien_vuelto(recien, p.en_el_zocalo(), false));
+    }
 
     #[test]
     fn pausar_junto_a_la_camara_no_rearma_el_cruce() {

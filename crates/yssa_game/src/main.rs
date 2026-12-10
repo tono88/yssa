@@ -9,6 +9,7 @@
 //! - `Espacio`: pausar el reloj.
 
 mod auditorio;
+mod boveda;
 mod camara;
 #[cfg(not(target_arch = "wasm32"))]
 mod capturas;
@@ -66,6 +67,7 @@ fn main() {
         cel::CelPlugin,
         grieta::GrietaPlugin,
         galerias::GaleriasPlugin,
+        boveda::BovedaPlugin,
         terraza::TerrazaPlugin,
         reposo::ReposoPlugin,
         interfaz::InterfazPlugin,

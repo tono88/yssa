@@ -43,7 +43,15 @@ impl Plugin for VallePlugin {
                 (crear_mapa, crear_interfaz, poner_gente_de_relleno),
             )
             .init_resource::<AyudaALaVista>()
-            .add_systems(Update, (mover_el_reloj, montar_la_ayuda, recoger_la_ayuda))
+            .add_systems(
+                Update,
+                (
+                    mover_el_reloj,
+                    montar_la_ayuda,
+                    recoger_la_ayuda,
+                    aviso_junto_al_narrador,
+                ),
+            )
             .add_systems(
                 Update,
                 (
@@ -255,6 +263,7 @@ fn publicar_estado(
     perfil: Res<crate::grieta::Perfil>,
     terraza: Res<crate::terraza::Terraza>,
     galerias: Res<crate::galerias::Galerias>,
+    boveda: Res<crate::boveda::MirarLaLuz>,
     narrador: Query<&Transform, With<Narrador>>,
     mut ultimo: Local<String>,
 ) {
@@ -271,7 +280,7 @@ fn publicar_estado(
         &juego.partida,
         &mundo.0,
         perfil.activo.then_some((perfil.cuerpo.x, perfil.cuerpo.y)),
-        terraza.estado(),
+        terraza.estado().or_else(|| boveda.estado()),
     );
     let estado = format!(
         r#"{},"galerias":{},"region_de_perfil":{}}}"#,
@@ -439,7 +448,20 @@ pub struct Juego {
     pub partida: Partida,
 }
 
-const AVISO_DE_FICHA: &str = "Ficha para el cuaderno";
+/// Cómo apunta el narrador una ficha nueva (fórmulas del guion): un dato
+/// se anota sin más; lo que no es un dato, también, pero lo dice.
+fn nota_de_ficha(f: &guion::Ficha, otras: usize) -> String {
+    let mut nota = match f.marca {
+        guion::Marca::Prueba => format!("Anoto: «{}»", f.texto),
+        guion::Marca::Literatura => format!("No es un dato. Lo anoto igual: «{}»", f.texto),
+    };
+    match otras {
+        0 => {}
+        1 => nota += "\nY otra más.",
+        n => nota += &format!("\nY otras {n}."),
+    }
+    nota
+}
 
 /// Las notas al margen del mapa, de la más nueva a la más vieja.
 #[derive(Resource, Default)]
@@ -447,6 +469,8 @@ pub(crate) struct Bitacora {
     notas: Vec<String>,
     /// Segundos desde la última nota: pasado un rato, se retira sola.
     edad: f32,
+    /// La nota de la última ficha apuntada, para sustituirla por la nueva.
+    de_ficha: Option<String>,
 }
 
 /// Lo que una nota se queda a la vista: un mínimo y un poco más por letra.
@@ -471,7 +495,9 @@ impl Bitacora {
 
     /// Las fichas no se apilan al margen: la nueva sustituye a la anterior.
     fn anotar_ficha(&mut self, texto: String) {
-        self.notas.retain(|n| !n.starts_with(AVISO_DE_FICHA));
+        if let Some(anterior) = self.de_ficha.replace(texto.clone()) {
+            self.notas.retain(|n| *n != anterior);
+        }
         self.anotar(texto);
     }
 }
@@ -1765,12 +1791,7 @@ fn anotar_sucesos(partida: &Partida, mapa: &Mapa, sucesos: &[Suceso], bitacora: 
         .last()
         .and_then(|id| partida.guion.fichas.iter().find(|f| f.id == *id))
     {
-        let mut nota = format!("{AVISO_DE_FICHA}: «{}»", recortar(&f.texto, 90));
-        match fichas.len() - 1 {
-            0 => {}
-            1 => nota += "\nY otra más en el cuaderno.",
-            n => nota += &format!("\nY otras {n} en el cuaderno."),
-        }
+        let nota = nota_de_ficha(f, fichas.len() - 1);
         bitacora.anotar_ficha(nota);
     }
 }
@@ -2547,6 +2568,81 @@ struct NombreDelGlobo(Entity);
 struct AyudaPedida(String);
 #[derive(Component)]
 struct FilasDeAyuda;
+/// Lo que hace E aquí, escrito junto al narrador: no depende de que la
+/// barra de ayuda esté desplegada.
+#[derive(Component)]
+struct AvisoDeAccion(Entity);
+
+/// La acción de E que hay que avisar junto al narrador, si la hay. En el
+/// mapa «mirar de cerca» es la de siempre y no se avisa.
+fn accion_de_e(tira: &str, de_perfil: bool) -> Option<&str> {
+    pares_de_ayuda(tira)
+        .into_iter()
+        .flatten()
+        .find_map(|(tecla, accion)| {
+            let es_e = tecla.is_some_and(|t| t == "E" || t.starts_with("E "));
+            (es_e && (de_perfil || accion != "mirar de cerca")).then_some(accion)
+        })
+}
+
+fn aviso_junto_al_narrador(
+    pedida: Query<&AyudaPedida>,
+    perfil: Res<crate::grieta::Perfil>,
+    paneles: Res<Paneles>,
+    dialogo: Res<Dialogo>,
+    vista: Res<Vista>,
+    camara: Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
+    narrador: Query<&GlobalTransform, With<Narrador>>,
+    de_perfil: Query<&GlobalTransform, With<crate::grieta::NarradorDePerfil>>,
+    mut aviso: Query<(&mut Node, &mut Visibility, &AvisoDeAccion)>,
+    mut letras: Query<&mut Text>,
+) {
+    let Ok((mut nodo, mut visible, aviso)) = aviso.single_mut() else {
+        return;
+    };
+    let accion = pedida
+        .single()
+        .ok()
+        .and_then(|p| accion_de_e(&p.0, perfil.activo))
+        .filter(|_| {
+            *vista == Vista::Valle
+                && !perfil.en_camara
+                && !paneles.cuaderno
+                && paneles.balances.is_empty()
+                && paneles.apertura.is_none()
+                && dialogo.cola.is_empty()
+        });
+    // Sobre la cabeza de quien se ve: el narrador de perfil o el del mapa.
+    let sitio = accion.and_then(|_| {
+        let (cabeza, alto) = if perfil.activo {
+            (de_perfil.single().ok()?.translation(), 86.0)
+        } else {
+            (narrador.single().ok()?.translation(), 44.0)
+        };
+        let (c, gt) = camara.single().ok()?;
+        c.world_to_viewport(gt, cabeza + Vec3::Y * alto).ok()
+    });
+    let (Some(accion), Some(sitio)) = (accion, sitio) else {
+        if *visible != Visibility::Hidden {
+            *visible = Visibility::Hidden;
+        }
+        return;
+    };
+    if let Ok(mut t) = letras.get_mut(aviso.0)
+        && t.0 != accion
+    {
+        t.0 = accion.to_owned();
+    }
+    let (izquierda, arriba) = (Val::Px(sitio.x - 28.0), Val::Px(sitio.y - 30.0));
+    if nodo.left != izquierda || nodo.top != arriba {
+        nodo.left = izquierda;
+        nodo.top = arriba;
+    }
+    if *visible != Visibility::Inherited {
+        *visible = Visibility::Inherited;
+    }
+}
+
 /// La esquina con «?» que queda cuando la barra de ayuda se recoge.
 #[derive(Component)]
 struct AyudaRecogida;
@@ -2764,6 +2860,20 @@ fn crear_interfaz(
             SoloValle,
         ))
         .with_children(|reloj| {
+            // Debajo, un redondel de papel: el anillo es translúcido y
+            // sobre el mapa de colores perdía contraste.
+            reloj.spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(lado * 0.03),
+                    top: Val::Px(lado * 0.03),
+                    width: Val::Px(lado * 0.94),
+                    height: Val::Px(lado * 0.94),
+                    border_radius: BorderRadius::MAX,
+                    ..default()
+                },
+                BackgroundColor(Color::srgba(0.965, 0.937, 0.875, 0.9)),
+            ));
             reloj.spawn(parte("valle_anillo", centro, Vec2::splat(lado)));
             reloj.spawn((
                 parte("valle_luz", centro, Vec2::splat(lado)),
@@ -2914,6 +3024,45 @@ fn crear_interfaz(
         ))
         .with_child(piezas.fondo(&assets, "ayuda_recogida"))
         .add_child(pastilla);
+    // El aviso de E junto al narrador: la tecla en su pastilla y la acción.
+    let accion = commands
+        .spawn((
+            Text::new(""),
+            piezas.letra(&assets, Letra::Cursiva, 15.0),
+            TextColor(piezas.tinta()),
+        ))
+        .id();
+    let tecla_e = commands
+        .spawn((
+            Text::new("E"),
+            piezas.letra(&assets, Letra::Normal, 14.0),
+            TextColor(piezas.tinta()),
+        ))
+        .id();
+    let pastilla_e = commands
+        .spawn(Node {
+            padding: UiRect::axes(Val::Px(9.0), Val::Px(3.0)),
+            ..default()
+        })
+        .with_child(piezas.fondo(&assets, "pastilla_tecla"))
+        .add_child(tecla_e)
+        .id();
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                padding: UiRect::axes(Val::Px(12.0), Val::Px(6.0)),
+                column_gap: Val::Px(7.0),
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            Visibility::Hidden,
+            AvisoDeAccion(accion),
+            SoloValle,
+        ))
+        .with_child(piezas.fondo(&assets, "barra_ayuda"))
+        .add_child(pastilla_e)
+        .add_child(accion);
     let central = papel(
         &mut commands,
         "panel_pausa",
@@ -3351,7 +3500,11 @@ fn pintar_interfaz(
     if let Ok((escrito, nombre_del_globo, mut v, mut nodo)) = textos.p2().single_mut() {
         // Los globos no se montan sobre el balance ni sobre el cuaderno.
         *v = ver(!dialogo.cola.is_empty() && paneles.balances.is_empty() && !paneles.cuaderno);
-        let (izquierda, derecha, ancho, abajo) = lugar_del_globo(ancla, pantalla);
+        let (izquierda, derecha, ancho, mut abajo) = lugar_del_globo(ancla, pantalla);
+        // De perfil el suelo y los pies están abajo: el globo va arriba.
+        if perfil.activo && ancla.is_none() {
+            abajo = Val::Px(pantalla.y * 0.66);
+        }
         if nodo.left != izquierda || nodo.bottom != abajo {
             nodo.left = izquierda;
             nodo.right = derecha;
@@ -3611,6 +3764,22 @@ mod tests {
         assert_eq!(ayuda_tras(0.2, 0.5, false, false), 0.0);
         assert_eq!(ayuda_tras(0.0, 0.1, false, true), DURA_LA_AYUDA);
         assert_eq!(ayuda_tras(3.0, 0.1, true, true), 0.0);
+        // El aviso de E junto al narrador.
+        let mapa = "WASD o flechas  caminar     E  mirar de cerca     Tab  cuaderno";
+        assert_eq!(accion_de_e(mapa, false), None);
+        assert_eq!(
+            accion_de_e("A D  andar     E  hablar con Mara     Esc  pausa", true),
+            Some("hablar con Mara")
+        );
+        assert_eq!(
+            accion_de_e("A D  andar     E  mirar de cerca", true),
+            Some("mirar de cerca")
+        );
+        assert_eq!(
+            accion_de_e("E  Bajar por la boca de la grieta\nWASD  caminar", false),
+            Some("Bajar por la boca de la grieta")
+        );
+        assert_eq!(accion_de_e("A D  andar     Esc  pausa", true), None);
         assert_eq!(cuadro_del_centro(0, 0), 0);
         // El cuaderno no se desborda: con poco sitio enseña menos fichas,
         // pero siempre la del cursor.
@@ -4044,9 +4213,9 @@ mod tests {
     #[test]
     fn solo_queda_al_margen_la_ultima_ficha() {
         let mut b = Bitacora::default();
-        b.anotar_ficha(format!("{AVISO_DE_FICHA}: «una»"));
+        b.anotar_ficha("Anoto: «una»".into());
         b.anotar("Otra cosa.".into());
-        b.anotar_ficha(format!("{AVISO_DE_FICHA}: «dos»"));
+        b.anotar_ficha("No es un dato. Lo anoto igual: «dos»".into());
         assert_eq!(b.notas.len(), 2);
         assert!(b.notas[0].contains("dos"));
     }
@@ -4409,7 +4578,7 @@ mod tests {
         anotar_sucesos(&p, &mapa, &sucesos, &mut b);
         assert_eq!(b.notas.len(), 1);
         assert!(
-            b.notas[0].contains("Y otras 2 en el cuaderno."),
+            b.notas[0].starts_with("Anoto: «") && b.notas[0].ends_with("Y otras 2."),
             "{}",
             b.notas[0]
         );

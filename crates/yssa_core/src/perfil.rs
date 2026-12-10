@@ -112,6 +112,23 @@ pub struct Secreto {
     pub pieza: Option<(f32, f32)>,
 }
 
+/// Algo que se puede mirar de cerca en la pared: no es un secreto ni
+/// cambia nada, solo dice una línea cada vez que se mira.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Lectura {
+    pub id: String,
+    /// Los pies de quien lo mira, en px del dibujo.
+    pub sitio: (f32, f32),
+    /// Lo que se dice al mirarlo: una línea por vez, en ronda.
+    pub lineas: Vec<String>,
+    /// Queda bajo el agua alta: solo se lee con el agua baja.
+    #[serde(default)]
+    pub con_agua_baja: bool,
+}
+
+/// Para leer una pared basta pasar por delante.
+const CERCA_DE_UNA_LECTURA: f32 = 44.0;
+
 /// Hay que estar casi encima de un secreto para verlo.
 const CERCA_DE_UN_SECRETO: f32 = 30.0;
 
@@ -152,6 +169,9 @@ pub struct Escenario {
     /// que encontrar. Son descubrimientos del guion; aquí solo va el sitio.
     #[serde(default)]
     pub secretos: Vec<Secreto>,
+    /// Lo que hay escrito o pintado en las paredes y se mira de cerca.
+    #[serde(default)]
+    pub lecturas: Vec<Lectura>,
     /// El agua de un nivel inundado, si lo hay.
     #[serde(default)]
     pub agua: Option<Agua>,
@@ -263,6 +283,16 @@ impl Escenario {
             c.en_suelo
                 && (c.x - s.sitio.0).abs() <= CERCA_DE_UN_SECRETO
                 && (c.y - s.sitio.1).abs() <= 24.0
+        })
+    }
+
+    /// Lo que el cuerpo tiene delante para mirar de cerca, y su número.
+    pub fn lectura_a_mano(&self, c: &Cuerpo, agua_baja: bool) -> Option<(usize, &Lectura)> {
+        self.lecturas.iter().enumerate().find(|(_, l)| {
+            c.en_suelo
+                && (agua_baja || !l.con_agua_baja)
+                && (c.x - l.sitio.0).abs() <= CERCA_DE_UNA_LECTURA
+                && (c.y - l.sitio.1).abs() <= 24.0
         })
     }
 
@@ -903,6 +933,110 @@ mod tests {
         // La balsa está amarrada dentro del agua.
         let balsa = e.balsa.unwrap();
         assert!(balsa.x - balsa.ancho / 2.0 > agua.x0 && balsa.x + balsa.ancho / 2.0 < agua.x1);
+    }
+
+    #[test]
+    fn por_la_boca_de_las_galerias_no_se_sale_al_techo() {
+        // Hallazgo del tester 1: recién bajado, saltar de lado desde la
+        // cuerda dejaba al narrador andando por encima del techo.
+        let e = leer_escenario(GALERIAS).unwrap();
+        for lado in [-1.0, 1.0] {
+            let mut c = Cuerpo::en(e.entrada.0, e.entrada.1);
+            let mando = Mando {
+                lado,
+                saltar: true,
+                ..Default::default()
+            };
+            for _ in 0..(6.0 * 60.0) as usize {
+                e.nivel.avanzar(&mut c, mando, &e.andar, 1.0 / 60.0);
+                assert!(
+                    c.y < 979.0 || (176.0..=274.0).contains(&c.x),
+                    "fuera del pozo, por encima del techo: {:?}",
+                    (c.x, c.y)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn lo_que_se_lee_en_las_galerias_esta_en_suelo_firme_y_no_estorba() {
+        let e = leer_escenario(GALERIAS).unwrap();
+        assert!(e.lecturas.len() >= 6);
+        for l in &e.lecturas {
+            assert!(!l.lineas.is_empty(), "{}", l.id);
+            // Nunca se nombra lo que la puerta azul es de verdad.
+            assert!(l.lineas.iter().all(|t| !t.to_lowercase().contains("tapón")));
+            let mut c = Cuerpo::en(l.sitio.0, l.sitio.1 + 4.0);
+            for _ in 0..30 {
+                e.nivel
+                    .avanzar(&mut c, Mando::default(), &e.andar, 1.0 / 60.0);
+            }
+            assert!(
+                c.en_suelo && (c.y - l.sitio.1).abs() < 2.0,
+                "{}: {:?}",
+                l.id,
+                (c.x, c.y)
+            );
+            assert_eq!(e.lectura_a_mano(&c, true).map(|(_, x)| &x.id), Some(&l.id));
+            // Lo que queda bajo el agua alta no se lee con ella.
+            assert_eq!(e.lectura_a_mano(&c, false).is_some(), !l.con_agua_baja);
+            assert!(e.secreto_a_mano(&c).is_none(), "{}", l.id);
+        }
+        for s in &e.secretos {
+            let mut c = Cuerpo::en(s.sitio.0, s.sitio.1 + 4.0);
+            for _ in 0..30 {
+                e.nivel
+                    .avanzar(&mut c, Mando::default(), &e.andar, 1.0 / 60.0);
+            }
+            assert!(c.en_suelo && (c.y - s.sitio.1).abs() < 2.0, "{}", s.id);
+        }
+    }
+
+    #[test]
+    fn al_atril_se_llega_saltando_el_pozo_de_la_galeria_del_medio() {
+        // El secreto queda fuera del camino: andando se cae al pozo; con
+        // un salto se cruza al rincón del fondo, y se vuelve igual.
+        let e = leer_escenario(GALERIAS).unwrap();
+        let atril = e
+            .secretos
+            .iter()
+            .find(|s| s.id == "atril_de_piedra")
+            .unwrap();
+        let cruzar = |desde: f32, lado: f32, salta: bool| {
+            let mut c = Cuerpo::en(desde, 343.0);
+            let mut saltado = false;
+            for _ in 0..(4.0 * 60.0) as usize {
+                let al_borde = if lado < 0.0 {
+                    c.x <= 528.0
+                } else {
+                    c.x >= 404.0
+                };
+                let saltar = salta && !saltado && al_borde && c.en_suelo;
+                saltado |= saltar;
+                // Cruzado el pozo, se para a un paso del otro lado.
+                let llego = if lado < 0.0 { c.x < 300.0 } else { c.x > 600.0 };
+                let mando = Mando {
+                    lado: if llego { 0.0 } else { lado },
+                    saltar,
+                    ..Default::default()
+                };
+                e.nivel.avanzar(&mut c, mando, &e.andar, 1.0 / 60.0);
+            }
+            c
+        };
+        let c = cruzar(600.0, -1.0, true);
+        assert!(
+            c.en_suelo && (c.y - 343.0).abs() < 2.0 && c.x < 422.0,
+            "{:?}",
+            (c.x, c.y)
+        );
+        assert!(cruzar(600.0, -1.0, false).y < 100.0);
+        let v = cruzar(atril.sitio.0, 1.0, true);
+        assert!(
+            v.en_suelo && (v.y - 343.0).abs() < 2.0 && v.x > 510.0,
+            "{:?}",
+            (v.x, v.y)
+        );
     }
 
     #[test]

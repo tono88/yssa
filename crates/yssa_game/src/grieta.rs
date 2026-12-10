@@ -111,10 +111,13 @@ pub struct Perfil {
     /// Lo que E hace aquí según las reglas propias de la región (el agua
     /// de las galerías); la barra de ayuda lo enseña.
     pub pista_de_region: Option<&'static str>,
+    /// Tras un percance (empaparse) no se anda hasta soltar las teclas: así
+    /// la tecla mantenida no vuelve a meter al narrador donde estaba.
+    pub hasta_soltar: bool,
 }
 
 impl Perfil {
-    fn nuevo() -> Perfil {
+    pub(crate) fn nuevo() -> Perfil {
         let todos: Vec<Escenario> = ESCENARIOS
             .iter()
             .map(|texto| perfil::leer_escenario(texto).expect("los escenarios de perfil cargan"))
@@ -142,6 +145,7 @@ impl Perfil {
             empieza_en_la_camara: false,
             cambio: None,
             pista_de_region: None,
+            hasta_soltar: false,
         }
     }
 
@@ -192,6 +196,12 @@ impl Perfil {
     /// Abajo o cambiando de vista: el narrador del mapa no anda.
     pub fn ocupado(&self) -> bool {
         self.activo || self.cambio.is_some()
+    }
+
+    /// Delante del hueco de la cámara, pise o no (en pausa, o en el aire,
+    /// la física no dice que esté en el suelo).
+    pub fn en_el_zocalo(&self) -> bool {
+        self.activo && self.escenario.junto_a_la_camara(&self.cuerpo)
     }
 
     /// De pie junto a la cámara de la grieta.
@@ -255,7 +265,7 @@ struct Escena;
 #[derive(Component)]
 pub struct DeRegion(pub usize);
 #[derive(Component)]
-struct NarradorDePerfil;
+pub(crate) struct NarradorDePerfil;
 /// El narrador cuando lleva un rato quieto: respira y hace sus gestos, los
 /// mismos en todas partes.
 #[derive(Component)]
@@ -264,6 +274,9 @@ struct NarradorEnReposo;
 const DISTANCIA_DE_HABLAR: f32 = 46.0;
 /// Cuánto tarda en pasar de la pose de la hoja a reposar.
 const TARDA_EN_REPOSAR: f32 = 0.6;
+/// El primer plano de una región, para aclararlo cuando tapa al narrador.
+#[derive(Component)]
+pub(crate) struct PrimerPlano;
 /// Una capa que se mueve a otro ritmo que el plano de juego.
 #[derive(Component)]
 struct Capa(f32);
@@ -439,7 +452,7 @@ pub(crate) fn crear(
         m.habilidades.insert("lampara".into());
         m.habilidades.insert("leer_legajos".into());
         bitacora.anotar(
-            "Los legajos hablan de una mano pintada al fondo de las galerías viejas. Mara anda dentro."
+            "Un legajo de Ilse nombra una mano pintada al fondo de las galerías viejas, detrás del nivel que se seca. Mara anda ahí dentro."
                 .into(),
         );
     }
@@ -669,6 +682,7 @@ pub(crate) fn crear(
                 capa_de("capa_3_frente"),
                 Transform::from_xyz(0.0, 0.0, 4.0),
                 Capa(1.3),
+                PrimerPlano,
             ));
         });
 
@@ -843,11 +857,14 @@ fn mover(
         f32::from(u8::from(teclado.any_pressed(mas)))
             - f32::from(u8::from(teclado.any_pressed(menos)))
     };
+    let lado = eje(
+        [KeyCode::KeyA, KeyCode::ArrowLeft],
+        [KeyCode::KeyD, KeyCode::ArrowRight],
+    );
+    perfil.hasta_soltar &= lado != 0.0;
+    let lado = if perfil.hasta_soltar { 0.0 } else { lado };
     let mando = Mando {
-        lado: eje(
-            [KeyCode::KeyA, KeyCode::ArrowLeft],
-            [KeyCode::KeyD, KeyCode::ArrowRight],
-        ),
+        lado,
         alto: eje(
             [KeyCode::KeyS, KeyCode::ArrowDown],
             [KeyCode::KeyW, KeyCode::ArrowUp],
