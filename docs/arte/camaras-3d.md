@@ -125,3 +125,13 @@ Antes del círculo 4 no se lee nada humano. Los de la sala se hacen con el model
 | `meseta` | La meseta bajo la cápsula y la llanura de la sala |
 
 Láminas en `arte/camaras-3d/capsula/` de project files: `capsula_lamina_dentro.png` y `capsula_lamina_c2.png` a `capsula_lamina_c5.png`. Estas láminas enseñan el giro, así que no van a material público.
+
+## Pasada de coherencia (10 de diciembre)
+
+- `mano_ocre`: pasa de violeta a piedra ocre y gris. Las placas apagadas son gris cálido.
+- `camara_del_laboratorio`: paredes en crema, zócalo de madera y una luz más cálida y fuerte.
+- `camara_grande` y la cápsula de los círculos 2 y 3: la corteza es más clara, del tono de la terraza y el hueco, y hay más cielo entre troncos.
+  - En camara_grande se quitó la columna de hileras más cercana al pasillo.
+  - En la cápsula, los troncos son más finos: seis por fila en vez de siete.
+- No cambian ids, nombres de archivo, piezas jugables ni coordenadas: perilla, pulsos, extremidad y su hombro, agujas, tapas y haces siguen igual.
+- Las versiones anteriores están en project files, en `arte/anterior-2026-12-10-coherencia/`.

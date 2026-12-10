@@ -187,7 +187,7 @@ def mano_ocre(out, figura):
     for k, abierta in estados:
         escena(1920, 1080, linea=0); M.clear()
         piezas = dict(sala=[], lumbreras=[], tapas=[], haces=[], placas=[], manos_ocre=[], escritura=[], vela=[], salida=[])
-        suelo = m('suelo', '#8676a6'); pared = m('pared', '#9a8ab8'); techo = m('techo', '#6a5a8a'); lado = m('lado', '#75659a')
+        suelo = m('suelo', '#b8a88e'); pared = m('pared', '#c4b296'); techo = m('techo', '#8f8272'); lado = m('lado', '#a89a86')
         madera = m('madera', '#b08a5a'); ocre = plano('c_ocre', '#d8843a'); ocre_p = plano('c_ocre_pared', '#c9772e')
         S = piezas['sala']
         S.append(caja('suelo', (0, -1.0, -0.3), (26, 12, 0.6), suelo, 0.05))
@@ -201,11 +201,11 @@ def mano_ocre(out, figura):
         for a, b in zip(bordes[0::2], bordes[1::2]):
             S.append(caja('techo_tramo', ((a + b) / 2, 0, 6.9), (b - a, 2.3, 0.7), techo, 0.02))
         for i in range(14):   # piedras sueltas y bultos del suelo, para que no sea un plano
-            S.append(esfera('piedra', (rnd.uniform(-12, 12), rnd.uniform(-5.5, 3.5), 0.02), rnd.uniform(0.15, 0.35), m('piedra', '#a496c0'), esc=(1.4, 1.1, 0.45)))
+            S.append(esfera('piedra', (rnd.uniform(-12, 12), rnd.uniform(-5.5, 3.5), 0.02), rnd.uniform(0.15, 0.35), m('piedra', '#a69e92'), esc=(1.4, 1.1, 0.45)))
         for i, x in enumerate(LX):
             L = piezas['lumbreras']
             for dx, dy, w, d in ((-1.25, 0, 0.2, 2.7), (1.25, 0, 0.2, 2.7), (0, -1.25, 2.7, 0.2), (0, 1.25, 2.7, 0.2)):
-                L.append(caja(f'marco_{i}', (x + dx, dy, 6.5), (w, d, 0.24), m('marco', '#8a7aa8'), 0.03))
+                L.append(caja(f'marco_{i}', (x + dx, dy, 6.5), (w, d, 0.24), m('marco', '#9a8c78'), 0.03))
             L.append(cilindro(f'poste_{i}', (x, -1.6, 0.65), 0.08, 1.3, madera))
             L.append(esfera(f'perilla_{i}', (x, -1.6, 1.4), 0.2, m('perilla', '#d8ccba')))
             L += cuerda((x, -1.6, 1.4), (x, -0.3, 6.4), comba=0.05, r=0.025, mat=m('cuerda', '#c9a060'))
@@ -215,7 +215,7 @@ def mano_ocre(out, figura):
             piezas['haces'].append(haz)
             if not abierta_i and k < 2: haz.hide_render = True
             if k == 2: haz.hide_render = True
-            piezas['placas'].append(cilindro(f'placa_{i}', (x, 0, 0.05), 1.15, 0.1, plano('c_placa_luz', '#fff3a8') if abierta_i else m('placa', '#6a5a8a')))
+            piezas['placas'].append(cilindro(f'placa_{i}', (x, 0, 0.05), 1.15, 0.1, plano('c_placa_luz', '#fff3a8') if abierta_i else m('placa', '#8f8270')))
         # manos ocre del suelo junto a la primera y la última lumbrera: laten como señal en el juego
         piezas['manos_ocre'] += mano_plana('mano_suelo_0', (LX[0] - 1.9, -0.9, 0.03), 0.62, ocre, rot=0.2)
         piezas['manos_ocre'] += mano_plana('mano_suelo_4', (LX[4] + 1.9, -0.9, 0.03), 0.62, ocre, rot=-0.2)
@@ -265,10 +265,10 @@ def camara_del_laboratorio(out, figura):
     escena(1920, 1080, linea=0); M.clear()
     piezas = dict(sala=[], cabina=[], puerta=[], mesas=[], relojes=[], agujas=[], reacciones=[], levaduras=[], masas=[], cable=[], higrometros=[], enchufe=[])
     S = piezas['sala']
-    S.append(caja('suelo', (0, -3, -0.1), (14, 16, 0.2), m('suelo_lab', '#cfc2ae'), 0.02))
-    S.append(caja('pared_fondo', (0, 5.0, 2.0), (14, 0.2, 4.0), m('pared_lab', '#dfe6e2'), 0.02))
-    S.append(caja('pared_izq', (-7.0, 0, 2.0), (0.2, 10, 4.0), m('pared_lab2', '#d3dcd8'), 0.02))
-    S.append(caja('zocalo', (0, 4.85, 0.25), (14, 0.12, 0.5), m('zocalo', '#a8b8b2'), 0.01))
+    S.append(caja('suelo', (0, -3, -0.1), (14, 16, 0.2), m('suelo_lab', '#d9c4a0'), 0.02))
+    S.append(caja('pared_fondo', (0, 5.0, 2.0), (14, 0.2, 4.0), m('pared_lab', '#f0e2c6'), 0.02))
+    S.append(caja('pared_izq', (-7.0, 0, 2.0), (0.2, 10, 4.0), m('pared_lab2', '#e6d4b4'), 0.02))
+    S.append(caja('zocalo', (0, 4.85, 0.25), (14, 0.12, 0.5), m('zocalo', '#c49a6c'), 0.01))
     for x in (-3.5, 3.5):   # ventanas altas con luz pálida
         S.append(caja('ventana', (x, 4.88, 2.9), (1.8, 0.05, 1.1), plano('c_ventana', '#f6efd2')))
         S.append(caja('marco_v', (x, 4.86, 2.9), (2.0, 0.06, 1.3), m('marco_v', '#9a8a74'), 0.02))
@@ -285,14 +285,14 @@ def camara_del_laboratorio(out, figura):
     bpy.context.view_layer.objects.active = cab
     for md in list(cab.modifiers): bpy.ops.object.modifier_apply(modifier=md.name)
     bpy.data.objects.remove(hueco)
-    cab.data.materials.append(m('chapa', '#9fb3b8')); bpy.ops.object.shade_smooth(); piezas['cabina'].append(cab)
+    cab.data.materials.append(m('chapa', '#b9c4b4')); bpy.ops.object.shade_smooth(); piezas['cabina'].append(cab)
     piezas['cabina'].append(cilindro('techo_cabina', (C[0], C[1], 2.85), R + 0.08, 0.12, m('chapa2', '#86999e')))
     for k in range(16):
         a = k / 16 * 2 * math.pi
         if abs(math.sin(a) + 1) < 0.2: continue
         piezas['cabina'].append(esfera('remache', (C[0] + math.cos(a) * (R + 0.04), C[1] + math.sin(a) * (R + 0.04), 2.5), 0.04, m('remache', '#6e7f84')))
     piezas['cabina'].append(cilindro('ojo_de_buey', (C[0] + 1.2, C[1] - 1.22, 1.9), 0.3, 0.1, m('laton', '#d9a84e'), rot=(math.pi / 2, 0, -0.8)))
-    piezas['puerta'].append(caja('puerta', (C[0] - 0.62, C[1] - R - 0.35, 1.15), (0.06, 1.1, 2.2), m('chapa', '#9fb3b8'), 0.02, rot=(0, 0, 0.5)))
+    piezas['puerta'].append(caja('puerta', (C[0] - 0.62, C[1] - R - 0.35, 1.15), (0.06, 1.1, 2.2), m('chapa', '#b9c4b4'), 0.02, rot=(0, 0, 0.5)))
     piezas['puerta'].append(cilindro('pomo_puerta', (C[0] - 0.3, C[1] - R - 0.75, 1.15), 0.05, 0.12, m('laton', '#d9a84e'), rot=(0, math.pi / 2, 0.5)))
     # mesas: la de fuera, junto a la pared; la de dentro, una repisa en la cabina
     ME = piezas['mesas']
@@ -315,7 +315,7 @@ def camara_del_laboratorio(out, figura):
     if figura:
         import narrador3d
         narrador3d.narrador(loc=(0.2, -1.2, 0.0), rotz=math.pi * 0.85)
-    sol((0.3, 0.6, -0.7), 2.8); relleno(0.6)
+    sol((0.3, 0.6, -0.7), 3.6, color='#fff1d6'); relleno(0.75)
     camara((-4.6, -4.6, 2.3), (0.9, 2.3, 1.1), lente=19)
     r = f'{out}/camara_del_laboratorio_lamina.png'; render(r); mancha(r, r, 1.0, semilla=62)
     for nom, objs in piezas.items():
@@ -435,21 +435,21 @@ def camara_grande(out, figura):
         # las hileras: troncos con bandas a los lados, más cerca y más bajos que el de la plataforma
         cols = ['#c7b3d6', '#a9c3d9', '#e2c79e', '#b5cfae']
         for fila, y in enumerate((70, 130, 190)):
-            for x in (-190, -135, -80, 80, 135, 190):
+            for x in (-200, -140, 140, 200):
                 xx = x + rnd.uniform(-10, 10) + fila * 8
                 r_ = rnd.uniform(9, 12)
-                piezas['hileras'].append(cilindro('tronco_hilera', (xx, y, 400), r_, 800, m('corteza_h', '#9c8574', 0.15), seg=40))
+                piezas['hileras'].append(cilindro('tronco_hilera', (xx, y, 400), r_, 800, m('corteza_h', '#c4b09c', 0.15), seg=40))
                 for b in range(2):
                     piezas['hileras'].append(cilindro('banda_hilera', (xx, y, 55 + b * 30), r_ * 1.04, 6, m(f'banda_h{(fila + b) % 4}', cols[(fila + b + int(x)) % 4]), seg=40))
         # la plataforma alzada y uno aparte
         piezas['plataforma'].append(caja('plataforma', (0, 380, 15), (260, 110, 30), m('plataforma', '#c9b79c'), 0.5))
         piezas['plataforma'].append(caja('frente_plataforma', (0, 324.5, 15), (260, 1, 30), m('frente_p', '#b3a184'), 0.2))
         UA = piezas['uno_aparte']
-        UA.append(cilindro('uno_aparte', (0, 340, 30 + 400), 28, 800, m('corteza_u', '#a08a78', 0.15), seg=48))
+        UA.append(cilindro('uno_aparte', (0, 340, 30 + 400), 28, 800, m('corteza_u', '#c9b5a0', 0.15), seg=48))
         for b, (z, col) in enumerate(((80, '#b5cfae'), (120, '#a9c3d9'), (175, '#e8cdb8'))):   # la última, tibia: primer grado de piel
             UA.append(cilindro(f'banda_u{b}', (0, 340, z), 29.2, 14, m(f'banda_u{b}', col), seg=48))
         piezas['extremidad'].append(extremidad_con_hombro('extremidad', (30, 335, 200), 11, 420, ang,
-                                                          m('corteza_x', '#a08a78', 0.15), [(40, '#a9c3d9'), (95, '#e2c79e')]))
+                                                          m('corteza_x', '#c9b5a0', 0.15), [(40, '#a9c3d9'), (95, '#e2c79e')]))
         # lejos: muro pálido muy alto con una franja clara (sin ventanas legibles todavía)
         piezas['lejos'].append(caja('muro_lejos', (0, 900, 300), (3000, 10, 800), m('muro_l', '#dcd4c8', 0.3), 0.5))
         piezas['lejos'].append(caja('suelo_lejos', (0, 400, -1.5), (3000, 1400, 2), m('suelo_l', '#d7cdbb'), 0.5))
@@ -526,9 +526,9 @@ def capsula(out, figura):
         tibia = '#e8cdb8'; cols = ['#c7b3d6', '#a9c3d9', '#e2c79e', '#b5cfae']
         if circ <= 3:
             for fila, (y, s_) in enumerate(filas):
-                for j in range(7):
-                    x = (j - 3) * 95 + s_ * 25 + rnd.uniform(-10, 10); r_ = rnd.uniform(16, 22)
-                    F.append(cilindro('tronco_sala', (x, y, 400), r_, 860, m('corteza_s', '#a08a78', 0.15), seg=40))
+                for j in range(6):
+                    x = (j - 2.5) * 120 + s_ * 25 + rnd.uniform(-10, 10); r_ = rnd.uniform(11, 15)
+                    F.append(cilindro('tronco_sala', (x, y, 400), r_, 860, m('corteza_s', '#c4b09c', 0.15), seg=40))
                     F.append(cilindro('banda_sala', (x, y, 120 + rnd.uniform(-10, 10)), r_ * 1.04, 14, m(f'banda_s{j % 4}', cols[(j + fila) % 4]), seg=40))
                     F.append(cilindro('banda_tibia', (x, y, 175), r_ * 1.04, 12, m('tibia', tibia), seg=40))
                     if circ == 3:   # segundo grado: otra banda tibia más ancha, más arriba

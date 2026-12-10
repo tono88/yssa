@@ -511,6 +511,7 @@ print('puertas', len(DOORS), flush=True)
 # borde para Bevy: el mapa se pinta hasta la orilla y una mascara de borde de acuarela lo funde con la madera de la sala
 dist_ = np.minimum(np.minimum(xx, W - 1 - xx), np.minimum(yy, H - 1 - yy))
 borde = smooth(dist_ - 30 - 90 * LZ.N_MID - 40 * LZ.N_LOW, 0, 160)
+L['tinta'][1] *= 0.12   # mancha suelta sin contorno (decisión de Ana del 8 de diciembre): la tinta queda como un susurro
 PRE = {n: L[n][1].copy() for n in ORDER}   # alfas antes del margen de papel
 LZ.margen(keep=('papel', 'etiquetas'), pad=24)
 L['copas'][1] *= 0.6  # las copas se ven a medias: el juego las aclara aun mas cuando el jugador entra debajo

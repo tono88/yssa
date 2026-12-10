@@ -163,6 +163,7 @@ for t, (x_, y_) in (('Patio del viajero', (860, 300)), ('Cobertizo', (230, 820))
     d.text((x_, y_), t, font=f, fill=(70, 56, 44, 230))
 a = np.asarray(lab, np.float32) / 255; L['etiquetas'][0][:] = a[..., :3]; L['etiquetas'][1][:] = a[..., 3]
 
+L['tinta'][1] *= 0.12   # mancha suelta sin contorno (decisión de Ana del 8 de diciembre): la tinta queda como un susurro
 prev = LZ.compose(); prev.save(os.path.join(OUT, 'regreso_vista_previa.png'))
 bdir = os.path.join(OUT, 'bevy'); os.makedirs(bdir, exist_ok=True)
 keep = LZ.order; LZ.order = ORDER[:ORDER.index('tinta') + 1]; LZ.compose().save(os.path.join(bdir, 'fondo.png')); LZ.order = keep
