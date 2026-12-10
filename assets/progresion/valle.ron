@@ -166,4 +166,18 @@ Progresion(
         Pide(abre: "camara_grande", cond: Hizo("error_de_niko")),
         Pide(abre: "capsula", cond: Hizo("entro_en_la_capsula")),
     ],
+
+    // Secretos de sala (issue 76). Cada uno se encuentra de una manera distinta: que ninguna región
+    // repita el patrón de la anterior. Los textos y requisitos están en assets/guion (mismo id).
+    secretos: [
+        Secreto(id: "cordel_de_otro", circulo: 1, region: "grietas_del_norte", se_llega: "Subir por cuerda a una repisa fuera de ruta (rutas_y_cuerdas)."),
+        Secreto(id: "rincon_del_perro", circulo: 1, region: "grietas_del_norte", se_llega: "Rodear el torno: está detrás de algo que se usa sin mirar."),
+        Secreto(id: "raya_sin_nombre", circulo: 0, region: "grietas_del_norte", se_llega: "Pisar solo las líneas que los niños enseñaron a Ari: el camino lo da otra persona."),
+        Secreto(id: "vaso_boca_arriba", circulo: 0, region: "grietas_del_norte", se_llega: "Cruzar por la fibra azul, el puente que solo usan los niños: un salto que los mayores no hacen."),
+        Secreto(id: "atril_de_piedra", circulo: 0, region: "galerias_viejas", se_llega: "Mirar con luz: seguir la música de los domingos hasta el fondo de lo oscuro con la lámpara."),
+        Secreto(id: "frascos_de_edda", circulo: 0, region: "galerias_viejas", se_llega: "Usar una herramienta: la tabla suelta se quita con el taladro, al final del túnel."),
+        Secreto(id: "nombres_del_archivero", circulo: 0, region: "instituto_y_archivo", se_llega: "Volver con un saber (leer_legajos) y bajar hasta lo más hondo, más allá de lo que se venía a buscar."),
+        Secreto(id: "plomada_del_borde", circulo: 1, region: "borde_norte", se_llega: "Llegar al final de la cornisa y quedarse quieto: solo se ve al dejar de andar."),
+        Secreto(id: "tablon_de_muescas", circulo: 1, region: "borde_poniente", se_llega: "Pasar entre la cuadrilla con el saber de Arno: se llega preguntando, no trepando."),
+    ],
 )
