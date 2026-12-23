@@ -14,12 +14,18 @@ Las hojas aparte tienen el mismo formato que el mapa del Valle
 - `zonas.ron` y `rincones.ron` (vacío: lo que hay que mirar lo dice el guion).
 - `rejilla.bin`: como la del Valle, celdas de 8 px con (zona, caminable).
 
+La hoja del regreso también: el brote, el cordel, la vela y la piedra que se
+aparta son dibujos vivos del juego (`crates/yssa_game/src/brote.rs`), así que
+el suelo se toma de `bevy/fondo_patio_vacio.png`, que es el de la lámina sin
+ellos, y las demás piedras del corro no se pisan.
+
 La meseta lleva un arreglo: en la lámina la cápsula es un disco macizo y su
 zona, todo el cerco. En el juego se entra en ella: el disco se pisa, se llega
 por la escotilla y la zona `capsula` es solo el interior.
 
 Requiere Pillow y numpy.
 """
+import math
 import re
 import sys
 from pathlib import Path
@@ -35,10 +41,28 @@ CAPSULA = (1480, 640, 88)
 ESCOTILLA = (1368, 640)
 
 
+# El corro de piedras del patio del viajero: centro, radios y la que falta (la
+# que se aparta, la de delante). Es el mismo trazo de `regreso.py`.
+CORRO = (860, 560, 70, 46)
+PIEDRAS, LA_QUE_SE_APARTA = 9, 2
+
+
+def piedras_del_corro() -> list[tuple[float, float]]:
+    cx, cy, rx, ry = CORRO
+    angulos = [(k, k / PIEDRAS * 2 * math.pi + 0.3) for k in range(PIEDRAS)]
+    return [
+        (cx + rx * math.cos(a) * (1 + 0.2 * (k % 2)), cy + ry * math.sin(a))
+        for k, a in angulos
+        if k != LA_QUE_SE_APARTA
+    ]
+
+
 def main(origen: Path, destino: Path) -> None:
     destino.mkdir(parents=True, exist_ok=True)
-    fondo = Image.open(origen / "bevy" / "fondo.png").convert("RGBA")
-    for capa in ["brote", "salpicaduras"]:
+    vacio = origen / "bevy" / "fondo_patio_vacio.png"
+    es_el_regreso = vacio.exists()
+    fondo = Image.open(vacio if es_el_regreso else origen / "bevy" / "fondo.png").convert("RGBA")
+    for capa in ["salpicaduras"]:
         ruta = origen / "bevy" / f"{capa}.png"
         if ruta.exists():
             fondo.alpha_composite(Image.open(ruta).convert("RGBA"))
