@@ -13,7 +13,7 @@ from crayon import crayon_capa
 from PIL import Image
 
 GESTO = {'narrador': ('mirar_reloj', [0, 2, 3, 6]), 'clara': ('mecer_a_compas', [0, 1, 2, 3]), 'ari': ('cordel', [0, 2, 4, 6]), 'joel': ('nudo', [0, 2, 4, 6])}
-ALTURA_CARA = {'narrador': 1.56, 'clara': 1.58, 'ari': 1.09, 'joel': 1.6}
+ALTURA_CARA = {'narrador': 1.56, 'clara': 1.58, 'ari': 1.09, 'joel': 1.6, 'noa': 0.86}
 
 def gesto(pid):
     if pid in GESTO: return GESTO[pid]
@@ -24,7 +24,7 @@ def gesto(pid):
 def altura_cara(pid):
     if pid in ALTURA_CARA: return ALTURA_CARA[pid]
     return PJ.ELENCO[pid]['altura'] * 0.94
-ORTO = {'joel': 0.78}
+ORTO = {'joel': 0.78, 'noa': 0.5}
 
 def render(pid, fr, ruta):
     escena(512, 640, linea=0); bpy.context.scene.render.film_transparent = True

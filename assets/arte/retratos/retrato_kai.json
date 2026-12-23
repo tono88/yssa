@@ -1,0 +1,23 @@
+{
+ "imagen": "retrato_kai.png",
+ "celda": [
+  256,
+  320
+ ],
+ "columnas": 4,
+ "animaciones": {
+  "respirar": {
+   "fila": 0,
+   "cuadros": 4,
+   "fps": 3,
+   "bucle": true
+  },
+  "gesto_girar_anillo": {
+   "fila": 1,
+   "cuadros": 4,
+   "fps": 4,
+   "bucle": false
+  }
+ },
+ "nota": "Desde el modelo 3D en crayón (tools/arte/3d/retratos.py). En reposo, respirar siempre; cada 6-12 s al azar, gesto_girar_anillo una vez y vuelve a respirar. Emil gira el anillo en el dedo con el pulgar, las manos juntas a la altura de la cintura."
+}
