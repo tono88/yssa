@@ -179,98 +179,110 @@ const LUZ: Vec3 = Vec3::new(-0.42, 0.38, 0.82);
 /// La malla de lo levantado. Donde lo que no se pisa toca suelo sube una
 /// pared corta; de ahí hacia dentro, el papel se comba hacia arriba como un
 /// tejado bajo. La pintura es la de la hoja, con la luz de cada cara.
+///
+/// El contorno no sigue la rejilla celda a celda: se traza entre los centros
+/// de las celdas, de modo que un borde en diagonal o en curva sale en
+/// chaflán y no en escalera. Los tramos rectos caen donde caían.
 fn malla(mapa: &Mapa) -> Mesh {
     let (nx, ny, hondo) = hondura(mapa);
     let (ox, oy) = mapa.origen();
     let (w, h) = (mapa.datos.tamano.0 as f32, mapa.datos.tamano.1 as f32);
-    // La hondura de una celda; fuera de la hoja no hay nada.
-    let de = |i: isize, j: isize| -> Option<u8> {
-        (i >= 0 && j >= 0 && i < nx as isize && j < ny as isize)
-            .then(|| hondo[j as usize * nx + i as usize])
+    // La hondura de una celda; fuera de la hoja vale la del borde, para que
+    // la hoja no acabe en una pared.
+    let de = |i: isize, j: isize| -> u8 {
+        let (i, j) = (i.clamp(0, nx as isize - 1), j.clamp(0, ny as isize - 1));
+        hondo[j as usize * nx + i as usize]
     };
-    // La altura en una esquina: a ras de pared si toca suelo; si no, lo
-    // que piden de media las celdas que la rodean.
-    let esquina = |i: isize, j: isize| -> f32 {
-        let alrededor: Vec<u8> = [(i - 1, j - 1), (i, j - 1), (i - 1, j), (i, j)]
-            .into_iter()
-            .filter_map(|(a, b)| de(a, b))
-            .collect();
-        if alrededor.contains(&0) {
-            return ALTO_AL_BORDE;
-        }
-        let dentro: f32 = alrededor.iter().map(|d| (*d - 1) as f32).sum();
-        ALTO_AL_BORDE + ALTO_POR_CELDA * dentro / alrededor.len().max(1) as f32
+    // El centro de una celda, en px de la hoja, con lo que sube: lo que
+    // piden de media ella y las que la rodean, para que un poste de tres
+    // celdas no acabe en pico y un muro ancho se combe poco a poco.
+    let centro = |i: isize, j: isize| -> (f32, f32, f32) {
+        let dentro: f32 = (-1..=1)
+            .flat_map(|b| (-1..=1).map(move |a| (a, b)))
+            .map(|(a, b)| f32::from(de(i + a, j + b).saturating_sub(1)))
+            .sum();
+        let sube = ALTO_AL_BORDE + ALTO_POR_CELDA * dentro / 9.0;
+        ((i as f32 + 0.5) * CELDA, (j as f32 + 0.5) * CELDA, sube)
     };
     let mut sitios: Vec<[f32; 3]> = Vec::new();
     let mut pintura: Vec<[f32; 2]> = Vec::new();
     let mut luz: Vec<[f32; 4]> = Vec::new();
     let mut orden: Vec<u32> = Vec::new();
-    // Un cuadro: cuatro esquinas en px de la hoja, con su altura.
-    let mut cuadro = |esquinas: [(f32, f32, f32); 4], claro: Option<f32>| {
+    // Una cara: sus esquinas en px de la hoja, con su altura, dadas en
+    // orden contrario al reloj vistas desde arriba.
+    let mut cara = |esquinas: &[(f32, f32, f32)], claro: Option<f32>| {
         let base = sitios.len() as u32;
-        let en_el_mundo = esquinas.map(|(x, y, z)| a_mundo(mapa, (ox + x, oy + y)).extend(z));
-        // Sin luz dada, la que le toca por cómo está inclinado.
+        let en_el_mundo: Vec<Vec3> = esquinas
+            .iter()
+            .map(|&(x, y, z)| a_mundo(mapa, (ox + x, oy + y)).extend(z))
+            .collect();
+        // Sin luz dada, la que le toca por cómo está inclinada.
         let claro = claro.unwrap_or_else(|| {
-            let normal = (en_el_mundo[1] - en_el_mundo[0])
-                .cross(en_el_mundo[3] - en_el_mundo[0])
-                .normalize_or_zero();
-            0.66 + 0.4 * normal.dot(LUZ.normalize()).max(0.0)
+            let n = en_el_mundo.len();
+            let normal: Vec3 = (0..n)
+                .map(|k| en_el_mundo[k].cross(en_el_mundo[(k + 1) % n]))
+                .sum();
+            0.66 + 0.4 * normal.normalize_or_zero().dot(LUZ.normalize()).max(0.0)
         });
-        for (m, (x, y, _)) in en_el_mundo.iter().zip(esquinas) {
+        for (m, &(x, y, _)) in en_el_mundo.iter().zip(esquinas) {
             sitios.push(m.to_array());
             pintura.push([x / w, y / h]);
             luz.push([claro, claro, claro, 1.0]);
         }
-        orden.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+        for k in 1..esquinas.len() as u32 - 1 {
+            orden.extend([base, base + k, base + k + 1]);
+        }
     };
-    for j in 0..ny as isize {
-        let (norte, sur) = (j as f32 * CELDA, (j + 1) as f32 * CELDA);
-        for i in 0..nx as isize {
-            if de(i, j) == Some(0) {
+    // Entre cada cuatro centros vecinos, la parte levantada: sus centros
+    // levantados y, donde un lado pasa de levantado a suelo, su mitad.
+    for j in -1..ny as isize {
+        for i in -1..nx as isize {
+            // Noroeste, suroeste, sureste, noreste: contra el reloj.
+            let vecinos = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)];
+            let sube = vecinos.map(|(a, b)| de(a, b) > 0);
+            if !sube.contains(&true) {
                 continue;
             }
-            let (oeste, este) = (i as f32 * CELDA, (i + 1) as f32 * CELDA);
-            cuadro(
-                [
-                    (oeste, norte, esquina(i, j)),
-                    (oeste, sur, esquina(i, j + 1)),
-                    (este, sur, esquina(i + 1, j + 1)),
-                    (este, norte, esquina(i + 1, j)),
-                ],
-                None,
-            );
-            // Las paredes: donde al lado se pisa. La del norte no se ve nunca.
-            if de(i, j + 1) == Some(0) {
-                cuadro(
-                    [
-                        (oeste, sur - 0.01, ALTO_AL_BORDE),
-                        (oeste, sur, 0.0),
-                        (este, sur, 0.0),
-                        (este, sur - 0.01, ALTO_AL_BORDE),
-                    ],
-                    Some(CARA_AL_SUR),
-                );
+            let puntos = vecinos.map(|(a, b)| centro(a, b));
+            // Cada esquina de la cara, y si es la mitad de un lado.
+            let mut arriba: Vec<((f32, f32, f32), bool)> = Vec::with_capacity(8);
+            for k in 0..4 {
+                let sig = (k + 1) % 4;
+                if sube[k] {
+                    arriba.push((puntos[k], false));
+                }
+                if sube[k] != sube[sig] {
+                    let mitad = (
+                        (puntos[k].0 + puntos[sig].0) / 2.0,
+                        (puntos[k].1 + puntos[sig].1) / 2.0,
+                        ALTO_AL_BORDE,
+                    );
+                    arriba.push((mitad, true));
+                }
             }
-            if de(i - 1, j) == Some(0) {
-                cuadro(
-                    [
-                        (oeste, norte, ALTO_AL_BORDE),
-                        (oeste, norte, 0.0),
-                        (oeste, sur, 0.0),
-                        (oeste, sur, ALTO_AL_BORDE),
+            let esquinas: Vec<(f32, f32, f32)> = arriba.iter().map(|(p, _)| *p).collect();
+            cara(&esquinas, None);
+            // Las paredes: de mitad a mitad, que es por donde pasa el borde.
+            for n in 0..arriba.len() {
+                let ((desde, una), (hasta, otra)) = (arriba[n], arriba[(n + 1) % arriba.len()]);
+                if !(una && otra) {
+                    continue;
+                }
+                // Hacia dónde mira, en px de la hoja (la y baja al sur). La
+                // que mira al norte no se ve nunca; la del sur va más en sombra.
+                let fuera = Vec2::new(desde.1 - hasta.1, hasta.0 - desde.0).normalize_or_zero();
+                if fuera.y < -0.9 {
+                    continue;
+                }
+                let claro = CARA_AL_LADO + (CARA_AL_SUR - CARA_AL_LADO) * fuera.y.max(0.0);
+                cara(
+                    &[
+                        (desde.0, desde.1, ALTO_AL_BORDE),
+                        (desde.0, desde.1, 0.0),
+                        (hasta.0, hasta.1, 0.0),
+                        (hasta.0, hasta.1, ALTO_AL_BORDE),
                     ],
-                    Some(CARA_AL_LADO),
-                );
-            }
-            if de(i + 1, j) == Some(0) {
-                cuadro(
-                    [
-                        (este, sur, ALTO_AL_BORDE),
-                        (este, sur, 0.0),
-                        (este, norte, 0.0),
-                        (este, norte, ALTO_AL_BORDE),
-                    ],
-                    Some(CARA_AL_LADO),
+                    Some(claro),
                 );
             }
         }
