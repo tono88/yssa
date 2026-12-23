@@ -617,7 +617,7 @@ pub struct Hecho {
     pub notas: Vec<String>,
     /// Lo que el guion contesta.
     pub sucesos: Vec<Suceso>,
-    /// Días que pasaron abajo, sin contar lo que cobre el guion.
+    /// Días que pasaron abajo: los destellos y lo que cobre el guion.
     pub dias: i32,
 }
 
@@ -1203,10 +1203,8 @@ impl Matriz {
         }
 
         let dias = self.dias_por_destello * destellos.len() as i32;
-        let mut hecho = Hecho {
-            dias,
-            ..Default::default()
-        };
+        let antes = clave(&partida.mundo, DIAS_ABAJO);
+        let mut hecho = Hecho::default();
         *partida.mundo.claves.entry(DIAS_ABAJO.into()).or_insert(0) += dias;
         // Lo que sale bien dibujado una vez se queda en el cuaderno.
         for l in &lecturas {
@@ -1220,6 +1218,7 @@ impl Matriz {
             }
         }
         self.contestar(partida, &lecturas, &destellos, &mut hecho);
+        hecho.dias = clave(&partida.mundo, DIAS_ABAJO) - antes;
         mesa.borrar();
         hecho
     }
@@ -1372,7 +1371,6 @@ impl Matriz {
             Some(l) => {
                 *partida.mundo.claves.entry(DIAS_ABAJO.into()).or_insert(0) +=
                     self.dias_por_ejemplo;
-                hecho.dias += self.dias_por_ejemplo;
                 self.otra_muestra(partida, l, hecho);
             }
             None => {
@@ -2071,12 +2069,15 @@ mod tests {
         let h = mandar(&m, &mut p, &[izquierda, Forma::Muchos.cuadro()]);
         assert!(h.sucesos.is_empty());
         assert!(!p.mundo.hechos.contains("pidio_mas_ejemplos"));
-        // La primera vez lo cuenta el guion y trae otra muestra.
+        // La primera vez lo cuenta el guion y trae otra muestra. Se dice todo
+        // lo que pasó abajo: los destellos y la ausencia del guion.
+        let antes = clave(&p.mundo, DIAS_ABAJO);
         let h = mandar(&m, &mut p, &pedir);
         assert!(p.mundo.hechos.contains("pidio_mas_ejemplos"));
         assert!(p.mundo.hechos.contains("cuarenta_segundos"));
         assert_eq!(m.lo_enseniado(&p).unwrap().1.len(), 2);
-        assert_eq!(h.dias, 2 * m.dias_por_destello);
+        assert_eq!(clave(&p.mundo, DIAS_ABAJO), antes + h.dias);
+        assert_eq!(abajo(h.dias), "un año y medio");
         // Después ya es un gesto sabido, y cada ejemplo cuesta.
         let mut mesa = Mesa::default();
         assert!(m.acciones(&p, &mesa).contains(&Accion::OtroEjemplo));
@@ -2204,8 +2205,9 @@ mod tests {
         assert!(h.sucesos.is_empty());
         assert_eq!(clave(&p.mundo, DIAS_ABAJO), dias, "avisar no cuesta");
         assert_eq!(mesa.mensaje.len(), 4, "el mensaje sigue en la matriz");
-        // Mandado otra vez, va.
-        m.mandar(&mut p, &mut mesa);
+        // Mandado otra vez, va, y se dice todo lo que cuesta.
+        let h = m.mandar(&mut p, &mut mesa);
+        assert_eq!(clave(&p.mundo, DIAS_ABAJO), dias + h.dias);
         assert!(p.mundo.hechos.contains("propuesta_proteger_primero"));
         assert!(p.mundo.hechos.contains("primero_proteger"));
         assert!(!p.mundo.hechos.contains("final_sobre_nosotros"));
