@@ -241,3 +241,40 @@ fn el_juego_entero_se_juega_hasta_el_final() {
     assert!(p.guion.fichas.len() > 150);
     assert!(p.fichas_por_recientes().len() > 100);
 }
+
+/// En los siete guiones, lo que de las acotaciones llega a la pantalla no
+/// le habla a quien hace el juego: ni del jugador, ni de la cámara que se
+/// mueve, ni de la interfaz. Y la acotación que cuenta el mundo no se pierde.
+#[test]
+fn las_acotaciones_que_se_leen_no_dirigen_el_juego() {
+    let mut leidas = 0;
+    let mut calladas = 0;
+    for n in 0..=6 {
+        let texto = std::fs::read_to_string(format!(
+            "{}/../../assets/guion/circulo_{n}.ron",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap();
+        let g = guion::leer(&texto).unwrap();
+        let lineas = g
+            .escenas
+            .iter()
+            .flat_map(|e| &e.lineas)
+            .chain(g.relecturas.iter().flat_map(|r| &r.lineas))
+            .chain(g.no_es_para_mi.iter());
+        for l in lineas.filter(|l| l.acotacion.is_some()) {
+            let Some(a) = l.ambiente() else {
+                calladas += 1;
+                continue;
+            };
+            leidas += 1;
+            let f = a.to_lowercase();
+            for no in ["jugador", "vista 3d", " 2d", "interfaz", "el juego", "`"] {
+                assert!(!f.contains(no), "círculo {n}: «{a}»");
+            }
+        }
+    }
+    // Casi todas cuentan el mundo: las que se callan enteras son pocas.
+    assert!(leidas > 200, "{leidas}");
+    assert!((1..=20).contains(&calladas), "{calladas}");
+}

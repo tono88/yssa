@@ -180,6 +180,50 @@ pub struct Linea {
     pub fuente: Fuente,
 }
 
+/// Señas de que una frase de una acotación le habla a quien hace el juego
+/// (la cámara, la interfaz, el jugador) y no cuenta lo que se ve en el mundo.
+const DE_DIRECCION: [&str; 20] = [
+    "jugador",
+    "vista 3d",
+    " 2d",
+    "cámara a ",
+    "la cámara queda",
+    "la cámara sube",
+    "la cámara sale",
+    "la cámara se ",
+    "la cámara colapsa",
+    "la cámara empieza",
+    "momento de cámara",
+    "la interfaz",
+    "el juego",
+    "en pantalla",
+    "dos controles",
+    "contador discreto",
+    "el mapa",
+    "del mapa",
+    "el narrador se ve y se mueve",
+    "el narrador sigue igual",
+];
+
+impl Linea {
+    /// Lo que de la acotación se puede leer como texto de ambiente: las
+    /// frases que cuentan lo que se ve. Las que dirigen la cámara, la
+    /// interfaz o al jugador son para quien hace el juego y no se enseñan.
+    /// El guion no se toca: aquí solo se decide qué se escribe en pantalla.
+    pub fn ambiente(&self) -> Option<String> {
+        let acotacion = self.acotacion.as_deref()?;
+        let se_ve: Vec<&str> = acotacion
+            .split_inclusive(". ")
+            .map(str::trim)
+            .filter(|frase| {
+                let f = frase.to_lowercase();
+                !f.contains('`') && !DE_DIRECCION.iter().any(|d| f.contains(d))
+            })
+            .collect();
+        (!se_ve.is_empty()).then(|| se_ve.join(" "))
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct Escena {
     pub id: String,
@@ -797,6 +841,55 @@ fn registrar<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn con_acotacion(a: &str) -> Linea {
+        Linea {
+            quien: "narrador".into(),
+            texto: "…".into(),
+            acotacion: Some(a.into()),
+            fuente: Fuente::Nuevo,
+        }
+    }
+
+    #[test]
+    fn de_la_acotacion_se_lee_lo_que_se_ve_y_no_la_direccion() {
+        // Lo que cuenta el mundo se lee entero.
+        assert_eq!(
+            con_acotacion("Tiende el cordel.").ambiente().as_deref(),
+            Some("Tiende el cordel.")
+        );
+        // De una acotación mixta queda lo que se ve.
+        assert_eq!(
+            con_acotacion("Solo se oye el tic. La cámara empieza a subir.")
+                .ambiente()
+                .as_deref(),
+            Some("Solo se oye el tic.")
+        );
+        assert_eq!(
+            con_acotacion("El nudo lo hace Elin. El jugador solo mira.")
+                .ambiente()
+                .as_deref(),
+            Some("El nudo lo hace Elin.")
+        );
+        // La que solo dirige no se enseña.
+        assert_eq!(
+            con_acotacion(
+                "La cámara queda libre dentro de la sala. El narrador sigue igual, sentado, con el reloj en la mano."
+            )
+            .ambiente(),
+            None
+        );
+        // Una cámara que está en el mundo sí se cuenta.
+        assert!(
+            con_acotacion("Tres de la madrugada. Cámara térmica.")
+                .ambiente()
+                .is_some_and(|a| a.contains("Cámara térmica"))
+        );
+        // Sin acotación no hay nada que leer.
+        let mut sin = con_acotacion("x");
+        sin.acotacion = None;
+        assert_eq!(sin.ambiente(), None);
+    }
 
     const MUESTRA: &str = r#"
     Guion(

@@ -2182,8 +2182,10 @@ fn encolar_dialogos(partida: &Partida, sucesos: &[Suceso], dialogo: &mut Dialogo
             _ => &[],
         };
         for l in lineas {
-            if let Some(a) = &l.acotacion {
-                dialogo.cola.push((String::new(), a.clone()));
+            // De la acotación se lee lo que se ve; lo que dirige la cámara
+            // o al jugador es para quien hace el juego.
+            if let Some(a) = l.ambiente() {
+                dialogo.cola.push((String::new(), a));
             }
             dialogo.cola.push((nombre(&l.quien), l.texto.clone()));
         }
@@ -2523,7 +2525,7 @@ fn texto_apertura(p: &Partida, sucesos: &[Suceso]) -> String {
             continue;
         };
         for l in &e.lineas {
-            if let Some(a) = &l.acotacion {
+            if let Some(a) = l.ambiente() {
                 s += &format!("\n({a})");
             }
             s += &match l.quien.as_str() {
