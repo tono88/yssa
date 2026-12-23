@@ -21,6 +21,7 @@ mod capturas;
 mod cel;
 mod circulos;
 mod clima;
+mod desvios;
 mod esperar;
 mod galerias;
 mod gestos;
@@ -30,6 +31,7 @@ mod hojas;
 mod hud;
 mod interfaz;
 mod interiores;
+mod matriz;
 mod oficio;
 mod persona;
 mod planos;
@@ -96,6 +98,8 @@ fn main() {
         esperar::EsperarPlugin,
         banco::BancoPlugin,
         banderas::BanderasPlugin,
+        matriz::MatrizPlugin,
+        desvios::DesviosPlugin,
         agenda::AgendaPlugin,
         vegetacion::VegetacionPlugin,
     ));

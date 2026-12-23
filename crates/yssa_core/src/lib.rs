@@ -12,6 +12,7 @@ pub mod interfaz;
 pub mod laboratorio;
 pub mod luz;
 pub mod mapa;
+pub mod matriz;
 pub mod mundo;
 pub mod oficio;
 pub mod partida;

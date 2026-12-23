@@ -1813,6 +1813,10 @@ fn a_mano<'a>(
         .filter(|id| !dentro.is_some_and(|casas| casas.es_de_la_calle(zona, id)))
         // Lo que se mide en el banco del laboratorio no se hace de una tecla.
         .filter(|id| !crate::banco::es_del_banco(id))
+        // Lo que no tiene vuelta lleva su propia tecla y se pregunta antes.
+        .filter(|id| !crate::desvios::es_desvio(partida, id))
+        // Ni lo que se dice con la matriz de luces de la cápsula.
+        .filter(|id| !crate::matriz::es_de_la_matriz(id))
         // Ni lo que la agenda del ensayo cuenta por horas.
         .filter(|id| !crate::agenda::es_tarea(id))
         // Ni lo que solo puede pasar dentro de una cámara: lo marca ella.
@@ -1922,6 +1926,11 @@ pub(crate) fn hacer_lo_de_cada_dia(
     // En el laboratorio, el banco de medir: se abre como una hoja más.
     if crate::banco::a_mano(&juego.partida) {
         paneles.abrir_por(crate::banco::HOJA);
+        return;
+    }
+    // En la cápsula, la matriz de luces: otra hoja más.
+    if crate::matriz::a_mano(&juego.partida) {
+        paneles.abrir_por(crate::matriz::HOJA);
         return;
     }
     // Delante del banco de una casa, lo que en él se hace: quien se ha
@@ -2341,11 +2350,15 @@ fn teclas_de_paneles(
         // Se abre por la ficha más nueva.
         paneles.cursor = 0;
         // Al banco de medir no se llega con Tab: hay que estar delante.
-        if paneles.hoja == crate::banco::HOJA || paneles.hoja == crate::agenda::HOJA {
+        if [crate::banco::HOJA, crate::matriz::HOJA, crate::agenda::HOJA].contains(&paneles.hoja) {
             paneles.hoja = 0;
         }
     }
     if !paneles.cuaderno {
+        return;
+    }
+    if paneles.hoja == crate::matriz::HOJA {
+        // En la matriz de luces las teclas las lleva ella.
         return;
     }
     if paneles.hoja == crate::banco::HOJA {
@@ -3096,26 +3109,32 @@ struct FilasDeAyuda;
 /// barra de ayuda esté desplegada.
 #[derive(Component)]
 struct AvisoDeAccion {
-    /// La letra de cada renglón (mirar y hacer) y el renglón entero.
-    renglones: [(Entity, Entity); 2],
+    /// La letra de cada renglón y el renglón entero, uno por tecla.
+    renglones: [(Entity, Entity); TECLAS_DEL_AVISO.len()],
 }
 
-/// Lo que suele ocupar el aviso de E y F, para centrarlo al pie.
+/// Las teclas cuyo efecto se lee al pie, por orden: mirar, hacer y, en la
+/// cápsula, asomarse afuera y lo que no tiene vuelta.
+const TECLAS_DEL_AVISO: [&str; 4] = ["E", "F", "Q", "X"];
+/// Lo que esas teclas hacen siempre: eso lo dice la barra de ayuda.
+const LO_DE_SIEMPRE: [&str; 2] = ["mirar de cerca", "mirar por la cámara"];
+
+/// Lo que suele ocupar el aviso del pie, para centrarlo al pie.
 const ANCHO_DEL_AVISO: f32 = 260.0;
 /// Lo más ancho que se escribe lo que hace una tecla antes de partirlo.
 const ANCHO_DEL_TEXTO_DEL_AVISO: f32 = 520.0;
 
-/// Lo que hay que avisar junto al narrador: lo que hace la E, si no es el
-/// «mirar de cerca» de siempre en el mapa, y lo que hace la F.
-fn acciones_a_mano(tira: &str, de_perfil: bool) -> [Option<&str>; 2] {
+/// Lo que hay que avisar junto al narrador: lo que hace aquí cada tecla del
+/// aviso, si en el mapa no es lo de siempre.
+fn acciones_a_mano(tira: &str, de_perfil: bool) -> [Option<&str>; TECLAS_DEL_AVISO.len()] {
     let pares: Vec<_> = pares_de_ayuda(tira).into_iter().flatten().collect();
     let de = |letra: &str| {
         pares.iter().find_map(|(tecla, accion)| {
             let es = tecla.is_some_and(|t| t == letra || t.starts_with(&format!("{letra} ")));
-            (es && (de_perfil || *accion != "mirar de cerca")).then_some(*accion)
+            (es && (de_perfil || !LO_DE_SIEMPRE.contains(accion))).then_some(*accion)
         })
     };
-    [de("E"), de("F")]
+    TECLAS_DEL_AVISO.map(de)
 }
 
 #[cfg(test)]
@@ -3280,14 +3299,14 @@ fn montar_la_ayuda(
         return;
     };
     commands.entity(filas).despawn_children();
-    // Lo que E y F hacen aquí ya se lee en el aviso del pie: no se repite.
+    // Lo que esas teclas hacen aquí ya se lee en el aviso del pie: no se repite.
     let ya_dicho = if paneles.cuaderno {
-        [None; 2]
+        [None; TECLAS_DEL_AVISO.len()]
     } else {
         acciones_a_mano(&pedida.0, perfil.activo)
     };
     let repetido = |(tecla, accion): &(Option<&str>, &str)| {
-        tecla.is_some_and(|t| t == "E" || t == "F") && ya_dicho.contains(&Some(*accion))
+        tecla.is_some_and(|t| TECLAS_DEL_AVISO.contains(&t)) && ya_dicho.contains(&Some(*accion))
     };
     let filas_de_pares = pares_de_ayuda(&pedida.0)
         .into_iter()
@@ -3608,7 +3627,7 @@ fn crear_interfaz(
         .add_child(pastilla);
     // El aviso junto al narrador: en cada renglón, la tecla en su pastilla
     // y lo que hace (E mira, F hace).
-    let renglones = ["E", "F"].map(|tecla| {
+    let renglones = TECLAS_DEL_AVISO.map(|tecla| {
         let accion = commands
             .spawn((
                 Text::new(""),
@@ -3661,7 +3680,7 @@ fn crear_interfaz(
             SoloValle,
         ))
         .with_child(piezas.fondo(&assets, "barra_ayuda"))
-        .add_children(&[renglones[0].1, renglones[1].1]);
+        .add_children(&renglones.map(|(_, renglon)| renglon));
     let central = papel(
         &mut commands,
         "panel_pausa",
@@ -4076,7 +4095,7 @@ fn pintar_interfaz(
     terraza: Res<crate::terraza::Terraza>,
     progresion: Res<ProgresionDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
-    (vida, rutinas, oficio, cielo, espera, hojas, interiores, banco, tablero): (
+    (vida, rutinas, oficio, cielo, espera, hojas, interiores, banco, luces, tablero): (
         Res<crate::vida::VidaDelValle>,
         Res<crate::vecindario::RutinasDelValle>,
         Res<crate::oficio::OficioDelValle>,
@@ -4085,6 +4104,7 @@ fn pintar_interfaz(
         Res<crate::hojas::Hojas>,
         Res<crate::interiores::Interiores>,
         Res<crate::banco::Banco>,
+        Res<crate::matriz::Luces>,
         Res<crate::agenda::Tablero>,
     ),
     ventana: Query<&Window>,
@@ -4287,11 +4307,22 @@ fn pintar_interfaz(
             };
             s = format!("E  {que}\n{s}");
         }
+        // Hay cosas que solo pasan al otro lado del cristal.
+        if let Some(que) = crate::desvios::lo_de_afuera(p, hojas.mira_afuera()) {
+            s = format!("Q  {que}\n{s}");
+        }
+        if !perfil.activo
+            && let Some(d) = crate::desvios::a_mano(p)
+        {
+            s = format!("X  {}\n{s}", recortar(&d.que, 150));
+        }
         // Lo de cada día: lo que hay delante (una mata, un bancal) y, si
         // no, un quehacer, un rato con alguien, su historia.
         if !perfil.activo && dialogo.vacio() {
             if crate::banco::a_mano(p) {
                 s = format!("F  Ponerte al banco de medir\n{s}");
+            } else if crate::matriz::a_mano(p) {
+                s = format!("F  Ponerte a la matriz de luces\n{s}");
             } else if let Some(receta) =
                 crate::interiores::en_el_banco(p, &interiores, &oficio.0, &vida.0, aqui)
             {
@@ -4343,6 +4374,7 @@ fn pintar_interfaz(
                 crate::banco::HOJA => {
                     String::from("W S  elegir     F  hacerlo     Tab  dejar el banco")
                 }
+                crate::matriz::HOJA => crate::matriz::ayuda(&luces),
                 crate::agenda::HOJA => {
                     String::from("A D  otro día     W S  elegir     F  ir     C  cerrar")
                 }
@@ -4395,6 +4427,8 @@ fn pintar_interfaz(
             crate::interiores::paginas(p, &interiores, &oficio.0)
         } else if paneles.hoja == crate::banco::HOJA {
             crate::banco::paginas(p, &paneles, &banco)
+        } else if paneles.hoja == crate::matriz::HOJA {
+            crate::matriz::paginas(p, &luces)
         } else if paneles.hoja == crate::agenda::HOJA {
             crate::agenda::paginas(p, &paneles, &tablero, &hojas, &interiores, aqui)
         } else {
@@ -4599,6 +4633,25 @@ mod tests {
         assert_eq!(cuadro_del_centro(23, 59), 7);
         let s = sitio_del_dia(Dia::Sabado);
         assert!(s.x < -0.9 && s.y > 0.0, "{s}");
+    }
+
+    #[test]
+    fn el_aviso_del_pie_dice_lo_de_afuera_y_lo_que_no_tiene_vuelta() {
+        let capsula = "X  Activarlo.\nQ  Volver a la cápsula\nF  Ponerte a la matriz\nE  mirar de cerca     Q  mirar por la cámara";
+        assert_eq!(
+            acciones_a_mano(capsula, false),
+            [
+                None,
+                Some("Ponerte a la matriz"),
+                Some("Volver a la cápsula"),
+                Some("Activarlo.")
+            ]
+        );
+        // Lo de siempre se queda en la barra de ayuda.
+        assert_eq!(
+            acciones_a_mano("E  mirar de cerca     Q  mirar por la cámara", false),
+            [None; TECLAS_DEL_AVISO.len()]
+        );
     }
 
     fn partida() -> Partida {
