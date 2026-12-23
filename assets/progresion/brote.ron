@@ -25,9 +25,9 @@
     sitio: (860, 560),
     corro: (84, 50),
     piedra: (786, 622),
-    tendido: (1010, 612),
+    tendido: (1050, 612),
     banco: (990, 430),
-    alcance: 52,
+    alcance: 56,
     // El agua de la tierra va de 0 a 1000.
     agua_al_sembrar: 520,
     // Por debajo, la tierra está seca; por encima, encharcada.

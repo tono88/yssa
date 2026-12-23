@@ -134,6 +134,7 @@ fn levantar(
             })),
             Transform::from_xyz(0.0, 0.0, 0.9),
             Cinta,
+            crate::tercera::MallaQueSeTine,
             DelMapa,
         ));
     }

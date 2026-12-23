@@ -55,6 +55,11 @@ impl Plugin for VallePlugin {
             };
             partida.mundo.claves.insert(clave, cuanto);
         }
+        // O dar por ocurridos hechos del guion (`?hechos=un_nudo_nuevo`), para
+        // empezar en mitad de un círculo.
+        for hecho in parametro("hechos").iter().flat_map(|h| h.split(',')) {
+            partida.mundo.hechos.insert(hecho.trim().to_owned());
+        }
         app.insert_resource(Juego { partida })
             .insert_resource(MapaDelValle(cargar_mapa()))
             .insert_resource(ProgresionDelValle(
@@ -4360,10 +4365,11 @@ fn pintar_interfaz(
             if crate::agenda::se_lleva(p) {
                 s += "     C  agenda";
             }
-            if tercera.se_gira() {
-                s += &format!("     {}", crate::tercera::AYUDA);
-            }
             s += "     Esc  pausa     ?  recoger";
+            // En su renglón: la barra ya va llena.
+            if tercera.se_gira() {
+                s += &format!("\n{}", crate::tercera::AYUDA);
+            }
         }
         if pedida.0 != s {
             pedida.0 = s;

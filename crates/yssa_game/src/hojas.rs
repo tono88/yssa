@@ -185,7 +185,7 @@ const PASOS: [Paso; 8] = [
         en: (2030.0, 731.0),
         radio: 34.0,
         a: VALLE,
-        sale: (96.0, 2108.0),
+        sale: (204.0, 2108.0),
         dice: "La calle sigue hacia donde estuvo la carpintería.",
         puerta: None,
         desde: ULTIMO,

@@ -150,6 +150,8 @@ pub fn cuanto(milesimas: i32) -> &'static str {
 /// Los nudos que trae el cordel de antes: diecisiete, y el que hizo Elin el
 /// día de sembrar.
 const NUDOS_DE_ANTES: usize = 18;
+/// Lo que mide medio cordel tendido, en px de la hoja.
+const MEDIO_CORDEL: f32 = 90.0;
 /// Cuántas veces hay que haberlo cuidado a mano para que ya sea costumbre.
 const CUIDADOS_DE_COSTUMBRE: i32 = 3;
 
@@ -333,7 +335,12 @@ impl Brote {
         }
         let lejos = |c: Cuidado| {
             let (x, y) = self.sitio_de(c);
-            (local.0 - x).hypot(local.1 - y)
+            // El cordel vale de punta a punta, no solo por en medio.
+            let dx = match c {
+                Cuidado::Medir => ((local.0 - x).abs() - MEDIO_CORDEL).max(0.0),
+                _ => local.0 - x,
+            };
+            dx.hypot(local.1 - y)
         };
         // Se riega desde cualquier lado del corro; lo demás tiene su sitio,
         // y va antes.
@@ -448,7 +455,7 @@ impl Brote {
         match cuidado {
             Cuidado::Regar => "Regar el brote",
             Cuidado::Piedra if clave(mundo, "br_piedra") > 0 => "Volver a poner la piedra",
-            Cuidado::Piedra => "Apartar una piedra, que corra el agua",
+            Cuidado::Piedra => "Apartar una piedra para que corra el agua",
             Cuidado::Medir => "Medir el brote con el cordel",
             Cuidado::Esperar if self.de_costumbre(mundo) => {
                 "Esperar al sábado, cuidándolo cada día"

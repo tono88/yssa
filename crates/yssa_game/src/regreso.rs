@@ -61,7 +61,7 @@ pub(crate) fn donde_estan(partida: &Partida) -> Vec<(&'static str, usize, (f32, 
         && (8..18).contains(&ahora.hora.0)
     {
         // Junto al cordel tendido, del lado del muro.
-        estan.push(("elin", REGRESO, (1060.0, 566.0)));
+        estan.push(("elin", REGRESO, (1128.0, 572.0)));
     }
     estan
 }

@@ -36,6 +36,10 @@ const CELDA: f32 = 8.0;
 const ALTO_AL_BORDE: f32 = 15.0;
 const ALTO_POR_CELDA: f32 = 11.0;
 const CELDAS_DE_TOPE: u8 = 4;
+/// Dónde cae la pared entre el centro de la última celda que se pisa y el de
+/// la primera que no. Va metida (0,5 sería el borde) para que quien se arrima
+/// a ella no la atraviese.
+const HASTA_LA_PARED: f32 = 0.9;
 /// La cámara: cuánto se tumba desde la vertical, a qué distancia sigue al
 /// narrador, cuánto abre y a qué punto mira (algo por delante y a media altura).
 const TUMBADA: f32 = 0.92;
@@ -68,7 +72,7 @@ const TECLA_DE_ACERCAR: KeyCode = KeyCode::KeyV;
 /// Lo que dice la barra de ayuda.
 pub(crate) const AYUDA: &str = "Z X  girar la vista     V  acercarla";
 /// Cuánto se endereza lo que está de pie: casi a plomo.
-const DE_PIE: f32 = 1.38;
+const DE_PIE: f32 = 1.46;
 /// La luz no da igual en lo alto que en las caras.
 const CARA_AL_SUR: f32 = 0.7;
 const CARA_AL_LADO: f32 = 0.82;
@@ -80,6 +84,10 @@ pub(crate) struct DePie;
 /// Lo que cuelga de alguien de pie y debe seguir tumbado en el suelo.
 #[derive(Component)]
 pub(crate) struct Tumbado;
+
+/// Una malla del mapa que toma el color de la hora, como los dibujos.
+#[derive(Component)]
+pub(crate) struct MallaQueSeTine;
 
 /// Lo levantado de una hoja.
 #[derive(Component)]
@@ -428,9 +436,15 @@ fn malla(mapa: &Mapa) -> Mesh {
                     arriba.push((puntos[k], false));
                 }
                 if sube[k] != sube[sig] {
+                    // Del suelo a lo levantado, casi hasta su centro.
+                    let (suelo, alto) = if sube[k] {
+                        (puntos[sig], puntos[k])
+                    } else {
+                        (puntos[k], puntos[sig])
+                    };
                     let mitad = (
-                        (puntos[k].0 + puntos[sig].0) / 2.0,
-                        (puntos[k].1 + puntos[sig].1) / 2.0,
+                        suelo.0 + (alto.0 - suelo.0) * HASTA_LA_PARED,
+                        suelo.1 + (alto.1 - suelo.1) * HASTA_LA_PARED,
                         ALTO_AL_BORDE,
                     );
                     arriba.push((mitad, true));
@@ -516,6 +530,7 @@ fn decidir(
             })),
             Transform::from_xyz(0.0, 0.0, 0.5),
             Levantado(hoja),
+            MallaQueSeTine,
             DelMapa,
         ));
     }
@@ -526,6 +541,24 @@ fn decidir(
             Visibility::Hidden
         };
         visible.set_if_neq(quiere);
+    }
+}
+
+/// Lo levantado toma el color de la hora: de noche no brilla solo.
+fn tenir_las_mallas(
+    juego: Res<Juego>,
+    mallas: Query<&MeshMaterial2d<ColorMaterial>, With<MallaQueSeTine>>,
+    mut colores: ResMut<Assets<ColorMaterial>>,
+) {
+    let (h, m) = juego.partida.instante_visible().hora;
+    let [r, g, b] = yssa_core::relieve::tinte(f32::from(h) + f32::from(m) / 60.0);
+    let color = Color::srgb(r, g, b);
+    for material in &mallas {
+        if colores.get(&material.0).is_some_and(|c| c.color != color)
+            && let Some(mut c) = colores.get_mut(&material.0)
+        {
+            c.color = color;
+        }
     }
 }
 
@@ -674,7 +707,7 @@ fn colocar_la_camara(
     // De cerca se mira más a su altura; de lejos, más por delante.
     let por_delante = Vec2::from_angle(giro).rotate(MIRA.truncate()) * veces;
     let sigue = n.translation.truncate() + tercera.delante;
-    let sigue = if lente.con_relieve {
+    let sigue = if lente.con_relieve || lente == EL_VALLE_DESPUES {
         dentro_de_la_hoja(&mapa.0, sigue, veces)
     } else {
         sigue
@@ -740,7 +773,12 @@ impl Plugin for TerceraPlugin {
         })
         .add_systems(
             Update,
-            (decidir, llevar_la_camara, colocar_la_camara)
+            (
+                decidir,
+                tenir_las_mallas,
+                llevar_la_camara,
+                colocar_la_camara,
+            )
                 .chain()
                 .after(crate::valle::seguir_al_narrador),
         )
@@ -885,7 +923,7 @@ mod tests {
         assert!(detras_de_una_casa.len() > 20);
         for (x, y) in detras_de_una_casa {
             let detras = a.deja_tumbar((x, y), 0.0, TUMBADA);
-            assert!(detras < TUMBADA && detras >= TUMBADA_MINIMA, "{detras}");
+            assert!((TUMBADA_MINIMA..TUMBADA).contains(&detras), "{detras}");
             // Y con ella subida, la vista le pasa por encima a todo.
             let mut lejos = CELDA;
             while lejos < TAPA_HASTA && detras > TUMBADA_MINIMA {

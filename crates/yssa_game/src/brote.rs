@@ -60,14 +60,14 @@ const LA_QUE_SE_APARTA: usize = 3;
 const PIEDRA_APARTADA: (f32, f32) = (738.0, 600.0);
 const VELA: (f32, f32) = (832.0, 580.0);
 /// El cordel tendido junto al brote, y lo que mide en el suelo.
-const CORDEL: (f32, f32) = (1010.0, 590.0);
+const CORDEL: (f32, f32) = (1052.0, 590.0);
 const CORDEL_PX: Vec2 = Vec2::new(210.0, 16.0);
 /// Los nudos caben en el cordel, de punta a punta, hasta estos.
 const NUDOS: usize = 24;
 /// La primera raya del muro y lo que se aparta la siguiente: a la derecha
 /// del banco, donde el muro se ve entero.
-const RAYA: (f32, f32) = (1124.0, 371.0);
-const ENTRE_RAYAS: f32 = 26.0;
+const RAYA: (f32, f32) = (1122.0, 371.0);
+const ENTRE_RAYAS: f32 = 29.0;
 const RAYAS: usize = 6;
 /// Lo alto que cae la primera en el muro y lo que sube por cada dedo.
 const RAYA_ALTO: f32 = 3.0;
@@ -140,7 +140,7 @@ pub(crate) fn en_la_barra(
     let cuidado = cuidado_a_mano(partida, mapa, aqui)?;
     let accion = format!("F  {}", b.nombre(cuidado, &partida.mundo));
     Some(match cuidado {
-        Cuidado::Regar | Cuidado::Piedra => format!("{accion}\n{}", b.se_ve(&partida.mundo)),
+        Cuidado::Regar | Cuidado::Piedra => format!("{accion}. {}", b.se_ve(&partida.mundo)),
         Cuidado::Medir | Cuidado::Esperar => accion,
     })
 }
@@ -301,7 +301,7 @@ fn se_ve_en_el_suelo(cosa: Cosa, estado: &Estado, b: &Brote) -> f32 {
                 .clamp(0.0, 1.0)
                 * 0.85
         }
-        Cosa::Charco if estado.tierra == Tierra::Encharcada => 0.9,
+        Cosa::Charco if estado.tierra == Tierra::Encharcada => 0.75,
         Cosa::Charco => 0.0,
         Cosa::Reguero if estado.piedra_apartada => {
             ((agua - b.encharcada as f32 * 0.75) / (b.encharcada as f32 * 0.25)).clamp(0.0, 0.85)
@@ -336,14 +336,14 @@ fn poner_en_el_patio(mut commands: Commands, assets: Res<AssetServer>, hojas: Re
             DelMapa,
         ));
     };
-    de_pie(Cosa::Mata, CORRO, ESCALA);
+    de_pie(Cosa::Mata, CORRO, ESCALA * 1.4);
     for (i, (sitio, tamano)) in PIEDRAS.into_iter().enumerate() {
         de_pie(Cosa::Piedra(i), sitio, ESCALA * 1.2 * tamano);
     }
     de_pie(Cosa::Vela, VELA, ESCALA * 0.7);
     for i in 0..RAYAS {
         let x = RAYA.0 + ENTRE_RAYAS * i as f32;
-        de_pie(Cosa::Raya(i), (x, RAYA.1), ESCALA * 0.5);
+        de_pie(Cosa::Raya(i), (x, RAYA.1), ESCALA * 0.85);
     }
     let mut en_el_suelo = |cosa: Cosa, local: (f32, f32), archivo: &str, tamano: Vec2, z: f32| {
         commands.spawn((
@@ -588,7 +588,7 @@ mod tests {
         let mapa = &hojas.mapas()[REGRESO];
         let en = |c| hojas.px(REGRESO, brote().sitio_de(c));
         let barra = en_la_barra(&p, mapa, en(Cuidado::Regar)).unwrap();
-        assert!(barra.starts_with("F  Regar el brote\nLa tierra"), "{barra}");
+        assert!(barra.starts_with("F  Regar el brote. La tierra"), "{barra}");
         let barra = en_la_barra(&p, mapa, en(Cuidado::Esperar)).unwrap();
         assert_eq!(barra, "F  Sentarte a esperar al sábado");
         // Lejos, nada; y antes de volver, tampoco.
