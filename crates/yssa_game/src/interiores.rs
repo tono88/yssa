@@ -30,7 +30,7 @@ const CUARTOS_RON: &str = include_str!("../../../assets/mapas/interiores/cuartos
 const CASAS_RON: &str = include_str!("../../../assets/progresion/casas.ron");
 
 /// A qué distancia del escalón de una casa del Valle se puede entrar.
-const JUNTO_A_LA_PUERTA: f32 = 30.0;
+const JUNTO_A_LA_PUERTA: f32 = 38.0;
 /// Lo que hay que empujar contra la puerta para entrar, en segundos.
 const EMPUJE_S: f32 = 0.22;
 /// A qué distancia del escalón de dentro se sale.
@@ -189,14 +189,14 @@ fn se_anda_por_el_valle(
     vista: &Vista,
     perfil: &crate::grieta::Perfil,
     paneles: &Paneles,
-    dialogo: &Dialogo,
     hojas: &Hojas,
     partida: &Partida,
 ) -> bool {
+    // Que alguien esté hablando no cierra las puertas: se entra y se sale
+    // igual, y lo que se dice se sigue leyendo al otro lado.
     *vista == Vista::Valle
         && !perfil.ocupado()
         && !paneles.a_pantalla_limpia()
-        && dialogo.vacio()
         && !hojas.cambiando()
         && !crate::hojas::encerrado(partida)
         && !partida.terminada()
@@ -206,19 +206,14 @@ fn se_anda_por_el_valle(
 /// dentro, se sale por donde se entró.
 fn cruzar_la_puerta(
     time: Res<Time>,
-    (vista, perfil, paneles, dialogo): (
-        Res<Vista>,
-        Res<crate::grieta::Perfil>,
-        Res<Paneles>,
-        Res<Dialogo>,
-    ),
+    (vista, perfil, paneles): (Res<Vista>, Res<crate::grieta::Perfil>, Res<Paneles>),
     juego: Res<Juego>,
     mapa: Res<MapaDelValle>,
     mut hojas: ResMut<Hojas>,
     mut interiores: ResMut<Interiores>,
     narrador: Query<(&Transform, &Figura), With<Narrador>>,
 ) {
-    if !se_anda_por_el_valle(&vista, &perfil, &paneles, &dialogo, &hojas, &juego.partida) {
+    if !se_anda_por_el_valle(&vista, &perfil, &paneles, &hojas, &juego.partida) {
         interiores.empuje = 0.0;
         return;
     }
@@ -285,12 +280,7 @@ fn cruzar_la_puerta(
 
 /// Lo que hay en el cuarto se anota al mirarlo de cerca, una vez.
 fn mirar_de_cerca(
-    (vista, perfil, paneles, dialogo): (
-        Res<Vista>,
-        Res<crate::grieta::Perfil>,
-        Res<Paneles>,
-        Res<Dialogo>,
-    ),
+    (vista, perfil, paneles): (Res<Vista>, Res<crate::grieta::Perfil>, Res<Paneles>),
     hojas: Res<Hojas>,
     interiores: Res<Interiores>,
     mapa: Res<MapaDelValle>,
@@ -299,7 +289,7 @@ fn mirar_de_cerca(
     narrador: Query<&Transform, With<Narrador>>,
 ) {
     if !hojas.bajo_techo()
-        || !se_anda_por_el_valle(&vista, &perfil, &paneles, &dialogo, &hojas, &juego.partida)
+        || !se_anda_por_el_valle(&vista, &perfil, &paneles, &hojas, &juego.partida)
     {
         return;
     }
