@@ -233,6 +233,19 @@ fn el_juego_entero_se_juega_hasta_el_final() {
     for n in 0..=6u8 {
         if n > 0 {
             p = p.pasar_a(circulo(n));
+            // De círculo en círculo sin salir de la cápsula: hay que volver
+            // a llegar a ella para que empiece lo que la espera.
+            assert_eq!(p.mundo.zona, None);
+            let primera = match n {
+                4 => Some("lenta_y_rapida"),
+                5 => Some("me_dieron_la_espalda"),
+                _ => None,
+            };
+            if let Some(escena) = primera {
+                let mut q = p.clone();
+                q.mover_a(Some("capsula"));
+                assert!(q.mundo.hechos.contains(escena), "no empieza {escena}");
+            }
         }
         p = jugar_sin(p, true, CAMINO_LARGO);
         if n < 6 {
