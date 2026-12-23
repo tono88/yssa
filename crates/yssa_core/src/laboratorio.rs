@@ -24,6 +24,9 @@ const COMPARAR_MIN: u32 = 30;
 const CUERDA_MIN: u32 = 10;
 /// Con menos de esto desde la última cuerda, no le hace falta otra.
 const CUERDA_RECIENTE: u64 = 6 * 60;
+/// Cuántas veces hay que haber dado cuerda a mano para que ya sea
+/// costumbre y no haga falta pasar cada día por la lista.
+const CUERDAS_DE_COSTUMBRE: i32 = 3;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Laboratorio {
@@ -97,6 +100,10 @@ pub enum Accion {
     /// Quedarse hasta mañana: lo lleva el juego, que es quien hace correr
     /// el tiempo a la vista.
     Velar,
+    /// Volver cada día a darle cuerda hasta que la diferencia diga algo.
+    /// Se ofrece cuando dar cuerda ya es costumbre; también lo lleva el
+    /// juego.
+    Seguir,
 }
 
 /// Cómo va lo que corre en el recinto.
@@ -337,6 +344,9 @@ impl Laboratorio {
                     a.push(Accion::Cuerda);
                 }
                 a.extend([Accion::Sacar, Accion::Velar]);
+                if self.seguir_hasta(partida).is_some() {
+                    a.push(Accion::Seguir);
+                }
                 a
             }
             None => {
@@ -462,6 +472,11 @@ impl Laboratorio {
         let sucesos = partida.avanzar(CUERDA_MIN as f64 * 60.0);
         let ahora_min = ahora(partida);
         poner(&mut partida.mundo, "lab_cuerda", ahora_min);
+        *partida
+            .mundo
+            .claves
+            .entry("lab_cuerdas".into())
+            .or_insert(0) += 1;
         Hecho {
             texto:
                 "Le das cuerda por el pasamuros, sin abrir el recinto. Luego, a su gemelo de fuera."
@@ -558,6 +573,42 @@ impl Laboratorio {
         (fin > ahora).then_some(fin)
     }
 
+    /// El minuto del círculo en que la diferencia empezará a decir algo, si
+    /// ya se puede dejar de venir a mano: lo que corre lleva cuerda, aún no
+    /// dice nada y la cuerda de cada día ya es costumbre.
+    pub fn seguir_hasta(&self, partida: &Partida) -> Option<u64> {
+        let m = self.marcha(partida)?;
+        if m.parado || m.clara() || m.cuerda.is_none() {
+            return None;
+        }
+        if clave(&partida.mundo, "lab_cuerdas") < CUERDAS_DE_COSTUMBRE {
+            return None;
+        }
+        let desde = u64::try_from(clave(&partida.mundo, "lab_desde")).ok()?;
+        let hacen_falta = (m.se_va_solo as u64 + 1) * DIA / self.atraso_por_dia.max(1) as u64 + 1;
+        Some(desde + hacen_falta)
+    }
+
+    /// Mientras se vuelve cada día: da la cuerda que toca, a su hora, sin
+    /// pasar por la lista. Dice si la dio.
+    pub fn cuerda_de_cada_dia(&self, partida: &mut Partida) -> bool {
+        let Some(m) = self.marcha(partida) else {
+            return false;
+        };
+        if m.parado || m.cuerda.is_none() {
+            return false;
+        }
+        let ahora = ahora(partida);
+        let ultima = u64::try_from(clave(&partida.mundo, "lab_cuerda")).unwrap_or(ahora);
+        if ahora < ultima + DIA {
+            return false;
+        }
+        // A la misma hora cada día, aunque el cuadro llegue un poco tarde.
+        let dias = (ahora - ultima) / DIA;
+        poner(&mut partida.mundo, "lab_cuerda", ultima + dias * DIA);
+        true
+    }
+
     /// Las dos páginas del banco. La izquierda deja sitio arriba para el
     /// dibujo de los dos relojes y la regla.
     pub fn hoja(&self, partida: &Partida, eleccion: Eleccion, cursor: usize) -> (String, String) {
@@ -626,11 +677,19 @@ impl Laboratorio {
                 Accion::Sacar if marcha.as_ref().is_some_and(|m| m.parado) => {
                     "Sacarlo y empezar otra vez".to_owned()
                 }
+                // Quien ya sacó una vez antes de tiempo lo tiene apuntado.
+                Accion::Sacar
+                    if clave(&partida.mundo, "lab_vanas") > 0
+                        && marcha.as_ref().is_some_and(|m| !m.clara()) =>
+                {
+                    "Sacarlo ya (aún no dirá nada)".to_owned()
+                }
                 Accion::Sacar => "Sacarlo y comparar".to_owned(),
                 Accion::Velar if marcha.as_ref().is_some_and(|m| m.cuerda.is_some()) => {
                     "Quedarte hasta mañana a esta hora".to_owned()
                 }
                 Accion::Velar => "Quedarte hasta que cumpla el día".to_owned(),
+                Accion::Seguir => "Venir cada día, hasta que diga algo".to_owned(),
             };
             derecha += &format!("{marca} {renglon}\n");
         }
@@ -773,6 +832,46 @@ mod tests {
         assert!(p.mundo.fichas.contains("reloj_viejo_nueve"));
         assert!(lab.marcha(&p).is_none());
         assert_eq!(h.notas.len(), 1);
+    }
+
+    #[test]
+    fn a_la_tercera_cuerda_ya_no_hace_falta_pasar_cada_dia_por_la_lista() {
+        let (lab, mut p) = en_el_banco();
+        let mut e = Eleccion::default();
+        lab.hacer(Accion::Cerrar, &mut p, &mut e);
+        for dia in 0..3 {
+            assert!(
+                !lab.acciones(&p).contains(&Accion::Seguir),
+                "día {dia}: aún no es costumbre"
+            );
+            un_dia(&mut p);
+            lab.hacer(Accion::Cuerda, &mut p, &mut e);
+        }
+        assert!(lab.acciones(&p).contains(&Accion::Seguir));
+        // El juego hace correr los días y da la cuerda a su hora.
+        let fin = lab.seguir_hasta(&p).expect("sabe hasta cuándo");
+        while ahora(&p) < fin {
+            p.avanzar(75.0 * 60.0);
+            lab.cuerda_de_cada_dia(&mut p);
+        }
+        let m = lab.marcha(&p).expect("sigue corriendo");
+        assert!(!m.parado, "con la cuerda de cada día no se para");
+        assert!(m.clara(), "se deja justo cuando ya dice algo");
+        assert!(!lab.acciones(&p).contains(&Accion::Seguir));
+        let h = lab.hacer(Accion::Sacar, &mut p, &mut e);
+        assert!(h.texto.contains("Dentro atrasa"), "{}", h.texto);
+        assert!(p.mundo.hechos.contains("dio_cuerda_diez_dias"));
+    }
+
+    #[test]
+    fn quien_ya_saco_antes_de_tiempo_lo_lee_en_la_lista() {
+        let (lab, mut p) = en_el_banco();
+        let mut e = Eleccion::default();
+        lab.hacer(Accion::Cerrar, &mut p, &mut e);
+        assert!(lab.hoja(&p, e, 0).1.contains("Sacarlo y comparar"));
+        lab.hacer(Accion::Sacar, &mut p, &mut e);
+        lab.hacer(Accion::Cerrar, &mut p, &mut e);
+        assert!(lab.hoja(&p, e, 0).1.contains("aún no dirá nada"));
     }
 
     #[test]

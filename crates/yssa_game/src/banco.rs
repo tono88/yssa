@@ -136,6 +136,17 @@ fn hacer_en_el_banco(
         }
         return;
     }
+    if accion == Accion::Seguir {
+        if let Some(fin) = lab.seguir_hasta(&juego.partida) {
+            espera.volver_cada_dia(
+                fin,
+                juego.partida.eventos_abiertos().count(),
+                "La diferencia ya pasa de lo que el reloj se va solo.",
+            );
+            paneles.cuaderno = false;
+        }
+        return;
+    }
     let hecho = lab.hacer(accion, &mut juego.partida, &mut banco.eleccion);
     for nota in hecho.notas {
         bitacora.anotar(nota);
@@ -159,6 +170,13 @@ fn hacer_en_el_banco(
             dialogo.cola.insert(0, (String::new(), hecho.texto));
         }
         paneles.cuaderno = false;
+    }
+}
+
+/// Mientras se vuelve cada día al banco, la cuerda se da a su hora.
+fn dar_la_cuerda_de_cada_dia(espera: Res<crate::esperar::Espera>, mut juego: ResMut<Juego>) {
+    if espera.volviendo_cada_dia() {
+        laboratorio().cuerda_de_cada_dia(&mut juego.partida);
     }
 }
 
@@ -475,6 +493,7 @@ impl Plugin for BancoPlugin {
                 hacer_en_el_banco
                     .after(crate::valle::hacer_lo_de_cada_dia)
                     .before(crate::valle::InterfazEscrita),
+                dar_la_cuerda_de_cada_dia,
                 acordarse_del_reloj,
                 montar_el_dibujo,
                 pintar_el_dibujo.after(crate::valle::InterfazEscrita),

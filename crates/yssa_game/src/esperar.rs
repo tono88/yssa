@@ -46,6 +46,9 @@ enum Hasta {
     /// Junto al banco de medir, hasta la hora que toca; con lo que se
     /// apunta al llegar.
     ElBanco(&'static str),
+    /// Volviendo cada día al banco a dar cuerda, hasta que la medida diga
+    /// algo.
+    CadaDia(&'static str),
 }
 
 #[derive(Resource)]
@@ -95,6 +98,18 @@ impl Espera {
         self.sin_cortar = 0.5;
     }
 
+    /// Volver cada día al banco, a la hora de la cuerda, hasta ese minuto.
+    pub(crate) fn volver_cada_dia(&mut self, fin: u64, citas: usize, al_llegar: &'static str) {
+        self.hasta = Some((fin, Hasta::CadaDia(al_llegar)));
+        self.citas = citas;
+        self.sin_cortar = 0.5;
+    }
+
+    /// ¿Se está volviendo cada día al banco?
+    pub(crate) fn volviendo_cada_dia(&self) -> bool {
+        matches!(self.hasta, Some((_, Hasta::CadaDia(_))))
+    }
+
     pub(crate) fn corriendo(&self) -> bool {
         self.factor > 1.5
     }
@@ -106,6 +121,7 @@ impl Espera {
             Some((_, Hasta::LaLuz)) => Some("Esperas a que cambie la luz"),
             Some((_, Hasta::SuHora(_))) => Some("Esperas a su hora"),
             Some((_, Hasta::ElBanco(_))) => Some("Te quedas junto al banco"),
+            Some((_, Hasta::CadaDia(_))) => Some("Vuelves cada día, a la hora de la cuerda"),
             None if self.corriendo() => Some("Dejas pasar el rato"),
             None => None,
         }
@@ -227,7 +243,7 @@ fn esperar(
                 Hasta::Dormir => "Vuelve la luz.".into(),
                 Hasta::LaLuz => "Ya cambió la luz.".into(),
                 Hasta::SuHora(quien) => format!("Es la hora de {}.", nombre(&quien)),
-                Hasta::ElBanco(nota) => nota.into(),
+                Hasta::ElBanco(nota) | Hasta::CadaDia(nota) => nota.into(),
             });
             espera.hasta = None;
         } else if cortado {
