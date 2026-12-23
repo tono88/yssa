@@ -20,12 +20,14 @@ mod guardado;
 mod hud;
 mod interfaz;
 mod persona;
+mod relieve;
 mod reloj;
 mod reposo;
 mod sonido;
 mod teclas;
 mod terraza;
 mod valle;
+mod vecindario;
 mod viajero;
 
 use bevy::prelude::*;
@@ -72,6 +74,8 @@ fn main() {
         boveda::BovedaPlugin,
         terraza::TerrazaPlugin,
         reposo::ReposoPlugin,
+        relieve::RelievePlugin,
+        vecindario::VecindarioPlugin,
         interfaz::InterfazPlugin,
         guardado::GuardadoPlugin,
         sonido::SonidoPlugin,

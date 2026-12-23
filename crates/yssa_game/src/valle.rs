@@ -12,6 +12,7 @@ use yssa_core::guion::{self, Dia};
 use yssa_core::mapa::{self, Mapa};
 use yssa_core::partida::{Balance, Mundo, Partida, Suceso};
 use yssa_core::progresion::{self, Camara, Progresion};
+use yssa_core::relieve::alza_en;
 
 use crate::auditorio::{MESA_CENTRO, MESA_TAMANO};
 use crate::camara::{Altura, POSICION_MAXIMA, Transicion};
@@ -65,7 +66,11 @@ impl Plugin for VallePlugin {
                     envejecer_las_notas,
                     correr_el_reloj,
                     explorar,
-                    poblar_el_mapa,
+                    (
+                        crate::vecindario::hacer_vida,
+                        crate::vecindario::dibujar_a_la_gente,
+                    )
+                        .chain(),
                     recompensa_de_mirar,
                     pasar_dialogo,
                     teclas_de_paneles,
@@ -108,6 +113,11 @@ const PASO_MAXIMO_S: f32 = 0.5;
 
 const PAPEL_MAPA: Color = Color::srgb(0.96, 0.94, 0.90);
 const TINTA: Color = Color::srgb(0.22, 0.16, 0.12);
+
+#[cfg(test)]
+pub(crate) fn guion_del_circulo() -> guion::Guion {
+    guion::leer(GUION_CIRCULO_0).expect("assets/guion/circulo_0.ron debe cargar")
+}
 
 pub(crate) fn cargar_mapa() -> Mapa {
     let datos = mapa::leer_zonas(ZONAS_RON).expect("zonas.ron debe cargar");
@@ -271,6 +281,7 @@ fn avisar_de_que_esta_listo(
     let esperando = esperando.get_or_insert_with(|| {
         let mut v: Vec<UntypedHandle> = ["fondo_borde", "luz", "copas"]
             .iter()
+            .chain(&crate::relieve::IMAGENES)
             .map(|a| {
                 assets
                     .load::<Image>(format!("mapas/valle_c0/{a}.png"))
@@ -444,7 +455,7 @@ fn sitio_despejado(mapa: &Mapa, (x, y): (f32, f32), unido_a: Option<(f32, f32)>)
     mapa.caminable_cerca(x, y)
 }
 
-fn centro_de(mapa: &Mapa, zona: &str) -> Option<(f32, f32)> {
+pub(crate) fn centro_de(mapa: &Mapa, zona: &str) -> Option<(f32, f32)> {
     mapa.datos
         .zonas
         .iter()
@@ -455,7 +466,11 @@ fn centro_de(mapa: &Mapa, zona: &str) -> Option<(f32, f32)> {
 /// Donde empieza el narrador: delante de su casa, con sitio para echar a
 /// andar y unido al mirador.
 fn salida(mapa: &Mapa) -> (f32, f32) {
-    let casa = centro_de(mapa, "casa_narrador").unwrap_or((430.0, 1150.0));
+    // A la puerta: por detrás de la casa no se le vería al empezar.
+    let casa = mapa
+        .puerta_de("casa_narrador")
+        .map(|p| (p.x, p.y))
+        .unwrap_or((519.0, 1141.0));
     let mirador = centro_de(mapa, "mirador").map(|(x, y)| mapa.caminable_cerca(x, y));
     sitio_despejado(mapa, casa, mirador)
 }
@@ -567,7 +582,7 @@ impl Bitacora {
 /// Líneas de diálogo ambiental pendientes de mostrarse.
 #[derive(Resource, Default)]
 pub(crate) struct Dialogo {
-    cola: Vec<(String, String)>,
+    pub(crate) cola: Vec<(String, String)>,
     restante: f32,
 }
 
@@ -718,27 +733,15 @@ pub fn cuadro_de(quien: &str) -> Option<usize> {
     ELENCO.iter().find(|(q, _)| *q == quien).map(|(_, c)| *c)
 }
 
-/// Alguien del guion, de pie en el mapa: espera donde citó al narrador o se
-/// acerca a decirle algo.
-#[derive(Component)]
-struct Personaje {
-    quien: String,
-    reloj: f32,
-    /// Segundos que se queda después de que ya nadie lo necesite.
-    sobra: f32,
-}
-
-/// La hoja de sprites, para ir poniendo personajes sobre la marcha.
-#[derive(Resource)]
-pub struct HojaPersonajes {
-    pub imagen: Handle<Image>,
-    pub rejilla: Handle<TextureAtlasLayout>,
+/// Los que se pueden ver a pie en el mapa.
+fn anda_por_el_valle(quien: &str) -> bool {
+    ELENCO_CON_REPOSO.contains(&quien)
 }
 
 /// A quién hay que ver en el mapa ahora mismo y dónde (en px del mapa):
 /// quien dio un aviso espera en el lugar de la cita; quien habla, junto al
 /// narrador. El primero que pide a alguien decide dónde está.
-fn elenco_en_escena(
+pub(crate) fn elenco_en_escena(
     partida: &Partida,
     mapa: &Mapa,
     hablan: &[String],
@@ -748,7 +751,7 @@ fn elenco_en_escena(
     // Quien habla va primero: se acerca al narrador, aunque estuviera
     // esperando en otra parte. Las escenas se oyen de cerca.
     for quien in hablan {
-        if cuadro_de(quien).is_none() || escena.iter().any(|(q, _)| q == quien) {
+        if !anda_por_el_valle(quien) || escena.iter().any(|(q, _)| q == quien) {
             continue;
         }
         let lado = 56.0 + 44.0 * escena.len() as f32;
@@ -761,7 +764,7 @@ fn elenco_en_escena(
         let Some(quien) = e.aviso.as_ref().map(|l| l.quien.as_str()) else {
             continue;
         };
-        if cuadro_de(quien).is_none() || escena.iter().any(|(q, _)| q == quien) {
+        if !anda_por_el_valle(quien) || escena.iter().any(|(q, _)| q == quien) {
             continue;
         }
         let Some((cx, cy)) = centro_de(mapa, &e.lugar) else {
@@ -785,7 +788,7 @@ fn elenco_en_escena(
         for r in &partida.guion.relecturas {
             if &r.ficha != ficha
                 || partida.mundo.hechos.contains(&r.id)
-                || cuadro_de(&r.con).is_none()
+                || !anda_por_el_valle(&r.con)
                 || escena.iter().any(|(q, _)| *q == r.con)
             {
                 continue;
@@ -803,10 +806,12 @@ fn elenco_en_escena(
 }
 
 /// Dónde está ahora mismo cada cual de los que tienen dibujo, en px del
-/// mapa: donde lo pone el guion o, si no lo pide nadie, donde suele estar.
+/// mapa: donde lo pone el guion o, si no lo pide nadie, donde lo tiene su
+/// rutina.
 /// Es la gente que el narrador ve, transformada, cuando mira.
 pub fn gente_del_valle(
     partida: &Partida,
+    rutinas: &yssa_core::rutina::Rutinas,
     mapa: &Mapa,
     narrador: (f32, f32),
 ) -> Vec<(&'static str, (f32, f32))> {
@@ -818,7 +823,10 @@ pub fn gente_del_valle(
                 .iter()
                 .find(|(q, _)| q == quien)
                 .map(|(_, donde)| *donde)
-                .or_else(|| donde_suele_estar(quien).and_then(|z| centro_de(mapa, z)))
+                .or_else(|| {
+                    let llave = &partida.guion.llave;
+                    crate::vecindario::donde_anda(rutinas, &partida.mundo, llave, mapa, quien)
+                })
                 .map(|donde| (*quien, donde))
         })
         .collect()
@@ -835,17 +843,20 @@ fn donde_suele_estar(quien: &str) -> Option<&'static str> {
         "joel" => "grieta_bomba",
         "mara" => "escuela",
         "bruno" => "taller",
+        "orla" => "casa_orla",
         _ => return None,
     })
 }
 
 /// Distancia, en px, a la que alguien cuenta como «cerca» para el guion.
-const CERCA_PX: f32 = 170.0;
+pub(crate) const CERCA_PX: f32 = 170.0;
 
 /// Hoja de personajes de arte (assets/arte/sprites3d/personajes_64.png, con
 /// los índices de assets/arte/sprites/personajes_64.ron).
 const CUADRO_PX: u32 = 64;
 const FILAS_HOJA: u32 = 25;
+/// Del centro del cuadro a los pies del dibujo, que están en (32, 58).
+pub(crate) const PIES_DE_LA_HOJA: f32 = CUADRO_PX as f32 / 2.0 - 6.0;
 
 /// La mesa vista como la ve el Valle: una llanura sin borde.
 #[derive(Component)]
@@ -862,12 +873,12 @@ fn opacidad_llanura(abstraccion: f32) -> f32 {
 /// Lo que solo se lee de cerca (rótulos, la franja de luz) y se va
 /// desvaneciendo al subir. Guarda su opacidad a ras de mapa.
 #[derive(Component)]
-struct SeDesvanece(f32);
+pub(crate) struct SeDesvanece(pub f32);
 
 /// Los rótulos pintados del mapa: se atenúan mientras la cámara se acerca
 /// a la gente, para no taparla.
 #[derive(Component)]
-struct Etiquetas;
+pub(crate) struct Etiquetas;
 
 /// Opacidad de los rótulos según cuánto se ha acercado la cámara.
 fn rotulos_al_acercarse(cercania: f32) -> f32 {
@@ -877,11 +888,11 @@ fn rotulos_al_acercarse(cercania: f32) -> f32 {
 
 /// La capa de copas, que se aclara cuando el narrador camina debajo.
 #[derive(Component)]
-struct Copas;
+pub(crate) struct Copas;
 
 /// Todo lo que pertenece al mapa 2D, para ocultarlo al acoplarse.
 #[derive(Component)]
-struct DelMapa;
+pub(crate) struct DelMapa;
 
 fn crear_mapa(
     mut commands: Commands,
@@ -892,6 +903,7 @@ fn crear_mapa(
     assets: Res<AssetServer>,
     mapa: Res<MapaDelValle>,
     mut reposos: ResMut<crate::reposo::Reposos>,
+    mancha: Res<crate::relieve::Mancha>,
 ) {
     let mapa = &mapa.0;
     commands.spawn((
@@ -917,9 +929,14 @@ fn crear_mapa(
     commands.spawn((
         capa("fondo_borde"),
         Transform::from_xyz(0.0, 0.0, 0.0),
+        crate::relieve::HojaPintada,
         DelMapa,
     ));
-    commands.spawn((capa("luz"), Transform::from_xyz(0.0, 0.0, 1.0), DelMapa));
+    commands.spawn((
+        capa("luz"),
+        Transform::from_xyz(0.0, 0.0, crate::relieve::Z_LUZ),
+        DelMapa,
+    ));
     commands.spawn((
         capa("copas"),
         Transform::from_xyz(0.0, 0.0, 3.0),
@@ -946,13 +963,14 @@ fn crear_mapa(
             },
             TextColor(TINTA),
             // Por encima del rótulo pintado de la piedra, sin pisarlo.
-            Transform::from_xyz(sitio.x, sitio.y + 104.0, 4.1),
+            Transform::from_xyz(sitio.x, sitio.y + 104.0 + alza_en(centro), 4.1),
             DelMapa,
         ));
         commands.spawn((
             Mesh2d(meshes.add(Annulus::new(20.0, 24.0))),
             MeshMaterial2d(colores.add(Color::srgba(0.80, 0.36, 0.20, 0.85))),
-            Transform::from_xyz(sitio.x, sitio.y, 1.6),
+            // Arriba de la piedra, donde pisan los pies de quien sube.
+            Transform::from_xyz(sitio.x, sitio.y + alza_en(centro), 1.6),
             DelMapa,
         ));
     }
@@ -1029,7 +1047,8 @@ fn crear_mapa(
             Color::srgba(1.0, 0.86, 0.45, 0.16),
             Vec2::new(620.0, 5200.0),
         ),
-        Transform::from_xyz(0.0, 0.0, 1.5).with_rotation(Quat::from_rotation_z(-0.35)),
+        Transform::from_xyz(0.0, 0.0, crate::relieve::Z_FRANJA)
+            .with_rotation(Quat::from_rotation_z(-0.35)),
         FranjaDeLuz,
         SeDesvanece(0.16),
         DelMapa,
@@ -1043,10 +1062,6 @@ fn crear_mapa(
         None,
         None,
     ));
-    commands.insert_resource(HojaPersonajes {
-        imagen: assets.load("arte/sprites3d/personajes_64.png"),
-        rejilla: rejilla.clone(),
-    });
     commands
         .spawn((
             Transform::from_translation(
@@ -1058,6 +1073,7 @@ fn crear_mapa(
             DelMapa,
         ))
         .with_children(|n| {
+            n.spawn(mancha.sombra());
             n.spawn((
                 Sprite::from_atlas_image(
                     assets.load("arte/sprites3d/personajes_64.png"),
@@ -1068,7 +1084,7 @@ fn crear_mapa(
                 ),
                 // Los pies del dibujo, en (32, 58) del cuadro, van en el punto
                 // que pisa el narrador.
-                Transform::from_xyz(0.0, CUADRO_PX as f32 / 2.0 - 6.0, 0.0),
+                Transform::from_xyz(0.0, PIES_DE_LA_HOJA, 0.0),
                 DibujoNarrador,
             ));
             // Quieto, respira y hace sus gestos mire adonde mire.
@@ -1086,7 +1102,7 @@ fn crear_mapa(
 }
 
 /// Los que tienen tiras de reposo de arte, además del narrador.
-const ELENCO_CON_REPOSO: [&str; 9] = [
+pub(crate) const ELENCO_CON_REPOSO: [&str; 9] = [
     "clara", "ari", "joel", "edda", "orla", "mara", "ilse", "emil", "bruno",
 ];
 
@@ -1118,8 +1134,10 @@ fn poner_gente_de_relleno(
             let pies = centro + sitio_en_el_corro(i, ELENCO_CON_REPOSO.len());
             commands.spawn((
                 dibujo,
-                Transform::from_xyz(pies.x, pies.y, 1.8 - pies.y * 1e-5)
-                    .with_scale(Vec3::splat(crate::reposo::ESCALA_CENITAL)),
+                Transform::from_translation(
+                    pies.extend(crate::relieve::z_de_pie(a_px(&mapa.0, pies).1)),
+                )
+                .with_scale(Vec3::splat(crate::reposo::ESCALA_CENITAL)),
                 crate::reposo::DeRelleno,
                 DelMapa,
             ));
@@ -1134,8 +1152,10 @@ fn poner_gente_de_relleno(
         commands.spawn((
             dibujo,
             // Los de más abajo tapan a los de más arriba.
-            Transform::from_xyz(pies.x, pies.y, 1.8 - pies.y * 1e-5)
-                .with_scale(Vec3::splat(crate::reposo::ESCALA_CENITAL)),
+            Transform::from_translation(
+                pies.extend(crate::relieve::z_de_pie(a_px(&mapa.0, pies).1)),
+            )
+            .with_scale(Vec3::splat(crate::reposo::ESCALA_CENITAL)),
             crate::reposo::DeRelleno,
             DelMapa,
         ));
@@ -1638,145 +1658,6 @@ fn recompensa_de_mirar(
         &mut dialogo,
         Some(&mut paneles),
     );
-}
-
-/// Pone y quita a los personajes del guion en el mapa, los anima y le dice
-/// a la partida quién está cerca del narrador.
-fn poblar_el_mapa(
-    mut commands: Commands,
-    time: Res<Time>,
-    hoja: Res<HojaPersonajes>,
-    assets: Res<AssetServer>,
-    mut reposos: ResMut<crate::reposo::Reposos>,
-    mapa: Res<MapaDelValle>,
-    mut dialogo: ResMut<Dialogo>,
-    mut bitacora: ResMut<Bitacora>,
-    mut juego: ResMut<Juego>,
-    narrador: Query<&Transform, (With<Narrador>, Without<Personaje>)>,
-    mut gente: Query<
-        (
-            Entity,
-            &mut Personaje,
-            &mut Transform,
-            &mut Sprite,
-            Option<&mut crate::reposo::EnReposo>,
-        ),
-        Without<Narrador>,
-    >,
-) {
-    let mapa = &mapa.0;
-    let Ok(n) = narrador.single() else {
-        return;
-    };
-    let aqui = a_px(mapa, n.translation.truncate());
-    let hablan: Vec<String> = dialogo
-        .cola
-        .iter()
-        .map(|(quien, _)| quien.to_lowercase())
-        .collect();
-    let habla_ahora = hablan.first().cloned().unwrap_or_default();
-    let escena = elenco_en_escena(&juego.partida, mapa, &hablan, aqui);
-
-    let mut presentes: Vec<String> = Vec::new();
-    let mut cerca = std::collections::HashSet::new();
-    for (entidad, mut p, mut tr, mut sprite, mut reposo) in &mut gente {
-        if let Some((_, donde)) = escena.iter().find(|(q, _)| *q == p.quien) {
-            p.sobra = 2.5;
-            // Si lo necesitan en otra parte (viene a hablar), va.
-            let pies = a_mundo(mapa, *donde);
-            // Los de la hoja vieja llevan el centro del cuadro; los que
-            // reposan con las tiras de arte, los pies.
-            let alza = if reposo.is_some() {
-                0.0
-            } else {
-                CUADRO_PX as f32 / 2.0 - 2.0
-            };
-            let sitio = Vec2::new(pies.x, pies.y + alza);
-            if tr.translation.truncate().distance(sitio) > 120.0 {
-                tr.translation.x = sitio.x;
-                tr.translation.y = sitio.y;
-            }
-        } else {
-            p.sobra -= time.delta_secs();
-            if p.sobra <= 0.0 {
-                commands.entity(entidad).despawn();
-                continue;
-            }
-        }
-        presentes.push(p.quien.clone());
-        p.reloj += time.delta_secs();
-        // Quien tiene la palabra hace su gesto propio.
-        if p.quien == habla_ahora
-            && let Some(r) = &mut reposo
-        {
-            r.gesto_propio();
-        }
-        if let (Some(base), Some(atlas)) = (cuadro_de(&p.quien), &mut sprite.texture_atlas) {
-            // Quien tiene la palabra hace su gesto; los demás, reposo.
-            let (fila, fps) = if p.quien == habla_ahora {
-                (base + 4, 3.0)
-            } else {
-                (base, 2.0)
-            };
-            atlas.index = fila + (p.reloj * fps) as usize % 2;
-        }
-        if tr.translation.truncate().distance(n.translation.truncate()) <= CERCA_PX {
-            cerca.insert(p.quien.clone());
-        }
-    }
-    for (quien, donde) in &escena {
-        if presentes.contains(quien) {
-            continue;
-        }
-        let Some(base) = cuadro_de(quien) else {
-            continue;
-        };
-        let pies = a_mundo(mapa, *donde);
-        let persona = Personaje {
-            quien: quien.clone(),
-            reloj: 0.0,
-            sobra: 2.5,
-        };
-        // Quien tiene tiras de reposo de arte respira y hace sus gestos.
-        if let Some(dibujo) = reposos.dibujo(&assets, quien, crate::reposo::Vista::Cenital) {
-            commands.spawn((
-                dibujo,
-                Transform::from_xyz(pies.x, pies.y, 1.9)
-                    .with_scale(Vec3::splat(crate::reposo::ESCALA_CENITAL)),
-                persona,
-                DelMapa,
-            ));
-            continue;
-        }
-        commands.spawn((
-            Sprite::from_atlas_image(
-                hoja.imagen.clone(),
-                TextureAtlas {
-                    layout: hoja.rejilla.clone(),
-                    index: base,
-                },
-            ),
-            // Como el narrador: los pies del dibujo en el punto que pisa.
-            Transform::from_xyz(pies.x, pies.y + CUADRO_PX as f32 / 2.0 - 2.0, 1.9),
-            persona,
-            DelMapa,
-        ));
-    }
-    // El guion puede pedir que alguien esté cerca (Cerca("ari")).
-    // Acercarse con una ficha a la vista es enseñársela a quien esté.
-    if juego.partida.mundo.cerca != cerca {
-        let sucesos = juego.partida.acercarse(cerca);
-        if !sucesos.is_empty() {
-            contar(
-                &juego.partida,
-                mapa,
-                sucesos,
-                &mut bitacora,
-                &mut dialogo,
-                None,
-            );
-        }
-    }
 }
 
 /// Convierte sucesos en notas al margen y en diálogo ambiental.
@@ -2512,7 +2393,10 @@ fn acercarse_a_la_gente(
     time: Res<Time>,
     mut cercania: ResMut<Cercania>,
     narrador: Query<(&Figura, &Transform), With<Narrador>>,
-    gente: Query<&GlobalTransform, (With<crate::reposo::EnReposo>, Without<NarradorQuieto>)>,
+    gente: Query<
+        (&GlobalTransform, &InheritedVisibility),
+        (With<crate::reposo::EnReposo>, Without<NarradorQuieto>),
+    >,
     movimiento: Res<crate::interfaz::Movimiento>,
     mut espera: Local<Option<f32>>,
 ) {
@@ -2522,9 +2406,9 @@ fn acercarse_a_la_gente(
     };
     let aqui = n.translation.truncate();
     let junto = figura.lleva_quieto() >= espera
-        && gente
-            .iter()
-            .any(|g| g.translation().truncate().distance(aqui) <= JUNTO_A_ALGUIEN_PX);
+        && gente.iter().any(|(g, visible)| {
+            visible.get() && g.translation().truncate().distance(aqui) <= JUNTO_A_ALGUIEN_PX
+        });
     // Con «reducir movimiento» la cámara no se acerca sola (y si estaba
     // cerca, vuelve de golpe, sin viaje).
     let meta = meta_de_cercania(junto, movimiento.reducido);
@@ -2592,7 +2476,7 @@ fn disolver_la_llanura(
     }
 }
 
-fn desvanecer_al_subir(
+pub(crate) fn desvanecer_al_subir(
     altura: Res<Altura>,
     cercania: Res<Cercania>,
     mut cosas: Query<(&mut Sprite, &SeDesvanece, Has<Etiquetas>)>,
@@ -2604,7 +2488,10 @@ fn desvanecer_al_subir(
         } else {
             1.0
         };
-        sprite.color.set_alpha(base.0 * cerca * junto);
+        let alfa = base.0 * cerca * junto;
+        if sprite.color.alpha() != alfa {
+            sprite.color.set_alpha(alfa);
+        }
     }
 }
 
@@ -3409,15 +3296,15 @@ fn texto_balance(b: &Balance, partida: &Partida, mapa: &Mapa) -> String {
 const ANCHO_GLOBO: f32 = 440.0;
 
 /// Dónde va el globo: sobre la cabeza de quien habla (los pies, en px de
-/// pantalla desde arriba a la izquierda) o, si no hay a quién anclarlo,
+/// pantalla desde arriba a la izquierda, y cuánto se acercó la cámara) o, si no hay a quién anclarlo,
 /// centrado al pie de la pantalla.
-fn lugar_del_globo(pies: Option<Vec2>, pantalla: Vec2) -> (Val, Val, Val, Val) {
+fn lugar_del_globo(pies: Option<Vec2>, pantalla: Vec2, cercania: f32) -> (Val, Val, Val, Val) {
     match pies {
         Some(p) => {
             let x =
                 (p.x - ANCHO_GLOBO / 2.0).clamp(16.0, (pantalla.x - ANCHO_GLOBO - 16.0).max(16.0));
             // Por encima de la cabeza, sin salirse por arriba.
-            let abajo = (pantalla.y - p.y + CUADRO_PX as f32 + 10.0)
+            let abajo = (pantalla.y - p.y + CUADRO_PX as f32 * cercania + 10.0)
                 .clamp(60.0, (pantalla.y - 120.0).max(60.0));
             (Val::Px(x), Val::Auto, Val::Px(ANCHO_GLOBO), Val::Px(abajo))
         }
@@ -3489,8 +3376,11 @@ fn pintar_interfaz(
     terraza: Res<crate::terraza::Terraza>,
     progresion: Res<ProgresionDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
-    gente: Query<(&Personaje, &Transform)>,
-    camara: Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
+    gente: Query<(&crate::vecindario::Personaje, &Transform)>,
+    (camara, cercania): (
+        Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
+        Res<Cercania>,
+    ),
     ventana: Query<&Window>,
     mut textos: ParamSet<(
         Query<(&Escrito, &mut Visibility), With<TextoReloj>>,
@@ -3573,8 +3463,9 @@ fn pintar_interfaz(
             gente
                 .iter()
                 .find(|(p, _)| p.quien == quien)
-                .map(|(_, t)| t.translation - Vec3::Y * (CUADRO_PX as f32 / 2.0 - 2.0))
+                .map(|(_, t)| t.translation)
         }?;
+        let pies = pies + Vec3::Y * alza_en(a_px(mapa, pies.truncate()));
         let (c, gt) = camara.single().ok()?;
         let en_pantalla = c.world_to_viewport(gt, pies).ok()?;
         // Un globo no se ancla a quien no se ve.
@@ -3592,7 +3483,7 @@ fn pintar_interfaz(
     if let Ok((escrito, nombre_del_globo, mut v, mut nodo)) = textos.p2().single_mut() {
         // Los globos no se montan sobre el balance ni sobre el cuaderno.
         *v = ver(!dialogo.cola.is_empty() && paneles.balances.is_empty() && !paneles.cuaderno);
-        let (izquierda, derecha, ancho, mut abajo) = lugar_del_globo(ancla, pantalla);
+        let (izquierda, derecha, ancho, mut abajo) = lugar_del_globo(ancla, pantalla, cercania.0);
         // De perfil el suelo y los pies están abajo: el globo va arriba.
         if perfil.activo && ancla.is_none() {
             abajo = Val::Px(pantalla.y * 0.66);
@@ -4381,15 +4272,15 @@ mod tests {
     #[test]
     fn el_globo_va_sobre_quien_habla_y_no_se_sale() {
         let pantalla = Vec2::new(1280.0, 800.0);
-        let (x, _, ancho, abajo) = lugar_del_globo(Some(Vec2::new(640.0, 400.0)), pantalla);
+        let (x, _, ancho, abajo) = lugar_del_globo(Some(Vec2::new(640.0, 400.0)), pantalla, 1.0);
         assert_eq!(x, Val::Px(640.0 - ANCHO_GLOBO / 2.0));
         assert_eq!(ancho, Val::Px(ANCHO_GLOBO));
         assert_eq!(abajo, Val::Px(400.0 + 64.0 + 10.0));
         // Pegado al borde derecho y arriba del todo, sigue dentro.
-        let (x, _, _, abajo) = lugar_del_globo(Some(Vec2::new(1275.0, 5.0)), pantalla);
+        let (x, _, _, abajo) = lugar_del_globo(Some(Vec2::new(1275.0, 5.0)), pantalla, 1.0);
         assert_eq!(x, Val::Px(1280.0 - ANCHO_GLOBO - 16.0));
         assert_eq!(abajo, Val::Px(800.0 - 120.0));
-        assert_eq!(lugar_del_globo(None, pantalla).0, Val::Percent(18.0));
+        assert_eq!(lugar_del_globo(None, pantalla, 1.0).0, Val::Percent(18.0));
     }
 
     #[test]

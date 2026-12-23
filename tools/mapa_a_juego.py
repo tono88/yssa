@@ -24,6 +24,8 @@ import numpy as np
 from PIL import Image
 
 CELDA = 8
+# La leyenda de la lámina, abajo a la izquierda, en px de la capa a media resolución.
+LEYENDA = (16, 1176, 700, 1280)
 
 
 def main(origen: Path, destino: Path) -> None:
@@ -31,6 +33,10 @@ def main(origen: Path, destino: Path) -> None:
     for nombre in ["fondo_borde", "luz", "copas", "etiquetas"]:
         im = Image.open(origen / "bevy" / f"{nombre}.png")
         im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+        if nombre == "etiquetas":
+            # El título y la escala de la lámina son para el equipo: nombran
+            # la sala, y en el juego el Valle todavía no sabe que existe.
+            im.paste((0, 0, 0, 0), LEYENDA)
         im.save(destino / f"{nombre}.png", optimize=True)
 
     # Los datos viajan con la rejilla: sus índices son los de este zonas.ron.

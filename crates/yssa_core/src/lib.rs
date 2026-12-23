@@ -13,8 +13,10 @@ pub mod partida;
 pub mod percepcion;
 pub mod perfil;
 pub mod progresion;
+pub mod relieve;
 pub mod reloj;
 pub mod reposo;
+pub mod rutina;
 pub mod trapo;
 
 pub use circulo::{Circulo, Parametros};

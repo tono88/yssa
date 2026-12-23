@@ -13,6 +13,26 @@ pub struct MapaValle {
     pub zonas: Vec<Zona>,
     pub rutas: Vec<Ruta>,
     pub capas: Vec<String>,
+    /// Por dónde se entra a cada edificio.
+    #[serde(default)]
+    pub puertas: Vec<Puerta>,
+}
+
+/// La puerta de un edificio.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Puerta {
+    pub zona: String,
+    /// Donde se espera, frente al escalón: se pisa.
+    pub x: f32,
+    pub y: f32,
+    /// La mitad del muro que atraviesa.
+    pub umbral: (f32, f32),
+    /// N, S, E u O del edificio.
+    pub lado: String,
+    /// Hacia afuera, en radianes (x a la derecha, y hacia abajo).
+    pub angulo: f32,
+    /// La sala que abre, si por dentro se pisa.
+    pub interior: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -240,6 +260,131 @@ impl Mapa {
         false
     }
 
+    /// El camino a pie de un punto a otro: los puntos por los que hay que
+    /// pasar, del primero al último. `None` si no se puede llegar andando.
+    /// Prefiere ir separado de los muros y no corta esquinas.
+    pub fn camino(&self, desde: (f32, f32), hasta: (f32, f32)) -> Option<Vec<(f32, f32)>> {
+        let a = self.celda_en(desde.0, desde.1)? / 2;
+        let b = self.celda_en(hasta.0, hasta.1)? / 2;
+        let libre = |i: usize| self.rejilla[i * 2 + 1] != 0;
+        if !libre(a) || !libre(b) {
+            return None;
+        }
+        let (ancho, alto) = (self.columnas as i32, self.filas as i32);
+        let lejos = |i: usize| {
+            let (c, f) = (i as i32 % ancho, i as i32 / ancho);
+            let (dc, df) = (
+                (c - b as i32 % ancho).unsigned_abs(),
+                (f - b as i32 / ancho).unsigned_abs(),
+            );
+            10 * dc.max(df) + 4 * dc.min(df)
+        };
+        let mut costo = vec![u32::MAX; self.columnas * self.filas];
+        let mut viene = vec![u32::MAX; self.columnas * self.filas];
+        let mut cola = std::collections::BinaryHeap::new();
+        costo[a] = 0;
+        cola.push(std::cmp::Reverse((lejos(a), a)));
+        while let Some(std::cmp::Reverse((total, i))) = cola.pop() {
+            if i == b {
+                break;
+            }
+            if total > costo[i].saturating_add(lejos(i)) {
+                continue;
+            }
+            let (c, f) = (i as i32 % ancho, i as i32 / ancho);
+            let vecino = |dc: i32, df: i32| {
+                let (c, f) = (c + dc, f + df);
+                (c >= 0 && f >= 0 && c < ancho && f < alto)
+                    .then_some((f * ancho + c) as usize)
+                    .filter(|j| libre(*j))
+            };
+            for (dc, df) in [
+                (1, 0),
+                (-1, 0),
+                (0, 1),
+                (0, -1),
+                (1, 1),
+                (1, -1),
+                (-1, 1),
+                (-1, -1),
+            ] {
+                let Some(j) = vecino(dc, df) else { continue };
+                let paso = if dc != 0 && df != 0 {
+                    if vecino(dc, 0).is_none() || vecino(0, df).is_none() {
+                        continue;
+                    }
+                    14
+                } else {
+                    10
+                };
+                // Pegarse a un muro cuesta un poco más.
+                let (cj, fj) = (c + dc, f + df);
+                let roza = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(x, y)| {
+                    let (c, f) = (cj + x, fj + y);
+                    c < 0 || f < 0 || c >= ancho || f >= alto || !libre((f * ancho + c) as usize)
+                });
+                let nuevo = costo[i] + paso + if roza { 8 } else { 0 };
+                if nuevo < costo[j] {
+                    costo[j] = nuevo;
+                    viene[j] = i as u32;
+                    cola.push(std::cmp::Reverse((nuevo + lejos(j), j)));
+                }
+            }
+        }
+        if costo[b] == u32::MAX {
+            return None;
+        }
+        let mut puntos = vec![hasta];
+        let mut i = b;
+        while i != a {
+            i = viene[i] as usize;
+            puntos.push((
+                ((i % self.columnas) as f32 + 0.5) * self.celda,
+                ((i / self.columnas) as f32 + 0.5) * self.celda,
+            ));
+        }
+        *puntos.last_mut()? = desde;
+        puntos.reverse();
+        Some(self.estirar(&puntos))
+    }
+
+    /// Quita los puntos que sobran: de cada uno se va al más lejano al que
+    /// se llega en línea recta.
+    fn estirar(&self, puntos: &[(f32, f32)]) -> Vec<(f32, f32)> {
+        let Some(&primero) = puntos.first() else {
+            return Vec::new();
+        };
+        let mut limpio = vec![primero];
+        let mut i = 0;
+        while i + 1 < puntos.len() {
+            let mut j = i + 1;
+            while j + 1 < puntos.len() && self.a_tiro(puntos[i], puntos[j + 1]) {
+                j += 1;
+            }
+            limpio.push(puntos[j]);
+            i = j;
+        }
+        limpio
+    }
+
+    /// ¿Se va de un punto a otro en línea recta sin pisar lo que no se pisa?
+    fn a_tiro(&self, a: (f32, f32), b: (f32, f32)) -> bool {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let largo = dx.hypot(dy).max(0.001);
+        // Un poco de ancho, para no pasar rozando.
+        let (nx, ny) = (-dy / largo * 5.0, dx / largo * 5.0);
+        let pasos = (largo / (self.celda * 0.5)).ceil() as usize;
+        (0..=pasos).all(|k| {
+            let t = k as f32 / pasos.max(1) as f32;
+            let (x, y) = (a.0 + dx * t, a.1 + dy * t);
+            self.caminable(x + nx, y + ny) && self.caminable(x - nx, y - ny)
+        })
+    }
+
+    pub fn puerta_de(&self, zona: &str) -> Option<&Puerta> {
+        self.datos.puertas.iter().find(|p| p.zona == zona)
+    }
+
     pub fn nombre_de_zona<'a>(&'a self, id: &'a str) -> &'a str {
         self.datos
             .zonas
@@ -386,5 +531,50 @@ mod tests {
                 rincon.id
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod caminos {
+    use super::*;
+
+    fn mapa() -> Mapa {
+        let datos = leer_zonas(include_str!("../../../assets/mapas/valle_c0/zonas.ron")).unwrap();
+        Mapa::nuevo(
+            datos,
+            Vec::new(),
+            8,
+            include_bytes!("../../../assets/mapas/valle_c0/rejilla.bin").to_vec(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn el_camino_va_por_donde_se_pisa() {
+        let m = mapa();
+        let de = m.caminable_cerca(519.0, 1141.0);
+        for puerta in &m.datos.puertas {
+            let a = m.caminable_cerca(puerta.x, puerta.y);
+            let camino = m
+                .camino(de, a)
+                .unwrap_or_else(|| panic!("no se llega a {}", puerta.zona));
+            assert_eq!(camino.first(), Some(&de));
+            assert_eq!(camino.last(), Some(&a));
+            for tramo in camino.windows(2) {
+                let (p, q) = (tramo[0], tramo[1]);
+                for k in 0..=100 {
+                    let t = k as f32 / 100.0;
+                    let (x, y) = (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t);
+                    assert!(m.caminable(x, y), "{}: ({x}, {y})", puerta.zona);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_un_muro_no_se_llega() {
+        let m = mapa();
+        let de = m.caminable_cerca(519.0, 1141.0);
+        assert!(m.camino(de, (-5.0, 0.0)).is_none());
     }
 }

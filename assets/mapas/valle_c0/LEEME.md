@@ -61,3 +61,18 @@ Los nombres que ve el jugador nunca nombran el objeto humano (nudo, clavo, botó
 - `mapa_valle.ora`: todas las capas por separado, para editar en Krita o GIMP. Normalmente las capas se mezclan en multiplicar; papel, copas y etiquetas van en mezcla normal.
 - `capas/`: un PNG por capa.
 - `mapa.py` y `estilo.py`: el generador. Se usa con `python3 mapa.py salida/`.
+
+## Relieve
+
+A ras de mapa el Valle no se ve plano. `tools/arte/relieve.py <carpeta de trabajo> <destino>` vuelve a pintar el mapa con `mapa.py`, pero levanta lo que tiene altura y lo deja aparte:
+
+- `suelo.png`: el suelo con luz del noroeste, sombras arrojadas, la piedra del mirador con su cantil y la pared de las grietas. Va encima de `fondo_borde.png`, que sigue siendo la hoja plana que se ve al subir la mirada.
+- `volumenes.png` y `volumenes.ron`: lo que está de pie (casas, puestos, el carro, los pilares, los troncos y las matas) y dónde va cada pieza. `orden` es la `y` con la que se compara quien pasa: quien pisa más al sur va delante. Las piezas con `tapa` se aclaran cuando el narrador queda detrás.
+
+La piedra del mirador levanta a quien se sube (`yssa_core::relieve::alza_en`, la misma cuesta que `altura_de_la_piedra` en `relieve.py`: si cambia una, cambia la otra).
+
+`mapa_a_juego.py` borra de `etiquetas.png` el título y la escala de la lámina, que nombran la sala.
+
+## Gente
+
+`zonas.ron` trae las `puertas` de los edificios. La gente sigue `assets/progresion/rutinas.ron` y va a pie por la rejilla (`Mapa::camino`). Como las casas se ven de frente, se entra por el pie de la fachada dibujada; la puerta del plano solo se usa donde no hay casa de pie.

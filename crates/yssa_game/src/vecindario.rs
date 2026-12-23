@@ -1,0 +1,780 @@
+//! La gente del Valle vive en el Valle: cada cual sigue su rutina y va a pie.
+//!
+//! Nadie aparece ni desaparece delante del narrador. Quien tiene que estar en
+//! otra parte camina hasta allí; solo se adelanta camino mientras no se le
+//! ve, y para irse de la vista entra por una puerta. El guion manda: quien
+//! cita, relee o tiene la palabra deja su rutina y acude.
+
+use bevy::prelude::*;
+use yssa_core::guion;
+use yssa_core::mapa::Mapa;
+use yssa_core::relieve::{Volumenes, alza_en};
+use yssa_core::rutina::{Paradero, Rutinas};
+
+use crate::camara::Altura;
+use crate::relieve::{FUERZA_SOMBRA, Mancha, Relieve, SOMBRA_Y, Sombra, z_de_pie};
+use crate::reposo::{EnReposo, Reposos, Vista as Postura};
+use crate::valle::{
+    Bitacora, CERCA_PX, CamaraValle, DelMapa, Dialogo, ELENCO_CON_REPOSO, Juego, MapaDelValle,
+    Narrador, Vista, a_mundo, a_px, centro_de, contar, elenco_en_escena,
+};
+
+const RUTINAS_RON: &str = include_str!("../../../assets/progresion/rutinas.ron");
+
+/// En px del mapa por segundo: un paseo, y el paso de quien viene a hablar.
+/// El narrador anda a 230.
+const PASEO: f32 = 120.0;
+const PRISA: f32 = 270.0;
+/// Segundos que tarda alguien en cruzar una puerta.
+const CRUZAR_LA_PUERTA: f32 = 0.7;
+/// Lo que se queda quien habló antes de volver a lo suyo.
+const TRAS_HABLAR: f32 = 3.0;
+/// Lo que ocupa una figura fuera de su pie: con este margen, nadie que esté
+/// «fuera de la vista» asoma por el borde.
+const MARGEN_LADO: f32 = 60.0;
+const MARGEN_ARRIBA: f32 = 40.0;
+const MARGEN_ABAJO: f32 = 110.0;
+/// Entre dos personas quietas.
+const HUECO: f32 = 46.0;
+/// Hoja de caminar de perfil: ocho cuadros; del 1 al 4, los pasos.
+const HOJA_DE_ANDAR: UVec2 = UVec2::new(200, 300);
+/// El narrador mide 229 px en su hoja de perfil y 47,5 en el mapa.
+const ESCALA_DE_ANDAR: f32 = 47.5 / 229.0;
+const PIES_DE_ANDAR: f32 = 281.0;
+/// Px del mapa que avanza cada cuadro del paso.
+const PX_POR_CUADRO: f32 = 15.0;
+
+pub fn cargar_rutinas() -> Rutinas {
+    Rutinas::leer(RUTINAS_RON).expect("assets/progresion/rutinas.ron debe cargar")
+}
+
+#[derive(Resource)]
+pub struct RutinasDelValle(pub Rutinas);
+
+/// Adónde tiene que ir alguien.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Meta {
+    /// A estar de pie en un punto.
+    Estar((f32, f32)),
+    /// A entrar por la puerta que hay en un punto.
+    Entrar((f32, f32)),
+}
+
+impl Meta {
+    fn sitio(self) -> (f32, f32) {
+        match self {
+            Meta::Estar(p) | Meta::Entrar(p) => p,
+        }
+    }
+}
+
+/// Lo que la cámara enseña, en px del mapa.
+#[derive(Debug, Clone, Copy)]
+pub struct Ventana(pub Rect);
+
+impl Ventana {
+    fn ve(&self, (x, y): (f32, f32)) -> bool {
+        let r = self.0;
+        x > r.min.x - MARGEN_LADO
+            && x < r.max.x + MARGEN_LADO
+            && y > r.min.y - MARGEN_ARRIBA
+            && y < r.max.y + MARGEN_ABAJO
+    }
+}
+
+/// Alguien que va y viene por el mapa.
+#[derive(Debug, Clone, Default)]
+pub struct Caminante {
+    pub pos: (f32, f32),
+    pub anda: bool,
+    pub a_la_izquierda: bool,
+    /// 1 a la vista; 0 dentro de una casa.
+    pub presencia: f32,
+    /// Lo que lleva andado, para elegir el cuadro del paso.
+    pub andado: f32,
+    meta: Option<Meta>,
+    /// Los puntos que le quedan, el próximo al final.
+    camino: Vec<(f32, f32)>,
+}
+
+fn lejos(a: (f32, f32), b: (f32, f32)) -> f32 {
+    (a.0 - b.0).hypot(a.1 - b.1)
+}
+
+impl Caminante {
+    /// Un instante de su vida. `ventana` es lo que se ve del mapa, si se ve.
+    pub fn vivir(
+        &mut self,
+        mapa: &Mapa,
+        meta: Meta,
+        ventana: Option<Ventana>,
+        rapidez: f32,
+        dt: f32,
+    ) {
+        let ve = |p| ventana.is_some_and(|v| v.ve(p));
+        let sitio = meta.sitio();
+        let nueva = self.meta != Some(meta);
+        // Sin testigos, o al empezar la partida, ya está donde toca.
+        if self.meta.is_none() || (!ve(self.pos) && !ve(sitio)) {
+            self.meta = Some(meta);
+            self.pos = sitio;
+            self.camino.clear();
+            self.anda = false;
+            self.presencia = if matches!(meta, Meta::Entrar(_)) {
+                0.0
+            } else {
+                1.0
+            };
+            return;
+        }
+        if nueva {
+            self.meta = Some(meta);
+            let mut camino = mapa
+                .camino(self.pos, sitio)
+                .unwrap_or_else(|| vec![self.pos, sitio]);
+            let asoma = !ve(self.pos);
+            if asoma {
+                // Viene de fuera del cuadro: lo que no se ve ya lo anduvo.
+                camino = desde_donde_asoma(&camino, ve);
+                self.pos = camino[0];
+                self.presencia = 1.0;
+            }
+            camino.reverse();
+            camino.pop();
+            self.camino = camino;
+            if asoma {
+                self.anda = true;
+                return;
+            }
+        }
+        // Antes de echar a andar, sale del todo por la puerta.
+        let sale = !matches!(meta, Meta::Entrar(p) if lejos(p, self.pos) < 1.0);
+        if sale && self.presencia < 1.0 {
+            self.anda = false;
+            self.presencia = (self.presencia + dt / CRUZAR_LA_PUERTA).min(1.0);
+            return;
+        }
+        let mut resta = rapidez * dt;
+        self.anda = !self.camino.is_empty();
+        while resta > 0.0
+            && let Some(&p) = self.camino.last()
+        {
+            let d = lejos(self.pos, p);
+            if (p.0 - self.pos.0).abs() > 0.5 {
+                self.a_la_izquierda = p.0 < self.pos.0;
+            }
+            if d <= resta {
+                self.pos = p;
+                self.camino.pop();
+                resta -= d;
+                self.andado += d;
+            } else {
+                let k = resta / d;
+                self.pos.0 += (p.0 - self.pos.0) * k;
+                self.pos.1 += (p.1 - self.pos.1) * k;
+                self.andado += resta;
+                resta = 0.0;
+            }
+        }
+        if self.camino.is_empty() && matches!(meta, Meta::Entrar(_)) {
+            self.presencia = (self.presencia - dt / CRUZAR_LA_PUERTA).max(0.0);
+        }
+    }
+
+    /// ¿Se le puede hablar? Dentro de una casa, no.
+    pub fn esta(&self) -> bool {
+        self.presencia > 0.5
+    }
+}
+
+/// El trozo final de un camino, desde el último punto que no se ve.
+fn desde_donde_asoma(camino: &[(f32, f32)], ve: impl Fn((f32, f32)) -> bool) -> Vec<(f32, f32)> {
+    let mut trozo = camino.to_vec();
+    let mut hallado = (camino[0], 1);
+    for (i, par) in camino.windows(2).enumerate() {
+        let (a, b) = (par[0], par[1]);
+        let pasos = (lejos(a, b) / 8.0).ceil().max(1.0) as usize;
+        for k in 0..=pasos {
+            let t = k as f32 / pasos as f32;
+            let p = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+            if !ve(p) {
+                hallado = (p, i + 1);
+            }
+        }
+    }
+    let (p, i) = hallado;
+    trozo.drain(..i.min(camino.len()));
+    trozo.insert(0, p);
+    trozo
+}
+
+/// Qué lleva a alguien adonde va: mientras no cambie, no se mueve de sitio.
+#[derive(Debug, Clone, PartialEq)]
+enum Motivo {
+    Rutina(String),
+    Dentro(String),
+    Guion((f32, f32)),
+    Habla((f32, f32)),
+}
+
+/// Alguien del Valle, con los pies en el origen de su entidad.
+#[derive(Component)]
+pub struct Personaje {
+    pub quien: &'static str,
+    pub cuerpo: Caminante,
+    motivo: Option<Motivo>,
+    meta: Meta,
+    /// Segundos que le quedan de compañía tras hablar.
+    sobremesa: f32,
+}
+
+/// El dibujo de quien anda.
+#[derive(Component)]
+pub struct Andando;
+
+/// Un sitio donde quedarse de pie cerca de `base`: se pisa, no lo tapa una
+/// casa, nadie lo ocupa y, si se pide zona, cae en ella.
+fn sitio_libre(
+    mapa: &Mapa,
+    volumenes: &Volumenes,
+    base: (f32, f32),
+    zona: Option<&str>,
+    ocupados: &[(f32, f32)],
+) -> (f32, f32) {
+    let holgado = |x: f32, y: f32| {
+        mapa.caminable(x, y)
+            && [(12.0, 0.0), (-12.0, 0.0), (0.0, 10.0), (0.0, -10.0)]
+                .iter()
+                .all(|(dx, dy)| mapa.caminable(x + dx, y + dy))
+    };
+    // Primero lo mejor; si no lo hay, se cede en la zona y luego en lo que
+    // tapa (dentro de una sala, el tejado siempre está delante).
+    let interior = zona.is_some_and(|z| {
+        mapa.datos
+            .puertas
+            .iter()
+            .any(|p| p.interior.as_deref() == Some(z))
+    });
+    let exigencias = if interior {
+        [(true, true), (true, false), (false, false)]
+    } else {
+        [(true, true), (false, true), (false, false)]
+    };
+    let llegada = mapa.caminable_cerca(base.0, base.1);
+    for (en_zona, a_la_vista) in exigencias {
+        for anillo in 0..16 {
+            let r = anillo as f32 * 16.0;
+            let puntos = (anillo * 6).max(1);
+            for k in 0..puntos {
+                let a = k as f32 / puntos as f32 * std::f32::consts::TAU;
+                let p = (base.0 + a.cos() * r, base.1 + a.sin() * r);
+                if holgado(p.0, p.1)
+                    && ocupados.iter().all(|o| lejos(*o, p) >= HUECO)
+                    && (!en_zona
+                        || zona.is_none_or(|z| mapa.zona_en(p.0, p.1).is_some_and(|a| a.id == z)))
+                    && (!a_la_vista || !volumenes.tapado(p))
+                    && mapa.conectados(llegada, p)
+                {
+                    return p;
+                }
+            }
+        }
+    }
+    llegada
+}
+
+/// La casa de una zona se ve de frente: su puerta es la del dibujo, al pie
+/// de la fachada, esté donde esté la del plano.
+const CASA_DE_LA_ZONA: f32 = 150.0;
+
+fn fachada_de(mapa: &Mapa, volumenes: &Volumenes, zona: &str) -> Option<(f32, f32)> {
+    let centro = centro_de(mapa, zona)?;
+    volumenes
+        .casa_cerca(centro)
+        .filter(|pie| lejos(*pie, centro) <= CASA_DE_LA_ZONA)
+}
+
+/// Dónde se reúne la gente en una zona: delante de su casa; si no la tiene,
+/// a la puerta del plano o en medio.
+fn base_de(mapa: &Mapa, volumenes: &Volumenes, zona: &str) -> Option<(f32, f32)> {
+    let sala = mapa
+        .datos
+        .puertas
+        .iter()
+        .any(|p| p.interior.as_deref() == Some(zona));
+    if sala {
+        return centro_de(mapa, zona);
+    }
+    fachada_de(mapa, volumenes, zona)
+        .map(|(x, y)| (x, y + 26.0))
+        .or_else(|| mapa.puerta_de(zona).map(|p| (p.x, p.y)))
+        .or_else(|| centro_de(mapa, zona))
+}
+
+/// Por dónde se entra a la casa de una zona.
+fn puerta_en(mapa: &Mapa, volumenes: &Volumenes, zona: &str) -> Option<(f32, f32)> {
+    let (x, y) = fachada_de(mapa, volumenes, zona)
+        .or_else(|| mapa.puerta_de(zona).map(|p| (p.x, p.y)))
+        .or_else(|| volumenes.casa_cerca(centro_de(mapa, zona)?))?;
+    Some(mapa.caminable_cerca(x, y))
+}
+
+fn poblar(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    mut atlas: ResMut<Assets<TextureAtlasLayout>>,
+    mut reposos: ResMut<Reposos>,
+    mancha: Res<Mancha>,
+) {
+    let rejilla = atlas.add(TextureAtlasLayout::from_grid(
+        HOJA_DE_ANDAR,
+        8,
+        1,
+        None,
+        None,
+    ));
+    for quien in ELENCO_CON_REPOSO {
+        let Some(dibujo) = reposos.dibujo(&assets, quien, Postura::Cenital) else {
+            continue;
+        };
+        commands
+            .spawn((
+                Transform::from_xyz(0.0, 0.0, 2.0),
+                Visibility::Hidden,
+                Personaje {
+                    quien,
+                    cuerpo: Caminante::default(),
+                    motivo: None,
+                    meta: Meta::Estar((0.0, 0.0)),
+                    sobremesa: 0.0,
+                },
+                DelMapa,
+            ))
+            .with_children(|p| {
+                p.spawn(mancha.sombra());
+                p.spawn((
+                    dibujo,
+                    Transform::from_scale(Vec3::splat(crate::reposo::ESCALA_CENITAL)),
+                ));
+                p.spawn((
+                    Sprite::from_atlas_image(
+                        assets.load(format!(
+                            "arte/valle/elenco_perfil/{quien}/{quien}_perfil_hoja_200x300.png"
+                        )),
+                        TextureAtlas {
+                            layout: rejilla.clone(),
+                            index: 1,
+                        },
+                    ),
+                    bevy::sprite::Anchor(Vec2::new(
+                        0.0,
+                        0.5 - PIES_DE_ANDAR / HOJA_DE_ANDAR.y as f32,
+                    )),
+                    Transform::from_scale(Vec3::splat(ESCALA_DE_ANDAR)),
+                    Visibility::Hidden,
+                    Andando,
+                ));
+            });
+    }
+}
+
+/// Decide adónde va cada cual, los hace andar y le dice a la partida quién
+/// está cerca del narrador.
+pub fn hacer_vida(
+    time: Res<Time>,
+    (mapa, relieve, rutinas): (Res<MapaDelValle>, Res<Relieve>, Res<RutinasDelValle>),
+    (vista, altura, perfil): (Res<Vista>, Res<Altura>, Res<crate::grieta::Perfil>),
+    ventana: Query<&Window>,
+    camara: Query<(&Transform, &Projection), With<CamaraValle>>,
+    mut dialogo: ResMut<Dialogo>,
+    mut bitacora: ResMut<Bitacora>,
+    mut juego: ResMut<Juego>,
+    narrador: Query<&Transform, (With<Narrador>, Without<Personaje>)>,
+    mut gente: Query<&mut Personaje>,
+) {
+    // Mientras la mirada sube o baja se ve el mapa entero: nadie se mueve.
+    if altura.s > 0.0 && altura.s < 1.0 {
+        return;
+    }
+    let mapa = &mapa.0;
+    let (Ok(n), Ok((c, proyeccion))) = (narrador.single(), camara.single()) else {
+        return;
+    };
+    let aqui = a_px(mapa, n.translation.truncate());
+    let ventana = (*vista == Vista::Valle && altura.s <= 0.0 && !perfil.activo).then(|| {
+        let escala = match proyeccion {
+            Projection::Orthographic(o) => o.scale,
+            _ => 1.0,
+        };
+        let vista = ventana
+            .single()
+            .map(|v| Vec2::new(v.width(), v.height()))
+            .unwrap_or(Vec2::new(1280.0, 800.0));
+        let centro = Vec2::from(a_px(mapa, c.translation.truncate()));
+        Ventana(Rect::from_center_size(centro, vista * escala))
+    });
+    let hablan: Vec<String> = dialogo
+        .cola
+        .iter()
+        .map(|(quien, _)| quien.to_lowercase())
+        .collect();
+    let escena = elenco_en_escena(&juego.partida, mapa, &hablan, aqui);
+    let dt = time.delta_secs().min(0.25);
+
+    // Primero, qué quiere cada uno; los que ya tienen sitio lo guardan.
+    let mut ocupados: Vec<(&'static str, (f32, f32))> = gente
+        .iter()
+        .filter(|p| p.motivo.is_some() && matches!(p.meta, Meta::Estar(_)))
+        .map(|p| (p.quien, p.meta.sitio()))
+        .collect();
+    let mut cerca = std::collections::HashSet::new();
+    for mut p in &mut gente {
+        let p = &mut *p;
+        let habla = hablan.iter().any(|h| h == p.quien);
+        p.sobremesa = if habla {
+            TRAS_HABLAR
+        } else {
+            (p.sobremesa - dt).max(0.0)
+        };
+        let de_escena = escena.iter().find(|(q, _)| q == p.quien).map(|(_, d)| *d);
+        let motivo = if habla {
+            Motivo::Habla(de_escena.unwrap_or(aqui))
+        } else if p.sobremesa > 0.0 {
+            // Un momento más junto al narrador antes de irse.
+            p.motivo.clone().unwrap_or(Motivo::Guion(aqui))
+        } else if let Some(donde) = de_escena {
+            Motivo::Guion(donde)
+        } else {
+            let partida = &juego.partida;
+            let llave = &partida.guion.llave;
+            match rutinas.0.paradero(p.quien, &partida.mundo, llave) {
+                Some(Paradero::Zona(z)) => Motivo::Rutina(z.to_owned()),
+                Some(Paradero::Dentro(z)) => Motivo::Dentro(z.to_owned()),
+                None => continue,
+            }
+        };
+        let sigue = match (&p.motivo, &motivo) {
+            // Quien habla no persigue cada paso: le basta con estar a mano.
+            (Some(Motivo::Habla(_)), Motivo::Habla(_)) => lejos(p.meta.sitio(), aqui) <= 130.0,
+            // Los que esperan juntos no se corren cuando llega otro.
+            (Some(Motivo::Guion(a)), Motivo::Guion(b)) => lejos(*a, *b) <= 140.0,
+            (Some(a), b) => a == b,
+            (None, _) => false,
+        };
+        if !sigue {
+            ocupados.retain(|(q, _)| *q != p.quien);
+            let los_demas: Vec<(f32, f32)> = ocupados.iter().map(|(_, o)| *o).collect();
+            let estar = |base, zona: Option<&str>| {
+                let mut o = los_demas.clone();
+                // Ni encima del narrador.
+                o.push(aqui);
+                Meta::Estar(sitio_libre(mapa, &relieve.0, base, zona, &o))
+            };
+            p.meta = match &motivo {
+                // Si ya está al lado, habla desde donde está.
+                Motivo::Habla(_)
+                    if p.cuerpo.esta()
+                        && (HUECO * 0.8..=120.0).contains(&lejos(p.cuerpo.pos, aqui))
+                        && los_demas
+                            .iter()
+                            .all(|o| lejos(*o, p.cuerpo.pos) >= HUECO * 0.8) =>
+                {
+                    Meta::Estar(p.cuerpo.pos)
+                }
+                Motivo::Habla(donde) | Motivo::Guion(donde) => estar(*donde, None),
+                Motivo::Rutina(z) => match base_de(mapa, &relieve.0, z) {
+                    Some(base) => estar(base, Some(z)),
+                    None => continue,
+                },
+                Motivo::Dentro(z) => match puerta_en(mapa, &relieve.0, z) {
+                    Some(puerta) => Meta::Entrar(puerta),
+                    None => continue,
+                },
+            };
+            if let Meta::Estar(d) = p.meta {
+                ocupados.push((p.quien, d));
+            }
+            p.motivo = Some(motivo);
+        }
+        let rapidez = if matches!(p.motivo, Some(Motivo::Habla(_))) {
+            PRISA
+        } else {
+            PASEO
+        };
+        p.cuerpo.vivir(mapa, p.meta, ventana, rapidez, dt);
+        if p.cuerpo.esta() && lejos(p.cuerpo.pos, aqui) <= CERCA_PX {
+            cerca.insert(p.quien.to_owned());
+        }
+    }
+    // El guion puede pedir que alguien esté cerca (Cerca("ari")).
+    // Acercarse con una ficha a la vista es enseñársela a quien esté.
+    if juego.partida.mundo.cerca != cerca {
+        let sucesos = juego.partida.acercarse(cerca);
+        if !sucesos.is_empty() {
+            contar(
+                &juego.partida,
+                mapa,
+                sucesos,
+                &mut bitacora,
+                &mut dialogo,
+                None,
+            );
+        }
+    }
+}
+
+/// Pone cada dibujo donde está su dueño, con la pose que le toca.
+pub fn dibujar_a_la_gente(
+    mapa: Res<MapaDelValle>,
+    dialogo: Res<Dialogo>,
+    mut gente: Query<(&Personaje, &mut Transform, &mut Visibility, &Children)>,
+    mut dibujos: Query<
+        (
+            &mut Sprite,
+            &mut Transform,
+            &mut Visibility,
+            Option<&mut EnReposo>,
+            Has<Andando>,
+        ),
+        (Without<Personaje>, Without<Sombra>),
+    >,
+    mut sombras: Query<(&mut Sprite, &mut Transform), (With<Sombra>, Without<Personaje>)>,
+) {
+    let habla_ahora = dialogo
+        .cola
+        .first()
+        .map(|(quien, _)| quien.to_lowercase())
+        .unwrap_or_default();
+    let ver = |si: bool| {
+        if si {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        }
+    };
+    for (p, mut tr, mut visible, hijos) in &mut gente {
+        let cuerpo = &p.cuerpo;
+        visible.set_if_neq(ver(cuerpo.presencia > 0.0));
+        if cuerpo.presencia <= 0.0 {
+            continue;
+        }
+        tr.translation = a_mundo(&mapa.0, cuerpo.pos).extend(z_de_pie(cuerpo.pos.1));
+        let alza = alza_en(cuerpo.pos);
+        for hijo in hijos.iter() {
+            if let Ok((mut sprite, mut t)) = sombras.get_mut(hijo) {
+                sprite.color.set_alpha(FUERZA_SOMBRA * cuerpo.presencia);
+                t.translation.y = alza + SOMBRA_Y;
+                continue;
+            }
+            let Ok((mut sprite, mut t, mut v, reposo, andando)) = dibujos.get_mut(hijo) else {
+                continue;
+            };
+            v.set_if_neq(ver(andando == cuerpo.anda));
+            sprite.color.set_alpha(cuerpo.presencia);
+            t.translation.y = alza;
+            if andando {
+                sprite.flip_x = cuerpo.a_la_izquierda;
+                if let Some(atlas) = &mut sprite.texture_atlas {
+                    atlas.index = 1 + (cuerpo.andado / PX_POR_CUADRO) as usize % 4;
+                }
+            }
+            // Quien tiene la palabra hace su gesto propio.
+            if let Some(mut r) = reposo
+                && p.quien == habla_ahora
+            {
+                r.gesto_propio();
+            }
+        }
+    }
+}
+
+/// Dónde se encuentra a alguien por su rutina, si está a la vista.
+pub fn donde_anda(
+    rutinas: &Rutinas,
+    mundo: &guion::Mundo,
+    llave: &guion::Llave,
+    mapa: &Mapa,
+    quien: &str,
+) -> Option<(f32, f32)> {
+    match rutinas.paradero(quien, mundo, llave)? {
+        Paradero::Zona(z) | Paradero::Dentro(z) => mapa
+            .puerta_de(z)
+            .map(|p| (p.x, p.y))
+            .or_else(|| centro_de(mapa, z)),
+    }
+}
+
+pub struct VecindarioPlugin;
+
+impl Plugin for VecindarioPlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(RutinasDelValle(cargar_rutinas()))
+            .add_systems(Startup, poblar);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::valle::cargar_mapa;
+    use yssa_core::guion::{Dia, Instante, Mundo};
+
+    const DT: f32 = 1.0 / 60.0;
+
+    fn ventana_en(x: f32, y: f32) -> Option<Ventana> {
+        Some(Ventana(Rect::from_center_size(
+            Vec2::new(x, y),
+            Vec2::new(1280.0, 800.0),
+        )))
+    }
+
+    /// Lo hace vivir y comprueba que, a la vista, no da saltos ni aparece.
+    fn vivir_sin_saltos(
+        c: &mut Caminante,
+        mapa: &Mapa,
+        meta: Meta,
+        ventana: Option<Ventana>,
+        segundos: f32,
+    ) {
+        for _ in 0..(segundos / DT) as usize {
+            let antes = c.clone();
+            c.vivir(mapa, meta, ventana, PRISA, DT);
+            let ve = |p| ventana.is_some_and(|v| v.ve(p));
+            if ve(antes.pos) && antes.presencia > 0.0 {
+                assert!(
+                    lejos(antes.pos, c.pos) <= PRISA * DT + 0.01,
+                    "salta de {:?} a {:?}",
+                    antes.pos,
+                    c.pos
+                );
+            }
+            if ve(antes.pos) || ve(c.pos) {
+                let aparece = c.presencia - antes.presencia;
+                assert!(
+                    aparece <= DT / CRUZAR_LA_PUERTA + 1e-3 || !ve(antes.pos),
+                    "aparece de golpe en {:?}",
+                    c.pos
+                );
+                assert!(aparece >= -DT / CRUZAR_LA_PUERTA - 1e-3);
+            }
+            if !ve(antes.pos) && ve(c.pos) {
+                // Entra andando por el borde del cuadro.
+                assert!(lejos(antes.pos, c.pos) <= PRISA * DT + 0.01);
+            }
+        }
+    }
+
+    #[test]
+    fn quien_viene_a_hablar_entra_andando_por_el_borde() {
+        let mapa = cargar_mapa();
+        let aqui = mapa.caminable_cerca(760.0, 1290.0);
+        let ventana = ventana_en(aqui.0, aqui.1);
+        let casa = mapa.caminable_cerca(2700.0, 1500.0);
+        let mut c = Caminante::default();
+        c.vivir(&mapa, Meta::Estar(casa), ventana, PASEO, DT);
+        assert_eq!(c.pos, casa, "la primera vez ya está en su sitio");
+        // Lo primero que hace es ponerse justo fuera del cuadro.
+        let junto = mapa.caminable_cerca(aqui.0 + 60.0, aqui.1);
+        c.vivir(&mapa, Meta::Estar(junto), ventana, PRISA, DT);
+        assert!(lejos(c.pos, aqui) < 1000.0 && lejos(c.pos, aqui) > 300.0);
+        vivir_sin_saltos(&mut c, &mapa, Meta::Estar(junto), ventana, 6.0);
+        assert_eq!(c.pos, junto);
+        assert!(!c.anda && c.esta());
+        // Y al terminar se va a pie y, ya fuera de la vista, llega.
+        vivir_sin_saltos(&mut c, &mapa, Meta::Estar(casa), ventana, 9.0);
+        assert_eq!(c.pos, casa);
+    }
+
+    #[test]
+    fn para_recogerse_se_entra_por_la_puerta() {
+        let mapa = cargar_mapa();
+        let volumenes = Relieve::default().0;
+        let puerta = puerta_en(&mapa, &volumenes, "taller").unwrap();
+        let ventana = ventana_en(puerta.0, puerta.1);
+        let fuera = mapa.caminable_cerca(puerta.0 - 150.0, puerta.1 + 60.0);
+        let mut c = Caminante::default();
+        c.vivir(&mapa, Meta::Estar(fuera), ventana, PASEO, DT);
+        vivir_sin_saltos(&mut c, &mapa, Meta::Entrar(puerta), ventana, 4.0);
+        assert!(!c.esta() && c.presencia == 0.0);
+        vivir_sin_saltos(&mut c, &mapa, Meta::Estar(fuera), ventana, 4.0);
+        assert_eq!((c.pos, c.presencia), (fuera, 1.0));
+    }
+
+    #[test]
+    fn una_semana_entera_sin_que_nadie_aparezca_de_golpe() {
+        let mapa = cargar_mapa();
+        let volumenes = Relieve::default().0;
+        let rutinas = cargar_rutinas();
+        let llave = crate::valle::guion_del_circulo().llave;
+        // Desde una esquina de cada barrio, mirando siempre al mismo sitio.
+        for centro in [(700.0, 1200.0), (1000.0, 1900.0), (500.0, 2200.0)] {
+            let ventana = ventana_en(centro.0, centro.1);
+            for quien in ELENCO_CON_REPOSO {
+                let mut c = Caminante::default();
+                let mut antes = None;
+                let mut meta = Meta::Estar((0.0, 0.0));
+                for dia in [Dia::Viernes, Dia::Domingo] {
+                    for hora in 5..24 {
+                        let mundo = Mundo {
+                            instante: Some(Instante {
+                                semana: 1,
+                                dia,
+                                hora: (hora, 0),
+                            }),
+                            ..Default::default()
+                        };
+                        let donde = rutinas.paradero(quien, &mundo, &llave);
+                        let empieza = antes.is_none();
+                        if donde != antes {
+                            antes = donde;
+                            meta = match donde.expect(quien) {
+                                Paradero::Zona(z) => Meta::Estar(sitio_libre(
+                                    &mapa,
+                                    &volumenes,
+                                    base_de(&mapa, &volumenes, z).expect(z),
+                                    Some(z),
+                                    &[],
+                                )),
+                                Paradero::Dentro(z) => {
+                                    Meta::Entrar(puerta_en(&mapa, &volumenes, z).expect(z))
+                                }
+                            };
+                        }
+                        if empieza {
+                            c.vivir(&mapa, meta, ventana, PASEO, DT);
+                        }
+                        vivir_sin_saltos(&mut c, &mapa, meta, ventana, 1.0);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn cada_cual_espera_donde_se_le_ve_y_sin_amontonarse() {
+        let mapa = cargar_mapa();
+        let volumenes = Relieve::default().0;
+        for zona in [
+            "casa_edda",
+            "casa_orla",
+            "archivo",
+            "escuela",
+            "taller",
+            "estacion_bombeo",
+            "mirador",
+            "terreno",
+            "grieta_bomba",
+        ] {
+            let base = base_de(&mapa, &volumenes, zona).expect(zona);
+            let mut puestos: Vec<(f32, f32)> = Vec::new();
+            for _ in 0..5 {
+                let p = sitio_libre(&mapa, &volumenes, base, Some(zona), &puestos);
+                assert!(mapa.caminable(p.0, p.1), "{zona}: {p:?} no se pisa");
+                assert!(!volumenes.tapado(p), "{zona}: una casa tapa {p:?}");
+                assert!(lejos(p, base) < 260.0, "{zona}: {p:?} queda lejos");
+                assert!(puestos.iter().all(|o| lejos(*o, p) >= HUECO), "{zona}");
+                puestos.push(p);
+            }
+        }
+    }
+}
