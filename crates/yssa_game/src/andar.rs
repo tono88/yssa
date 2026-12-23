@@ -4,6 +4,11 @@
 //! pasos cortos, quien frena los acaba, y quien empuja un muro no patalea.
 //! Sirve igual para una hoja con cuatro cuadros de paso que con ocho.
 
+/// Las hojas de perfil del elenco (`<id>_perfil_hoja12_200x300.png`): de
+/// pie, ocho tiempos de paso, el salto y dos de trepar.
+pub(crate) const CELDAS_DE_LA_HOJA: u32 = 12;
+pub(crate) const TIEMPOS_DEL_PASO: usize = 8;
+
 /// Lo que tarda el narrador en coger el paso y en soltarlo, en segundos.
 const ARRANQUE_S: f32 = 0.16;
 const FRENADA_S: f32 = 0.11;

@@ -69,8 +69,8 @@ const PAPEL_GRIETA: Color = Color::srgb(0.941, 0.910, 0.843);
 const CUADRO: UVec2 = UVec2::new(200, 300);
 const REPOSO: usize = 0;
 const CAMINAR: usize = 1;
-const SALTAR: usize = 5;
-const TREPAR: usize = 6;
+const SALTAR: usize = CAMINAR + crate::andar::TIEMPOS_DEL_PASO;
+const TREPAR: usize = SALTAR + 1;
 /// En la hoja, el cuerpo mide 224 px de alto y los pies caen 126 px por
 /// debajo del centro del cuadro.
 const ALTO_EN_LA_HOJA: f32 = 224.0;
@@ -370,7 +370,12 @@ impl Perfil {
         } else if !c.en_suelo {
             SALTAR
         } else if c.vx.abs() > 1.0 {
-            CAMINAR + crate::andar::cuadro_del_paso(self.andado, self.ciclo_del_paso(), 4)
+            CAMINAR
+                + crate::andar::cuadro_del_paso(
+                    self.andado,
+                    self.ciclo_del_paso(),
+                    crate::andar::TIEMPOS_DEL_PASO,
+                )
         } else {
             REPOSO
         }
@@ -627,9 +632,15 @@ pub(crate) fn crear(
             // El narrador es el mismo en todas las regiones.
             n.spawn((
                 Sprite::from_atlas_image(
-                    assets.load("arte/valle/narrador_perfil/narrador_perfil_hoja_200x300.png"),
+                    assets.load("arte/valle/narrador_perfil/narrador_perfil_hoja12_200x300.png"),
                     TextureAtlas {
-                        layout: atlas.add(TextureAtlasLayout::from_grid(CUADRO, 8, 1, None, None)),
+                        layout: atlas.add(TextureAtlasLayout::from_grid(
+                            CUADRO,
+                            crate::andar::CELDAS_DE_LA_HOJA,
+                            1,
+                            None,
+                            None,
+                        )),
                         index: REPOSO,
                     },
                 ),
@@ -736,12 +747,17 @@ pub(crate) fn crear(
                 } else {
                     let mut dibujo = Sprite::from_atlas_image(
                         assets.load(format!(
-                            "arte/valle/elenco_perfil/{0}/{0}_perfil_hoja_200x300.png",
+                            "arte/valle/elenco_perfil/{0}/{0}_perfil_hoja12_200x300.png",
                             m.quien
                         )),
                         TextureAtlas {
-                            layout: atlas
-                                .add(TextureAtlasLayout::from_grid(CUADRO, 8, 1, None, None)),
+                            layout: atlas.add(TextureAtlasLayout::from_grid(
+                                CUADRO,
+                                crate::andar::CELDAS_DE_LA_HOJA,
+                                1,
+                                None,
+                                None,
+                            )),
                             index: REPOSO,
                         },
                     );
@@ -1456,7 +1472,7 @@ mod tests {
         assert!(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join(format!(
-                    "../../assets/arte/valle/elenco_perfil/{0}/{0}_perfil_hoja_200x300.png",
+                    "../../assets/arte/valle/elenco_perfil/{0}/{0}_perfil_hoja12_200x300.png",
                     m.quien
                 ))
                 .exists(),
@@ -1472,7 +1488,7 @@ mod tests {
         assert_eq!(p.cuadro(), REPOSO);
         p.cuerpo.vx = 200.0;
         p.reloj = 0.3;
-        assert!((CAMINAR..CAMINAR + 4).contains(&p.cuadro()));
+        assert!((CAMINAR..SALTAR).contains(&p.cuadro()));
         p.cuerpo.en_suelo = false;
         assert_eq!(p.cuadro(), SALTAR);
         p.cuerpo.en_cuerda = true;

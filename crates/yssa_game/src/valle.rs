@@ -725,8 +725,7 @@ pub struct Figura {
 
 /// Lo que avanza el narrador en un paso entero por el mapa, en px.
 const CICLO_DEL_PASO: f32 = 92.0;
-/// Los cuadros de paso que trae su hoja de perfil.
-const TIEMPOS_DEL_PASO: usize = 4;
+use crate::andar::TIEMPOS_DEL_PASO;
 
 impl Figura {
     /// Segundos que lleva de pie sin moverse (0 si anda).
@@ -1180,11 +1179,11 @@ fn crear_mapa(
             // grietas, que aguanta la vista de cerca.
             n.spawn((
                 Sprite::from_atlas_image(
-                    assets.load("arte/valle/narrador_perfil/narrador_perfil_hoja_200x300.png"),
+                    assets.load("arte/valle/narrador_perfil/narrador_perfil_hoja12_200x300.png"),
                     TextureAtlas {
                         layout: atlas.add(TextureAtlasLayout::from_grid(
                             HOJA_DE_PERFIL,
-                            8,
+                            crate::andar::CELDAS_DE_LA_HOJA,
                             1,
                             None,
                             None,
@@ -4496,7 +4495,7 @@ mod tests {
         f.avanza = true;
         assert_eq!(f.cuadro(), 1);
         f.andado = CICLO_DEL_PASO * 0.55;
-        assert_eq!(f.cuadro(), 3);
+        assert_eq!(f.cuadro(), 5);
         f.andado = CICLO_DEL_PASO * 1.1;
         assert_eq!(f.cuadro(), 1);
         assert_eq!(f.paso(), Some(2));

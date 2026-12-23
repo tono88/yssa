@@ -342,7 +342,7 @@ fn poblar(
 ) {
     let rejilla = atlas.add(TextureAtlasLayout::from_grid(
         HOJA_DE_ANDAR,
-        8,
+        crate::andar::CELDAS_DE_LA_HOJA,
         1,
         None,
         None,
@@ -373,7 +373,7 @@ fn poblar(
                 p.spawn((
                     Sprite::from_atlas_image(
                         assets.load(format!(
-                            "arte/valle/elenco_perfil/{quien}/{quien}_perfil_hoja_200x300.png"
+                            "arte/valle/elenco_perfil/{quien}/{quien}_perfil_hoja12_200x300.png"
                         )),
                         TextureAtlas {
                             layout: rejilla.clone(),
@@ -601,8 +601,11 @@ pub fn dibujar_a_la_gente(
             if andando {
                 sprite.flip_x = cuerpo.a_la_izquierda;
                 if let Some(atlas) = &mut sprite.texture_atlas {
-                    atlas.index =
-                        1 + crate::andar::cuadro_del_paso(cuerpo.andado, PX_POR_CUADRO * 4.0, 4);
+                    atlas.index = 1 + crate::andar::cuadro_del_paso(
+                        cuerpo.andado,
+                        PX_POR_CUADRO * 4.0,
+                        crate::andar::TIEMPOS_DEL_PASO,
+                    );
                 }
             }
             // Quien tiene la palabra hace su gesto propio.
