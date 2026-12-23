@@ -466,11 +466,17 @@ impl Cond {
     }
 }
 
+/// El último círculo en que se puede ir a ver a la gente del Valle de siempre.
+const ULTIMO_CON_EL_VALLE_VIVO: u8 = 2;
+
 impl Guion {
     /// Lo que se trae del círculo anterior al empezar este: las fichas que
     /// ya están en el cuaderno, para seguir atándolas con lo nuevo, y lo
     /// que hace falta para releerlas. Las escenas y las citas de entonces
-    /// se quedan en su círculo.
+    /// se quedan en su círculo, menos las que enseñan un saber que aún no se
+    /// tiene y que aquí nadie más enseña: sin ellas, una puerta que lo pida
+    /// quedaría cerrada para siempre. Eso acaba al entrar en la cápsula: desde
+    /// ahí no se llega a esa gente, y al volver han pasado doscientos veinte años.
     pub fn heredar(&mut self, anterior: &Guion, mundo: &Mundo) {
         let ganadas: Vec<Ficha> = anterior
             .fichas
@@ -489,6 +495,31 @@ impl Guion {
             let pendiente = mundo.fichas.contains(&r.ficha) && !mundo.hechos.contains(&r.id);
             if pendiente && self.relecturas.iter().all(|mia| mia.id != r.id) {
                 self.relecturas.push(r.clone());
+            }
+        }
+        let ensena = |e: &Efecto| match e {
+            Efecto::DarHabilidad(h) => Some(h.clone()),
+            _ => None,
+        };
+        let aqui: Vec<String> = (self.escenas.iter().flat_map(|e| &e.efectos))
+            .chain(self.descubrimientos.iter().flat_map(|d| &d.efectos))
+            .filter_map(ensena)
+            .collect();
+        let falta = |efectos: &[Efecto]| {
+            efectos
+                .iter()
+                .filter_map(ensena)
+                .any(|h| !mundo.habilidades.contains(&h) && !aqui.contains(&h))
+                && self.circulo <= ULTIMO_CON_EL_VALLE_VIVO
+        };
+        for e in anterior.escenas.iter().filter(|e| falta(&e.efectos)) {
+            if self.escenas.iter().all(|mia| mia.id != e.id) {
+                self.escenas.push(e.clone());
+            }
+        }
+        for d in anterior.descubrimientos.iter() {
+            if falta(&d.efectos) && self.descubrimientos.iter().all(|mia| mia.id != d.id) {
+                self.descubrimientos.push(d.clone());
             }
         }
         for l in &anterior.no_es_para_mi {

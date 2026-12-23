@@ -69,8 +69,13 @@ pub(crate) fn donde_estan(partida: &Partida) -> Vec<(&'static str, usize, (f32, 
 /// Por dónde seguir cuando el cuaderno ya está completo: hacia el final que
 /// le toca a esta partida, según lo que se mandó desde dentro.
 pub(crate) fn cabo(partida: &Partida) -> Option<Pista<'_>> {
+    let de_siempre = crate::agenda::cabo(partida);
     if !es(partida) {
-        return None;
+        return de_siempre;
+    }
+    // Quien podía releer una ficha a lápiz ya no está: esa pista no lleva a nadie.
+    if de_siempre.is_some() && !matches!(de_siempre, Some(Pista::Releer(..))) {
+        return de_siempre;
     }
     let hasta = if partida.mundo.hechos.contains("transfirio_todo") {
         "final_el_silencio_de_las_cosas"

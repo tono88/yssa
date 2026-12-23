@@ -15,6 +15,12 @@ Agenda(
     plazo_dice: "el ensayo",
     plazo_desde: "ensayo_aprobado",
     hasta: "entro_en_la_capsula",
+    // Cuántas horas de trabajo aguanta un día, y entre qué horas. Con sesenta
+    // horas en total, quien no falta a nada llega a tiempo a lo del jueves de
+    // la segunda semana; quien lo deja para luego, no.
+    jornada: 8,
+    de_hora: 6,
+    a_hora: 21,
     citas: [
         Cita(evento: "ev_sabado_medir_c2", nombre: "Medir con Ari"),
         Cita(evento: "ev_domingo_comida_c2", nombre: "Comida en casa de mi madre"),
@@ -29,10 +35,10 @@ Agenda(
         Cita(evento: "ev_ilse_protocolos", nombre: "Los protocolos, para Ilse", desde: Some("ev_ilse_protocolos")),
     ],
     tareas: [
-        Tarea(cumple: "comparo_grabaciones_con_emil", nombre: "Comparar las grabaciones", horas: 3),
-        Tarea(cumple: "probo_retorno_con_escarabajo", nombre: "Probar el retorno", horas: 6),
-        Tarea(cumple: "corrigio_falla_1", nombre: "Primera falla del retorno", horas: 8),
-        Tarea(cumple: "corrigio_falla_2", nombre: "Segunda falla del retorno", horas: 8),
-        Tarea(cumple: "corrigio_falla_3", nombre: "Tercera falla del retorno", horas: 8),
+        Tarea(cumple: "comparo_grabaciones_con_emil", nombre: "Comparar las grabaciones", horas: 8),
+        Tarea(cumple: "probo_retorno_con_escarabajo", nombre: "Probar el retorno", horas: 10),
+        Tarea(cumple: "corrigio_falla_1", nombre: "Primera falla del retorno", horas: 14),
+        Tarea(cumple: "corrigio_falla_2", nombre: "Segunda falla del retorno", horas: 14),
+        Tarea(cumple: "corrigio_falla_3", nombre: "Tercera falla del retorno", horas: 14),
     ],
 )

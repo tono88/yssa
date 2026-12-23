@@ -13,6 +13,7 @@ mod andar;
 mod atajos;
 mod auditorio;
 mod banco;
+mod banderas;
 mod boveda;
 mod brote;
 mod camara;
@@ -22,6 +23,7 @@ mod cel;
 mod cinta;
 mod circulos;
 mod clima;
+mod desvios;
 mod esperar;
 mod galerias;
 mod gestos;
@@ -31,9 +33,11 @@ mod hojas;
 mod hud;
 mod interfaz;
 mod interiores;
+mod matriz;
 mod oficio;
 mod persona;
 mod planos;
+mod puertas;
 mod regreso;
 mod relieve;
 mod reloj;
@@ -96,11 +100,13 @@ fn main() {
         clima::ClimaPlugin,
         esperar::EsperarPlugin,
         banco::BancoPlugin,
+        banderas::BanderasPlugin,
+        matriz::MatrizPlugin,
+        desvios::DesviosPlugin,
         agenda::AgendaPlugin,
-        brote::BrotePlugin,
-        cinta::CintaPlugin,
         vegetacion::VegetacionPlugin,
     ));
+    app.add_plugins((brote::BrotePlugin, cinta::CintaPlugin));
     app.add_plugins((
         cel::CelPlugin,
         grieta::GrietaPlugin,

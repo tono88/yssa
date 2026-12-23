@@ -214,6 +214,12 @@ abre la agenda (`yssa_core::agenda`, `agenda.rs`,
 las citas del guion en su día y el trabajo del sótano contado por horas. Desde
 ella se va a cada sitio pagando el camino. Para probar: `?circulo=2`.
 
+El círculo 4 se juega como desciframiento: en la cápsula, F abre la matriz de
+luces (`yssa_core::matriz`, `matriz.rs`, `assets/progresion/matriz.ron`). Se
+dibuja con luces para que del otro lado entiendan, y se deduce qué dicen sus
+signos comparando lo que enseñan. En los círculos 3 a 5, lo que no tiene vuelta
+lleva la tecla X y se pregunta antes (`desvios.rs`). Para probar: `?circulo=4`.
+
 El círculo 6 se juega como paseo en tercera persona con un brote que cuidar
 (`yssa_core::brote`, `brote.rs`, `assets/progresion/brote.ron`): se riega, se
 aparta una piedra para que drene, se mide los sábados con el cordel y se espera en

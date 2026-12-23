@@ -88,6 +88,13 @@ fn jugar_sin(mut p: Partida, atar: bool, evita: &[&str]) -> Partida {
         for ficha in por_llevar {
             p.llevar(ficha.as_deref());
             for zona in &zonas {
+                // Al mirador no se sube hasta que Emil abre la pasarela.
+                if zona == "mirador"
+                    && p.guion.circulo == 0
+                    && !p.mundo.hechos.contains("ev_emil_se_acerca")
+                {
+                    continue;
+                }
                 p.mover_a(Some(zona));
                 let cerca = cerca_en(&p, zona);
                 if actua_antes {

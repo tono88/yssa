@@ -169,6 +169,44 @@ abierta el Valle se para: pensar el día no lo gasta.
 
 Los nombres y las horas son propuesta de programación, pendientes de guion.
 
+## La matriz de luces (`matriz.ron`)
+
+El círculo 4 jugado como desciframiento de un idioma. Lo leen
+`yssa_core::matriz` y `matriz.rs`. En la cápsula, la tecla de hacer abre la
+matriz como una hoja del cuaderno: a la izquierda las luces, lo que contestan
+del otro lado y lo que enseñan con sus signos; a la derecha, lo que se puede
+hacer.
+
+- Se dibuja en siete por siete luces y se lee por los rasgos, no por la plantilla:
+  una cuenta por renglones, un aro, un triángulo, una flecha, muchos puntos,
+  una figura de pie. Leer lo dibujado no cuesta; mandarlo cuesta
+  `dias_por_destello` abajo por cada destello.
+- Una `Leccion` empieza en una escena del guion (`cuando`) con su primera
+  `Muestra` a la vista; las demás se piden y cuestan `dias_por_ejemplo`. Una
+  muestra dice qué se ve (`que`) y qué signos lo acompañan: el significado sale
+  de comparar cuándo aparece cada uno.
+- Lo que se cree que dice un signo se apunta con las `palabras` de la lección y
+  se lee con interrogación. Se sabe al decírselos de vuelta: tienen que estar
+  bien todos los que se enseñaron juntos, y si no, no se dice cuál falla.
+- Con la propuesta, de `signo_de_proteger` y `signo_de_estudiar` decide el que
+  vaya primero. Se avisa de lo que se va a decir y hay que mandarlo otra vez.
+- Nada de aquí inventa hechos: `numeros`, `mas`, `guerrero`, `proteger`,
+  `estudiar` y `sin_sentido` son descubrimientos de `circulo_4.ron`, que ya no
+  salen con la tecla de mirar.
+- Se guarda en las `claves`: `mat_primos`, `mat_aros`, `mat_se_<forma>`,
+  `mat_ve_<leccion>`, `mat_nota_<signo>` y `mat_fijo_<signo>`.
+
+Los signos, las muestras y las palabras son propuesta de programación,
+pendientes de guion. En el libro un nombre son varios símbolos; aquí cada
+palabra es un signo.
+
+## Lo que no tiene vuelta en la cápsula
+
+En los círculos 3 a 5, la acción que dispara ella sola una `rama` del guion
+(`disparador: Hizo(...)`) no sale con la tecla de mirar: `desvios.rs` le da la X,
+que primero dice lo que es y solo la segunda vez lo hace. No hay lista que
+mantener: sale de las `ramas` de cada `circulo_N.ron`.
+
 ## El brote (`brote.ron`)
 
 El círculo 6 jugado como un paseo en tercera persona con algo que cuidar. Lo
