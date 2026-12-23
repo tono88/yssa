@@ -18,6 +18,12 @@ const DIA: u64 = 1440;
 
 /// Cuántos renglones deja la página izquierda para el tablero pintado.
 pub const HUECO_DEL_TABLERO: usize = 8;
+/// Dónde se apunta lo trabajado en el día, y qué día era.
+const TRABAJADO: &str = "ag_hoy";
+const DIA_DE_TRABAJO: &str = "ag_dia";
+/// Lo que se lee cuando hoy ya no se puede trabajar más.
+pub const NO_CABE_HOY: &str = "Con sueño no se toca esto. Mañana.";
+
 /// Cuántas cosas por hacer caben en la lista.
 const CABEN: usize = 6;
 
@@ -51,6 +57,10 @@ pub struct Agenda {
     pub plazo_desde: String,
     /// Con este hecho la agenda ya no hace falta: se cierra.
     pub hasta: String,
+    /// Las horas de trabajo que aguanta un día, y entre qué horas.
+    pub jornada: u32,
+    pub de_hora: u32,
+    pub a_hora: u32,
     pub citas: Vec<Cita>,
     pub tareas: Vec<Tarea>,
 }
@@ -213,7 +223,8 @@ pub fn cuanto_trabajo(minutos: u64) -> String {
         90..=269 => format!("{} horas", en_letras((minutos + 30) / 60)),
         270..=419 => "medio día".into(),
         420..=600 => "un día de trabajo".into(),
-        _ => "más de un día".into(),
+        601..=840 => "día y medio".into(),
+        _ => "dos días".into(),
     }
 }
 
@@ -402,11 +413,40 @@ impl Agenda {
         }
         let k = format!("ag_{}", t.cumple);
         let lleva = (clave(partida, &k) + minutos).min(t.horas as u64 * 60);
+        // Lo trabajado hoy se cuenta desde el día en que se hace.
+        let hoy = self.trabajado_hoy(partida) + minutos;
+        let dia = ahora(partida) / DIA;
+        let claves = &mut partida.mundo.claves;
+        claves.insert(DIA_DE_TRABAJO.to_owned(), dia as i32);
+        claves.insert(TRABAJADO.to_owned(), hoy as i32);
         partida.mundo.claves.insert(k, lleva as i32);
         if lleva < t.horas as u64 * 60 {
             return (false, Vec::new());
         }
         (true, partida.explorar(&t.cumple))
+    }
+
+    /// Los minutos que ya se han trabajado hoy.
+    fn trabajado_hoy(&self, partida: &Partida) -> u64 {
+        let claves = &partida.mundo.claves;
+        if claves.get(DIA_DE_TRABAJO).copied() == Some((ahora(partida) / DIA) as i32) {
+            clave(partida, TRABAJADO)
+        } else {
+            0
+        }
+    }
+
+    /// Los minutos de trabajo que aún caben hoy si se empieza dentro de un
+    /// rato: con sueño o de noche no se toca nada de lo que hay que traer
+    /// de vuelta.
+    pub fn cabe_hoy(&self, partida: &Partida, dentro_de: u64) -> u64 {
+        let empieza = ahora(partida) % DIA + dentro_de;
+        if empieza < self.de_hora as u64 * 60 {
+            return 0;
+        }
+        (self.a_hora as u64 * 60)
+            .saturating_sub(empieza)
+            .min((self.jornada as u64 * 60).saturating_sub(self.trabajado_hoy(partida)))
     }
 
     /// Si esa tarea se puede seguir aquí y ahora.
@@ -473,6 +513,9 @@ impl Agenda {
             derecha += &format!("· {}, {}.{como}\n", a.nombre, a_que_hora(a.hora));
         }
         if !es_hoy {
+            if (semana, dia.indice()) > (hoy.0, hoy.1.indice()) {
+                derecha += "\nF  dejar que llegue ese día.\nSi alguien llama antes, se para.";
+            }
             return (izquierda, derecha.trim_end().to_owned());
         }
         derecha += "\nPor hacer\n";
@@ -505,7 +548,14 @@ impl Agenda {
         }
         // Y lo que ese trabajo se llevaría por delante, dicho antes de ir.
         if let Que::Tarea(_) = p.que {
-            let fin = ahora(partida) + de_camino.unwrap_or(0) as u64 + p.quedan;
+            let camino = de_camino.unwrap_or(0) as u64;
+            let cabe = self.cabe_hoy(partida, camino);
+            if cabe == 0 {
+                derecha += &format!("\n{NO_CABE_HOY}");
+            } else if cabe < p.quedan {
+                derecha += &format!("\nHoy cabe: {}.", cuanto_trabajo(cabe));
+            }
+            let fin = ahora(partida) + camino + p.quedan.min(cabe);
             let pisa = apuntes
                 .iter()
                 .find(|a| a.estado == Estado::PorVenir && minuto_de(semana, dia, a.hora) < fin);
@@ -715,6 +765,57 @@ mod tests {
         // Pasado el ensayo, vuelve a mandar la llave.
         p.mundo.hechos.insert(a.plazo.clone());
         assert_eq!(a.cabo(&p), p.pista());
+    }
+
+    #[test]
+    fn el_trabajo_va_por_jornadas_y_llega_a_tiempo_quien_no_lo_deja() {
+        // Quien trabaja su jornada cada día, sin faltar a las citas de
+        // media mañana, acaba antes del jueves de la segunda semana, que
+        // es cuando Vera habla en el sótano; y no antes del lunes.
+        let (a, mut p) = (agenda(), circulo_2());
+        p.mover_a(Some("sotano"));
+        let mut acabo = None;
+        for hora in 0..35 * 24u64 {
+            // Los días de cita, por la mañana no se está.
+            let (_, dia) = a.hoy(&p);
+            let cita = matches!(dia, Dia::Sabado | Dia::Domingo) && hora % 24 < 8;
+            p.acercarse(["vera".to_owned(), "mara".to_owned()].into());
+            let libre = (0..a.tareas.len()).find(|i| a.a_mano(&p, *i));
+            if let Some(i) = libre
+                && !cita
+                && a.cabe_hoy(&p, 0) >= 60
+            {
+                a.trabajar(&mut p, i, 60);
+            }
+            if p.mundo.hechos.contains("firma_de_mara") {
+                acabo = Some(ahora(&p) / DIA);
+                break;
+            }
+            p.avanzar(3600.0);
+        }
+        let dia = acabo.expect("se acaba a tiempo para el ensayo");
+        assert!((7..=9).contains(&dia), "acaba el día {dia}");
+    }
+
+    #[test]
+    fn con_sueno_no_se_trabaja() {
+        let (a, mut p) = (agenda(), circulo_2());
+        assert_eq!(a.cabe_hoy(&p, 0), 8 * 60);
+        p.mover_a(Some("sotano"));
+        a.trabajar(&mut p, 0, 7 * 60);
+        assert_eq!(a.cabe_hoy(&p, 0), 60);
+        // De noche, nada; y al día siguiente se empieza de cero.
+        p.avanzar(15.0 * 3600.0);
+        assert_eq!(a.cabe_hoy(&p, 0), 0);
+        let (_, derecha) = a.hoja(&p, a.hoy(&p), 0, &nombre, &|_| None);
+        assert!(derecha.contains(NO_CABE_HOY), "{derecha}");
+        p.avanzar(9.0 * 3600.0);
+        assert_eq!(a.cabe_hoy(&p, 0), 8 * 60);
+        // Desde un día que no ha llegado se ofrece esperarlo.
+        let (_, otro) = a.hoja(&p, (1, Dia::Lunes), 0, &nombre, &|_| None);
+        assert!(otro.contains("dejar que llegue"), "{otro}");
+        let (_, ayer) = a.hoja(&p, (0, Dia::Lunes), 0, &nombre, &|_| None);
+        assert!(!ayer.contains("dejar que llegue"), "{ayer}");
     }
 
     #[test]
