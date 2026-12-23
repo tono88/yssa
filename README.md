@@ -199,6 +199,12 @@ gemela fuera, se le da cuerda cada día, se decide cuándo sacarla y comparar, y
 se descartan causas cambiando una cosa cada vez. Para probar:
 `?circulo=1&inicio=laboratorio`.
 
+El círculo 2 se juega como juego de gestión contra el calendario: la tecla C
+abre la agenda (`yssa_core::agenda`, `agenda.rs`,
+`assets/progresion/agenda.ron`), con las semanas hasta el ensayo como tablero,
+las citas del guion en su día y el trabajo del sótano contado por horas. Desde
+ella se va a cada sitio pagando el camino. Para probar: `?circulo=2`.
+
 Junto al reloj, mientras quede un sitio de abajo sin pisar, se lee «Por bajar:
 la grieta, al oriente»: así se encuentra la parte de trepar y saltar.
 

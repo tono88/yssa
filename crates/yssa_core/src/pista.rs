@@ -100,6 +100,15 @@ fn primer_paso<'a>(guion: &'a Guion, mundo: &Mundo, falta: &Falta) -> Option<&'a
 }
 
 impl Partida {
+    /// El sitio del primer paso que falta para que ocurra un hecho del
+    /// guion. `None` si ya ocurrió o si nada a mano lo trae.
+    pub fn paso_hacia(&self, hecho: &str) -> Option<&str> {
+        if self.mundo.hechos.contains(hecho) {
+            return None;
+        }
+        primer_paso(&self.guion, &self.mundo, &Falta::Hecho(hecho))
+    }
+
     /// Por dónde seguir hacia la llave del círculo. `None` si la llave está
     /// lista o si el guion no deja ver ningún paso.
     pub fn pista(&self) -> Option<Pista<'_>> {

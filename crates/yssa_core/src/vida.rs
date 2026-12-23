@@ -540,7 +540,7 @@ impl Vida {
 /// Los renglones que caben en una página del cuaderno y las letras que
 /// entran en cada uno, contadas por lo bajo: la letra no es de ancho fijo.
 pub const RENGLONES_DE_UNA_HOJA: usize = 17;
-const LETRAS_POR_RENGLON: usize = 46;
+const LETRAS_POR_RENGLON: usize = 41;
 
 /// Cuántos renglones ocupa un texto en una página del cuaderno, contando
 /// los que se parten por largos.
