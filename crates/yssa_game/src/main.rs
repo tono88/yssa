@@ -13,6 +13,7 @@ mod andar;
 mod atajos;
 mod auditorio;
 mod banco;
+mod banderas;
 mod boveda;
 mod camara;
 #[cfg(not(target_arch = "wasm32"))]
@@ -21,6 +22,7 @@ mod cel;
 mod circulos;
 mod clima;
 mod contemplar;
+mod desvios;
 mod esperar;
 mod galerias;
 mod gestos;
@@ -30,9 +32,11 @@ mod hojas;
 mod hud;
 mod interfaz;
 mod interiores;
+mod matriz;
 mod oficio;
 mod persona;
 mod planos;
+mod puertas;
 mod relieve;
 mod reloj;
 mod reposo;
@@ -94,6 +98,9 @@ fn main() {
         clima::ClimaPlugin,
         esperar::EsperarPlugin,
         banco::BancoPlugin,
+        banderas::BanderasPlugin,
+        matriz::MatrizPlugin,
+        desvios::DesviosPlugin,
         agenda::AgendaPlugin,
         contemplar::ContemplarPlugin,
         vegetacion::VegetacionPlugin,

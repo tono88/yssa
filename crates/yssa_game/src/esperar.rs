@@ -33,6 +33,8 @@ const CORRIENDO_SOLO: f32 = 45.0;
 /// Trabajando, algo menos: que se vea pasar el día y dé tiempo a que
 /// alguien llame.
 const TRABAJANDO: f32 = 20.0;
+/// Dejando que lleguen los días: unos segundos cada uno, no más.
+const DIAS_ENTEROS: f32 = 120.0;
 /// La gente no anda más deprisa que esto, corra lo que corra el reloj.
 const PRISA_DE_LA_GENTE: f32 = 6.0;
 /// La casa donde duerme el narrador.
@@ -54,6 +56,8 @@ enum Hasta {
     CadaDia(&'static str),
     /// Trabajando por horas en lo que la agenda tenía apuntado.
     Faena,
+    /// Dejando que llegue un día señalado en la agenda.
+    ElDia,
 }
 
 #[derive(Resource)]
@@ -122,6 +126,13 @@ impl Espera {
         self.sin_cortar = 0.5;
     }
 
+    /// Vivir los días que faltan hasta ese minuto del círculo.
+    pub(crate) fn hasta_el_dia(&mut self, fin: u64, citas: usize) {
+        self.hasta = Some((fin, Hasta::ElDia));
+        self.citas = citas;
+        self.sin_cortar = 0.5;
+    }
+
     /// ¿Se está trabajando por horas?
     pub(crate) fn faenando(&self) -> bool {
         matches!(self.hasta, Some((_, Hasta::Faena)))
@@ -145,6 +156,7 @@ impl Espera {
             Some((_, Hasta::ElBanco(_))) => Some("Te quedas junto al banco"),
             Some((_, Hasta::CadaDia(_))) => Some("Vuelves cada día, a la hora de la cuerda"),
             Some((_, Hasta::Faena)) => Some("Trabajas"),
+            Some((_, Hasta::ElDia)) => Some("Dejas que pasen los días"),
             None if self.corriendo() => Some("Dejas pasar el rato"),
             None => None,
         }
@@ -269,6 +281,7 @@ fn esperar(
                 Hasta::ElBanco(nota) | Hasta::CadaDia(nota) => nota.into(),
                 // Lo que se acabó lo apunta la agenda.
                 Hasta::Faena => String::new(),
+                Hasta::ElDia => "Llegó el día.".into(),
             };
             if !nota.is_empty() {
                 bitacora.anotar(nota);
@@ -279,10 +292,10 @@ fn esperar(
         } else {
             // Al acercarse a la hora afloja, para no pasarse de largo.
             let faltan = (fin - total) as f32;
-            let tope = if hasta == Hasta::Faena {
-                TRABAJANDO
-            } else {
-                CORRIENDO_SOLO
+            let tope = match hasta {
+                Hasta::Faena => TRABAJANDO,
+                Hasta::ElDia => DIAS_ENTEROS,
+                _ => CORRIENDO_SOLO,
             };
             meta = tope.min(2.0 + faltan / 6.0);
         }
