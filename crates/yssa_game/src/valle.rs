@@ -1526,6 +1526,7 @@ fn caminar(
     mut dialogo: ResMut<Dialogo>,
     perfil: Res<crate::grieta::Perfil>,
     mut hojas: ResMut<crate::hojas::Hojas>,
+    tercera: Res<crate::tercera::Tercera>,
     mut narrador: Query<(&mut Transform, &mut Figura), With<Narrador>>,
 ) {
     // Con el cuaderno abierto, las teclas de andar recorren las fichas; y
@@ -1566,7 +1567,8 @@ fn caminar(
         }
     }
     if !quieto {
-        figura.rumbo = d.normalize();
+        // Con la cámara girada, arriba es lo que ella tiene delante.
+        figura.rumbo = tercera.rumbo(d.normalize());
         figura
             .mirada
             .girar((d.x, d.y), GIRA_EN_S, time.delta_secs());
