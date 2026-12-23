@@ -458,6 +458,29 @@ pub(crate) fn encerrado(partida: &Partida) -> bool {
     }
 }
 
+/// La cápsula por dentro, vista desde arriba: tapa la meseta mientras está
+/// cerrada.
+#[derive(Component)]
+struct CapsulaPorDentro;
+
+/// Lo que mide el dibujo en el mapa: el suelo que se pisa y la pared.
+pub(crate) const LADO_DE_LA_CAPSULA: f32 = CAPSULA.2 * 880.0 / 264.0;
+
+fn cerrar_la_capsula(
+    hojas: Res<Hojas>,
+    juego: Res<Juego>,
+    mut dibujo: Query<&mut Visibility, With<CapsulaPorDentro>>,
+) {
+    let se_ve = hojas.actual == MESETA && encerrado(&juego.partida);
+    for mut v in &mut dibujo {
+        v.set_if_neq(if se_ve {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    }
+}
+
 /// Si un paso está abierto: su puerta de la progresión, si la tiene.
 fn abierto(paso: &Paso, partida: &Partida, progresion: &ProgresionDelValle) -> Result<(), String> {
     let Some(id) = paso.puerta else {
@@ -537,6 +560,24 @@ fn preparar(
         crate::vegetacion::plantar(&mut commands, &dibujos, hoja, &oficio.0);
     }
     let mut hojas = hojas;
+    // El suelo y la pared, bajo los pies; la penumbra de alrededor, por
+    // encima de todo lo que crece y vuela en la meseta.
+    let c = a_mundo(&hojas.mapas[MESETA], hojas.capsula());
+    for (dibujo, lado, z) in [
+        ("capsula_dentro", LADO_DE_LA_CAPSULA, 0.5),
+        ("capsula_fuera", 1400.0, 9.0),
+    ] {
+        commands.spawn((
+            Sprite {
+                image: assets.load(format!("arte/valle/piezas/{dibujo}.png")),
+                custom_size: Some(Vec2::splat(lado)),
+                ..default()
+            },
+            Transform::from_translation(c.extend(z)),
+            Visibility::Hidden,
+            CapsulaPorDentro,
+        ));
+    }
     // `?inicio=<zona>` también vale para los lugares de las hojas aparte; y
     // `?inicio=dentro_<casa>`, para empezar bajo techo, junto a la puerta.
     let pedido = crate::valle::inicio_pedido();
@@ -824,6 +865,7 @@ impl Plugin for HojasPlugin {
                 llegar_a_un_paso,
                 cambiar_de_hoja,
                 mirar_afuera,
+                cerrar_la_capsula,
             )
                 .chain()
                 .run_if(resource_exists::<Hojas>),
@@ -1016,6 +1058,17 @@ mod tests {
             m.zona_en(fuera.0, fuera.1).map(|z| z.id.as_str()),
             Some("meseta")
         );
+    }
+
+    #[test]
+    fn dentro_de_la_capsula_no_crece_nada() {
+        let h = hojas();
+        let c = h.capsula();
+        let oficio = crate::oficio::OficioDelValle::default().0;
+        for p in crate::vegetacion::sembrar(&h.mapas[MESETA], &oficio) {
+            let lejos = (p.sitio.0 - c.0).hypot(p.sitio.1 - c.1);
+            assert!(lejos > LADO_DE_LA_CAPSULA / 2.0, "{} dentro", p.dibujo);
+        }
     }
 
     #[test]
