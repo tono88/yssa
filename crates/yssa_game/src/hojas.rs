@@ -402,10 +402,8 @@ fn preparar(
     let pedido = crate::valle::inicio_pedido();
     let dentro = pedido.as_deref().and_then(|z| z.strip_prefix("dentro_"));
     let bajo_techo = dentro.and_then(|casa| {
-        let (ox, oy) = ORIGEN_DE_INTERIORES;
         let cuartos = crate::interiores::Interiores::cargar();
-        let (x, y) = cuartos.cuarto(casa)?.llegada;
-        Some((INTERIORES, (x - ox, y - oy)))
+        Some((INTERIORES, cuartos.cuarto(casa)?.llegada))
     });
     let aparte = pedido.as_deref().and_then(|zona| {
         let hasta = hojas.mapas.len().min(INTERIORES);

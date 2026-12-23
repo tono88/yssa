@@ -23,6 +23,7 @@ impl Plugin for GrietaPlugin {
                 (
                     aviso_del_tramo,
                     pasar_por_la_boca,
+                    recordar_la_bajada,
                     aguada,
                     mover.in_set(Paso::Mover),
                     hablar_con_el_maestro,
@@ -203,6 +204,13 @@ impl Perfil {
         self.todos.iter().position(|e| e.region == region)
     }
 
+    /// La boca de cada región en el mapa: de qué región es y dónde está.
+    pub fn bocas(&self) -> impl Iterator<Item = (&str, (f32, f32))> {
+        self.todos
+            .iter()
+            .map(|e| (e.region.as_str(), e.boca_en_el_mapa))
+    }
+
     /// Cuántas regiones de perfil hay.
     pub fn cuantas(&self) -> usize {
         self.todos.len()
@@ -338,7 +346,6 @@ impl Perfil {
     }
 
     /// La región del mundo que se está recorriendo de perfil.
-    #[cfg(test)]
     pub fn region(&self) -> &str {
         &self.escenario.region
     }
@@ -854,6 +861,26 @@ pub(crate) fn crear(
         GlobalZIndex(50),
         Aguada,
     ));
+}
+
+/// La primera vez que se pisa cada sitio de abajo queda apuntada en la
+/// partida: desde entonces el reloj deja de señalar su boca.
+fn recordar_la_bajada(perfil: Res<Perfil>, mut juego: ResMut<crate::valle::Juego>) {
+    if !perfil.activo {
+        return;
+    }
+    let clave = format!("bajo_{}", perfil.region());
+    // Mirar no marca la partida como cambiada; apuntar, sí.
+    if juego
+        .partida
+        .mundo
+        .claves
+        .get(&clave)
+        .is_some_and(|v| *v > 0)
+    {
+        return;
+    }
+    juego.partida.mundo.claves.insert(clave, 1);
 }
 
 /// Con E junto a la boca se baja; abajo, con E en la boca o trepando hasta

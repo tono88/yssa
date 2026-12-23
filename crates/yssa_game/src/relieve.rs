@@ -354,13 +354,17 @@ fn sombra_de_un_puesto(
     (esquinas, recorte)
 }
 
+/// El color de la luz de dentro de las casas y cuánto pesa sobre la de fuera.
+const LUZ_DE_LAMPARA: [f32; 3] = [1.0, 0.93, 0.82];
+const CUANTO_ALUMBRA_LA_LAMPARA: f32 = 0.7;
+
 /// El sol de esta hora, y con él las sombras de las casas, el color del
 /// cielo y las lumbres.
 fn mover_el_sol(
     juego: Res<crate::valle::Juego>,
     mapa: Res<MapaDelValle>,
     relieve: Res<Relieve>,
-    altura: Res<Altura>,
+    (altura, hojas): (Res<Altura>, Option<Res<crate::hojas::Hojas>>),
     imagenes: Res<Assets<Image>>,
     mut luz: ResMut<LuzDelDia>,
     mut mallas: ResMut<Assets<Mesh>>,
@@ -421,7 +425,13 @@ fn mover_el_sol(
     }
     // Todo lo del mapa toma el color de la hora; lo que es luz de sol,
     // además, se apaga con él. Solo se repinta cuando el color cambia.
-    let color = tinte(hora);
+    let mut color = tinte(hora);
+    // Bajo techo manda la lámpara: de noche la casa no se queda a oscuras.
+    if hojas.is_some_and(|h| h.bajo_techo()) {
+        for (c, lampara) in color.iter_mut().zip(LUZ_DE_LAMPARA) {
+            *c += (lampara - *c) * CUANTO_ALUMBRA_LA_LAMPARA;
+        }
+    }
     let en_bytes = color.map(|c| (c * 255.0) as u8);
     // El papel de más allá de la orilla también anochece.
     if let Ok(mut camara) = camara.single_mut()

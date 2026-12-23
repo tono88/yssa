@@ -214,6 +214,7 @@ const HUECO: Color = Color::srgb(0.16, 0.13, 0.12);
 
 fn crear(
     mut commands: Commands,
+    assets: Res<AssetServer>,
     perfil: Res<Perfil>,
     mapa: Res<MapaDelValle>,
     escena: Query<Entity, With<Escena>>,
@@ -310,7 +311,11 @@ fn crear(
             let donde = a_mundo(&mapa.0, (s.en_el_mapa.0, s.en_el_mapa.1 - 34.0));
             commands
                 .spawn((
-                    Sprite::from_color(MADERA, Vec2::new(40.0, 52.0)),
+                    Sprite {
+                        image: assets.load("arte/valle/piezas/porton.png"),
+                        custom_size: Some(Vec2::new(40.0, 52.0)),
+                        ..default()
+                    },
                     Transform::from_xyz(
                         donde.x,
                         donde.y + 26.0,

@@ -50,11 +50,42 @@ pub(crate) struct Tumbado;
 #[derive(Component)]
 struct Levantado(usize);
 
+/// Cómo se mira: cuánto se tumba la cámara desde la vertical, cuánto se
+/// endereza lo que está de pie y si lo que no se pisa se levanta en bloque.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct Lente {
+    tumbada: f32,
+    de_pie: f32,
+    con_relieve: bool,
+}
+
+/// La del regreso: la cámara detrás del narrador y el mundo levantado.
+const DE_CERCA: Lente = Lente {
+    tumbada: TUMBADA,
+    de_pie: DE_PIE,
+    con_relieve: true,
+};
+
+impl Lente {
+    /// Una lente a medio tumbar, con el papel del mapa plano y lo demás de
+    /// pie sobre él, como un teatrillo.
+    fn de_teatrillo(tumbada: f32) -> Lente {
+        Lente {
+            tumbada,
+            de_pie: (tumbada * 1.5).min(DE_PIE),
+            con_relieve: false,
+        }
+    }
+}
+
 #[derive(Resource, Default)]
 pub(crate) struct Tercera {
     activa: bool,
-    /// Pedida a mano para probar (`?tercera=1`), en cualquier hoja.
-    forzada: bool,
+    /// La lente en uso, si se mira en perspectiva.
+    lente: Option<Lente>,
+    /// Pedida a mano para probar, en cualquier hoja: `?tercera=1` es la del
+    /// regreso; `?tercera=0.5` (un ángulo) es la de teatrillo a ese ángulo.
+    forzada: Option<Lente>,
     /// Las hojas que ya tienen lo suyo levantado.
     hechas: Vec<usize>,
 }
@@ -66,11 +97,40 @@ impl Tercera {
     }
 }
 
-/// ¿Toca mirar en tercera persona? En el regreso, y en la meseta cuando el
-/// narrador ya ha vuelto.
-fn toca(circulo: u8, hoja: usize) -> bool {
-    hoja == crate::hojas::REGRESO
+/// Cuánto se tumba la cámara en los círculos de en medio: en cada uno se
+/// mira el mismo mundo desde un poco más abajo.
+const TUMBADA_DEL_CIRCULO_1: f32 = 0.35;
+const TUMBADA_DEL_CIRCULO_2: f32 = 0.6;
+
+/// Cómo toca mirar. En el primer círculo, desde arriba; en el segundo y el
+/// tercero la cámara se va tumbando sobre el mismo papel, con la gente y las
+/// casas de pie; en la cápsula se vuelve a mirar desde arriba; y en el
+/// regreso (y en la meseta cuando el narrador ya ha vuelto), en tercera
+/// persona, detrás de él y con el mundo levantado.
+fn toca(circulo: u8, hoja: usize) -> Option<Lente> {
+    if hoja == crate::hojas::REGRESO
         || (circulo >= crate::circulos::ULTIMO && hoja == crate::hojas::MESETA)
+    {
+        return Some(DE_CERCA);
+    }
+    match circulo {
+        1 => Some(Lente::de_teatrillo(TUMBADA_DEL_CIRCULO_1)),
+        2 => Some(Lente::de_teatrillo(TUMBADA_DEL_CIRCULO_2)),
+        _ => None,
+    }
+}
+
+/// La lente que pide `?tercera=`: nada, la del regreso o un ángulo.
+fn pedida(valor: Option<&str>) -> Option<Lente> {
+    match valor? {
+        "0" | "" => None,
+        "1" => Some(DE_CERCA),
+        angulo => angulo
+            .parse::<f32>()
+            .ok()
+            .filter(|a| (0.05..=1.2).contains(a))
+            .map(Lente::de_teatrillo),
+    }
 }
 
 /// Cuántas celdas hay desde cada una hasta suelo que se pisa: 0 lo que se
@@ -240,13 +300,19 @@ fn decidir(
     mut levantado: Query<(&Levantado, &mut Visibility)>,
 ) {
     let hoja = hojas.actual();
-    let activa = (tercera.forzada || toca(juego.partida.guion.circulo, hoja))
-        && *vista == Vista::Valle
-        && !perfil.ocupado();
+    let lente = tercera
+        .forzada
+        .or_else(|| toca(juego.partida.guion.circulo, hoja))
+        .filter(|_| *vista == Vista::Valle && !perfil.ocupado() && !hojas.bajo_techo());
+    let activa = lente.is_some();
     if tercera.activa != activa {
         tercera.activa = activa;
     }
-    if activa && !tercera.hechas.contains(&hoja) {
+    if tercera.lente != lente {
+        tercera.lente = lente;
+    }
+    let con_relieve = lente.is_some_and(|l| l.con_relieve);
+    if con_relieve && !tercera.hechas.contains(&hoja) {
         tercera.hechas.push(hoja);
         commands.spawn((
             Mesh2d(mallas.add(malla(&mapa.0))),
@@ -261,7 +327,7 @@ fn decidir(
         ));
     }
     for (de, mut visible) in &mut levantado {
-        let quiere = if activa && de.0 == hoja {
+        let quiere = if con_relieve && de.0 == hoja {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -280,14 +346,14 @@ fn colocar_la_camara(
         return;
     };
     let en_perspectiva = matches!(*proyeccion, Projection::Perspective(_));
-    if !tercera.activa {
+    let Some(lente) = tercera.lente else {
         if en_perspectiva {
             *proyeccion = Projection::Orthographic(OrthographicProjection::default_2d());
             c.rotation = Quat::IDENTITY;
             c.translation.z = 0.0;
         }
         return;
-    }
+    };
     if !en_perspectiva {
         *proyeccion = Projection::Perspective(PerspectiveProjection {
             fov: ABRE,
@@ -297,7 +363,7 @@ fn colocar_la_camara(
         });
     }
     let mira = n.translation.truncate().extend(0.0) + MIRA;
-    let ojo = mira + Vec3::new(0.0, -TUMBADA.sin(), TUMBADA.cos()) * DISTANCIA;
+    let ojo = mira + Vec3::new(0.0, -lente.tumbada.sin(), lente.tumbada.cos()) * DISTANCIA;
     *c = Transform::from_translation(ojo).looking_at(mira, Vec3::Z);
 }
 
@@ -318,7 +384,7 @@ fn poner_de_pie(
     mut de_pie: Query<&mut Transform, (With<DePie>, Without<Tumbado>)>,
     mut tumbados: Query<&mut Transform, With<Tumbado>>,
 ) {
-    let cuanto = if tercera.activa { DE_PIE } else { 0.0 };
+    let cuanto = tercera.lente.map_or(0.0, |l| l.de_pie);
     for mut t in &mut de_pie {
         let quiere =
             Quat::from_rotation_x(cuanto) * Quat::from_rotation_z(giro_en_el_papel(t.rotation));
@@ -339,7 +405,7 @@ pub struct TerceraPlugin;
 impl Plugin for TerceraPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Tercera {
-            forzada: crate::valle::parametro("tercera").is_some_and(|v| v != "0"),
+            forzada: pedida(crate::valle::parametro("tercera").as_deref()),
             ..default()
         })
         .add_systems(
@@ -361,11 +427,34 @@ mod tests {
 
     #[test]
     fn solo_el_regreso_se_mira_en_tercera_persona() {
-        assert!(toca(6, crate::hojas::REGRESO));
-        assert!(toca(6, crate::hojas::MESETA));
-        assert!(!toca(3, crate::hojas::MESETA));
-        assert!(!toca(6, crate::hojas::VALLE));
-        assert!(!toca(0, crate::hojas::VALLE));
+        assert_eq!(toca(6, crate::hojas::REGRESO), Some(DE_CERCA));
+        assert_eq!(toca(6, crate::hojas::MESETA), Some(DE_CERCA));
+        assert_eq!(toca(3, crate::hojas::MESETA), None);
+        assert_eq!(toca(6, crate::hojas::VALLE), None);
+        assert_eq!(toca(0, crate::hojas::VALLE), None);
+    }
+
+    #[test]
+    fn cada_circulo_mira_desde_un_poco_mas_abajo() {
+        let uno = toca(1, crate::hojas::VALLE).unwrap();
+        let dos = toca(2, crate::hojas::VALLE).unwrap();
+        assert!(!uno.con_relieve && !dos.con_relieve);
+        assert!(0.0 < uno.tumbada && uno.tumbada < dos.tumbada && dos.tumbada < DE_CERCA.tumbada);
+        // En la cápsula se mira desde arriba.
+        for c in 3..=5 {
+            assert_eq!(toca(c, crate::hojas::MESETA), None);
+        }
+    }
+
+    #[test]
+    fn la_lente_pedida_a_mano_es_la_del_regreso_o_un_angulo() {
+        assert_eq!(pedida(None), None);
+        assert_eq!(pedida(Some("0")), None);
+        assert_eq!(pedida(Some("1")), Some(DE_CERCA));
+        let l = pedida(Some("0.5")).unwrap();
+        assert!(!l.con_relieve && l.tumbada == 0.5 && l.de_pie > 0.5);
+        assert_eq!(pedida(Some("9")), None);
+        assert_eq!(pedida(Some("algo")), None);
     }
 
     #[test]

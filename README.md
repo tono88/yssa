@@ -138,6 +138,15 @@ pisa se levanta del papel con su pintura (una pared corta y un tejado bajo), y
 la gente, las matas y lo que se lleva en la mano se ponen de pie. Las reglas no
 cambian. `?tercera=1` lo fuerza en cualquier hoja, para probar.
 
+### Cada círculo, desde otra altura
+
+El mundo es el mismo y se mira cada vez desde más abajo: el primer círculo, desde
+arriba; el segundo y el tercero, con la cámara tumbándose sobre el papel del mapa y
+la gente, las matas y las casas de pie, como un teatrillo; la cápsula, otra vez desde
+arriba y encerrado; y el regreso, en tercera persona. Lo decide `tercera::toca`.
+`?tercera=0.5` (un ángulo en radianes) prueba una lente de teatrillo en cualquier
+hoja y `?tercera=1` la del regreso.
+
 ### Lo que se lleva en la mano
 
 `gestos.rs` enseña en el narrador lo que acaba de tomar o de hacer (recoger,
@@ -159,6 +168,23 @@ que falta y hacia dónde queda («Cabo suelto: Archivo, al sur»). Lo saca
 `yssa_core::pista`: busca la primera ficha de la llave que aún no se tiene y baja por
 lo que pide cada paso del guion hasta dar con uno que ya se puede dar. No dice qué
 va a pasar, solo dónde. Con todas las fichas, manda al cuaderno.
+
+### Las casas, por dentro
+
+A la puerta de cada casa o comercio en el que se entra hay un felpudo. Se
+entra pisándolo (o andando contra la puerta) y se sale pisando el de dentro;
+junto al reloj se lee a qué casa da. Cada interior es de quien es: la cocina de Edda, el cuarto
+de las velas de Orla, las placas de Emil, el archivo, el taller, la
+carpintería, la estación de bombeo, el comedor del viejo camino, la clínica y
+la escuela. Dentro está quien su rutina pone ahí a esa hora (y entra o se va
+por la puerta si la hora cambia mientras se está dentro), se miran los muebles
+de cerca (queda apuntado en el cuaderno, una vez) y con `F` se piden y se
+entregan encargos entre vecinos o se cambia algo en un comercio. Las reglas
+están en `yssa_core::casas`, los datos en `assets/progresion/casas.ron` y el
+dibujo en `assets/mapas/interiores/`. Para probar: `?inicio=dentro_casa_edda`.
+
+Junto al reloj, mientras quede un sitio de abajo sin pisar, se lee «Por bajar:
+la grieta, al oriente»: así se encuentra la parte de trepar y saltar.
 
 ### Varios planos
 

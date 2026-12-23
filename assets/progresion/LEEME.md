@@ -117,3 +117,22 @@ el visto bueno de la autora.
   (un pasadizo a otra región: solo se destranca desde el lado que lleva `abre: true`) y `salidas` (una
   puerta al mapa que solo se abre desde dentro). Una vez abiertos quedan en las `claves` (`at_`) y se
   usan en los dos sentidos.
+
+## Las casas por dentro (`casas.ron`)
+
+Lo leen `yssa_core::casas` y `interiores.rs`. Nada de aquí da fichas ni marca
+hechos del guion: es vida de barrio. Los textos son propuesta de programación
+sacada de `rutinas.ron` y del guion; falta que guion los repase.
+
+- `casas`: `Casa(id, nombre, de, cosas)`. `id` es la zona del mapa; `nombre`
+  es lo que se lee al entrar; `de`, de quién es; `cosas`, lo que se mira de
+  cerca dentro (`Cosa(id, que)`: se apunta una vez, clave `vi_<casa>_<cosa>`).
+- `encargos`: `Encargo(id, de, casa, pide, da, pedir, gracias, nota)`. Lo pide
+  `de` estando en `casa`; `pide` y `da` son materias del oficio. Clave
+  `e_<id>`: 1 pedido, 2 cumplido. Cumplirlo sube el trato con esa persona.
+- `trueques`: `Trueque(id, casa, con, das, recibes, accion, texto)`. Uno por
+  día (clave `tq_<id>` guarda el día). `con` vacío: el puesto no tiene dueño
+  a la vista.
+
+Una prueba exige que toda casa tenga cuarto dibujado, que cada cosa tenga su
+sitio en `cuartos.ron` y que las materias existan en `oficio.ron`.

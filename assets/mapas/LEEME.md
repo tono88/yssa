@@ -34,3 +34,13 @@ comprueba que cada paso se pisa y deja en suelo firme.
 `tools/mapa_a_juego.py` (`ZONAS_DE_MAS`) sobre el borde norte, donde el guion las
 sitúa. `sala`, `mapa` y `cualquiera` no son sitios del mapa; `sala` es mirar
 afuera desde la cápsula y se lee «Afuera».
+
+## Interiores
+
+`interiores/` es una hoja más, con un cuarto por casa en celdas de 960x640.
+`tools/arte/interiores.py` saca la rejilla, las zonas (con el mismo id que la
+casa del Valle) y `cuartos.ron`: el suelo, dónde se llega, dónde se pone cada
+cual y dónde está cada mueble que se mira. `tools/arte/interiores_pintados.py`
+(de arte) repinta `fondo.png` en acuarela sin tocar lo demás. Para añadir una
+casa: una entrada en `CUARTOS` de `interiores.py`, otra en `casas.ron`, y
+volver a correr los dos.

@@ -2125,7 +2125,8 @@ fn pasar_dialogo(
     }
     dialogo.restante -= time.delta_secs();
     // En el cuaderno, Enter ata fichas: no salta líneas.
-    if dialogo.restante <= 0.0 || (pulsadas.una(KeyCode::Enter) && !paneles.cuaderno) {
+    let pasa = pulsadas.alguna(&[KeyCode::Enter, KeyCode::Space]);
+    if dialogo.restante <= 0.0 || (pasa && !paneles.cuaderno) {
         dialogo.cola.remove(0);
         dialogo.restante = SEGUNDOS_POR_LINEA;
     }
@@ -3082,13 +3083,31 @@ fn montar_la_ayuda(
     piezas: Res<crate::interfaz::Piezas>,
     pedida: Query<&AyudaPedida, Changed<AyudaPedida>>,
     filas: Query<Entity, With<FilasDeAyuda>>,
+    (perfil, paneles): (Res<crate::grieta::Perfil>, Res<Paneles>),
 ) {
     use crate::interfaz::Letra;
     let (Ok(pedida), Ok(filas)) = (pedida.single(), filas.single()) else {
         return;
     };
     commands.entity(filas).despawn_children();
-    for fila in pares_de_ayuda(&pedida.0) {
+    // Lo que E y F hacen aquí ya se lee en el aviso del pie: no se repite.
+    let ya_dicho = if paneles.cuaderno {
+        [None; 2]
+    } else {
+        acciones_a_mano(&pedida.0, perfil.activo)
+    };
+    let repetido = |(tecla, accion): &(Option<&str>, &str)| {
+        tecla.is_some_and(|t| t == "E" || t == "F") && ya_dicho.contains(&Some(*accion))
+    };
+    let filas_de_pares = pares_de_ayuda(&pedida.0)
+        .into_iter()
+        .map(|fila| {
+            fila.into_iter()
+                .filter(|par| !repetido(par))
+                .collect::<Vec<_>>()
+        })
+        .filter(|fila| !fila.is_empty());
+    for fila in filas_de_pares {
         let fila_nodo = commands
             .spawn(Node {
                 align_items: AlignItems::Center,
@@ -3614,15 +3633,20 @@ fn nombre_dia(d: Dia) -> &'static str {
 /// Hacia dónde queda una zona desde donde está el narrador, en palabras del
 /// Valle. Norte arriba; el poniente es por donde se va la luz.
 fn rumbo(mapa: &Mapa, desde: (f32, f32), zona: &str) -> Option<&'static str> {
-    let (x, y) = mapa
+    let hasta = mapa
         .datos
         .zonas
         .iter()
         .find(|z| z.id == zona)?
         .forma
         .centro()?;
+    Some(rumbo_a(desde, hasta))
+}
+
+/// Hacia dónde queda un punto del mapa, dicho como lo diría alguien del Valle.
+fn rumbo_a(desde: (f32, f32), (x, y): (f32, f32)) -> &'static str {
     let (dx, dy) = (x - desde.0, y - desde.1);
-    Some(if dx.hypot(dy) < 220.0 {
+    if dx.hypot(dy) < 220.0 {
         "aquí cerca"
     } else if dx.abs() > dy.abs() {
         if dx > 0.0 {
@@ -3634,7 +3658,36 @@ fn rumbo(mapa: &Mapa, desde: (f32, f32), zona: &str) -> Option<&'static str> {
         "al norte"
     } else {
         "al sur"
-    })
+    }
+}
+
+/// Cómo se llama, para el narrador, cada sitio al que se baja.
+fn nombre_de_lo_de_abajo(region: &str) -> &'static str {
+    match region {
+        "galerias_viejas" => "las galerías",
+        _ => "la grieta",
+    }
+}
+
+/// Mientras quede un sitio de abajo sin pisar, el reloj dice dónde está su
+/// boca: la parte de trepar y saltar no se encuentra sola.
+fn texto_de_lo_de_abajo(
+    p: &Partida,
+    perfil: &crate::grieta::Perfil,
+    aqui: (f32, f32),
+) -> Option<String> {
+    let (region, boca) = perfil
+        .bocas()
+        .filter(|(region, _)| !p.mundo.claves.contains_key(&format!("bajo_{region}")))
+        .min_by(|a, b| {
+            let d = |(_, (x, y)): &(&str, (f32, f32))| (x - aqui.0).hypot(y - aqui.1);
+            d(a).total_cmp(&d(b))
+        })?;
+    Some(format!(
+        "Por bajar: {}, {}",
+        nombre_de_lo_de_abajo(region),
+        rumbo_a(aqui, boca)
+    ))
 }
 
 /// Los sitios del guion que no son un punto del mapa: valen en cualquier parte.
@@ -3880,6 +3933,21 @@ fn pintar_interfaz(
         if let Some(cabo) = texto_del_cabo(p, mapa, aqui, con_rumbo) {
             s += &format!("\n{cabo}");
         }
+        // A la puerta de una casa: se entra pisando el felpudo.
+        if hojas.en_el_valle()
+            && !perfil.activo
+            && let Some((_, nombre, _, _)) =
+                crate::interiores::puerta_a_mano(&interiores, mapa, aqui)
+        {
+            s += &format!("\nSe entra: {nombre}");
+        }
+        // Y por dónde se baja, mientras no se haya bajado.
+        if hojas.en_el_valle()
+            && !perfil.activo
+            && let Some(abajo) = texto_de_lo_de_abajo(p, &perfil, aqui)
+        {
+            s += &format!("\n{abajo}");
+        }
         *v = ver(!paneles.cuaderno);
         t.0 = s;
     }
@@ -3999,16 +4067,6 @@ fn pintar_interfaz(
             } else if let Some(oferta) = crate::vida::a_mano(p, &vida.0, &rutinas.0) {
                 s = format!("F  {}\n{s}", vida.0.accion(&oferta, &p.mundo));
             }
-        }
-        // A la puerta de una casa, si no hay otra cosa que mirar, E es entrar
-        // (también se entra andando contra la puerta).
-        if !perfil.activo
-            && dialogo.vacio()
-            && hojas.en_el_valle()
-            && acciones_a_mano(&s, false)[0].is_none()
-            && let Some((_, nombre, _)) = crate::interiores::puerta_a_mano(&interiores, mapa, aqui)
-        {
-            s = format!("E  Entrar: {nombre}\n{s}");
         }
         // Quedarse quieto también es hacer algo: que pase el rato.
         if !perfil.activo && dialogo.vacio() {
