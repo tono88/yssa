@@ -1,0 +1,20 @@
+{
+ "celda": [
+  128,
+  128
+ ],
+ "ancla_pies": [
+  64,
+  123
+ ],
+ "columnas": 4,
+ "animaciones": {
+  "destello_silueta": {
+   "fila": 0,
+   "cuadros": 3,
+   "fps": 3,
+   "bucle": false
+  }
+ },
+ "nota": "Destello de silueta dentro de un enjambre: 3 cuadros sin bucle (aparece, se insinua, se apaga). Ponerlo en el ancla del enjambre."
+}

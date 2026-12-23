@@ -1,0 +1,50 @@
+{
+ "nota": "px del dibujo con la y hacia arriba, como assets/mundo/grieta_norte.ron",
+ "pasarela": {
+  "de": [
+   685.7,
+   389.1
+  ],
+  "a": [
+   1201.4,
+   487.9
+  ]
+ },
+ "rota": {
+  "mitad_izquierda": {
+   "de": [
+    685.7,
+    389.1
+   ],
+   "a": [
+    892.0,
+    371.4
+   ]
+  },
+  "mitad_derecha": {
+   "de": [
+    995.1,
+    394.4
+   ],
+   "a": [
+    1201.4,
+    487.9
+   ]
+  },
+  "hueco_px": 103.1
+ },
+ "huella_nudo": [
+  1231.6,
+  748.5
+ ],
+ "huella_marcas": {
+  "de": [
+   1250.8,
+   737.5
+  ],
+  "a": [
+   1376.9,
+   902.1
+  ]
+ }
+}

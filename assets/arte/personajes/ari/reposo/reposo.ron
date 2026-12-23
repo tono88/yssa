@@ -1,0 +1,13 @@
+// Animaciones de reposo de «ari» (#77). Tiras horizontales de fotogramas de 600x900 con alfa;
+// pie en (300, 860) en perfil. dur en segundos por fotograma. Generado por tools/arte/3d/anim.py.
+Reposo(
+    personaje: "ari",
+    anims: [
+        Anim(nombre: "respirar", vista: "perfil", archivo: "perfil_respirar.png", fotogramas: 8, ancho: 600, alto: 900, bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+        Anim(nombre: "respirar", vista: "cenital", archivo: "cenital_respirar.png", fotogramas: 8, ancho: 600, alto: 900, bucle: true, dur: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+        Anim(nombre: "cordel", vista: "perfil", archivo: "perfil_cordel.png", fotogramas: 8, ancho: 600, alto: 900, bucle: false, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
+        Anim(nombre: "cordel", vista: "cenital", archivo: "cenital_cordel.png", fotogramas: 8, ancho: 600, alto: 900, bucle: false, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
+        Anim(nombre: "balancearse", vista: "perfil", archivo: "perfil_balancearse.png", fotogramas: 6, ancho: 600, alto: 900, bucle: false, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
+        Anim(nombre: "balancearse", vista: "cenital", archivo: "cenital_balancearse.png", fotogramas: 6, ancho: 600, alto: 900, bucle: false, dur: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4]),
+    ],
+)

@@ -1,0 +1,23 @@
+{
+ "imagen": "retrato_joel.png",
+ "celda": [
+  256,
+  320
+ ],
+ "columnas": 4,
+ "animaciones": {
+  "respirar": {
+   "fila": 0,
+   "cuadros": 4,
+   "fps": 3,
+   "bucle": true
+  },
+  "gesto_nudo": {
+   "fila": 1,
+   "cuadros": 4,
+   "fps": 4,
+   "bucle": false
+  }
+ },
+ "nota": "Desde el modelo 3D en crayón (tools/arte/3d/retratos.py). En reposo, respirar siempre; cada 6-12 s al azar, gesto_nudo una vez y vuelve a respirar. Joel sube el cordel al pecho, hace el nudo y lo aprieta de un tirón con los dos brazos abiertos (3,2 s).\nAmplio a propósito: tiene que leerse a 75 px en el mapa (tester 2, build f64bf03)."
+}

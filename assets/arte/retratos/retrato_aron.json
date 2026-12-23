@@ -1,0 +1,23 @@
+{
+ "imagen": "retrato_aron.png",
+ "celda": [
+  256,
+  320
+ ],
+ "columnas": 4,
+ "animaciones": {
+  "respirar": {
+   "fila": 0,
+   "cuadros": 4,
+   "fps": 3,
+   "bucle": true
+  },
+  "gesto_alisar_mantel": {
+   "fila": 1,
+   "cuadros": 4,
+   "fps": 4,
+   "bucle": false
+  }
+ },
+ "nota": "Desde el modelo 3D en crayón (tools/arte/3d/retratos.py). En reposo, respirar siempre; cada 6-12 s al azar, gesto_alisar_mantel una vez y vuelve a respirar. Edda, la otra mano en jarras, se inclina y alisa el mantel con la palma en dos barridas largas (3,2 s).\nAmplio a propósito: inclinación clara, barrido de lado a lado y codo en la cadera (tester 2, build f64bf03)."
+}

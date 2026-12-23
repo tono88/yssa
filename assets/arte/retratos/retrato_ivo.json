@@ -1,0 +1,23 @@
+{
+ "imagen": "retrato_ivo.png",
+ "celda": [
+  256,
+  320
+ ],
+ "columnas": 4,
+ "animaciones": {
+  "respirar": {
+   "fila": 0,
+   "cuadros": 4,
+   "fps": 3,
+   "bucle": true
+  },
+  "gesto_balancearse": {
+   "fila": 1,
+   "cuadros": 4,
+   "fps": 4,
+   "bucle": false
+  }
+ },
+ "nota": "Desde el modelo 3D en crayón (tools/arte/3d/retratos.py). En reposo, respirar siempre; cada 6-12 s al azar, gesto_balancearse una vez y vuelve a respirar. Ari se balancea de talones a puntas, impaciente."
+}

@@ -1,0 +1,23 @@
+// Hoja del borde poniente (región Mixta «borde_poniente» de valle.ron, parte cenital). Mismo formato que el mapa del Valle.
+// Secreto tablon_de_muescas en (230, 1150); cámara bajo_la_rama: se mira desde (640, 540), junto al corte de la rama.
+MapaValle(
+    tamano: (2048, 1280),
+    mm_por_px: 0.2,
+    zonas: [
+        Zona(id: "borde_poniente", nombre: "Borde poniente", forma: Fondo, color: (150, 120, 90), nota: "toda la hoja: la tala y la llegada"),
+        Zona(id: "taller_arno", nombre: "Taller de Arno", forma: Elipse(cx: 1560, cy: 350, rx: 160, ry: 110), color: (200, 160, 80), nota: ""),
+        Zona(id: "hospital", nombre: "Hospital", forma: Elipse(cx: 1580, cy: 1020, rx: 180, ry: 120), color: (110, 180, 150), nota: ""),
+    ],
+    rutas: [
+        Ruta(id: "camino_de_la_tala", nombre: "Camino de la tala", puntos: [(2048, 650), (1980, 648), (1820, 648), (1700, 640), (1500, 650), (1250, 660), (1120, 690)], nota: "del puente a la línea de la cuadrilla"),
+        Ruta(id: "camino_del_taller", nombre: "Al taller de Arno", puntos: [(1500, 650), (1520, 520), (1540, 400)], nota: ""),
+        Ruta(id: "camino_del_hospital", nombre: "Al hospital", puntos: [(1500, 650), (1520, 790), (1560, 900)], nota: ""),
+    ],
+    puertas: [
+        Puerta(zona: "borde_poniente", x: 2018, y: 648, umbral: (2047, 648), lado: "E", angulo: 0.000, interior: None),  // puente_de_la_carpinteria: llegada desde la carpintería
+        Puerta(zona: "taller_arno", x: 1540, y: 464, umbral: (1540, 390), lado: "S", angulo: 1.571, interior: None),  // la nave del taller
+        Puerta(zona: "hospital", x: 1520, y: 901, umbral: (1520, 925), lado: "N", angulo: -1.571, interior: None),  // puerta del hospital
+        Puerta(zona: "borde_poniente", x: 1140, y: 690, umbral: (1100, 690), lado: "O", angulo: 3.142, interior: None),  // linea_de_la_cuadrilla: el paso entre la cuadrilla (se abre con preguntar_antes_de_cortar)
+    ],
+    capas: [],
+)

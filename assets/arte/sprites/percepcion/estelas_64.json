@@ -1,0 +1,140 @@
+{
+ "celda": [
+  96,
+  64
+ ],
+ "ancla_pies": [
+  72,
+  62
+ ],
+ "columnas": 4,
+ "animaciones": {
+  "clara_c1_caminar_derecha": {
+   "fila": 0,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "clara_c2_caminar_derecha": {
+   "fila": 1,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "clara_c3_quieto": {
+   "fila": 2,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true
+  },
+  "ari_c1_caminar_derecha": {
+   "fila": 3,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "ari_c2_caminar_derecha": {
+   "fila": 4,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "ari_c3_quieto": {
+   "fila": 5,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true
+  },
+  "vecino_c1_caminar_derecha": {
+   "fila": 6,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "vecino_c2_caminar_derecha": {
+   "fila": 7,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "vecino_c3_quieto": {
+   "fila": 8,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true
+  },
+  "clara_c2_vinculo1": {
+   "fila": 9,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "clara_c2_vinculo2": {
+   "fila": 10,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "clara_c2_vinculo3": {
+   "fila": 11,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "clara_fantasma_a_enjambre": {
+   "fila": 12,
+   "cuadros": 3,
+   "fps": 6,
+   "bucle": false
+  },
+  "ari_c2_vinculo1": {
+   "fila": 13,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "ari_c2_vinculo2": {
+   "fila": 14,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "ari_c2_vinculo3": {
+   "fila": 15,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "ari_fantasma_a_enjambre": {
+   "fila": 16,
+   "cuadros": 3,
+   "fps": 6,
+   "bucle": false
+  },
+  "vecino_c2_vinculo1": {
+   "fila": 17,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "vecino_c2_vinculo2": {
+   "fila": 18,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "vecino_c2_vinculo3": {
+   "fila": 19,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "vecino_fantasma_a_enjambre": {
+   "fila": 20,
+   "cuadros": 3,
+   "fps": 6,
+   "bucle": false
+  }
+ },
+ "nota": "Opcion A (fantasmas; Clara, Ari y Noa siempre). *_c2_vinculo1-3: grados de calidez y largo de estela segun el vinculo. *_fantasma_a_enjambre: transicion sin bucle cuando un personaje con nombre baja de vinculo 3; despues usar enjambres_*.png. La pose actual esta en el ancla; las poses viejas quedan atras, a la izquierda. Para caminar a la izquierda, voltear en x."
+}

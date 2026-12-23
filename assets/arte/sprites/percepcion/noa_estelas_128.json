@@ -1,0 +1,38 @@
+{
+ "celda": [
+  192,
+  128
+ ],
+ "ancla_pies": [
+  144,
+  123
+ ],
+ "columnas": 4,
+ "animaciones": {
+  "noa_sola_c2": {
+   "fila": 0,
+   "cuadros": 4,
+   "fps": 2,
+   "bucle": true
+  },
+  "clara_con_noa_c1_caminar_derecha": {
+   "fila": 1,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "clara_con_noa_c2_caminar_derecha": {
+   "fila": 2,
+   "cuadros": 4,
+   "fps": 8,
+   "bucle": true
+  },
+  "clara_con_noa_c3_quieto": {
+   "fila": 3,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true
+  }
+ },
+ "nota": "Estela de fantasma de Noa (siempre fantasma). Mismo formato que estelas_*.png: la pose actual en el ancla, la estela atras."
+}

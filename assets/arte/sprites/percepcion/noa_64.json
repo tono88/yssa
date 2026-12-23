@@ -1,0 +1,26 @@
+{
+ "celda": [
+  64,
+  64
+ ],
+ "ancla_pies": [
+  32,
+  62
+ ],
+ "columnas": 4,
+ "animaciones": {
+  "noa_sola_reposo": {
+   "fila": 0,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true
+  },
+  "clara_con_noa_reposo": {
+   "fila": 1,
+   "cuadros": 2,
+   "fps": 2,
+   "bucle": true
+  }
+ },
+ "nota": "Noa sola (bebe en su manta) y Clara con Noa en brazos, reposo. Mismo formato que personajes_*.png."
+}

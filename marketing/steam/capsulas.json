@@ -1,0 +1,67 @@
+{
+ "capsula_cabecera": {
+  "tamano": [
+   920,
+   430
+  ],
+  "recorte_maestro": [
+   150,
+   180,
+   2950,
+   1379
+  ],
+  "titulo": "¿Y si fuéramos / árboles?"
+ },
+ "capsula_pequena": {
+  "tamano": [
+   462,
+   174
+  ],
+  "recorte_maestro": [
+   150,
+   230,
+   2950,
+   1111
+  ],
+  "titulo": "¿Y si fuéramos / árboles?"
+ },
+ "capsula_principal": {
+  "tamano": [
+   1232,
+   706
+  ],
+  "recorte_maestro": [
+   100,
+   80,
+   3000,
+   1719
+  ],
+  "titulo": "¿Y si fuéramos / árboles?"
+ },
+ "capsula_vertical": {
+  "tamano": [
+   748,
+   896
+  ],
+  "recorte_maestro": [
+   200,
+   40,
+   2000,
+   2360
+  ],
+  "titulo": "¿Y si fuéramos / árboles?"
+ },
+ "fondo_pagina": {
+  "tamano": [
+   1438,
+   810
+  ],
+  "recorte_maestro": [
+   40,
+   300,
+   3120,
+   1757
+  ],
+  "titulo": null
+ }
+}

@@ -1,0 +1,2 @@
+// Iconos de interfaz: una fila por tamano, indice = posicion en la lista. Tambien sueltos: icono_<nombre>_<tamano>.png
+Iconos(tamanos: [128, 64, 32], nombres: ["ficha", "nudo", "aviso", "reloj_humano", "reloj_valle"])

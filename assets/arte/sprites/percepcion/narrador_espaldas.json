@@ -1,0 +1,28 @@
+{
+ "narrador_espaldas_256": {
+  "celda": [
+   256,
+   256
+  ],
+  "ancla_pies": [
+   128,
+   246
+  ],
+  "cuadros": 2,
+  "fps": 2,
+  "nota": "de espaldas, reposo (respira). Repintado a 512 px de trabajo, no ampliado."
+ },
+ "narrador_espaldas_512": {
+  "celda": [
+   512,
+   512
+  ],
+  "ancla_pies": [
+   256,
+   492
+  ],
+  "cuadros": 2,
+  "fps": 2,
+  "nota": "de espaldas, reposo (respira). Repintado a 1024 px de trabajo, no ampliado."
+ }
+}

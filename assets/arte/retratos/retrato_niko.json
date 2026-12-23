@@ -1,0 +1,23 @@
+{
+ "imagen": "retrato_niko.png",
+ "celda": [
+  256,
+  320
+ ],
+ "columnas": 4,
+ "animaciones": {
+  "respirar": {
+   "fila": 0,
+   "cuadros": 4,
+   "fps": 3,
+   "bucle": true
+  },
+  "gesto_subir_mangas": {
+   "fila": 1,
+   "cuadros": 4,
+   "fps": 4,
+   "bucle": false
+  }
+ },
+ "nota": "Desde el modelo 3D en crayón (tools/arte/3d/retratos.py). En reposo, respirar siempre; cada 6-12 s al azar, gesto_subir_mangas una vez y vuelve a respirar. Ilse se sube las mangas antes de leer: la derecha tira de la izquierda y al revés."
+}

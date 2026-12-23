@@ -1,0 +1,23 @@
+{
+ "imagen": "retrato_elin.png",
+ "celda": [
+  256,
+  320
+ ],
+ "columnas": 4,
+ "animaciones": {
+  "respirar": {
+   "fila": 0,
+   "cuadros": 4,
+   "fps": 3,
+   "bucle": true
+  },
+  "gesto_cordel": {
+   "fila": 1,
+   "cuadros": 4,
+   "fps": 4,
+   "bucle": false
+  }
+ },
+ "nota": "Desde el modelo 3D en crayón (tools/arte/3d/retratos.py). En reposo, respirar siempre; cada 6-12 s al azar, gesto_cordel una vez y vuelve a respirar. Ari enrolla y desenrolla el cordel y cuenta los nudos con el pulgar, mirando las manos."
+}
