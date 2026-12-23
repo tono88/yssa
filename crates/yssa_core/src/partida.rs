@@ -7,6 +7,8 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use serde::{Deserialize, Serialize};
+
 use crate::guion::{Cond, Efecto, Evento, Guion, Instante, Linea, TipoFallo};
 
 pub use crate::guion::Mundo;
@@ -77,7 +79,7 @@ pub enum Suceso {
 }
 
 /// Lo que pasó sin ti: se guarda para el balance y para el cuaderno.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Nota {
     pub cuando: Instante,
     pub evento: String,
@@ -87,7 +89,8 @@ pub struct Nota {
 }
 
 /// Balance de consecuencias al cerrar la semana.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Balance {
     /// Semana que se cierra, contada desde el inicio del círculo.
     pub semana: u32,
@@ -101,6 +104,30 @@ pub struct Balance {
     /// Cuánto cambió cada vínculo durante la semana.
     pub vinculos: Vec<(String, i32)>,
     pub notas: Vec<Nota>,
+}
+
+/// Una partida en curso, tal como se guarda: todo lo que cambia al jugar y
+/// nada del guion, que ya va dentro del juego. Los eventos van por su id y no
+/// por su puesto en la lista, para que añadir uno al guion no descoloque las
+/// partidas que ya existen.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PartidaGuardada {
+    pub circulo: u8,
+    semanas: u32,
+    segundos: f64,
+    minuto: u64,
+    mundo: Mundo,
+    notas: Vec<Nota>,
+    /// Eventos con la ventana abierta y el minuto en que se cierra.
+    abiertos: Vec<(String, u64)>,
+    ultima_semana: BTreeMap<String, u32>,
+    llave_avisada: bool,
+    negativas: HashSet<(String, u64)>,
+    orden_fichas: Vec<String>,
+    fallos_dados: HashMap<TipoFallo, usize>,
+    semana: Balance,
+    claves_al_abrir: HashMap<String, i32>,
+    vinculos_al_abrir: HashMap<String, i32>,
 }
 
 #[derive(Debug, Clone)]
@@ -155,16 +182,102 @@ impl Partida {
             fallos_dados: HashMap::new(),
             semana: Balance::default(),
         };
-        // La literatura entra a lápiz, salvo la que ya se releyó antes.
-        let a_lapiz: Vec<String> = p
-            .guion
-            .de_literatura()
-            .filter(|f| !p.mundo.releidas.contains_key(*f))
-            .map(str::to_owned)
-            .collect();
-        p.mundo.a_lapiz.extend(a_lapiz);
+        p.poner_a_lapiz();
         p.mundo.instante = Some(p.instante());
         p
+    }
+
+    /// La partida tal como está, lista para escribirla.
+    pub fn guardar(&self) -> PartidaGuardada {
+        let id = |i: usize| self.guion.eventos[i].id.clone();
+        PartidaGuardada {
+            circulo: self.guion.circulo,
+            semanas: self.guion.semanas,
+            segundos: self.segundos,
+            minuto: self.minuto,
+            mundo: self.mundo.clone(),
+            notas: self.notas.clone(),
+            abiertos: self
+                .abiertos
+                .iter()
+                .map(|a| (id(a.indice), a.vence))
+                .collect(),
+            ultima_semana: self
+                .ultima_semana
+                .iter()
+                .map(|(i, semana)| (id(*i), *semana))
+                .collect(),
+            llave_avisada: self.llave_avisada,
+            negativas: self.negativas.clone(),
+            orden_fichas: self.orden_fichas.clone(),
+            fallos_dados: self.fallos_dados.clone(),
+            semana: self.semana.clone(),
+            claves_al_abrir: self.claves_al_abrir.clone(),
+            vinculos_al_abrir: self.vinculos_al_abrir.clone(),
+        }
+    }
+
+    /// Sigue una partida guardada con el guion de hoy. Lo que el guion ya no
+    /// tenga (un evento que se quitó) se deja caer sin ruido; lo que no se
+    /// puede seguir se devuelve como error, sin tocar nada.
+    pub fn retomar(guion: Guion, g: PartidaGuardada) -> Result<Partida, String> {
+        if g.circulo != guion.circulo {
+            return Err(format!(
+                "la partida es del círculo {} y el guion, del {}",
+                g.circulo, guion.circulo
+            ));
+        }
+        if !g.segundos.is_finite() || g.segundos < 0.0 {
+            return Err("el reloj de la partida no es un número".into());
+        }
+        let indice = |id: &str| guion.eventos.iter().position(|e| e.id == id);
+        let abiertos = g
+            .abiertos
+            .iter()
+            .filter_map(|(id, vence)| {
+                Some(Abierto {
+                    indice: indice(id)?,
+                    vence: *vence,
+                })
+            })
+            .collect();
+        let ultima_semana = g
+            .ultima_semana
+            .iter()
+            .filter_map(|(id, semana)| Some((indice(id)?, *semana)))
+            .collect();
+        let mut p = Partida {
+            notas: g.notas,
+            segundos: g.segundos,
+            minuto: g.minuto,
+            abiertos,
+            ultima_semana,
+            llave_avisada: g.llave_avisada,
+            negativas: g.negativas,
+            orden_fichas: g.orden_fichas,
+            fallos_dados: g.fallos_dados,
+            semana: g.semana,
+            claves_al_abrir: g.claves_al_abrir,
+            vinculos_al_abrir: g.vinculos_al_abrir,
+            mundo: g.mundo,
+            guion,
+        };
+        // Las semanas de más que ya se vivieron cuentan.
+        p.guion.semanas = p.guion.semanas.max(g.semanas);
+        p.poner_a_lapiz();
+        p.mundo.instante = Some(p.instante());
+        Ok(p)
+    }
+
+    /// La literatura entra a lápiz, salvo la que ya se releyó antes.
+    fn poner_a_lapiz(&mut self) {
+        let a_lapiz: Vec<String> = self
+            .guion
+            .de_literatura()
+            .filter(|f| !self.mundo.releidas.contains_key(*f))
+            .map(str::to_owned)
+            .collect();
+        self.mundo.a_lapiz.extend(a_lapiz);
     }
 
     pub fn instante(&self) -> Instante {
@@ -710,6 +823,59 @@ mod tests {
 
     fn hay(sucesos: &[Suceso], s: &Suceso) -> bool {
         sucesos.contains(s)
+    }
+
+    /// Ida y vuelta por el texto que se escribe en disco.
+    fn guardar_y_retomar(p: &Partida) -> Partida {
+        let texto = ron::to_string(&p.guardar()).unwrap();
+        Partida::retomar(leer(MUESTRA).unwrap(), ron::from_str(&texto).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn guardar_en_cualquier_momento_no_cambia_lo_que_viene_despues() {
+        // Dos partidas iguales; una se guarda y se retoma en cada paso. Lo
+        // que ocurre y el estado final tienen que ser los mismos.
+        let mut seguida = partida();
+        let mut a_ratos = partida();
+        let zonas = [Some("mirador"), None, Some("escuela"), Some("terreno")];
+        for paso in 0..170 {
+            let zona = zonas[(paso / 7) % zonas.len()];
+            let mut espera = seguida.mover_a(zona);
+            espera.extend(seguida.avanzar(3.1 * HORA));
+            a_ratos = guardar_y_retomar(&a_ratos);
+            let mut sale = a_ratos.mover_a(zona);
+            a_ratos = guardar_y_retomar(&a_ratos);
+            sale.extend(a_ratos.avanzar(3.1 * HORA));
+            assert_eq!(espera, sale, "paso {paso}");
+            assert_eq!(seguida.guardar(), a_ratos.guardar(), "paso {paso}");
+        }
+        assert!(seguida.terminada() && a_ratos.terminada());
+        // Y las semanas de más también se conservan.
+        a_ratos.seguir_otra_semana();
+        assert!(!guardar_y_retomar(&a_ratos).terminada());
+    }
+
+    #[test]
+    fn una_partida_vieja_se_abre_con_un_guion_que_ha_cambiado() {
+        let mut p = partida();
+        p.avanzar(9.0 * HORA + 600.0); // ev_foto, abierto
+        let guardada = p.guardar();
+        // Un evento nuevo por delante: los de siempre no se confunden.
+        let mut guion = leer(MUESTRA).unwrap();
+        let mut nuevo = guion.eventos[1].clone();
+        nuevo.id = "ev_nuevo".into();
+        guion.eventos.insert(0, nuevo);
+        let q = Partida::retomar(guion, guardada.clone()).unwrap();
+        assert_eq!(q.eventos_abiertos().next().unwrap().0.id, "ev_foto");
+        // Y si el evento abierto ya no existe, no se abre otro en su lugar.
+        let mut guion = leer(MUESTRA).unwrap();
+        guion.eventos.remove(0);
+        let q = Partida::retomar(guion, guardada.clone()).unwrap();
+        assert_eq!(q.eventos_abiertos().count(), 0);
+        // Lo que no se puede seguir se dice.
+        let mut otro = leer(MUESTRA).unwrap();
+        otro.circulo = 1;
+        assert!(Partida::retomar(otro, guardada).is_err());
     }
 
     #[test]

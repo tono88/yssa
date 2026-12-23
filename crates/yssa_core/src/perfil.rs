@@ -330,6 +330,9 @@ pub struct Andar {
     pub caida_maxima: f32,
     /// Segundos tras dejar un borde en los que aún se puede saltar.
     pub gracia: f32,
+    /// Segundos que se recuerda un salto pedido antes de tocar suelo: quien
+    /// pulsa un pelo antes de caer salta igual, en cuanto pisa.
+    pub memoria: f32,
     /// Tamaño del cuerpo (los pies en el centro de la base).
     pub ancho: f32,
     pub alto: f32,
@@ -344,6 +347,7 @@ impl Default for Andar {
             trepar: 130.0,
             caida_maxima: 900.0,
             gracia: 0.1,
+            memoria: 0.14,
             ancho: 22.0,
             alto: 52.0,
         }
@@ -384,6 +388,8 @@ pub struct Cuerpo {
     pub en_cuerda: bool,
     /// Segundos desde que dejó de pisar.
     pub en_el_aire: f32,
+    /// Lo que queda por recordar de un salto pedido en el aire.
+    pub salto_pedido: f32,
 }
 
 impl Cuerpo {
@@ -472,10 +478,12 @@ impl Nivel {
             let de_lado = !quiere && mando.lado.abs() > 0.3;
             if (c.en_cuerda || quiere) && !al_pie && !en_la_cima && !de_lado {
                 if mando.saltar {
+                    c.salto_pedido = 0.0;
                     c.en_cuerda = false;
                     c.vy = a.salto * 0.7;
                 } else {
                     c.en_cuerda = true;
+                    c.salto_pedido = 0.0;
                     c.x = cuerda.x;
                     c.vx = 0.0;
                     c.vy = 0.0;
@@ -495,7 +503,15 @@ impl Nivel {
         }
 
         c.vx = mando.lado.clamp(-1.0, 1.0) * a.velocidad;
-        if mando.saltar && (c.en_suelo || c.en_el_aire <= a.gracia) && c.vy <= 0.0 {
+        c.salto_pedido = if mando.saltar {
+            a.memoria
+        } else {
+            (c.salto_pedido - h).max(0.0)
+        };
+        let pide = mando.saltar || c.salto_pedido > 0.0;
+        if pide && (c.en_suelo || c.en_el_aire <= a.gracia) && c.vy <= 0.0 {
+            // Una pulsación, un salto.
+            c.salto_pedido = 0.0;
             c.vy = a.salto;
             c.en_suelo = false;
             c.en_el_aire = a.gracia + 1.0;
@@ -1277,6 +1293,38 @@ mod tests {
             1.0 / 60.0,
         );
         assert!(c.vy < subiendo);
+    }
+
+    #[test]
+    fn un_salto_pedido_un_pelo_antes_de_pisar_no_se_pierde() {
+        let n = nivel();
+        let a = Andar::default();
+        let salta = Mando {
+            saltar: true,
+            ..Default::default()
+        };
+        // Cayendo sobre el suelo desde `alto`, pide el salto en el aire y
+        // cuenta cuántos saltos salen de esa única pulsación.
+        let saltos = |alto: f32, dt: f32| {
+            let mut c = Cuerpo {
+                en_el_aire: 1.0,
+                vy: -300.0,
+                ..Cuerpo::en(100.0, alto)
+            };
+            n.avanzar(&mut c, salta, &a, dt);
+            let (mut saltos, mut antes) = (0, c.vy);
+            for _ in 0..(1.5 / dt) as usize {
+                n.avanzar(&mut c, Mando::default(), &a, dt);
+                saltos += usize::from(antes <= 0.0 && c.vy > 0.0);
+                antes = c.vy;
+            }
+            saltos
+        };
+        // A 60 y a 20 cuadros por segundo, un solo salto.
+        assert_eq!(saltos(24.0, 1.0 / 60.0), 1);
+        assert_eq!(saltos(30.0, 1.0 / 20.0), 1);
+        // Pedido demasiado pronto, se olvida: nadie salta sin querer.
+        assert_eq!(saltos(200.0, 1.0 / 60.0), 0);
     }
 
     #[test]

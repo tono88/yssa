@@ -134,7 +134,63 @@ fn orilla(agua: &Agua, t: f32) -> f32 {
     }
 }
 
+/// Lo que se guarda de las galerías: el agua, la balsa y lo ya leído.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct GaleriasGuardadas {
+    agua: f32,
+    meta: f32,
+    quieta: f32,
+    balsa: f32,
+    visitas: u32,
+    leidas: Vec<u32>,
+}
+
+impl Default for GaleriasGuardadas {
+    fn default() -> Self {
+        let g = Galerias::default();
+        GaleriasGuardadas {
+            agua: g.agua,
+            meta: g.meta,
+            quieta: g.quieta,
+            balsa: g.balsa,
+            visitas: g.visitas,
+            leidas: g.leidas,
+        }
+    }
+}
+
 impl Galerias {
+    /// `None` mientras la balsa cruza con el narrador: ahí no se guarda.
+    pub fn guardar(&self) -> Option<GaleriasGuardadas> {
+        (!self.a_bordo).then(|| GaleriasGuardadas {
+            agua: self.agua,
+            meta: self.meta,
+            quieta: self.quieta,
+            balsa: self.balsa_meta,
+            visitas: self.visitas,
+            leidas: self.leidas.clone(),
+        })
+    }
+
+    pub fn retomar(&mut self, g: GaleriasGuardadas) {
+        *self = Galerias {
+            agua: g.agua.clamp(0.0, 1.0),
+            meta: g.meta.clamp(0.0, 1.0),
+            quieta: g.quieta,
+            balsa: g.balsa.clamp(0.0, 1.0),
+            balsa_meta: g.balsa.clamp(0.0, 1.0),
+            visitas: g.visitas,
+            leidas: g.leidas,
+            ..Galerias::default()
+        };
+    }
+
+    /// Lo que se oye: si la palanca se está moviendo y si la balsa cruza.
+    pub fn oido(&self) -> (bool, bool) {
+        (self.golpe > VAIVEN_S * 0.5, self.a_bordo)
+    }
+
     fn agua_alta(&self) -> bool {
         self.meta >= 0.5
     }

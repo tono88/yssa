@@ -8,8 +8,10 @@
 use bevy::prelude::*;
 use bevy::sprite::{BorderRect, SliceScaleMode, TextureSlicer};
 use bevy::ui::widget::NodeImageMode;
+use bevy::window::WindowFocused;
 use yssa_core::interfaz::{Interfaz, Pieza};
 
+use crate::sonido::Volumen;
 use crate::teclas::Pulsadas;
 
 pub struct InterfazPlugin;
@@ -156,7 +158,9 @@ impl Default for Movimiento {
     fn default() -> Self {
         Movimiento {
             reducido: crate::valle::parametro("reposo").as_deref() == Some("0")
-                || el_sistema_pide_menos_movimiento(),
+                || crate::guardado::opciones()
+                    .reducir_movimiento
+                    .unwrap_or_else(el_sistema_pide_menos_movimiento),
         }
     }
 }
@@ -209,44 +213,113 @@ fn animar_piezas(
 // --- pausa -----------------------------------------------------------------
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Opcion {
+pub enum Opcion {
+    /// Portada: seguir la partida guardada.
+    Retomar,
+    /// Portada: empezar otra. Se pregunta una vez, porque borra la anterior.
+    Empezar,
     Seguir,
     ReducirMovimiento,
+    Sonido,
 }
 
-const OPCIONES: [Opcion; 2] = [Opcion::Seguir, Opcion::ReducirMovimiento];
+const EN_PAUSA: [Opcion; 3] = [Opcion::Seguir, Opcion::Sonido, Opcion::ReducirMovimiento];
+const EN_PORTADA: [Opcion; 2] = [Opcion::Retomar, Opcion::Empezar];
+/// Los botones que hay hechos: los que sobran se esconden.
+const BOTONES: usize = 3;
 
+/// El panel que para el juego: la pausa, o la portada al volver a una
+/// partida guardada.
 #[derive(Resource, Default)]
 pub struct Pausa {
     pub abierta: bool,
     cursor: usize,
+    portada: bool,
+    /// Ya se avisó de que empezar otra borra la guardada.
+    seguro: bool,
+    /// Lo elegido en la portada, para quien tenga que hacerlo.
+    pub elegida: Option<Opcion>,
 }
 
 impl Pausa {
-    /// Lo que hace una tecla con la pausa abierta. Devuelve si hay que
-    /// cambiar «reducir movimiento».
-    fn tecla(&mut self, tecla: KeyCode) -> bool {
+    pub fn abrir_portada(&mut self) {
+        *self = Pausa {
+            abierta: true,
+            portada: true,
+            ..Pausa::default()
+        };
+    }
+
+    pub fn en_portada(&self) -> bool {
+        self.abierta && self.portada
+    }
+
+    pub fn cerrar(&mut self) {
+        *self = Pausa::default();
+    }
+
+    /// Qué botón lleva la hoja, para que suene al moverse.
+    pub fn oido(&self) -> (bool, usize) {
+        (self.abierta, self.cursor)
+    }
+
+    fn opciones(&self) -> &'static [Opcion] {
+        if self.portada { &EN_PORTADA } else { &EN_PAUSA }
+    }
+
+    /// Lo que hace una tecla con el panel abierto. Devuelve la opción que hay
+    /// que cambiar, si es de las que se cambian sin cerrar.
+    fn tecla(&mut self, tecla: KeyCode) -> Option<Opcion> {
+        let n = self.opciones().len();
         match tecla {
-            KeyCode::Escape => self.abierta = false,
+            KeyCode::Escape if !self.portada => self.cerrar(),
             KeyCode::KeyW | KeyCode::ArrowUp => {
-                self.cursor = (self.cursor + OPCIONES.len() - 1) % OPCIONES.len();
+                self.cursor = (self.cursor + n - 1) % n;
+                self.seguro = false;
             }
-            KeyCode::KeyS | KeyCode::ArrowDown => self.cursor = (self.cursor + 1) % OPCIONES.len(),
-            KeyCode::Enter | KeyCode::Space | KeyCode::KeyE => match OPCIONES[self.cursor] {
-                Opcion::Seguir => self.abierta = false,
-                Opcion::ReducirMovimiento => return true,
+            KeyCode::KeyS | KeyCode::ArrowDown => {
+                self.cursor = (self.cursor + 1) % n;
+                self.seguro = false;
+            }
+            KeyCode::Enter | KeyCode::Space | KeyCode::KeyE => match self.opciones()[self.cursor] {
+                Opcion::Seguir => self.cerrar(),
+                Opcion::Retomar => self.elegida = Some(Opcion::Retomar),
+                Opcion::Empezar if self.seguro => self.elegida = Some(Opcion::Empezar),
+                Opcion::Empezar => self.seguro = true,
+                otra => return Some(otra),
             },
             _ => {}
         }
-        false
+        None
+    }
+
+    fn titulo(&self) -> &'static str {
+        if self.portada {
+            "¿Y si fuéramos árboles?"
+        } else {
+            "Pausa"
+        }
+    }
+
+    fn pie(&self) -> &'static str {
+        if self.portada {
+            "W S  elegir     Enter  aceptar"
+        } else {
+            "W S  elegir     Enter  cambiar     Esc  seguir"
+        }
     }
 }
 
-fn rotulo(opcion: Opcion, reducido: bool) -> &'static str {
-    match (opcion, reducido) {
-        (Opcion::Seguir, _) => "Seguir",
-        (Opcion::ReducirMovimiento, true) => "Reducir movimiento: sí",
-        (Opcion::ReducirMovimiento, false) => "Reducir movimiento: no",
+fn rotulo(opcion: Opcion, seguro: bool, reducido: bool, volumen: Volumen) -> String {
+    match opcion {
+        Opcion::Retomar => "Seguir donde lo dejé".into(),
+        Opcion::Empezar if seguro => "¿Borrar la guardada? Enter".into(),
+        Opcion::Empezar => "Empezar otra vez".into(),
+        Opcion::Seguir => "Seguir".into(),
+        Opcion::ReducirMovimiento => {
+            format!("Reducir movimiento: {}", if reducido { "sí" } else { "no" })
+        }
+        Opcion::Sonido => format!("Sonido: {}", volumen.nombre()),
     }
 }
 
@@ -254,12 +327,16 @@ fn rotulo(opcion: Opcion, reducido: bool) -> &'static str {
 struct PanelDePausa;
 
 #[derive(Component)]
+struct TituloDePausa;
+#[derive(Component)]
+struct PieDePausa;
+#[derive(Component)]
 struct BotonDePausa(usize);
 
 #[derive(Component)]
 struct FondoDeBoton;
 
-fn crear_pausa(mut commands: Commands, assets: Res<AssetServer>, piezas: Res<Piezas>) {
+pub(crate) fn crear_pausa(mut commands: Commands, assets: Res<AssetServer>, piezas: Res<Piezas>) {
     let boton = piezas.tam("boton_normal");
     commands
         .spawn((
@@ -295,6 +372,7 @@ fn crear_pausa(mut commands: Commands, assets: Res<AssetServer>, piezas: Res<Pie
                         Text::new("Pausa"),
                         piezas.letra(&assets, Letra::Normal, 34.0),
                         TextColor(piezas.tinta()),
+                        TituloDePausa,
                     ));
                     let separador = piezas.tam("separador");
                     panel.spawn((
@@ -306,7 +384,7 @@ fn crear_pausa(mut commands: Commands, assets: Res<AssetServer>, piezas: Res<Pie
                         },
                         piezas.nodo(&assets, "separador"),
                     ));
-                    for (i, opcion) in OPCIONES.into_iter().enumerate() {
+                    for i in 0..BOTONES {
                         panel
                             .spawn((
                                 Node {
@@ -321,7 +399,7 @@ fn crear_pausa(mut commands: Commands, assets: Res<AssetServer>, piezas: Res<Pie
                             .with_children(|b| {
                                 b.spawn((piezas.fondo(&assets, "boton_normal"), FondoDeBoton));
                                 b.spawn((
-                                    Text::new(rotulo(opcion, false)),
+                                    Text::new(""),
                                     piezas.letra(&assets, Letra::Normal, 19.0),
                                     TextColor(piezas.tinta()),
                                 ));
@@ -336,6 +414,7 @@ fn crear_pausa(mut commands: Commands, assets: Res<AssetServer>, piezas: Res<Pie
                         Text::new("W S  elegir     Enter  cambiar     Esc  seguir"),
                         piezas.letra(&assets, Letra::Cursiva, 15.0),
                         TextColor(piezas.mano()),
+                        PieDePausa,
                     ));
                 });
         });
@@ -350,12 +429,16 @@ fn atender_pausa(
     mut pulsadas: ResMut<Pulsadas>,
     mut teclado: ResMut<ButtonInput<KeyCode>>,
     mut tiempo: ResMut<Time<Virtual>>,
+    mut volumen: ResMut<Volumen>,
+    mut focos: MessageReader<WindowFocused>,
     vista: Res<crate::valle::Vista>,
 ) {
+    // Al cambiar de ventana el Valle no sigue corriendo a espaldas de nadie:
+    // aquí el tiempo cuesta.
+    let se_fue = focos.read().any(|f| !f.focused);
     if !pausa.abierta {
-        if *vista == crate::valle::Vista::Valle && pulsadas.una(KeyCode::Escape) {
+        if *vista == crate::valle::Vista::Valle && (se_fue || pulsadas.una(KeyCode::Escape)) {
             pausa.abierta = true;
-            pausa.cursor = 0;
             tiempo.pause();
             pulsadas.vaciar();
             teclado.reset_all();
@@ -363,8 +446,10 @@ fn atender_pausa(
         return;
     }
     for tecla in pulsadas.todas() {
-        if pausa.tecla(tecla) {
-            movimiento.reducido = !movimiento.reducido;
+        match pausa.tecla(tecla) {
+            Some(Opcion::ReducirMovimiento) => movimiento.reducido = !movimiento.reducido,
+            Some(Opcion::Sonido) => volumen.siguiente(),
+            _ => {}
         }
         if !pausa.abierta {
             break;
@@ -380,24 +465,35 @@ fn atender_pausa(
 fn pintar_pausa(
     pausa: Res<Pausa>,
     movimiento: Res<Movimiento>,
+    volumen: Res<Volumen>,
     piezas: Res<Piezas>,
     assets: Res<AssetServer>,
-    mut panel: Query<&mut Node, With<PanelDePausa>>,
-    botones: Query<(&BotonDePausa, &Children)>,
+    mut panel: Query<&mut Node, (With<PanelDePausa>, Without<BotonDePausa>)>,
+    mut botones: Query<(&BotonDePausa, &Children, &mut Node)>,
     mut fondos: Query<&mut ImageNode, With<FondoDeBoton>>,
-    mut textos: Query<&mut Text>,
+    mut titulo: Query<&mut Text, (With<TituloDePausa>, Without<PieDePausa>)>,
+    mut pie: Query<&mut Text, With<PieDePausa>>,
+    mut textos: Query<&mut Text, (Without<TituloDePausa>, Without<PieDePausa>)>,
 ) {
-    if !pausa.is_changed() && !movimiento.is_changed() {
+    if !pausa.is_changed() && !movimiento.is_changed() && !volumen.is_changed() {
         return;
     }
+    let mostrar = |si: bool| if si { Display::Flex } else { Display::None };
     if let Ok(mut nodo) = panel.single_mut() {
-        nodo.display = if pausa.abierta {
-            Display::Flex
-        } else {
-            Display::None
-        };
+        nodo.display = mostrar(pausa.abierta);
     }
-    for (boton, hijos) in &botones {
+    if let Ok(mut t) = titulo.single_mut() {
+        t.0 = pausa.titulo().into();
+    }
+    if let Ok(mut t) = pie.single_mut() {
+        t.0 = pausa.pie().into();
+    }
+    for (boton, hijos, mut nodo) in &mut botones {
+        let opcion = pausa.opciones().get(boton.0).copied();
+        nodo.display = mostrar(opcion.is_some());
+        let Some(opcion) = opcion else {
+            continue;
+        };
         // El botón con foco es el que lleva la hoja.
         let pieza = if boton.0 == pausa.cursor {
             "boton_foco"
@@ -409,7 +505,7 @@ fn pintar_pausa(
                 imagen.image = piezas.imagen(&assets, pieza);
             }
             if let Ok(mut texto) = textos.get_mut(hijo) {
-                texto.0 = rotulo(OPCIONES[boton.0], movimiento.reducido).into();
+                texto.0 = rotulo(opcion, pausa.seguro, movimiento.reducido, *volumen);
             }
         }
     }
@@ -419,41 +515,64 @@ fn pintar_pausa(
 mod tests {
     use super::*;
 
-    #[test]
-    fn la_pausa_se_recorre_y_cambia_reducir_movimiento() {
-        let mut p = Pausa {
+    fn abierta() -> Pausa {
+        Pausa {
             abierta: true,
-            cursor: 0,
-        };
-        assert!(!p.tecla(KeyCode::KeyS));
-        assert_eq!(OPCIONES[p.cursor], Opcion::ReducirMovimiento);
-        // Enter sobre la opción la cambia y la pausa sigue abierta.
-        assert!(p.tecla(KeyCode::Enter));
+            ..Pausa::default()
+        }
+    }
+
+    #[test]
+    fn la_pausa_se_recorre_y_cambia_las_opciones_sin_cerrarse() {
+        let mut p = abierta();
+        assert_eq!(p.tecla(KeyCode::KeyS), None);
+        assert_eq!(p.tecla(KeyCode::Enter), Some(Opcion::Sonido));
+        assert_eq!(p.tecla(KeyCode::KeyS), None);
+        assert_eq!(p.tecla(KeyCode::Enter), Some(Opcion::ReducirMovimiento));
         assert!(p.abierta);
         // Da la vuelta y Enter sobre «Seguir» cierra.
-        assert!(!p.tecla(KeyCode::KeyS));
-        assert_eq!(OPCIONES[p.cursor], Opcion::Seguir);
-        assert!(!p.tecla(KeyCode::Enter));
+        assert_eq!(p.tecla(KeyCode::KeyS), None);
+        assert_eq!(p.tecla(KeyCode::Enter), None);
         assert!(!p.abierta);
         // Esc cierra desde cualquier opción.
-        let mut p = Pausa {
-            abierta: true,
-            cursor: 1,
-        };
-        assert!(!p.tecla(KeyCode::Escape));
+        let mut p = abierta();
+        p.tecla(KeyCode::KeyS);
+        p.tecla(KeyCode::Escape);
         assert!(!p.abierta);
     }
 
     #[test]
+    fn la_portada_no_se_cierra_sin_elegir_ni_borra_a_la_primera() {
+        let mut p = Pausa::default();
+        p.abrir_portada();
+        p.tecla(KeyCode::Escape);
+        assert!(p.en_portada() && p.elegida.is_none());
+        // Lo primero que se ofrece es seguir.
+        let mut q = Pausa::default();
+        q.abrir_portada();
+        q.tecla(KeyCode::Enter);
+        assert_eq!(q.elegida, Some(Opcion::Retomar));
+        // Empezar otra pide dos veces, y moverse retira la primera.
+        p.tecla(KeyCode::KeyS);
+        p.tecla(KeyCode::Enter);
+        assert!(p.elegida.is_none() && p.seguro);
+        p.tecla(KeyCode::KeyW);
+        p.tecla(KeyCode::KeyS);
+        p.tecla(KeyCode::Enter);
+        assert!(p.elegida.is_none());
+        p.tecla(KeyCode::Enter);
+        assert_eq!(p.elegida, Some(Opcion::Empezar));
+    }
+
+    #[test]
     fn el_rotulo_dice_como_esta_la_opcion() {
+        let v = Volumen::default();
         assert_eq!(
-            rotulo(Opcion::ReducirMovimiento, true),
+            rotulo(Opcion::ReducirMovimiento, false, true, v),
             "Reducir movimiento: sí"
         );
-        assert_eq!(
-            rotulo(Opcion::ReducirMovimiento, false),
-            "Reducir movimiento: no"
-        );
+        assert_eq!(rotulo(Opcion::Sonido, false, true, v), "Sonido: alto");
+        assert!(rotulo(Opcion::Empezar, true, true, v).contains("Borrar"));
     }
 
     #[test]

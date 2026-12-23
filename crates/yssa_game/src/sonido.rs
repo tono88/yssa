@@ -1,0 +1,645 @@
+//! Lo que se oye.
+//!
+//! Cada sonido tiene un trabajo, escrito en `Efecto::ficha`. Lo que avisa de
+//! algo que se puede perder (te esperan, pasó sin ti) manda sobre lo demás.
+//! Los diálogos no suenan a propósito: se leen, y una voz inventada diría
+//! cosas que el libro no dice. Nada depende de oír: todo lo que suena
+//! también se ve o se lee.
+//!
+//! Los archivos salen de `tools/sonido.py`; ahí se retocan.
+
+use bevy::audio::Volume;
+use bevy::prelude::*;
+
+use crate::boveda::MirarLaLuz;
+use crate::galerias::Galerias;
+use crate::grieta::{GALERIAS, Perfil, Pisadas};
+use crate::interfaz::Pausa;
+use crate::terraza::Terraza;
+use crate::valle::{Bitacora, Figura, Juego, Narrador, Paneles, Vista};
+
+pub struct SonidoPlugin;
+
+impl Plugin for SonidoPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Volumen>()
+            .init_resource::<Mesa>()
+            .add_systems(Startup, cargar)
+            // Después de todo lo que decide el cuadro.
+            .add_systems(PostUpdate, (escuchar, tocar, ambientar).chain());
+    }
+}
+
+// --- el volumen --------------------------------------------------------------
+
+/// Lo fuerte que suena el juego entero, en cuatro pasos.
+#[derive(Resource, Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Volumen(u8);
+
+const PASOS_DE_VOLUMEN: [(&str, f32); 4] =
+    [("no", 0.0), ("bajo", 0.3), ("medio", 0.6), ("alto", 1.0)];
+
+impl Default for Volumen {
+    fn default() -> Self {
+        Volumen(3)
+    }
+}
+
+impl Volumen {
+    pub fn paso(self) -> u8 {
+        self.0
+    }
+
+    pub fn nombre(self) -> &'static str {
+        PASOS_DE_VOLUMEN[self.0 as usize].0
+    }
+
+    fn cuanto(self) -> f32 {
+        PASOS_DE_VOLUMEN[self.0 as usize].1
+    }
+
+    pub fn siguiente(&mut self) {
+        self.0 = (self.0 + 1) % PASOS_DE_VOLUMEN.len() as u8;
+    }
+}
+
+// --- los efectos -------------------------------------------------------------
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Efecto {
+    Paso,
+    PasoEnRoca,
+    Cuerda,
+    Salto,
+    Caida,
+    Aguada,
+    Cruce,
+    Nota,
+    Ficha,
+    Aviso,
+    Perdido,
+    Pagina,
+    Nudo,
+    NoEncaja,
+    Apertura,
+    Boton,
+    Bomba,
+    Chapuzon,
+    Balsa,
+    Alarma,
+    SeApoya,
+    Tapa,
+    VuelveLaLuz,
+}
+
+/// Cómo se toca un efecto.
+struct Toque {
+    archivos: &'static [&'static str],
+    /// Nivel, en decibelios sobre el archivo ya normalizado.
+    db: f32,
+    /// Cuánto puede cambiar el tono de una vez a otra (0,05 es un 5 %).
+    vaiven: f32,
+    /// Lo mínimo entre dos veces, en segundos.
+    descanso: f32,
+    /// De los que piden sonar a la vez desde el cuaderno, gana el mayor.
+    manda: u8,
+}
+
+const fn toque(archivos: &'static [&'static str], db: f32, vaiven: f32, descanso: f32) -> Toque {
+    Toque {
+        archivos,
+        db,
+        vaiven,
+        descanso,
+        manda: 0,
+    }
+}
+
+impl Efecto {
+    #[cfg(test)]
+    const TODOS: [Efecto; 23] = [
+        Efecto::Paso,
+        Efecto::PasoEnRoca,
+        Efecto::Cuerda,
+        Efecto::Salto,
+        Efecto::Caida,
+        Efecto::Aguada,
+        Efecto::Cruce,
+        Efecto::Nota,
+        Efecto::Ficha,
+        Efecto::Aviso,
+        Efecto::Perdido,
+        Efecto::Pagina,
+        Efecto::Nudo,
+        Efecto::NoEncaja,
+        Efecto::Apertura,
+        Efecto::Boton,
+        Efecto::Bomba,
+        Efecto::Chapuzon,
+        Efecto::Balsa,
+        Efecto::Alarma,
+        Efecto::SeApoya,
+        Efecto::Tapa,
+        Efecto::VuelveLaLuz,
+    ];
+
+    /// El trabajo de cada sonido y cómo se toca.
+    fn ficha(self) -> Toque {
+        match self {
+            // El cuerpo del narrador: cerca y bajito.
+            Efecto::Paso => toque(&["paso_1", "paso_2", "paso_3"], -12.0, 0.06, 0.12),
+            Efecto::PasoEnRoca => toque(&["roca_1", "roca_2", "roca_3"], -10.0, 0.06, 0.12),
+            Efecto::Cuerda => toque(&["cuerda_1", "cuerda_2"], -9.0, 0.06, 0.2),
+            Efecto::Salto => toque(&["salto"], -11.0, 0.05, 0.1),
+            Efecto::Caida => toque(&["caida"], -7.0, 0.05, 0.15),
+            // Cambiar de vista: el papel se moja y se seca.
+            Efecto::Aguada => toque(&["aguada"], -6.0, 0.03, 0.5),
+            Efecto::Cruce => toque(&["cruce"], -3.0, 0.0, 1.0),
+            // El cuaderno.
+            Efecto::Nota => toque(&["nota_1", "nota_2"], -13.0, 0.05, 1.2),
+            Efecto::Ficha => Toque {
+                manda: 1,
+                ..toque(&["ficha"], -6.0, 0.0, 0.8)
+            },
+            Efecto::Pagina => toque(&["pagina"], -8.0, 0.04, 0.1),
+            Efecto::Nudo => toque(&["nudo"], -4.0, 0.0, 0.2),
+            Efecto::NoEncaja => toque(&["no_encaja"], -8.0, 0.03, 0.2),
+            Efecto::Apertura => toque(&["apertura"], -1.0, 0.0, 2.0),
+            // Lo que se puede perder: tiene que oírse por encima de todo.
+            Efecto::Aviso => Toque {
+                manda: 3,
+                ..toque(&["aviso"], -2.0, 0.0, 1.5)
+            },
+            Efecto::Perdido => Toque {
+                manda: 2,
+                ..toque(&["perdido"], -6.0, 0.0, 1.5)
+            },
+            Efecto::Boton => toque(&["boton"], -13.0, 0.03, 0.03),
+            // Las galerías viejas.
+            Efecto::Bomba => toque(&["bomba"], -4.0, 0.04, 0.2),
+            Efecto::Chapuzon => toque(&["chapuzon"], -3.0, 0.03, 0.5),
+            Efecto::Balsa => toque(&["balsa"], -6.0, 0.03, 1.0),
+            // Las cámaras.
+            Efecto::Alarma => toque(&["alarma"], -7.0, 0.0, 0.2),
+            Efecto::SeApoya => toque(&["se_apoya"], -1.0, 0.0, 1.0),
+            Efecto::Tapa => toque(&["tapa"], -7.0, 0.04, 0.2),
+            Efecto::VuelveLaLuz => toque(&["vuelve_la_luz"], -2.0, 0.0, 1.0),
+        }
+    }
+}
+
+// --- los ambientes -----------------------------------------------------------
+
+/// El sitio que suena de fondo.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+enum Lugar {
+    Valle,
+    Grieta,
+    Galerias,
+    /// Al otro lado de una cámara, en el tiempo de ellos.
+    Ellos,
+}
+
+impl Lugar {
+    fn archivo(self) -> &'static str {
+        match self {
+            Lugar::Valle => "ambiente_valle",
+            Lugar::Grieta => "ambiente_grieta",
+            Lugar::Galerias => "ambiente_galerias",
+            Lugar::Ellos => "ambiente_ellos",
+        }
+    }
+
+    fn donde(acoplado: bool, en_camara: bool, abajo: Option<usize>) -> Lugar {
+        match abajo {
+            _ if acoplado || en_camara => Lugar::Ellos,
+            Some(GALERIAS) => Lugar::Galerias,
+            Some(_) => Lugar::Grieta,
+            None => Lugar::Valle,
+        }
+    }
+}
+
+const DB_DE_FONDO: f32 = -9.0;
+const DB_DEL_TEMA: f32 = -6.0;
+/// Lo que tarda un fondo en dar paso a otro, en segundos.
+const RELEVO: f32 = 2.5;
+/// El tema del Valle suena una vez y luego calla un buen rato, en segundos.
+const PRIMER_TEMA: f32 = 6.0;
+const CALLA_EL_TEMA: f32 = 110.0;
+const TEMA: &str = "tema_valle";
+/// En pausa, el fondo se queda lejos.
+const EN_PAUSA: f32 = 0.35;
+
+fn ruta(archivo: &str) -> String {
+    format!("sonido/{archivo}.ogg")
+}
+
+fn lineal(db: f32) -> f32 {
+    10f32.powf(db / 20.0)
+}
+
+/// La subida y la bajada de un relevo: con seno la suma de los dos fondos
+/// se mantiene igual de fuerte a mitad de camino.
+fn potencia_igual(t: f32) -> f32 {
+    (t.clamp(0.0, 1.0) * std::f32::consts::FRAC_PI_2).sin()
+}
+
+// --- la mesa -----------------------------------------------------------------
+
+/// Lo que se oyó en el cuadro anterior: lo que suena es lo que cambia.
+#[derive(Default, Clone, PartialEq)]
+struct Oido {
+    andando: Option<u32>,
+    abajo: Option<Pisadas>,
+    dentro: Option<u32>,
+    en_camara: bool,
+    cuaderno: bool,
+    fallos: u32,
+    nudos: usize,
+    apertura: bool,
+    menu: (bool, usize),
+    bomba: bool,
+    a_bordo: bool,
+    empapado: bool,
+    alarmas: usize,
+    apoyada: bool,
+    lumbrera: Option<usize>,
+    volvio: bool,
+}
+
+#[derive(Resource, Default)]
+struct Mesa {
+    antes: Option<Oido>,
+    /// Segundos que el narrador lleva en el aire.
+    en_el_aire: f32,
+    cola: Vec<Efecto>,
+    /// Cuándo sonó cada uno por última vez.
+    ultima: std::collections::HashMap<Efecto, f32>,
+    veces: u32,
+    /// Para no soltar los archivos entre dos toques.
+    cargados: Vec<Handle<AudioSource>>,
+    /// Cuándo toca el tema otra vez.
+    tema_en: Option<f32>,
+}
+
+fn cargar(mut commands: Commands, assets: Res<AssetServer>, mut mesa: ResMut<Mesa>) {
+    let guardado = crate::guardado::opciones().volumen;
+    if let Some(v) = guardado.filter(|v| usize::from(*v) < PASOS_DE_VOLUMEN.len()) {
+        commands.insert_resource(Volumen(v));
+    }
+    let efectos = EFECTOS_DE_ARRANQUE
+        .iter()
+        .flat_map(|e| e.ficha().archivos.iter());
+    for a in efectos {
+        mesa.cargados.push(assets.load(ruta(a)));
+    }
+}
+
+/// Los que pueden hacer falta en los primeros segundos.
+const EFECTOS_DE_ARRANQUE: [Efecto; 8] = [
+    Efecto::Paso,
+    Efecto::PasoEnRoca,
+    Efecto::Nota,
+    Efecto::Ficha,
+    Efecto::Aviso,
+    Efecto::Pagina,
+    Efecto::Boton,
+    Efecto::Aguada,
+];
+
+/// Lo que hay que tocar al pasar de un cuadro al siguiente.
+fn lo_que_cambia(antes: &Oido, ahora: &Oido, en_el_aire: f32) -> Vec<Efecto> {
+    let mut s = Vec::new();
+    let mut si = |cond: bool, e: Efecto| {
+        if cond {
+            s.push(e);
+        }
+    };
+    si(
+        ahora.andando.is_some_and(|p| p > 0) && antes.andando != ahora.andando,
+        Efecto::Paso,
+    );
+    si(
+        ahora.dentro.is_some_and(|p| p > 0) && antes.dentro != ahora.dentro,
+        Efecto::PasoEnRoca,
+    );
+    if let (Some(a), Some(b)) = (antes.abajo, ahora.abajo) {
+        let otro_paso = b.paso != a.paso && b.paso > 0;
+        si(otro_paso && b.en_suelo && a.en_suelo, Efecto::PasoEnRoca);
+        si(otro_paso && b.en_cuerda && a.en_cuerda, Efecto::Cuerda);
+        si(a.en_suelo && !b.en_suelo && b.sube, Efecto::Salto);
+        // Un reborde no es una caída.
+        si(
+            !a.en_suelo && b.en_suelo && en_el_aire > 0.18,
+            Efecto::Caida,
+        );
+    }
+    let aguada = |o: &Oido| o.abajo.is_some_and(|p| p.aguada);
+    si(!aguada(antes) && aguada(ahora), Efecto::Aguada);
+    si(antes.en_camara != ahora.en_camara, Efecto::Cruce);
+    si(antes.cuaderno != ahora.cuaderno, Efecto::Pagina);
+    si(ahora.nudos > antes.nudos && !ahora.apertura, Efecto::Nudo);
+    si(ahora.fallos > antes.fallos, Efecto::NoEncaja);
+    si(!antes.apertura && ahora.apertura, Efecto::Apertura);
+    si(antes.menu != ahora.menu, Efecto::Boton);
+    si(!antes.bomba && ahora.bomba, Efecto::Bomba);
+    si(!antes.a_bordo && ahora.a_bordo, Efecto::Balsa);
+    si(!antes.empapado && ahora.empapado, Efecto::Chapuzon);
+    si(antes.alarmas != ahora.alarmas, Efecto::Alarma);
+    si(!antes.apoyada && ahora.apoyada, Efecto::SeApoya);
+    si(antes.lumbrera != ahora.lumbrera, Efecto::Tapa);
+    si(!antes.volvio && ahora.volvio, Efecto::VuelveLaLuz);
+    s
+}
+
+/// De lo que pide el cuaderno en un mismo cuadro, solo lo más importante.
+fn el_que_manda(pedidos: &[Efecto]) -> Option<Efecto> {
+    pedidos.iter().copied().max_by_key(|e| e.ficha().manda)
+}
+
+fn escuchar(
+    time: Res<Time<Real>>,
+    juego: Res<Juego>,
+    perfil: Res<Perfil>,
+    paneles: Res<Paneles>,
+    pausa: Res<Pausa>,
+    terraza: Res<Terraza>,
+    galerias: Res<Galerias>,
+    boveda: Res<MirarLaLuz>,
+    guardado: Res<crate::guardado::Guardado>,
+    figura: Query<&Figura, With<Narrador>>,
+    mut bitacora: ResMut<Bitacora>,
+    mut mesa: ResMut<Mesa>,
+    mut retomada: Local<bool>,
+) {
+    let (cuaderno, fallos, apertura) = paneles.oido();
+    let (bomba, a_bordo) = galerias.oido();
+    let (lumbrera, volvio) = boveda.oido();
+    let ahora = Oido {
+        andando: figura
+            .single()
+            .ok()
+            .filter(|_| !perfil.ocupado())
+            .and_then(Figura::paso),
+        // También con el mapa delante: la aguada empieza antes de bajar.
+        abajo: Some(perfil.oido()),
+        dentro: terraza.paso().or(boveda.paso()),
+        en_camara: perfil.en_camara,
+        cuaderno,
+        fallos,
+        nudos: juego.partida.mundo.ataduras.len(),
+        apertura,
+        menu: pausa.oido(),
+        bomba,
+        a_bordo,
+        empapado: perfil.hasta_soltar,
+        alarmas: terraza.trapo.alarmas.iter().flatten().count(),
+        apoyada: terraza.trapo.resultado.is_some(),
+        lumbrera,
+        volvio,
+    };
+    let pedidos = if bitacora.is_changed() {
+        bitacora.oido()
+    } else {
+        Vec::new()
+    };
+    // Al retomar una partida cambia todo de golpe, pero no ha pasado nada.
+    let salto = std::mem::replace(&mut *retomada, guardado.retomada) != guardado.retomada;
+    let abajo = perfil.oido();
+    if let Some(antes) = mesa.antes.replace(ahora.clone())
+        && !salto
+    {
+        let en_el_aire = mesa.en_el_aire;
+        mesa.cola.extend(lo_que_cambia(&antes, &ahora, en_el_aire));
+        mesa.cola.extend(el_que_manda(&pedidos));
+    }
+    mesa.en_el_aire = if perfil.activo && !abajo.en_suelo && !abajo.en_cuerda {
+        mesa.en_el_aire + time.delta_secs()
+    } else {
+        0.0
+    };
+}
+
+fn tocar(
+    mut commands: Commands,
+    time: Res<Time<Real>>,
+    assets: Res<AssetServer>,
+    volumen: Res<Volumen>,
+    mut mesa: ResMut<Mesa>,
+) {
+    let ahora = time.elapsed_secs();
+    for efecto in std::mem::take(&mut mesa.cola) {
+        let t = efecto.ficha();
+        if volumen.cuanto() == 0.0
+            || mesa
+                .ultima
+                .get(&efecto)
+                .is_some_and(|antes| ahora - antes < t.descanso)
+        {
+            continue;
+        }
+        mesa.ultima.insert(efecto, ahora);
+        mesa.veces = mesa.veces.wrapping_add(1);
+        // Un vaivén que parece azar sin serlo: nunca dos iguales seguidos.
+        let n = mesa.veces;
+        let azar = (n.wrapping_mul(2_654_435_761) >> 16) as f32 / 65_535.0 * 2.0 - 1.0;
+        let archivo = t.archivos[n as usize % t.archivos.len()];
+        commands.spawn((
+            AudioPlayer::<AudioSource>(assets.load(ruta(archivo))),
+            PlaybackSettings::DESPAWN
+                .with_volume(Volume::Linear(lineal(t.db) * volumen.cuanto()))
+                .with_speed(1.0 + azar * t.vaiven),
+        ));
+    }
+}
+
+/// Un fondo sonando: cuál y cuánto, de 0 a 1.
+#[derive(Component)]
+struct Fondo(Lugar, f32);
+#[derive(Component)]
+struct Tema(f32);
+
+/// El fondo del sitio donde se está, y de vez en cuando el tema del Valle.
+fn ambientar(
+    mut commands: Commands,
+    time: Res<Time<Real>>,
+    assets: Res<AssetServer>,
+    volumen: Res<Volumen>,
+    vista: Res<Vista>,
+    perfil: Res<Perfil>,
+    pausa: Res<Pausa>,
+    mut mesa: ResMut<Mesa>,
+    mut fondos: Query<(Entity, &mut Fondo, Option<&mut AudioSink>), Without<Tema>>,
+    mut temas: Query<(&mut Tema, &mut AudioSink)>,
+) {
+    let dt = time.delta_secs().min(0.25);
+    let ahora = time.elapsed_secs();
+    let aqui = Lugar::donde(
+        *vista == Vista::Acoplado,
+        perfil.en_camara,
+        perfil.activo.then(|| perfil.cual()),
+    );
+    let general = volumen.cuanto() * if pausa.abierta { EN_PAUSA } else { 1.0 };
+    let mut suena = false;
+    for (e, mut fondo, sink) in &mut fondos {
+        let toca = fondo.0 == aqui;
+        suena |= toca;
+        // Hasta que el archivo no está, no empieza a subir.
+        let Some(mut sink) = sink else {
+            continue;
+        };
+        let hacia = if toca { dt } else { -dt } / RELEVO;
+        fondo.1 = (fondo.1 + hacia).clamp(0.0, 1.0);
+        if !toca && fondo.1 == 0.0 {
+            commands.entity(e).despawn();
+            continue;
+        }
+        sink.set_volume(Volume::Linear(
+            potencia_igual(fondo.1) * lineal(DB_DE_FONDO) * general,
+        ));
+    }
+    if !suena {
+        commands.spawn((
+            AudioPlayer::<AudioSource>(assets.load(ruta(aqui.archivo()))),
+            PlaybackSettings::LOOP.with_volume(Volume::SILENT),
+            Fondo(aqui, 0.0),
+        ));
+    }
+    // El tema es del Valle: abajo y al otro lado se retira.
+    for (mut tema, mut sink) in &mut temas {
+        let hacia = if aqui == Lugar::Valle { dt } else { -dt } / RELEVO;
+        tema.0 = (tema.0 + hacia).clamp(0.0, 1.0);
+        sink.set_volume(Volume::Linear(
+            potencia_igual(tema.0) * lineal(DB_DEL_TEMA) * general,
+        ));
+    }
+    let toca_en = *mesa.tema_en.get_or_insert(ahora + PRIMER_TEMA);
+    if aqui == Lugar::Valle && !pausa.abierta && temas.is_empty() && ahora >= toca_en {
+        mesa.tema_en = Some(ahora + CALLA_EL_TEMA);
+        commands.spawn((
+            AudioPlayer::<AudioSource>(assets.load(ruta(TEMA))),
+            PlaybackSettings::DESPAWN.with_volume(Volume::SILENT),
+            Tema(0.0),
+        ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    const LUGARES: [Lugar; 4] = [Lugar::Valle, Lugar::Grieta, Lugar::Galerias, Lugar::Ellos];
+
+    #[test]
+    fn cada_sonido_tiene_su_archivo_y_cada_archivo_su_sonido() {
+        let carpeta = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/sonido");
+        let hay: BTreeSet<String> = std::fs::read_dir(carpeta)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|x| x == "ogg"))
+            .map(|p| p.file_stem().unwrap().to_string_lossy().into_owned())
+            .collect();
+        let piden: BTreeSet<String> = Efecto::TODOS
+            .iter()
+            .flat_map(|e| e.ficha().archivos.iter().copied())
+            .chain(LUGARES.iter().map(|l| l.archivo()))
+            .chain([TEMA])
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(hay, piden);
+    }
+
+    #[test]
+    fn lo_que_se_puede_perder_manda_sobre_la_nota_que_lo_cuenta() {
+        assert_eq!(
+            el_que_manda(&[Efecto::Aviso, Efecto::Nota, Efecto::Ficha]),
+            Some(Efecto::Aviso)
+        );
+        assert_eq!(
+            el_que_manda(&[Efecto::Nota, Efecto::Ficha]),
+            Some(Efecto::Ficha)
+        );
+        assert_eq!(el_que_manda(&[]), None);
+        // Y suena más fuerte que cualquier paso o nota.
+        for e in [
+            Efecto::Paso,
+            Efecto::PasoEnRoca,
+            Efecto::Nota,
+            Efecto::Boton,
+        ] {
+            assert!(Efecto::Aviso.ficha().db >= e.ficha().db + 6.0, "{e:?}");
+        }
+    }
+
+    #[test]
+    fn solo_suena_lo_que_cambia() {
+        let quieto = Oido {
+            abajo: Some(Pisadas {
+                en_suelo: true,
+                ..Pisadas::default()
+            }),
+            ..Oido::default()
+        };
+        assert!(lo_que_cambia(&quieto, &quieto, 0.0).is_empty());
+        let mut salta = quieto.clone();
+        salta.abajo = Some(Pisadas {
+            sube: true,
+            ..Pisadas::default()
+        });
+        assert_eq!(lo_que_cambia(&quieto, &salta, 0.0), [Efecto::Salto]);
+        assert_eq!(lo_que_cambia(&salta, &quieto, 0.7), [Efecto::Caida]);
+        // Bajar un reborde no es caerse.
+        assert!(lo_que_cambia(&salta, &quieto, 0.05).is_empty());
+        // El último nudo abre el círculo: suena la apertura, no los dos.
+        let abre = Oido {
+            nudos: 1,
+            apertura: true,
+            ..quieto.clone()
+        };
+        assert_eq!(lo_que_cambia(&quieto, &abre, 0.0), [Efecto::Apertura]);
+    }
+
+    #[test]
+    fn el_primer_paso_no_suena_antes_de_apoyar_el_pie() {
+        let de_pie = Oido::default();
+        let echa_a_andar = Oido {
+            andando: Some(0),
+            ..Oido::default()
+        };
+        let apoya = Oido {
+            andando: Some(1),
+            ..Oido::default()
+        };
+        assert!(lo_que_cambia(&de_pie, &echa_a_andar, 0.0).is_empty());
+        assert_eq!(lo_que_cambia(&echa_a_andar, &apoya, 0.0), [Efecto::Paso]);
+        assert!(lo_que_cambia(&apoya, &de_pie, 0.0).is_empty());
+    }
+
+    #[test]
+    fn cada_sitio_tiene_su_fondo_y_el_relevo_no_da_un_bajon() {
+        assert_eq!(Lugar::donde(false, false, None), Lugar::Valle);
+        assert_eq!(Lugar::donde(false, false, Some(0)), Lugar::Grieta);
+        assert_eq!(Lugar::donde(false, false, Some(GALERIAS)), Lugar::Galerias);
+        assert_eq!(Lugar::donde(false, true, Some(GALERIAS)), Lugar::Ellos);
+        assert_eq!(Lugar::donde(true, false, None), Lugar::Ellos);
+        for i in 0..=10 {
+            let t = i as f32 / 10.0;
+            let suma = potencia_igual(t).powi(2) + potencia_igual(1.0 - t).powi(2);
+            assert!((suma - 1.0).abs() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn el_volumen_da_la_vuelta_y_se_puede_callar() {
+        let mut v = Volumen::default();
+        assert_eq!((v.nombre(), v.cuanto()), ("alto", 1.0));
+        v.siguiente();
+        assert_eq!((v.nombre(), v.cuanto()), ("no", 0.0));
+        for _ in 0..3 {
+            v.siguiente();
+        }
+        assert_eq!(v, Volumen::default());
+    }
+}

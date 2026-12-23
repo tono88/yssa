@@ -16,6 +16,7 @@ use yssa_core::progresion::{self, Camara, Progresion};
 use crate::auditorio::{MESA_CENTRO, MESA_TAMANO};
 use crate::camara::{Altura, POSICION_MAXIMA, Transicion};
 use crate::reloj::Reloj;
+use crate::sonido::Efecto;
 
 pub struct VallePlugin;
 
@@ -43,6 +44,7 @@ impl Plugin for VallePlugin {
                 (crear_mapa, crear_interfaz, poner_gente_de_relleno),
             )
             .init_resource::<AyudaALaVista>()
+            .add_systems(Update, avisar_de_que_esta_listo)
             .add_systems(
                 Update,
                 (
@@ -253,6 +255,43 @@ fn con_el_mundo(
         perfil,
         camara.as_deref().unwrap_or("null"),
     )
+}
+
+/// Le dice a la página que ya puede quitar el papel de la carga: el mapa y
+/// la letra están puestos (o se sabe que no van a llegar).
+fn avisar_de_que_esta_listo(
+    assets: Res<AssetServer>,
+    piezas: Res<crate::interfaz::Piezas>,
+    mut esperando: Local<Option<Vec<UntypedHandle>>>,
+    mut hecho: Local<bool>,
+) {
+    if *hecho {
+        return;
+    }
+    let esperando = esperando.get_or_insert_with(|| {
+        let mut v: Vec<UntypedHandle> = ["fondo_borde", "luz", "copas"]
+            .iter()
+            .map(|a| {
+                assets
+                    .load::<Image>(format!("mapas/valle_c0/{a}.png"))
+                    .untyped()
+            })
+            .collect();
+        v.push(piezas.imagen(&assets, "panel_pausa").untyped());
+        v
+    });
+    let pendiente = esperando.iter().any(|h| {
+        let estado = assets.load_state(h.id());
+        !estado.is_loaded() && !estado.is_failed()
+    });
+    if pendiente {
+        return;
+    }
+    *hecho = true;
+    #[cfg(target_arch = "wasm32")]
+    if let Some(w) = web_sys::window() {
+        let _ = js_sys::Reflect::set(&w, &"yssa_listo".into(), &true.into());
+    }
 }
 
 fn publicar_estado(
@@ -471,6 +510,8 @@ pub(crate) struct Bitacora {
     edad: f32,
     /// La nota de la última ficha apuntada, para sustituirla por la nueva.
     de_ficha: Option<String>,
+    /// Lo que todo esto debe hacer oír en este cuadro.
+    suena: Vec<Efecto>,
 }
 
 /// Lo que una nota se queda a la vista: un mínimo y un poco más por letra.
@@ -483,6 +524,26 @@ impl Bitacora {
         self.notas.insert(0, texto);
         self.notas.truncate(40);
         self.edad = 0.0;
+        self.suena.push(Efecto::Nota);
+    }
+
+    /// Las notas, de la más nueva a la más vieja.
+    pub(crate) fn notas(&self) -> &[String] {
+        &self.notas
+    }
+
+    /// Vuelve a poner las notas de una partida guardada, sin ruido. La
+    /// última se deja ver otra vez: sirve para recordar por dónde se iba.
+    pub(crate) fn retomar(&mut self, notas: Vec<String>) {
+        *self = Bitacora {
+            notas,
+            ..Bitacora::default()
+        };
+    }
+
+    /// Lo que hay que hacer oír desde la última vez.
+    pub(crate) fn oido(&mut self) -> Vec<Efecto> {
+        std::mem::take(&mut self.suena)
     }
 
     /// La nota que sigue a la vista, si todavía no se ha retirado.
@@ -499,6 +560,7 @@ impl Bitacora {
             self.notas.retain(|n| *n != anterior);
         }
         self.anotar(texto);
+        self.suena.push(Efecto::Ficha);
     }
 }
 
@@ -510,6 +572,11 @@ pub(crate) struct Dialogo {
 }
 
 impl Paneles {
+    /// Lo que se oye del cuaderno: abierto, fallos y si se abre un círculo.
+    pub(crate) fn oido(&self) -> (bool, u32, bool) {
+        (self.cuaderno, self.fallos, self.apertura.is_some())
+    }
+
     /// Semanas que se cerraron mientras el narrador estaba en una cámara:
     /// se leen juntas, en un solo cierre, al volver.
     pub(crate) fn entregar(&mut self, balances: Vec<Balance>) {
@@ -518,6 +585,16 @@ impl Paneles {
 }
 
 impl Dialogo {
+    /// No queda ninguna línea por leer.
+    pub(crate) fn vacio(&self) -> bool {
+        self.cola.is_empty()
+    }
+
+    /// Quita lo que estuviera por decir: al retomar, la apertura ya se leyó.
+    pub(crate) fn callar(&mut self) {
+        self.cola.clear();
+    }
+
     /// Una línea que no viene del guion (alguien habla en una grieta).
     pub(crate) fn decir(&mut self, quien: &str, texto: &str) {
         self.cola.push((quien.to_owned(), texto.to_owned()));
@@ -538,6 +615,8 @@ pub(crate) struct Paneles {
     cabo: Option<String>,
     /// Lo último que pasó al atar, para leerlo en el propio cuaderno.
     aviso: String,
+    /// Cuántos nudos no han encajado.
+    fallos: u32,
     /// El momento en que la deducción abre un círculo: se lee a pantalla
     /// limpia, con el mundo detenido, hasta pulsar Enter.
     apertura: Option<String>,
@@ -570,6 +649,11 @@ impl Figura {
     /// Segundos que lleva de pie sin moverse (0 si anda).
     pub fn lleva_quieto(&self) -> f32 {
         if self.andando { 0.0 } else { self.reloj }
+    }
+
+    /// Cuántas veces ha apoyado un pie desde que echó a andar.
+    pub fn paso(&self) -> Option<u32> {
+        self.andando.then_some((self.reloj * 4.0) as u32)
     }
 
     /// Índice del cuadro en la hoja: cada dirección tiene una fila de reposo
@@ -1736,6 +1820,7 @@ fn anotar_sucesos(partida: &Partida, mapa: &Mapa, sucesos: &[Suceso], bitacora: 
         match s {
             Suceso::Aviso { evento: id } => {
                 if let Some(e) = evento(id) {
+                    bitacora.suena.push(Efecto::Aviso);
                     let lugar = mapa.nombre_de_zona(&e.lugar);
                     let plazo = texto_plazo(e.ventana_min);
                     match &e.aviso {
@@ -1758,6 +1843,7 @@ fn anotar_sucesos(partida: &Partida, mapa: &Mapa, sucesos: &[Suceso], bitacora: 
             }
             Suceso::Perdido { evento: id } => {
                 if let Some(e) = evento(id) {
+                    bitacora.suena.push(Efecto::Perdido);
                     bitacora.anotar(format!("Pasó sin ti: {}.", mapa.nombre_de_zona(&e.lugar)));
                 }
             }
@@ -1961,6 +2047,12 @@ fn teclas_de_paneles(
     // Pensar cuesta: el Valle sigue mientras el narrador prueba un nudo.
     let mut sucesos = juego.partida.avanzar(SEGUNDOS_POR_ATAR);
     let del_nudo = juego.partida.atar(&cabo, &elegida);
+    if del_nudo
+        .iter()
+        .any(|s| matches!(s, Suceso::NoEncajan { .. }))
+    {
+        paneles.fallos += 1;
+    }
     paneles.aviso = aviso_de_atar(&del_nudo);
     sucesos.extend(del_nudo);
     contar(

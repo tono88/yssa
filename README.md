@@ -51,10 +51,34 @@ Empiezas en el mapa del Valle, un lunes a las siete. El reloj corre siempre.
 - `Tab`: el cuaderno con las fichas reunidas. `Enter`: pasar una línea o cerrar el balance.
 - `Q` en el mirador o en el salón: acoplarse y mirar a los árboles. Mientras miras, el
   Valle sigue corriendo. Acoplado: `0`, `1`, `2` cambian de círculo, `3` es una vista
-  previa de los rostros, `←` `→` ajuste fino, `Espacio` pausa y `Q` vuelve al mapa.
+  previa de los rostros, `←` `→` ajuste fino, `Espacio` detiene el reloj mientras
+  miras y `Q` vuelve al mapa.
+- `Esc`: pausa, con el volumen y «reducir movimiento». También se pausa sola si la
+  ventana pierde el foco.
 
 Los avisos llegan al margen con su plazo. Si llegas al lugar a tiempo, ocurre la
 escena; si no, pasa sin ti. Al cerrar la semana aparece el balance.
+
+### Guardado
+
+La partida se guarda sola, cada pocos segundos y siempre que pasa algo, en un
+momento a salvo (nunca a mitad de una cámara, de la balsa o de un diálogo). Al
+volver, el juego ofrece seguir donde lo dejaste o empezar otra vez.
+
+- En la web va al `localStorage` del navegador (`yssa_partida`). En escritorio, a la
+  carpeta de datos del usuario; `YSSA_CARPETA=/otra/ruta` la cambia.
+- Una partida que no se puede leer no se borra: se aparta como `partida_ilegible`.
+- Para probar: `?guardar=0` no lee ni escribe. Tampoco lo hacen `?dia`, `?inicio`,
+  `?perfil`, `?gente` ni el modo `F1`. `?tramo=terraza` y `?tramo=mano_ocre` guardan
+  cada uno en su sitio.
+
+### Sonido
+
+Los sonidos de `assets/sonido/` se sintetizan con `python3 tools/sonido.py` (numpy y
+ffmpeg), sin grabaciones ni muestras de nadie. Cuándo suena cada uno y a qué volumen
+está en `crates/yssa_game/src/sonido.rs`.
+
+### Capturas
 
 Para revisar sin jugar, el modo de capturas recorre la escala de círculos en
 pasos de un cuarto (`circulo_0.00.png`, `circulo_0.25.png`…) y se cierra:
@@ -75,3 +99,4 @@ y en los issues por hito.
 ## Licencias
 
 - Fuentes Liberation Serif: SIL Open Font License 1.1 (`assets/fuentes/LICENCIA-Liberation.txt`).
+- Sonidos de `assets/sonido/`: hechos para el juego con `tools/sonido.py`; ninguna muestra ajena.

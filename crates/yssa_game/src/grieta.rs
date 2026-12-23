@@ -204,6 +204,57 @@ impl Perfil {
         self.activo && self.escenario.junto_a_la_camara(&self.cuerpo)
     }
 
+    /// ¿Se puede guardar ahora? A mitad de una aguada o dentro de la
+    /// cámara, no.
+    pub fn a_salvo(&self) -> bool {
+        self.cambio.is_none() && !self.en_camara
+    }
+
+    /// Si se está abajo, la región y el último suelo firme pisado; quien solo
+    /// ha pisado tablas, donde está de pie. Quien aún cuelga de la cuerda de
+    /// la boca se guarda arriba, junto a ella.
+    pub fn guardar(&self) -> Option<(String, (f32, f32))> {
+        let de_pie = self
+            .cuerpo
+            .en_suelo
+            .then_some((self.cuerpo.x, self.cuerpo.y));
+        self.activo
+            .then_some(self.ultimo_firme.or(de_pie))
+            .flatten()
+            .map(|sitio| (self.escenario.region.clone(), sitio))
+    }
+
+    /// Vuelve al sitio guardado de una región, de pie. Si la región ya no
+    /// existe, se queda en el mapa, junto a la boca.
+    pub fn retomar(&mut self, region: &str, (x, y): (f32, f32)) {
+        let Some(cual) = self.todos.iter().position(|e| e.region == region) else {
+            return;
+        };
+        self.ir_a(cual);
+        self.llevar_a(x, y);
+        self.activo = true;
+        self.ha_bajado = true;
+        self.ultimo_firme = Some((x, y));
+        self.quieto_s = 0.0;
+        self.cambio = None;
+    }
+
+    /// Lo que se oye del narrador abajo.
+    pub fn oido(&self) -> Pisadas {
+        Pisadas {
+            en_suelo: self.cuerpo.en_suelo,
+            sube: self.cuerpo.vy > 0.0,
+            // Cada dos cuadros de la hoja se apoya un pie, o una mano.
+            paso: if self.cuerpo.en_cuerda {
+                (self.reloj * 2.0) as u32
+            } else {
+                (self.reloj * 4.0) as u32
+            },
+            en_cuerda: self.cuerpo.en_cuerda,
+            aguada: self.cambio.is_some(),
+        }
+    }
+
     /// De pie junto a la cámara de la grieta.
     pub fn junto_a_la_camara(&self) -> bool {
         self.activo && self.cuerpo.en_suelo && self.escenario.junto_a_la_camara(&self.cuerpo)
@@ -256,6 +307,16 @@ impl Perfil {
             REPOSO
         }
     }
+}
+
+/// Cómo se mueve el narrador abajo, para ponerle sonido.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Pisadas {
+    pub en_suelo: bool,
+    pub sube: bool,
+    pub paso: u32,
+    pub en_cuerda: bool,
+    pub aguada: bool,
 }
 
 /// Lo que pinta la grieta: todo cuelga de aquí y se oculta al salir.
@@ -325,11 +386,13 @@ fn aviso_del_tramo(
     teclado: Res<ButtonInput<KeyCode>>,
     vista: Res<crate::valle::Vista>,
     paneles: Res<crate::valle::Paneles>,
+    guardado: Res<crate::guardado::Guardado>,
     mut dialogo: ResMut<crate::valle::Dialogo>,
     mut ya_juega: Local<bool>,
     mut dicho: Local<bool>,
 ) {
-    if *dicho || !tramo_de_la_terraza() {
+    // Quien retoma la partida ya lo leyó.
+    if *dicho || guardado.retomada || !tramo_de_la_terraza() {
         return;
     }
     // Un cuadro después de la primera tecla: así esa pulsación (un Enter,

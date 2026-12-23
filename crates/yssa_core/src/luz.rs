@@ -9,6 +9,8 @@
 //! Dentro, el tiempo solo corre al andar o al velar, y cada día que corre
 //! gasta la vela de Orla. Las reglas son las de la demo «La mano ocre».
 
+use serde::{Deserialize, Serialize};
+
 /// Dónde está cada lumbrera a lo largo de la bóveda, en metros.
 pub const LUMBRERAS: [f32; 5] = [-8.0, -4.0, 0.0, 4.0, 8.0];
 /// Lo que tarda en repetirse la luz, en días del Valle.
@@ -48,7 +50,8 @@ pub enum Suceso {
     VelaGastada,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Boveda {
     /// Días desde la primera vez que se entró.
     pub dia: f32,

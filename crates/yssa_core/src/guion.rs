@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// Hora del día en el Valle: (hora, minuto).
 pub type Hora = (u8, u8);
@@ -60,7 +60,7 @@ pub struct Enlace {
 }
 
 /// Por qué no encajan dos fichas, en orden de prioridad.
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub enum TipoFallo {
     YaAtadas,
     CaboComun,
@@ -126,7 +126,7 @@ pub enum Actividad {
     Pagar,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Dia {
     Lunes,
     Martes,
@@ -298,7 +298,7 @@ pub fn leer(texto: &str) -> Result<Guion, ron::error::SpannedError> {
 }
 
 /// El instante del Valle dentro de un círculo.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Instante {
     /// Semana contada desde el inicio del círculo.
     pub semana: u32,
@@ -322,7 +322,10 @@ impl Instante {
 }
 
 /// Lo que el juego sabe del jugador para evaluar una condición.
-#[derive(Debug, Clone, Default)]
+/// Va tal cual en la partida guardada: un campo nuevo que falte en una
+/// partida vieja toma su valor de fábrica.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Mundo {
     pub instante: Option<Instante>,
     pub zona: Option<String>,

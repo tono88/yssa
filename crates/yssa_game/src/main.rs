@@ -16,11 +16,13 @@ mod capturas;
 mod cel;
 mod galerias;
 mod grieta;
+mod guardado;
 mod hud;
 mod interfaz;
 mod persona;
 mod reloj;
 mod reposo;
+mod sonido;
 mod teclas;
 mod terraza;
 mod valle;
@@ -71,6 +73,8 @@ fn main() {
         terraza::TerrazaPlugin,
         reposo::ReposoPlugin,
         interfaz::InterfazPlugin,
+        guardado::GuardadoPlugin,
+        sonido::SonidoPlugin,
     ));
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(capturas::CapturasPlugin);
