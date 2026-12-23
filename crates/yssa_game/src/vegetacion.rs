@@ -262,6 +262,7 @@ pub(crate) fn sembrar(mapa: &Mapa, oficio: &Oficio) -> Vec<Planta> {
                 || capsula.is_some_and(|c| {
                     (c.0 - x).hypot(c.1 - y) < crate::hojas::LADO_DE_LA_CAPSULA / 2.0 + 4.0
                 })
+                || crate::brote::se_deja_libre((x, y))
                 || mapa
                     .datos
                     .puertas
