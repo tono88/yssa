@@ -1,6 +1,7 @@
 """El interior de la cápsula visto desde arriba, para cuando está cerrada.
 
-Saca assets/arte/valle/piezas/capsula_dentro.png (880x880): el suelo de
+Saca capsula_fuera.png (1400x1400, un punto por px del mapa), la penumbra que
+tapa lo que hay alrededor, y capsula_dentro.png (880x880): el suelo de
 planchas y la pared con lo que el guion nombra: la consola, la matriz de
 luces, la baliza y el control de retorno gastado de las pruebas. El círculo
 que se pisa mide 528 px (132 del mapa); lo demás es la pared.
@@ -111,6 +112,20 @@ def dentro():
     return borde_blando(rayado(im, 21, fuerza=16), 0.8)
 
 
+def fuera():
+    lado = 1400
+    grano = Image.effect_noise((lado, lado), 26).point(lambda v: min(255, max(0, v)) // 24 * 24)
+    im = Image.merge("RGB", [grano.point(lambda v, b=b: b + (v - 120) // 14) for b in (50, 47, 60)])
+    # el hueco a cuatro veces su tamaño y reducido, para que no salga a dientes
+    r, m = PARED + 6, lado * 2
+    hueco = Image.new("L", (lado * 4, lado * 4), 255)
+    ImageDraw.Draw(hueco).ellipse((m - r, m - r, m + r, m + r), fill=0)
+    hueco = hueco.resize((lado, lado), Image.LANCZOS)
+    im.putalpha(hueco)
+    return im.quantize(64, method=Image.FASTOCTREE)
+
+
 if __name__ == "__main__":
     salida = sys.argv[1] if len(sys.argv) > 1 else "assets/arte/valle/piezas"
     dentro().save(os.path.join(salida, "capsula_dentro.png"))
+    fuera().save(os.path.join(salida, "capsula_fuera.png"))

@@ -469,17 +469,24 @@ fn preparar(
         crate::vegetacion::plantar(&mut commands, &dibujos, hoja, &oficio.0);
     }
     let mut hojas = hojas;
-    let c = hojas.capsula();
-    commands.spawn((
-        Sprite {
-            image: assets.load("arte/valle/piezas/capsula_dentro.png"),
-            custom_size: Some(Vec2::splat(LADO_DE_LA_CAPSULA)),
-            ..default()
-        },
-        Transform::from_translation(a_mundo(&hojas.mapas[MESETA], c).extend(0.5)),
-        Visibility::Hidden,
-        CapsulaPorDentro,
-    ));
+    // El suelo y la pared, bajo los pies; la penumbra de alrededor, por
+    // encima de todo lo que crece y vuela en la meseta.
+    let c = a_mundo(&hojas.mapas[MESETA], hojas.capsula());
+    for (dibujo, lado, z) in [
+        ("capsula_dentro", LADO_DE_LA_CAPSULA, 0.5),
+        ("capsula_fuera", 1400.0, 9.0),
+    ] {
+        commands.spawn((
+            Sprite {
+                image: assets.load(format!("arte/valle/piezas/{dibujo}.png")),
+                custom_size: Some(Vec2::splat(lado)),
+                ..default()
+            },
+            Transform::from_translation(c.extend(z)),
+            Visibility::Hidden,
+            CapsulaPorDentro,
+        ));
+    }
     // `?inicio=<zona>` también vale para los lugares de las hojas aparte; y
     // `?inicio=dentro_<casa>`, para empezar bajo techo, junto a la puerta.
     let pedido = crate::valle::inicio_pedido();
