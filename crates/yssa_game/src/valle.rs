@@ -60,6 +60,13 @@ impl Plugin for VallePlugin {
         for hecho in parametro("hechos").iter().flat_map(|h| h.split(',')) {
             partida.mundo.hechos.insert(hecho.trim().to_owned());
         }
+        // `?fichas=una-otra,…`: fichas ya ganadas y atadas de dos en dos.
+        for par in parametro("fichas").iter().flat_map(|f| f.split(',')) {
+            if let Some((a, b)) = par.split_once('-') {
+                partida.mundo.fichas.extend([a.to_owned(), b.to_owned()]);
+                partida.mundo.ataduras.insert((a.to_owned(), b.to_owned()));
+            }
+        }
         app.insert_resource(Juego { partida })
             .insert_resource(MapaDelValle(cargar_mapa()))
             .insert_resource(ProgresionDelValle(
