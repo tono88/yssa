@@ -8,6 +8,7 @@
 //! - `←` / `→`: ajuste fino entre círculos.
 //! - `Espacio`: pausar el reloj.
 
+mod agenda;
 mod andar;
 mod atajos;
 mod auditorio;
@@ -92,6 +93,7 @@ fn main() {
         clima::ClimaPlugin,
         esperar::EsperarPlugin,
         banco::BancoPlugin,
+        agenda::AgendaPlugin,
         vegetacion::VegetacionPlugin,
     ));
     app.add_plugins((

@@ -30,6 +30,9 @@ const PASANDO_EL_RATO: f32 = 8.0;
 const DEJANDO_CORRER: f32 = 20.0;
 /// Y cuando corre solo hasta una hora.
 const CORRIENDO_SOLO: f32 = 45.0;
+/// Trabajando, algo menos: que se vea pasar el día y dé tiempo a que
+/// alguien llame.
+const TRABAJANDO: f32 = 20.0;
 /// La gente no anda más deprisa que esto, corra lo que corra el reloj.
 const PRISA_DE_LA_GENTE: f32 = 6.0;
 /// La casa donde duerme el narrador.
@@ -49,6 +52,8 @@ enum Hasta {
     /// Volviendo cada día al banco a dar cuerda, hasta que la medida diga
     /// algo.
     CadaDia(&'static str),
+    /// Trabajando por horas en lo que la agenda tenía apuntado.
+    Faena,
 }
 
 #[derive(Resource)]
@@ -110,6 +115,23 @@ impl Espera {
         matches!(self.hasta, Some((_, Hasta::CadaDia(_))))
     }
 
+    /// Ponerse a un trabajo que lleva horas, hasta ese minuto del círculo.
+    pub(crate) fn faenar(&mut self, fin: u64, citas: usize) {
+        self.hasta = Some((fin, Hasta::Faena));
+        self.citas = citas;
+        self.sin_cortar = 0.5;
+    }
+
+    /// ¿Se está trabajando por horas?
+    pub(crate) fn faenando(&self) -> bool {
+        matches!(self.hasta, Some((_, Hasta::Faena)))
+    }
+
+    /// Deja lo que corría solo.
+    pub(crate) fn parar(&mut self) {
+        self.hasta = None;
+    }
+
     pub(crate) fn corriendo(&self) -> bool {
         self.factor > 1.5
     }
@@ -122,6 +144,7 @@ impl Espera {
             Some((_, Hasta::SuHora(_))) => Some("Esperas a su hora"),
             Some((_, Hasta::ElBanco(_))) => Some("Te quedas junto al banco"),
             Some((_, Hasta::CadaDia(_))) => Some("Vuelves cada día, a la hora de la cuerda"),
+            Some((_, Hasta::Faena)) => Some("Trabajas"),
             None if self.corriendo() => Some("Dejas pasar el rato"),
             None => None,
         }
@@ -239,19 +262,29 @@ fn esperar(
                 || pulsadas.alguna(&[TECLA_DE_PASAR_EL_RATO, TECLA_DE_LA_LUZ])))
             || citas > espera.citas;
         if total >= fin {
-            bitacora.anotar(match hasta {
+            let nota = match hasta {
                 Hasta::Dormir => "Vuelve la luz.".into(),
                 Hasta::LaLuz => "Ya cambió la luz.".into(),
                 Hasta::SuHora(quien) => format!("Es la hora de {}.", nombre(&quien)),
                 Hasta::ElBanco(nota) | Hasta::CadaDia(nota) => nota.into(),
-            });
+                // Lo que se acabó lo apunta la agenda.
+                Hasta::Faena => String::new(),
+            };
+            if !nota.is_empty() {
+                bitacora.anotar(nota);
+            }
             espera.hasta = None;
         } else if cortado {
             espera.hasta = None;
         } else {
             // Al acercarse a la hora afloja, para no pasarse de largo.
             let faltan = (fin - total) as f32;
-            meta = CORRIENDO_SOLO.min(2.0 + faltan / 6.0);
+            let tope = if hasta == Hasta::Faena {
+                TRABAJANDO
+            } else {
+                CORRIENDO_SOLO
+            };
+            meta = tope.min(2.0 + faltan / 6.0);
         }
     } else if paneles.cuaderno {
         // En la hoja «Gente», esperar a la hora de quien se señala.

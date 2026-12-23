@@ -144,6 +144,31 @@ relojes gemelos y la regla de la diferencia, a la derecha lo que se puede hacer.
 
 Los textos son propuesta de programación, pendientes de guion.
 
+## La agenda (`agenda.ron`)
+
+El círculo 2 jugado como juego de gestión contra el calendario. Lo leen
+`yssa_core::agenda` y `agenda.rs`. Con la tecla C se abre la agenda como una
+hoja del cuaderno: a la izquierda el tablero de las semanas, a la derecha el
+día que se mira y, si es hoy, lo que se puede ir a hacer. Mientras está
+abierta el Valle se para: pensar el día no lo gasta.
+
+- Una `Cita` dice cómo se apunta un evento del guion. El día y la hora son los
+  de su disparador (`Momento` o `CadaSemana`); con `desde` no se apunta hasta
+  que se sabe (un hecho del guion, o el propio evento cuando avisa). En el
+  tablero cada cita es un punto: ocre por venir, verde si se estuvo, rojo si
+  se faltó (hay una nota de `sin_ti` en su ventana).
+- Una `Tarea` es un descubrimiento del guion que aquí lleva `horas` de trabajo
+  en su sitio y ya no sale con la tecla de mirar. Las horas corren a la vista y
+  solo cuentan estando allí; una cita que se abre corta el trabajo, y lo hecho
+  queda (clave `ag_<descubrimiento>`, en minutos).
+- «Por hacer» junta quien espera ahora, el trabajo abierto y por dónde sigue
+  la historia (`Partida::pista`). La tecla de hacer lleva allí: el camino se
+  paga en minutos del Valle según lo que mide (`viaje_min`), y se dice antes.
+- `plazo` es el evento para el que se prepara todo; los días que faltan solo
+  se cuentan desde `plazo_desde`. Con `hasta` la agenda se cierra.
+
+Los nombres y las horas son propuesta de programación, pendientes de guion.
+
 ## Las casas por dentro (`casas.ron`)
 
 Lo leen `yssa_core::casas` y `interiores.rs`. Nada de aquí da fichas ni marca

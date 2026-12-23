@@ -1,0 +1,38 @@
+// La agenda del círculo 2: las semanas hasta el ensayo como tablero.
+// La leen `yssa_core::agenda` y `agenda.rs`. Ver LEEME.md, «La agenda».
+//
+// Nada de aquí inventa hechos. Una `Cita` solo dice cómo se apunta un
+// evento que `circulo_2.ron` ya trae, con el día y la hora que ya trae; con
+// `desde`, no se apunta hasta que se sabe (un hecho del guion, o el propio
+// evento cuando avisa). Una `Tarea` es un descubrimiento del guion que aquí
+// lleva horas de trabajo en su sitio en vez de hacerse de una tecla.
+//
+// Los nombres y las horas son propuesta de programación, pendientes de guion.
+Agenda(
+    circulo: 2,
+    semanas: 5,
+    plazo: "ev_ensayo",
+    plazo_dice: "el ensayo",
+    plazo_desde: "ensayo_aprobado",
+    hasta: "entro_en_la_capsula",
+    citas: [
+        Cita(evento: "ev_sabado_medir_c2", nombre: "Medir con Ari"),
+        Cita(evento: "ev_domingo_comida_c2", nombre: "Comida en casa de mi madre"),
+        Cita(evento: "ev_fiesta_de_la_luz", nombre: "La fiesta de la luz"),
+        Cita(evento: "ev_ultima_comida", nombre: "El último domingo", desde: Some("ensayo_aprobado")),
+        Cita(evento: "ev_ensayo", nombre: "El ensayo", desde: Some("ensayo_aprobado")),
+        Cita(evento: "ev_bolsa_de_edda", nombre: "Pasar por la bolsa", desde: Some("ev_bolsa_de_edda")),
+        Cita(evento: "ev_erik_llama_1", nombre: "Una llamada, en casa", desde: Some("ev_erik_llama_1")),
+        Cita(evento: "ev_erik_llama_2", nombre: "Otra llamada, en casa", desde: Some("ev_erik_llama_2")),
+        Cita(evento: "ev_erik_llama_3", nombre: "La tercera llamada", desde: Some("ev_erik_llama_3")),
+        Cita(evento: "ev_decirle_a_clara", nombre: "Decírselo a Clara", desde: Some("ev_decirle_a_clara")),
+        Cita(evento: "ev_ilse_protocolos", nombre: "Los protocolos, para Ilse", desde: Some("ev_ilse_protocolos")),
+    ],
+    tareas: [
+        Tarea(cumple: "comparo_grabaciones_con_emil", nombre: "Comparar las grabaciones", horas: 3),
+        Tarea(cumple: "probo_retorno_con_escarabajo", nombre: "Probar el retorno", horas: 6),
+        Tarea(cumple: "corrigio_falla_1", nombre: "Primera falla del retorno", horas: 8),
+        Tarea(cumple: "corrigio_falla_2", nombre: "Segunda falla del retorno", horas: 8),
+        Tarea(cumple: "corrigio_falla_3", nombre: "Tercera falla del retorno", horas: 8),
+    ],
+)

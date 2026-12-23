@@ -269,6 +269,55 @@ impl Hojas {
         }
     }
 
+    /// Dónde queda una zona al aire libre: su hoja y su centro, en px del
+    /// juego.
+    pub(crate) fn sitio_de(&self, zona: &str) -> Option<(usize, (f32, f32))> {
+        let hasta = self.mapas.len().min(INTERIORES);
+        self.mapas[..hasta].iter().enumerate().find_map(|(i, m)| {
+            let z = m.datos.zonas.iter().find(|z| z.id == zona)?;
+            Some((i, z.forma.centro().unwrap_or(m.centro())))
+        })
+    }
+
+    /// Dónde aparecer para estar en una zona al aire libre: un punto suyo
+    /// que se pise y que quede lejos de cualquier paso a otra hoja. Quien
+    /// llega por la agenda no se sube sin querer al montacargas.
+    pub(crate) fn llegada_a(&self, zona: &str) -> Option<(usize, (f32, f32))> {
+        // El sótano es una boca pequeña con el montacargas dentro: no hay
+        // sitio para apartarse más.
+        const HOLGURA: f32 = 12.0;
+        let (hoja, centro) = self.sitio_de(zona)?;
+        let mapa = &self.mapas[hoja];
+        let vale = |(x, y): (f32, f32)| {
+            mapa.caminable(x, y)
+                && mapa.zona_en(x, y).is_some_and(|z| z.id == zona)
+                && PASOS.iter().filter(|p| p.de == hoja).all(|p| {
+                    let en = self.px(p.de, p.en);
+                    (x - en.0).hypot(y - en.1) > p.radio + HOLGURA
+                })
+        };
+        let cerca = (0..=40).flat_map(|anillo| {
+            let r = anillo as f32 * 6.0;
+            (0..8).map(move |k| {
+                let a = k as f32 * std::f32::consts::FRAC_PI_4;
+                (centro.0 + a.cos() * r, centro.1 + a.sin() * r)
+            })
+        });
+        Some((hoja, cerca.into_iter().find(|c| vale(*c)).unwrap_or(centro)))
+    }
+
+    /// Como `ir`, pero a un punto dado ya en px del juego.
+    pub(crate) fn ir_a_px(&mut self, a: usize, px: (f32, f32)) {
+        if self.cambio.is_none() {
+            self.cambio = Some(Cambio {
+                a,
+                sale: px,
+                t: 0.0,
+                hecho: false,
+            });
+        }
+    }
+
     /// Un punto de una hoja, en los px en que se anda por el juego.
     pub(crate) fn px(&self, hoja: usize, local: (f32, f32)) -> (f32, f32) {
         let o = self.mapas[hoja].origen();
@@ -743,6 +792,48 @@ mod tests {
                 assert!(abierto(p, &partida, &progresion).is_ok());
             }
         }
+    }
+
+    #[test]
+    fn quien_llega_por_la_agenda_cae_en_su_zona_y_no_pisa_ningun_paso() {
+        let h = hojas();
+        let mundo = Mundo::default();
+        // Todos los sitios de los círculos con agenda y laboratorio.
+        for n in 1..=2 {
+            let g = crate::circulos::guion_de(n, &mundo);
+            let lugares = g
+                .descubrimientos
+                .iter()
+                .map(|d| &d.zona)
+                .chain(g.eventos.iter().map(|e| &e.lugar));
+            for lugar in lugares {
+                let Some((hoja, llega)) = h.llegada_a(lugar) else {
+                    continue;
+                };
+                let mapa = &h.mapas[hoja];
+                for p in PASOS.iter().filter(|p| p.de == hoja) {
+                    let en = h.px(p.de, p.en);
+                    let lejos = (llega.0 - en.0).hypot(llega.1 - en.1);
+                    assert!(
+                        lejos > p.radio + 10.0,
+                        "{lugar}: se llega a {lejos:.0} px de «{}»",
+                        p.dice
+                    );
+                }
+                // Si la zona tiene algún sitio que se pise, se cae en ella.
+                if mapa.caminable(llega.0, llega.1) {
+                    let en = mapa.zona_en(llega.0, llega.1).map(|z| z.id.as_str());
+                    assert_eq!(en, Some(lugar.as_str()), "{lugar}: se llega a otra zona");
+                }
+            }
+        }
+        let (hoja, sotano) = h.llegada_a("sotano").expect("el sótano");
+        let mapa = &h.mapas[hoja];
+        assert!(mapa.caminable(sotano.0, sotano.1));
+        assert_eq!(
+            mapa.zona_en(sotano.0, sotano.1).map(|z| z.id.as_str()),
+            Some("sotano")
+        );
     }
 
     #[test]

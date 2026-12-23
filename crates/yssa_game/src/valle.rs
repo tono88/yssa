@@ -1677,6 +1677,10 @@ fn correr_el_reloj(
     if crate::circulos::dentro_de_la_capsula(&juego.partida) {
         return;
     }
+    // Con la agenda abierta el Valle espera: pensar el día no lo gasta.
+    if paneles.cuaderno && paneles.hoja == crate::agenda::HOJA {
+        return;
+    }
     let ritmo = MINUTOS_POR_SEGUNDO * 60.0;
     let por_segundo = match *vista {
         // Con un globo abierto el reloj se frena para dejar leer.
@@ -1802,6 +1806,8 @@ fn a_mano<'a>(
         .filter(|id| !dentro.is_some_and(|casas| casas.es_de_la_calle(zona, id)))
         // Lo que se mide en el banco del laboratorio no se hace de una tecla.
         .filter(|id| !crate::banco::es_del_banco(id))
+        // Ni lo que la agenda del ensayo cuenta por horas.
+        .filter(|id| !crate::agenda::es_tarea(id))
         .find(|id| mapa.rincon(id).is_none() || mapa.alcanza_rincon(id, x, y))
 }
 
@@ -2313,7 +2319,7 @@ fn teclas_de_paneles(
         // Se abre por la ficha más nueva.
         paneles.cursor = 0;
         // Al banco de medir no se llega con Tab: hay que estar delante.
-        if paneles.hoja == crate::banco::HOJA {
+        if paneles.hoja == crate::banco::HOJA || paneles.hoja == crate::agenda::HOJA {
             paneles.hoja = 0;
         }
     }
@@ -2323,6 +2329,19 @@ fn teclas_de_paneles(
     if paneles.hoja == crate::banco::HOJA {
         // En el banco no se pasa de hoja: arriba y abajo, lo que hacer.
         let cuantas = crate::banco::cuantas(&juego.partida).max(1);
+        paneles.cursor = paneles.cursor.min(cuantas - 1);
+        if pulsadas.alguna(&[KeyCode::ArrowDown, KeyCode::KeyS]) {
+            paneles.cursor = (paneles.cursor + 1) % cuantas;
+        }
+        if pulsadas.alguna(&[KeyCode::ArrowUp, KeyCode::KeyW]) {
+            paneles.cursor = (paneles.cursor + cuantas - 1) % cuantas;
+        }
+        return;
+    }
+    if paneles.hoja == crate::agenda::HOJA {
+        // En la agenda, a los lados se pasa de día (lo lleva ella); arriba
+        // y abajo, lo que hay por hacer hoy.
+        let cuantas = crate::agenda::cuantas(&juego.partida).max(1);
         paneles.cursor = paneles.cursor.min(cuantas - 1);
         if pulsadas.alguna(&[KeyCode::ArrowDown, KeyCode::KeyS]) {
             paneles.cursor = (paneles.cursor + 1) % cuantas;
@@ -3679,7 +3698,7 @@ fn crear_interfaz(
                         ..default()
                     },
                     Text::new(""),
-                    piezas.letra(&assets, Letra::Mano, paso * 0.74),
+                    piezas.letra(&assets, Letra::Mano, paso * 0.82),
                     bevy::text::LineHeight::Px(paso),
                     TextColor(piezas.mano()),
                     Pagina(pagina),
@@ -3864,7 +3883,7 @@ fn texto_del_cabo(p: &Partida, mapa: &Mapa, aqui: (f32, f32), con_rumbo: bool) -
             None => nombre.to_owned(),
         }
     };
-    Some(match p.pista()? {
+    Some(match crate::agenda::cabo(p)? {
         Pista::Lugar(zona) => format!("Cabo suelto: {}", hacia(zona)),
         Pista::Releer(_, Some(zona)) => format!(
             "Cabo suelto: una ficha a lápiz, que alguien la relea. {}",
@@ -4016,7 +4035,7 @@ fn pintar_interfaz(
     terraza: Res<crate::terraza::Terraza>,
     progresion: Res<ProgresionDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
-    (vida, rutinas, oficio, cielo, espera, hojas, interiores, banco): (
+    (vida, rutinas, oficio, cielo, espera, hojas, interiores, banco, tablero): (
         Res<crate::vida::VidaDelValle>,
         Res<crate::vecindario::RutinasDelValle>,
         Res<crate::oficio::OficioDelValle>,
@@ -4025,6 +4044,7 @@ fn pintar_interfaz(
         Res<crate::hojas::Hojas>,
         Res<crate::interiores::Interiores>,
         Res<crate::banco::Banco>,
+        Res<crate::agenda::Tablero>,
     ),
     ventana: Query<&Window>,
     mut textos: ParamSet<(
@@ -4277,10 +4297,16 @@ fn pintar_interfaz(
                 crate::banco::HOJA => {
                     String::from("W S  elegir     F  hacerlo     Tab  dejar el banco")
                 }
+                crate::agenda::HOJA => {
+                    String::from("A D  otro día     W S  elegir     F  ir     C  cerrar")
+                }
                 _ => String::from("A D  pasar hoja     Tab  cerrar"),
             };
         } else if !perfil.en_camara {
             s = s.trim_end().to_owned();
+            if crate::agenda::se_lleva(p) {
+                s += "     C  agenda";
+            }
             s += "     Esc  pausa     ?  recoger";
         }
         if pedida.0 != s {
@@ -4323,6 +4349,8 @@ fn pintar_interfaz(
             crate::interiores::paginas(p, &interiores, &oficio.0)
         } else if paneles.hoja == crate::banco::HOJA {
             crate::banco::paginas(p, &paneles, &banco)
+        } else if paneles.hoja == crate::agenda::HOJA {
+            crate::agenda::paginas(p, &paneles, &tablero, &hojas, &interiores, aqui)
         } else {
             crate::vida::paginas(p, &vida.0, &rutinas.0, mapa, &paneles)
         };
