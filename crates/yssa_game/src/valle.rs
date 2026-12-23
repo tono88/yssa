@@ -44,6 +44,11 @@ impl Plugin for VallePlugin {
             parametro("dia").as_deref(),
             parametro("hora").as_deref(),
         ));
+        // Y llevar ya algo encima (`?llevo=fruto:3,cordel:2`), para probar
+        // encargos y trueques sin tener que juntarlo antes.
+        for (materia, cuanto) in materias_pedidas(parametro("llevo").as_deref()) {
+            partida.mundo.claves.insert(format!("m_{materia}"), cuanto);
+        }
         app.insert_resource(Juego { partida })
             .insert_resource(MapaDelValle(cargar_mapa()))
             .insert_resource(ProgresionDelValle(
@@ -820,6 +825,21 @@ const ALTO_DE_REFERENCIA: f32 = 720.0;
 /// Cuánto hay que acercar o alejar por el tamaño de la ventana.
 fn encuadre(alto_de_ventana: f32) -> f32 {
     (alto_de_ventana / ALTO_DE_REFERENCIA).clamp(0.35, 3.0)
+}
+
+/// Lo que pide `?llevo=`: pares `materia:cuánto` separados por comas. Lo
+/// que no se entiende se deja pasar.
+fn materias_pedidas(valor: Option<&str>) -> Vec<(String, i32)> {
+    valor
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|par| {
+            let (materia, cuanto) = par.split_once(':')?;
+            let cuanto = cuanto.trim().parse::<i32>().ok().filter(|n| *n > 0)?;
+            let materia = materia.trim();
+            (!materia.is_empty()).then(|| (materia.to_owned(), cuanto.min(99)))
+        })
+        .collect()
 }
 
 /// La ventana para la que está dibujada la interfaz, y lo más que se encoge.
@@ -4298,6 +4318,16 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn lo_que_se_pide_llevar_se_lee_por_pares() {
+        assert_eq!(
+            materias_pedidas(Some("fruto:3, cordel:2")),
+            vec![("fruto".to_owned(), 3), ("cordel".to_owned(), 2)]
+        );
+        assert!(materias_pedidas(Some("fruto, :2, vela:-1, x:y")).is_empty());
+        assert!(materias_pedidas(None).is_empty());
+    }
 
     #[test]
     fn la_interfaz_se_encoge_en_ventanas_pequenas_y_no_se_agranda() {

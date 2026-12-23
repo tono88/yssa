@@ -102,9 +102,11 @@ pub struct Guardado {
 /// empezar en otro sitio u otro día: esas partidas ni se leen ni se guardan.
 /// Los tramos sueltos llevan cada uno la suya.
 fn ranura(pedido: impl Fn(&str) -> Option<String>) -> Option<String> {
-    if ["dia", "hora", "inicio", "perfil", "gente", "circulo"]
-        .iter()
-        .any(|p| pedido(p).is_some())
+    if [
+        "dia", "hora", "inicio", "perfil", "gente", "circulo", "llevo",
+    ]
+    .iter()
+    .any(|p| pedido(p).is_some())
         || pedido("guardar").as_deref() == Some("0")
     {
         return None;

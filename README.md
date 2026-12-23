@@ -181,7 +181,8 @@ por la puerta si la hora cambia mientras se está dentro), se miran los muebles
 de cerca (queda apuntado en el cuaderno, una vez) y con `F` se piden y se
 entregan encargos entre vecinos o se cambia algo en un comercio. Las reglas
 están en `yssa_core::casas`, los datos en `assets/progresion/casas.ron` y el
-dibujo en `assets/mapas/interiores/`. Para probar: `?inicio=dentro_casa_edda`.
+dibujo en `assets/mapas/interiores/`. Para probar: `?inicio=dentro_casa_edda`, y
+`?llevo=fruto:3,cordel:2` para empezar con algo encima (no guarda).
 
 Los encargos pedidos y sin llevar quedan apuntados en la hoja «Oficio» del
 cuaderno. En una ventana más pequeña que 1280×720 la interfaz se encoge con ella
