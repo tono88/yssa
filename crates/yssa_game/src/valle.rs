@@ -543,8 +543,8 @@ fn nota_de_ficha(f: &guion::Ficha, otras: usize) -> String {
     };
     match otras {
         0 => {}
-        1 => nota += "\nY otra más.",
-        n => nota += &format!("\nY otras {n}."),
+        1 => nota += "\nY otra más, en el cuaderno.",
+        n => nota += &format!("\nY otras {n}, en el cuaderno."),
     }
     nota
 }
@@ -4095,10 +4095,12 @@ fn pintar_interfaz(
             };
         } else if let Some((_, _, que)) = crate::atajos::porton_a_mano(&perfil, &juego, aqui) {
             s = format!("E  {que}\n{}", s.replace("E  mirar de cerca     ", ""));
-        } else if perfil.boca_cerca(aqui) {
-            // Un solo aviso de E: junto a la boca, E es bajar.
+        } else if let Some(region) = perfil.region_de_la_boca(aqui) {
+            // Un solo aviso de E: junto a la boca, E es bajar. Se llama
+            // igual que en la seña del reloj, para que sea el mismo sitio.
             s = format!(
-                "E  Bajar por la boca de la grieta\n{}",
+                "E  Bajar por la boca de {}\n{}",
+                nombre_de_lo_de_abajo(region),
                 s.replace("E  mirar de cerca     ", "")
             );
         } else if let Some(id) = a_mano(p, mapa, aqui) {
@@ -5245,7 +5247,8 @@ mod tests {
         anotar_sucesos(&p, &mapa, &sucesos, &mut b);
         assert_eq!(b.notas.len(), 1);
         assert!(
-            b.notas[0].starts_with("Anoto: «") && b.notas[0].ends_with("Y otras 2."),
+            b.notas[0].starts_with("Anoto: «")
+                && b.notas[0].ends_with("Y otras 2, en el cuaderno."),
             "{}",
             b.notas[0]
         );

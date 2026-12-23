@@ -176,6 +176,11 @@ impl Perfil {
         self.boca_a_mano(px).is_some()
     }
 
+    /// Cómo se llama la región a cuya boca se llega desde `px` del mapa.
+    pub fn region_de_la_boca(&self, px: (f32, f32)) -> Option<&str> {
+        self.boca_a_mano(px).map(|i| self.todos[i].region.as_str())
+    }
+
     /// La región a cuya boca se llega desde `px` del mapa.
     fn boca_a_mano(&self, px: (f32, f32)) -> Option<usize> {
         if self.activo {

@@ -31,6 +31,8 @@ const CASAS_RON: &str = include_str!("../../../assets/progresion/casas.ron");
 
 /// A qué distancia del escalón de una casa del Valle se puede entrar.
 const JUNTO_A_LA_PUERTA: f32 = 38.0;
+/// Lo ancha que es una puerta: empujar más al lado es empujar la pared.
+const ANCHO_DE_LA_PUERTA: f32 = 36.0;
 /// Lo que hay que empujar contra la puerta para entrar, en segundos.
 const EMPUJE_S: f32 = 0.22;
 /// A qué distancia del escalón de dentro se sale.
@@ -87,6 +89,10 @@ pub(crate) struct Interiores {
     /// Recién salido: hasta que no se suelta el paso, la puerta no vuelve a
     /// tragarse al narrador.
     recien_salido: bool,
+    /// Si lo de arriba viene de haber salido por una puerta (y basta con
+    /// dejar de andar hacia ella) o de empezar la partida junto a una (y
+    /// entonces hay que apartarse).
+    salio_por_la_puerta: bool,
 }
 
 impl Interiores {
@@ -118,6 +124,7 @@ impl Interiores {
             // Al empezar se puede estar ya a la puerta de casa: no se entra
             // hasta haberse apartado de ella una vez.
             recien_salido: true,
+            salio_por_la_puerta: false,
         }
     }
 
@@ -131,14 +138,27 @@ impl Interiores {
     }
 }
 
-/// La casa a cuya puerta está el narrador en el Valle: su cuarto, su nombre,
-/// hacia dónde hay que andar para entrar (en px del mapa, y hacia abajo) y a
-/// cuánto queda el felpudo.
+/// Lo que hace quien anda con `rumbo` estando en `desde` (visto desde el
+/// escalón) ante una puerta por la que se entra `hacia`: si la empuja y si
+/// pisa el felpudo yendo a ella. Todo en px del mapa, con la y hacia abajo.
+fn ante_la_puerta(hacia: Vec2, desde: Vec2, rumbo: Vec2) -> (bool, bool) {
+    // Empujar es andar contra la hoja de la puerta, no contra la pared de
+    // al lado: quien pasa junto a la casa sigue de largo.
+    let enfrente = desde.perp_dot(hacia).abs() <= ANCHO_DE_LA_PUERTA / 2.0;
+    let empuja = enfrente && rumbo.dot(hacia) > 0.6;
+    // Pasar por encima del felpudo de largo no es entrar: hay que pisarlo
+    // yendo hacia la casa.
+    let pisa = desde.length() <= SOBRE_EL_FELPUDO && rumbo.dot(hacia) > 0.25;
+    (empuja, pisa)
+}
+
+/// La puerta con cuarto que queda a mano desde `aqui`: su cuarto, el nombre
+/// de la casa, hacia dónde se entra y dónde se está visto desde el escalón.
 pub(crate) fn puerta_a_mano<'a>(
     interiores: &'a Interiores,
     valle: &Mapa,
     aqui: (f32, f32),
-) -> Option<(&'a Cuarto, &'a str, Vec2, f32)> {
+) -> Option<(&'a Cuarto, &'a str, Vec2, Vec2)> {
     valle.datos.puertas.iter().find_map(|p| {
         let lejos = (p.x - aqui.0).hypot(p.y - aqui.1);
         if lejos > JUNTO_A_LA_PUERTA {
@@ -147,7 +167,8 @@ pub(crate) fn puerta_a_mano<'a>(
         let cuarto = interiores.cuarto(&p.zona)?;
         let casa = interiores.casas.casa(&p.zona)?;
         let hacia = Vec2::new(p.umbral.0 - p.x, p.umbral.1 - p.y).normalize_or_zero();
-        Some((cuarto, casa.nombre.as_str(), hacia, lejos))
+        let desde = Vec2::new(aqui.0 - p.x, aqui.1 - p.y);
+        Some((cuarto, casa.nombre.as_str(), hacia, desde))
     })
 }
 
@@ -223,14 +244,12 @@ fn cruzar_la_puerta(
     let aqui = a_px(&mapa.0, n.translation.truncate());
     let anda = figura.paso().is_some();
     if hojas.actual() == VALLE {
-        let entra = puerta_a_mano(&interiores, &mapa.0, aqui).map(|(cuarto, _, hacia, lejos)| {
+        let entra = puerta_a_mano(&interiores, &mapa.0, aqui).map(|(cuarto, _, hacia, desde)| {
             // En la pantalla la y sube; en el mapa, baja.
             let rumbo = Vec2::new(figura.rumbo().x, -figura.rumbo().y);
-            let empuja = anda && rumbo.dot(hacia) > 0.6;
-            // Pasar por encima del felpudo de largo no es entrar: hay que
-            // pisarlo yendo hacia la casa.
-            let pisa = anda && lejos <= SOBRE_EL_FELPUDO && rumbo.dot(hacia) > 0.25;
-            (cuarto.llegada, empuja, pisa)
+            let (empuja, pisa) = ante_la_puerta(hacia, desde, rumbo);
+            let va_a_ella = anda && rumbo.dot(hacia) > 0.25;
+            (cuarto.llegada, anda && empuja, anda && pisa, va_a_ella)
         });
         let (ox, oy) = crate::hojas::ORIGEN_DE_INTERIORES;
         match entra {
@@ -239,14 +258,21 @@ fn cruzar_la_puerta(
                 interiores.recien_salido = false;
                 interiores.empuje = 0.0;
             }
-            Some(_) if interiores.recien_salido => interiores.empuje = 0.0,
+            // Quien acaba de salir y suelta el paso, o tuerce, ya puede
+            // volver a entrar sin tener que alejarse.
+            Some((_, _, _, va_a_ella)) if interiores.recien_salido => {
+                interiores.empuje = 0.0;
+                if interiores.salio_por_la_puerta && !va_a_ella {
+                    interiores.recien_salido = false;
+                }
+            }
             // Pisar el felpudo yendo hacia la puerta es entrar.
-            Some((llegada, _, true)) => {
+            Some((llegada, _, true, _)) => {
                 interiores.empuje = 0.0;
                 hojas.ir(INTERIORES, (llegada.0 - ox, llegada.1 - oy));
             }
             // Y andar contra la puerta, también.
-            Some((llegada, true, _)) => {
+            Some((llegada, true, _, _)) => {
                 interiores.empuje += time.delta_secs();
                 if interiores.empuje >= EMPUJE_S {
                     interiores.empuje = 0.0;
@@ -274,6 +300,7 @@ fn cruzar_la_puerta(
             })
             .unwrap_or_else(|| crate::valle::aparicion(valle, Some("casa_narrador")));
         interiores.recien_salido = true;
+        interiores.salio_por_la_puerta = true;
         hojas.ir(VALLE, fuera);
     }
 }
@@ -452,6 +479,36 @@ mod tests {
         }
         // Lejos de toda puerta, nada.
         assert!(puerta_a_mano(&i, &valle, (3000.0, 2300.0)).is_none());
+    }
+
+    #[test]
+    fn se_entra_de_frente_y_no_al_pasar_junto_a_la_casa() {
+        // La puerta del comedor: se entra hacia el norte.
+        let norte = Vec2::new(0.0, -1.0);
+        // De frente, a un paso del escalón y andando hacia la casa: se pisa.
+        assert_eq!(
+            ante_la_puerta(norte, Vec2::new(3.0, 8.0), norte),
+            (true, true)
+        );
+        // Empujando la hoja desde más atrás: se empuja, aún no se pisa.
+        assert_eq!(
+            ante_la_puerta(norte, Vec2::new(-6.0, 30.0), norte),
+            (true, false)
+        );
+        // Subiendo junto a la casa, a un lado de la puerta: ni lo uno ni lo otro.
+        assert_eq!(
+            ante_la_puerta(norte, Vec2::new(36.0, 10.0), norte),
+            (false, false)
+        );
+        // Cruzando el felpudo de lado o saliendo: tampoco.
+        assert_eq!(
+            ante_la_puerta(norte, Vec2::new(2.0, 4.0), Vec2::X),
+            (false, false)
+        );
+        assert_eq!(
+            ante_la_puerta(norte, Vec2::new(2.0, 4.0), -norte),
+            (false, false)
+        );
     }
 
     #[test]
