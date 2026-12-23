@@ -3,6 +3,7 @@
 //! Todo lo que se pueda decidir sin dibujar vive aquí, para probarlo con
 //! `cargo test` sin abrir una ventana.
 
+pub mod brote;
 pub mod casas;
 pub mod circulo;
 pub mod clima;

@@ -1,0 +1,60 @@
+// El brote del patio (círculo 6, «El regreso»): el paseo en tercera
+// persona con algo que cuidar.
+//
+// Nada de aquí inventa hechos. El brote existe desde que el guion lo
+// siembra (`sembro_entre_las_piedras`: entre las piedras, donde drena mal);
+// se mide los sábados con el cordel, como dice el libro («La semana que
+// viene medimos otra vez», «Pero vamos a saber cuánto»), y si el narrador no
+// está, mide Elin y lo deja apuntado en el muro (sus notas de `sin_ti`).
+// En el Valle no llueve: el agua llega por la condensación (`clima.rs`).
+//
+// Cuidarlo no abre ni cierra nada de la historia y el brote no se muere:
+// lo sembró en un mal sitio a propósito. Lo que cambia es cuánto crece, y
+// eso es lo que se mide. Los textos son propuesta de programación y están
+// pendientes de que guion los repase.
+(
+    zona: "patio_del_viajero",
+    // El hecho del guion desde el que hay brote.
+    sembrado: "sembro_entre_las_piedras",
+    // Y el hecho desde el que hay cordel con el que medir.
+    cordel: "un_nudo_nuevo",
+    // Dónde se hace cada cosa, en px de la hoja del regreso, y a qué
+    // distancia: el brote (se riega por el lado de la calle), la piedra que
+    // se aparta, el cordel tendido y el banco contra el muro.
+    sitio: (880, 584),
+    piedra: (846, 628),
+    tendido: (1010, 612),
+    banco: (990, 430),
+    alcance: 64,
+    // El agua de la tierra va de 0 a 1000.
+    agua_al_sembrar: 520,
+    // Por debajo, la tierra está seca; por encima, encharcada.
+    seca: 260,
+    encharcada: 700,
+    // Lo que pierde cada hora, y lo que pierde con el aire seco.
+    se_seca: 5,
+    se_seca_en_seco: 11,
+    // Lo que gana cada hora cuando gotea la condensación, y cuando es alta.
+    gotea: 28,
+    gotea_alta: 55,
+    // Entre las piedras drena mal: lo que pasa de encharcada apenas se va;
+    // con una piedra apartada, corre.
+    drena_mal: 2,
+    drena_abierto: 45,
+    // Una regada, y lo que cuesta en minutos.
+    regada: 300,
+    regar_min: 10,
+    // Apartar o volver a poner la piedra.
+    piedra_min: 20,
+    // Medir con el cordel.
+    medir_min: 15,
+    // Lo que crece cada hora, en milésimas de dedo: una semana buena es
+    // un dedo escaso («No va a haber crecido mucho»): con la tierra bien,
+    // regular (al borde) y mal (seca o encharcada).
+    crece_bien: 6,
+    crece_regular: 3,
+    crece_mal: 1,
+    // Las horas en que se mide los sábados (las de la escena del guion).
+    sabado_desde: 8,
+    sabado_hasta: 18,
+)
