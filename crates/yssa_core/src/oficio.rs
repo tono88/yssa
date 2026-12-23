@@ -242,10 +242,7 @@ impl Oficio {
                 sitio: s.id.clone(),
             });
         }
-        let bancal = self
-            .bancales
-            .iter()
-            .position(|b| cerca(donde, b.sitio))?;
+        let bancal = self.bancales.iter().position(|b| cerca(donde, b.sitio))?;
         Some(match self.etapa(bancal, mundo) {
             Etapa::Maduro => Faena::Cosechar { bancal },
             Etapa::Vacio if lleva(mundo, "semilla") > 0 => Faena::Sembrar { bancal },
@@ -580,20 +577,47 @@ mod tests {
         }
         for r in &o.recetas {
             assert!(m.datos.zonas.iter().any(|z| z.id == r.zona), "{}", r.id);
-            assert!(sabe(&r.da.0) && r.pide.iter().all(|(x, _)| sabe(x)), "{}", r.id);
+            assert!(
+                sabe(&r.da.0) && r.pide.iter().all(|(x, _)| sabe(x)),
+                "{}",
+                r.id
+            );
         }
         for c in &o.cultivos {
-            assert!(c.da.iter().any(|(x, _)| x == "semilla"), "{} no deja semilla", c.id);
+            assert!(
+                c.da.iter().any(|(x, _)| x == "semilla"),
+                "{} no deja semilla",
+                c.id
+            );
         }
         // Ni cifras ni palabras de la sala en lo que se lee.
         let mut textos: Vec<&str> = Vec::new();
-        textos.extend(o.sitios.iter().flat_map(|s| [s.accion.as_str(), s.texto.as_str()]));
-        textos.extend(o.recetas.iter().flat_map(|r| [r.nombre.as_str(), r.texto.as_str()]));
-        textos.extend(o.materias.iter().flat_map(|x| [x.nombre.as_str(), x.sirve.as_str()]));
+        textos.extend(
+            o.sitios
+                .iter()
+                .flat_map(|s| [s.accion.as_str(), s.texto.as_str()]),
+        );
+        textos.extend(
+            o.recetas
+                .iter()
+                .flat_map(|r| [r.nombre.as_str(), r.texto.as_str()]),
+        );
+        textos.extend(
+            o.materias
+                .iter()
+                .flat_map(|x| [x.nombre.as_str(), x.sirve.as_str()]),
+        );
         for t in textos {
             let bajo = t.to_lowercase();
             assert!(!t.chars().any(|c| c.is_ascii_digit()), "{t}");
-            for no in ["salón", "auditorio", "humano", "público", "lluvia", "llueve"] {
+            for no in [
+                "salón",
+                "auditorio",
+                "humano",
+                "público",
+                "lluvia",
+                "llueve",
+            ] {
                 assert!(!bajo.contains(no), "«{no}» en: {t}");
             }
         }
@@ -605,11 +629,20 @@ mod tests {
         let s = o.sitios.iter().find(|s| s.con.is_none()).unwrap();
         let mut m = el_dia(0, 10, &s.zona);
         let faena = o.a_mano(s.sitio, &m).expect("hay algo que recoger");
-        assert_eq!(faena, Faena::Recoger { sitio: s.id.clone() });
+        assert_eq!(
+            faena,
+            Faena::Recoger {
+                sitio: s.id.clone()
+            }
+        );
         let hecho = o.hacer(&faena, &mut m, &sin_costumbre);
         assert_eq!(lleva(&m, &s.da), s.cuanto);
         assert!(hecho.minutos > 0 && !hecho.texto.is_empty());
-        assert_ne!(o.a_mano(s.sitio, &m), Some(faena.clone()), "el mismo día ya no hay");
+        assert_ne!(
+            o.a_mano(s.sitio, &m),
+            Some(faena.clone()),
+            "el mismo día ya no hay"
+        );
         pasar_a(&mut m, s.vuelve_en as u32, 10);
         assert_eq!(o.a_mano(s.sitio, &m), Some(faena));
         // Lejos del sitio no se ofrece.
@@ -619,7 +652,11 @@ mod tests {
     #[test]
     fn lo_que_pide_un_tiempo_solo_sale_con_el() {
         let o = oficio();
-        let s = o.sitios.iter().find(|s| s.con.is_some()).expect("algo del clima");
+        let s = o
+            .sitios
+            .iter()
+            .find(|s| s.con.is_some())
+            .expect("algo del clima");
         let con = s.con.as_deref().unwrap();
         let (mut si, mut no) = (false, false);
         for h in 0..(28 * 24) {
@@ -639,7 +676,11 @@ mod tests {
         let b = &o.bancales[0];
         let dias = o.cultivo(0).unwrap().dias;
         let mut m = el_dia(0, 9, &b.zona);
-        assert_eq!(o.a_mano(b.sitio, &m), None, "sin semilla no hay nada que hacer");
+        assert_eq!(
+            o.a_mano(b.sitio, &m),
+            None,
+            "sin semilla no hay nada que hacer"
+        );
         dar(&mut m, "semilla", 1);
         m.claves.insert("of_deposito".into(), DEPOSITO_LLENO);
         let sembrar = o.a_mano(b.sitio, &m).unwrap();
@@ -665,7 +706,7 @@ mod tests {
         o.hacer(&cosechar, &mut m, &sin_costumbre);
         assert!(lleva(&m, "semilla") >= 1, "la cosecha devuelve semilla");
         assert_eq!(o.etapa(0, &m), Etapa::Vacio);
-        assert_eq!(clave(&m, "c_huerto") > 0, true);
+        assert!(clave(&m, "c_huerto") > 0);
     }
 
     #[test]
@@ -686,7 +727,11 @@ mod tests {
         assert_eq!(o.etapa(0, &m), Etapa::Sembrado, "sin agua no asoma");
         assert_eq!(o.deposito(&m), 0);
         if !clima::clima(m.instante.unwrap()).tiempo.gotea() {
-            assert_eq!(o.a_mano(b.sitio, &m), None, "con el depósito seco no se riega");
+            assert_eq!(
+                o.a_mano(b.sitio, &m),
+                None,
+                "con el depósito seco no se riega"
+            );
         }
     }
 
@@ -708,7 +753,11 @@ mod tests {
     #[test]
     fn las_recetas_piden_lo_suyo_su_sitio_y_su_banco() {
         let o = oficio();
-        let cordel = o.recetas.iter().find(|r| r.sabe.is_none()).expect("algo de principiante");
+        let cordel = o
+            .recetas
+            .iter()
+            .find(|r| r.sabe.is_none())
+            .expect("algo de principiante");
         let mut m = el_dia(0, 10, "ninguna");
         assert!(o.fabricar(&cordel.id, &mut m, &sin_costumbre).is_err());
         for (materia, n) in &cordel.pide {
@@ -722,7 +771,11 @@ mod tests {
         assert_eq!(lleva(&m, &cordel.da.0), cordel.da.1);
         assert!(cordel.pide.iter().all(|(x, _)| lleva(&m, x) == 0));
         // Lo fino pide costumbre de banco.
-        let fina = o.recetas.iter().find(|r| r.sabe.is_some()).expect("algo de oficio");
+        let fina = o
+            .recetas
+            .iter()
+            .find(|r| r.sabe.is_some())
+            .expect("algo de oficio");
         let mut m = el_dia(0, 10, &fina.zona);
         for (materia, n) in &fina.pide {
             dar(&mut m, materia, *n);

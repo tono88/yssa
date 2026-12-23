@@ -112,7 +112,10 @@ fn hacer_en_el_cuaderno(
         return;
     };
     let grado = |m: &Mundo, c: &str| vida.0.grado(m, c);
-    match oficio.0.fabricar(&receta.id, &mut juego.partida.mundo, &grado) {
+    match oficio
+        .0
+        .fabricar(&receta.id, &mut juego.partida.mundo, &grado)
+    {
         Ok(hecho) => {
             paneles.cuaderno = false;
             dialogo.contar_de("", &hecho.texto);
@@ -165,7 +168,14 @@ mod tests {
         let sitio = oficio.sitios.iter().find(|s| s.con.is_none()).unwrap();
         let faena = a_mano(&juego.partida, &oficio, sitio.sitio).expect("algo que recoger");
         let antes = juego.partida.instante();
-        hacer(&faena, &oficio, &vida, &mut juego.partida, &mut bitacora, &mut dialogo);
+        hacer(
+            &faena,
+            &oficio,
+            &vida,
+            &mut juego.partida,
+            &mut bitacora,
+            &mut dialogo,
+        );
         assert!(!dialogo.vacio());
         assert_ne!(juego.partida.instante(), antes, "recoger lleva su rato");
         assert_eq!(vida.grado(&juego.partida.mundo, "recoger"), 1);
@@ -174,8 +184,14 @@ mod tests {
         let mapa = crate::valle::cargar_mapa();
         let paneles = Paneles::en_la_hoja(HOJA);
         let (izquierda, derecha) = paginas(&juego.partida, &oficio, &vida, &mapa, &paneles);
-        assert!(izquierda.contains("«Oficio»") && izquierda.contains(&sitio.da), "{izquierda}");
-        assert!(derecha.contains("Cordel") && !derecha.contains("Mañana"), "{derecha}");
+        assert!(
+            izquierda.contains("«Oficio»") && izquierda.contains(&sitio.da),
+            "{izquierda}"
+        );
+        assert!(
+            derecha.contains("Cordel") && !derecha.contains("Mañana"),
+            "{derecha}"
+        );
         juego.partida.mundo.habilidades.insert("pronostico".into());
         let (_, derecha) = paginas(&juego.partida, &oficio, &vida, &mapa, &paneles);
         assert!(derecha.contains("Mañana"), "{derecha}");

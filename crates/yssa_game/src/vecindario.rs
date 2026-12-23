@@ -229,6 +229,11 @@ pub struct Personaje {
 }
 
 impl Personaje {
+    /// Dónde pisa, si está en el mapa (en px del mapa).
+    pub(crate) fn donde_pisa(&self) -> Option<(f32, f32)> {
+        self.cuerpo.esta().then_some(self.cuerpo.pos)
+    }
+
     /// ¿Está ya, quieto y a la vista, donde su rutina lo tiene?
     pub(crate) fn en_lo_suyo(&self) -> bool {
         matches!(self.motivo, Some(Motivo::Rutina(_)))
@@ -392,7 +397,12 @@ fn poblar(
 pub fn hacer_vida(
     time: Res<Time>,
     (mapa, relieve, rutinas): (Res<MapaDelValle>, Res<Relieve>, Res<RutinasDelValle>),
-    (vista, altura, perfil): (Res<Vista>, Res<Altura>, Res<crate::grieta::Perfil>),
+    (vista, altura, perfil, espera): (
+        Res<Vista>,
+        Res<Altura>,
+        Res<crate::grieta::Perfil>,
+        Res<crate::esperar::Espera>,
+    ),
     ventana: Query<&Window>,
     camara: Query<(&Transform, &Projection), With<CamaraValle>>,
     mut dialogo: ResMut<Dialogo>,
@@ -428,7 +438,8 @@ pub fn hacer_vida(
         .map(|(quien, _)| quien.trim_start_matches('~').to_lowercase())
         .collect();
     let escena = elenco_en_escena(&juego.partida, mapa, &hablan, aqui);
-    let dt = time.delta_secs().min(0.25);
+    // Si el narrador deja correr el día, la gente aprieta el paso.
+    let dt = time.delta_secs().min(0.25) * espera.prisa();
 
     // Primero, qué quiere cada uno; los que ya tienen sitio lo guardan.
     let mut ocupados: Vec<(&'static str, (f32, f32))> = gente
@@ -590,7 +601,8 @@ pub fn dibujar_a_la_gente(
             if andando {
                 sprite.flip_x = cuerpo.a_la_izquierda;
                 if let Some(atlas) = &mut sprite.texture_atlas {
-                    atlas.index = 1 + (cuerpo.andado / PX_POR_CUADRO) as usize % 4;
+                    atlas.index =
+                        1 + crate::andar::cuadro_del_paso(cuerpo.andado, PX_POR_CUADRO * 4.0, 4);
                 }
             }
             // Quien tiene la palabra hace su gesto propio.

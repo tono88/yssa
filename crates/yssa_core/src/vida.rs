@@ -861,7 +861,11 @@ mod tests {
     #[test]
     fn los_quehaceres_del_clima_piden_su_tiempo() {
         let (v, r, ll) = (vida(), rutinas(), llave());
-        let q = v.quehaceres.iter().find(|q| q.id == "contar_el_goteo").unwrap();
+        let q = v
+            .quehaceres
+            .iter()
+            .find(|q| q.id == "contar_el_goteo")
+            .unwrap();
         let (mut con, mut sin) = (0, 0);
         for h in 0..(21 * 24) {
             let i = Instante::desde_segundos(h as f64 * 3600.0);
@@ -871,13 +875,20 @@ mod tests {
             let m = a_las(i.semana, i.dia, i.hora, &q.zona, &[]);
             let gotea = crate::clima::clima(i).tiempo.gotea();
             let ofrece = v.a_mano(&r, &m, &ll) == Some(Oferta::Quehacer { id: q.id.clone() });
-            assert_eq!(ofrece, gotea, "semana {} {:?} {:?}", i.semana, i.dia, i.hora);
+            assert_eq!(
+                ofrece, gotea,
+                "semana {} {:?} {:?}",
+                i.semana, i.dia, i.hora
+            );
             con += u32::from(gotea);
             sin += u32::from(!gotea);
         }
         assert!(con > 0 && sin > 0);
         for q in v.quehaceres.iter().filter_map(|q| q.con.as_deref()) {
-            assert!(["seco", "aire", "bruma", "gotea", "alta"].contains(&q), "{q}");
+            assert!(
+                ["seco", "aire", "bruma", "gotea", "alta"].contains(&q),
+                "{q}"
+            );
         }
     }
 
@@ -895,17 +906,29 @@ mod tests {
         let mut saberes: Vec<&str> = v
             .costumbres
             .iter()
-            .flat_map(|c| c.da.iter().map(|(g, s, n)| {
-                assert!((1..=3).contains(g) && !n.is_empty(), "{}", c.id);
-                s.as_str()
-            }))
-            .chain(v.hilos.iter().filter_map(|h| h.da.as_ref().map(|(s, _)| s.as_str())))
+            .flat_map(|c| {
+                c.da.iter().map(|(g, s, n)| {
+                    assert!((1..=3).contains(g) && !n.is_empty(), "{}", c.id);
+                    s.as_str()
+                })
+            })
+            .chain(
+                v.hilos
+                    .iter()
+                    .filter_map(|h| h.da.as_ref().map(|(s, _)| s.as_str())),
+            )
             .collect();
         let cuantos = saberes.len();
         saberes.sort();
         saberes.dedup();
         assert_eq!(saberes.len(), cuantos);
-        for s in ["zancada", "apoyo", "dejar_correr", "hasta_la_luz", "pronostico"] {
+        for s in [
+            "zancada",
+            "apoyo",
+            "dejar_correr",
+            "hasta_la_luz",
+            "pronostico",
+        ] {
             assert!(saberes.contains(&s), "{s}");
         }
     }
@@ -925,10 +948,14 @@ mod tests {
         let mut m = a_las(0, Dia::Lunes, (7, 0), "plaza_mayor", &[]);
         assert_eq!(v.minutos_hasta_su_hora(&m, "edda"), None);
         m.claves.insert("t_edda".into(), 3);
-        let faltan = v.minutos_hasta_su_hora(&m, "edda").expect("la hora de Edda");
+        let faltan = v
+            .minutos_hasta_su_hora(&m, "edda")
+            .expect("la hora de Edda");
         let paso = &v.hilos.iter().find(|h| h.de == "edda").unwrap().pasos[0];
         let llega = Instante::desde_segundos((7 * 60 + faltan) as f64 * 60.0);
-        assert!(paso.dias.contains(&llega.dia) && llega.hora >= paso.desde && llega.hora < paso.hasta);
+        assert!(
+            paso.dias.contains(&llega.dia) && llega.hora >= paso.desde && llega.hora < paso.hasta
+        );
         assert_eq!(v.trato(&m, "edda"), 2);
     }
 }

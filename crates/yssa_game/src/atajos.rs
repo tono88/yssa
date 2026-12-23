@@ -311,7 +311,11 @@ fn crear(
             commands
                 .spawn((
                     Sprite::from_color(MADERA, Vec2::new(40.0, 52.0)),
-                    Transform::from_xyz(donde.x, donde.y + 26.0, crate::relieve::z_de_pie(s.en_el_mapa.1 - 34.0)),
+                    Transform::from_xyz(
+                        donde.x,
+                        donde.y + 26.0,
+                        crate::relieve::z_de_pie(s.en_el_mapa.1 - 34.0),
+                    ),
                     crate::relieve::SeTine,
                     PortonDeFuera(s.id.clone()),
                 ))

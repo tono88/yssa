@@ -52,8 +52,21 @@ Empiezas en el mapa del Valle, un lunes a las siete. El reloj corre siempre.
   el comedor, la plaza, el lindero), quedarse un rato con quien tengas al lado o, si es su día y su
   hora, el momento que toca de su historia. Cuesta su rato y no da fichas: lo que crece es lo que el
   narrador sabe de la gente y lo que ya hace de memoria.
+  Delante de una mata, de un bancal de la franja o de la caja de semilla, `F` es el oficio: recoger,
+  sembrar, regar con lo que juntó la pila cuando goteó, abonar y cosechar.
+- `T` sostenida, quieto: dejar pasar el rato. El Valle corre a la vista, con su sol, su clima y su
+  gente. `G`: en casa y de noche, dormir hasta que vuelva la luz. Quien ha hecho costumbre de mirar la
+  luz puede esperar con `G` al próximo cambio de luz en cualquier sitio, y quien se trata de saludo con
+  alguien puede esperar a su hora con `T` desde la hoja «Gente». Cualquier tecla de andar lo corta, y
+  también que alguien hable o te espere.
 - `Tab`: el cuaderno. `A` `D` pasan de hoja: «Fichas», «Gente» (dónde anda cada cual y por dónde va
-  su historia) y «Costumbres». `Enter`: pasar una línea o cerrar el balance.
+  su historia), «Costumbres» y «Oficio» (lo que llevas, cómo va la franja y lo que sabes hacer: con
+  `W` `S` se elige y con `F` se hace, en su sitio). `Enter`: pasar una línea o cerrar el balance.
+- Abajo, en las grietas y las galerías: `A` `D` andar, `Espacio` saltar (corto si se suelta pronto),
+  `W` `S` cuerdas. Lo que se aprende arriba vale abajo: la zancada (`Mayús` o `K`, de andar el
+  lindero) y apoyarse en la pared para volver a saltar (de la historia de Joel). Con `E` se ata una
+  cuerda propia a una argolla, se destranca una canaleta o se abre un portón: una vez abiertos
+  desde dentro, esos pasos unen para siempre sitios que estaban lejos.
 - `Q` en el mirador o en el salón: acoplarse y mirar a los árboles. Mientras miras, el
   Valle sigue corriendo. Acoplado: `0`, `1`, `2` cambian de círculo, `3` es una vista
   previa de los rostros, `←` `→` ajuste fino, `Espacio` detiene el reloj mientras
@@ -64,6 +77,11 @@ Empiezas en el mapa del Valle, un lunes a las siete. El reloj corre siempre.
 El día se ve: las sombras giran de la mañana a la tarde, al caer la luz todo se entibia y de noche
 el Valle se queda azul, con luz en las casas donde vive alguien. La gente sigue su rutina según el día
 y la hora (`assets/progresion/rutinas.ron`).
+
+El tiempo cambia y se nota. En el Valle no llueve: gotea la condensación (y entonces se llena la pila
+de la franja, y con la condensación alta nadie se queda a la intemperie), el aire seco deja ver el polvo
+en la luz, corre aire y pasan semillas que se pueden coger al vuelo, o baja la bruma. Las matas se
+mecen con el aire y se apartan al paso. Junto al nombre del sitio se lee el tiempo que hace.
 
 Los avisos llegan al margen con su plazo. Si llegas al lugar a tiempo, ocurre la
 escena; si no, pasa sin ti. Al cerrar la semana aparece el balance.

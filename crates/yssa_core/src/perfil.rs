@@ -820,12 +820,17 @@ mod tests {
         for (veces, lado, alto, saltar) in pasos {
             for _ in 0..veces {
                 let antes = c;
-                n.avanzar(&mut c, Mando {
-                    lado,
-                    alto,
-                    saltar,
-                    ..Default::default()
-                }, &e.andar, 1.0 / 60.0);
+                n.avanzar(
+                    &mut c,
+                    Mando {
+                        lado,
+                        alto,
+                        saltar,
+                        ..Default::default()
+                    },
+                    &e.andar,
+                    1.0 / 60.0,
+                );
                 assert!(
                     (c.x - antes.x).abs() < 30.0 && (c.y - antes.y).abs() < 30.0,
                     "de {antes:?} a {c:?}"
@@ -1677,7 +1682,10 @@ mod tests {
     #[test]
     fn la_zancada_cruza_lo_que_un_salto_no() {
         let a = agil();
-        assert!(a.largo_de_salto() < 260.0, "el hueco tiene que pedir zancada");
+        assert!(
+            a.largo_de_salto() < 260.0,
+            "el hueco tiene que pedir zancada"
+        );
         let sin = cruzar(false);
         assert!(sin.y < -50.0, "sin zancada se cae: {sin:?}");
         let con = cruzar(true);
@@ -1701,7 +1709,10 @@ mod tests {
         for _ in 0..12 {
             n.avanzar(&mut c, pide, &a, 1.0 / 60.0);
         }
-        assert!(c.vx <= a.velocidad + 1.0, "tras la zancada vuelve al paso: {c:?}");
+        assert!(
+            c.vx <= a.velocidad + 1.0,
+            "tras la zancada vuelve al paso: {c:?}"
+        );
         // Quien no sabe no la da.
         let mut c = Cuerpo::en(100.0, 0.0);
         c.en_suelo = true;
@@ -1723,7 +1734,11 @@ mod tests {
             ..Default::default()
         };
         n.avanzar(&mut c, anda, &a, 1.0 / 60.0);
-        assert!(c.vx > 0.0 && c.vx < a.velocidad, "arranca poco a poco: {}", c.vx);
+        assert!(
+            c.vx > 0.0 && c.vx < a.velocidad,
+            "arranca poco a poco: {}",
+            c.vx
+        );
         for _ in 0..12 {
             n.avanzar(&mut c, anda, &a, 1.0 / 60.0);
         }
@@ -1754,7 +1769,10 @@ mod tests {
         };
         let (largo, corto) = (alto(90), alto(3));
         assert!((largo - a.altura_de_salto()).abs() < 6.0, "{largo}");
-        assert!(corto < largo * 0.6 && corto > 15.0, "{corto} frente a {largo}");
+        assert!(
+            corto < largo * 0.6 && corto > 15.0,
+            "{corto} frente a {largo}"
+        );
     }
 
     /// Dentro de la chimenea, salta y se va apoyando en las paredes.
@@ -1787,9 +1805,15 @@ mod tests {
     fn el_apoyo_sube_por_donde_hay_dos_paredes() {
         let a = agil();
         let sin = trepar_la_chimenea(false);
-        assert!(sin <= a.altura_de_salto() + 2.0, "sin apoyo no pasa del salto: {sin}");
+        assert!(
+            sin <= a.altura_de_salto() + 2.0,
+            "sin apoyo no pasa del salto: {sin}"
+        );
         let con = trepar_la_chimenea(true);
-        assert!(con >= 260.0, "con apoyo sale por arriba de la repisa: {con}");
+        assert!(
+            con >= 260.0,
+            "con apoyo sale por arriba de la repisa: {con}"
+        );
     }
 
     #[test]
@@ -1835,8 +1859,16 @@ mod tests {
             let n = e.nivel_para(true, true);
             for arg in &e.argollas {
                 atajos += 1;
-                assert!(de_pie_en(&n, &e.andar, (arg.x, arg.abajo)), "{} abajo", arg.id);
-                assert!(arg.arriba > arg.abajo + e.andar.altura_de_salto(), "{}", arg.id);
+                assert!(
+                    de_pie_en(&n, &e.andar, (arg.x, arg.abajo)),
+                    "{} abajo",
+                    arg.id
+                );
+                assert!(
+                    arg.arriba > arg.abajo + e.andar.altura_de_salto(),
+                    "{}",
+                    arg.id
+                );
                 // Tendida, se sube por ella y se queda de pie arriba.
                 let mut con = n.clone();
                 con.cuerdas.extend(e.tendidas(&|_| true));
@@ -1855,7 +1887,10 @@ mod tests {
             for p in &e.pasos {
                 atajos += 1;
                 assert!(de_pie_en(&n, &e.andar, p.sitio), "{} en {}", p.id, e.region);
-                let otra = todos.iter().find(|o| o.region == p.a).expect("la otra región");
+                let otra = todos
+                    .iter()
+                    .find(|o| o.region == p.a)
+                    .expect("la otra región");
                 let vuelta = otra
                     .pasos
                     .iter()

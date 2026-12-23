@@ -97,6 +97,10 @@ pub struct Perfil {
     avisado: bool,
     a_la_izquierda: bool,
     reloj: f32,
+    /// Lo que lleva andado por el suelo, en px: de ahí sale el cuadro del paso.
+    andado: f32,
+    /// Segundos desde que cayó de pie por última vez.
+    desde_que_cayo: f32,
     /// Segundos que lleva de pie sin moverse: pasado un rato, reposa.
     quieto_s: f32,
     /// El último sitio de roca que pisó: ahí vuelve si se cae.
@@ -148,6 +152,8 @@ impl Perfil {
             escenario,
             a_la_izquierda: false,
             reloj: 0.0,
+            andado: 0.0,
+            desde_que_cayo: 9.0,
             quieto_s: 0.0,
             ultimo_firme: None,
             cayo_desde: None,
@@ -290,7 +296,7 @@ impl Perfil {
             paso: if self.cuerpo.en_cuerda {
                 (self.reloj * 2.0) as u32
             } else {
-                (self.reloj * 4.0) as u32
+                crate::andar::pisadas(self.andado, self.ciclo_del_paso())
             },
             en_cuerda: self.cuerpo.en_cuerda,
             aguada: self.cambio.is_some(),
@@ -337,6 +343,26 @@ impl Perfil {
         &self.escenario.region
     }
 
+    /// Lo que avanza en un paso entero: algo más que su propia altura.
+    fn ciclo_del_paso(&self) -> f32 {
+        self.escenario.andar.alto * 1.25
+    }
+
+    /// Cuánto se echa hacia delante (en radianes, con signo: positivo hacia
+    /// la derecha) y cuánto se encoge al caer.
+    fn porte(&self) -> (f32, f32) {
+        let c = &self.cuerpo;
+        if c.en_cuerda {
+            return (0.0, 1.0);
+        }
+        let paso = c.vx.abs() / self.escenario.andar.velocidad.max(1.0);
+        let echado = crate::andar::echado(paso, c.zancada_s > 0.0);
+        (
+            echado * c.vx.signum(),
+            crate::andar::encogido(self.desde_que_cayo),
+        )
+    }
+
     fn cuadro(&self) -> usize {
         let c = &self.cuerpo;
         if c.en_cuerda {
@@ -344,7 +370,7 @@ impl Perfil {
         } else if !c.en_suelo {
             SALTAR
         } else if c.vx.abs() > 1.0 {
-            CAMINAR + (self.reloj * 8.0) as usize % 4
+            CAMINAR + crate::andar::cuadro_del_paso(self.andado, self.ciclo_del_paso(), 4)
         } else {
             REPOSO
         }
@@ -1002,8 +1028,17 @@ fn mover(
     };
     let dt = time.delta_secs().min(0.1);
     let p = &mut *perfil;
+    let (x_antes, en_suelo_antes) = (p.cuerpo.x, p.cuerpo.en_suelo);
     p.nivel
         .avanzar(&mut p.cuerpo, mando, &p.escenario.andar, dt);
+    if p.cuerpo.en_suelo {
+        p.andado += (p.cuerpo.x - x_antes).abs();
+    }
+    p.desde_que_cayo = if p.cuerpo.en_suelo && !en_suelo_antes {
+        0.0
+    } else {
+        p.desde_que_cayo + dt
+    };
     // Quien no sabe y lo intenta, se entera de por qué no puede.
     let lo_intenta = !p.sabe && mando.alto != 0.0 && p.escenario.cuerda_de_oficio_cerca(&p.cuerpo);
     if lo_intenta && !p.avisado {
@@ -1052,6 +1087,10 @@ fn mover(
     let quieto = p.cuerpo.en_suelo && p.cuerpo.vx.abs() <= 1.0;
     let colgado = p.cuerpo.en_cuerda && mando.alto == 0.0;
     p.reloj = if quieto || colgado { 0.0 } else { p.reloj + dt };
+    // Las piernas van con lo que avanza por el suelo.
+    if quieto {
+        p.andado = 0.0;
+    }
     p.quieto_s = if quieto { p.quieto_s + dt } else { 0.0 };
 }
 
@@ -1245,9 +1284,13 @@ fn dibujar(
         }
     };
     if let Ok((mut tr, mut sprite, mut v)) = narrador.single_mut() {
-        tr.translation.x = pies.x;
-        tr.translation.y = pies.y + PIES_EN_LA_HOJA * escala;
-        tr.scale = Vec3::splat(escala);
+        // Se echa hacia donde va y se encoge al caer, sin despegar los pies.
+        let (echado, encogido) = perfil.porte();
+        let hasta_el_centro = PIES_EN_LA_HOJA * escala * encogido;
+        tr.translation.x = pies.x + echado.sin() * hasta_el_centro;
+        tr.translation.y = pies.y + echado.cos() * hasta_el_centro;
+        tr.scale = Vec3::new(escala, escala * encogido, 1.0);
+        tr.rotation = Quat::from_rotation_z(-echado);
         sprite.flip_x = perfil.a_la_izquierda;
         if let Some(atlas) = &mut sprite.texture_atlas {
             atlas.index = perfil.cuadro();

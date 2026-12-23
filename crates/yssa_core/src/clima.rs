@@ -140,6 +140,30 @@ pub fn manana(instante: Instante) -> &'static str {
     }
 }
 
+/// Los sitios del mapa que no tienen techo: con la condensación alta nadie
+/// se queda en ellos por costumbre.
+const AL_RASO: [&str; 9] = [
+    "barrio_luz",
+    "lindero",
+    "mirador",
+    "terreno",
+    "terreno_base_arbol",
+    "plaza_mayor",
+    "mercado_sur",
+    "camino_del_lindero",
+    "instituto_estacionamiento",
+];
+
+/// Si en esa zona se está a la intemperie.
+pub fn al_raso(zona: &str) -> bool {
+    AL_RASO.contains(&zona)
+}
+
+/// Si ahora mismo la gente se recoge en vez de estar en esa zona.
+pub fn se_recogen(instante: Instante, zona: &str) -> bool {
+    al_raso(zona) && clima(instante).tiempo == Tiempo::Alta
+}
+
 impl Tiempo {
     /// Si moja.
     pub fn gotea(self) -> bool {
@@ -193,6 +217,19 @@ impl Tiempo {
 mod tests {
     use super::*;
     use std::collections::HashMap;
+
+    #[test]
+    fn con_la_condensacion_alta_nadie_se_queda_al_raso() {
+        let mut visto = false;
+        for minuto in (0..8 * 7 * 1440u64).step_by(60) {
+            let i = Instante::desde_segundos(minuto as f64 * 60.0);
+            let alta = clima(i).tiempo == Tiempo::Alta;
+            assert_eq!(se_recogen(i, "lindero"), alta);
+            assert!(!se_recogen(i, "casa_edda"));
+            visto |= alta;
+        }
+        assert!(visto);
+    }
 
     #[test]
     fn en_ocho_semanas_hay_de_todo_y_nada_manda() {

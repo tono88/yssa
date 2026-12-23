@@ -129,11 +129,7 @@ pub(crate) fn guion_del_circulo() -> guion::Guion {
 #[cfg(test)]
 pub(crate) fn juego_de_prueba() -> Juego {
     Juego {
-        partida: Partida::nueva(
-            guion::leer(GUION_CIRCULO_0).unwrap(),
-            Mundo::default(),
-            7,
-        ),
+        partida: Partida::nueva(guion::leer(GUION_CIRCULO_0).unwrap(), Mundo::default(), 7),
     }
 }
 
@@ -717,7 +713,20 @@ pub struct Figura {
     direccion: usize,
     andando: bool,
     reloj: f32,
+    /// Hacia dónde va, aunque ya haya soltado las teclas: frena andando.
+    rumbo: Vec2,
+    /// Cuánto paso lleva, de 0 (parado) a 1.
+    brio: f32,
+    /// Lo que lleva andado, en px del mapa: de ahí sale el cuadro del paso.
+    andado: f32,
+    /// Si en este cuadro ha avanzado algo (contra un muro, no).
+    avanza: bool,
 }
+
+/// Lo que avanza el narrador en un paso entero por el mapa, en px.
+const CICLO_DEL_PASO: f32 = 92.0;
+/// Los cuadros de paso que trae su hoja de perfil.
+const TIEMPOS_DEL_PASO: usize = 4;
 
 impl Figura {
     /// Segundos que lleva de pie sin moverse (0 si anda).
@@ -727,14 +736,15 @@ impl Figura {
 
     /// Cuántas veces ha apoyado un pie desde que echó a andar.
     pub fn paso(&self) -> Option<u32> {
-        self.andando.then_some((self.reloj * 4.0) as u32)
+        self.avanza
+            .then_some(crate::andar::pisadas(self.andado, CICLO_DEL_PASO))
     }
 
-    /// El cuadro de su hoja de perfil: el primero es de pie y los cuatro
-    /// siguientes, el paso (8 por segundo).
+    /// El cuadro de su hoja de perfil: el primero es de pie y los
+    /// siguientes, el paso, que va con lo que avanza.
     fn cuadro(&self) -> usize {
-        if self.andando {
-            1 + (self.reloj * 8.0) as usize % 4
+        if self.avanza {
+            1 + crate::andar::cuadro_del_paso(self.andado, CICLO_DEL_PASO, TIEMPOS_DEL_PASO)
         } else {
             0
         }
@@ -1405,6 +1415,10 @@ fn caminar(
     if figura.andando == quieto {
         figura.andando = !quieto;
         figura.reloj = 0.0;
+        if !quieto {
+            // Cada vez que echa a andar empieza el paso por el principio.
+            figura.andado = 0.0;
+        }
     }
     if !quieto {
         figura.direccion = if d.x != 0.0 {
@@ -1414,13 +1428,26 @@ fn caminar(
         } else {
             0
         };
+        figura.rumbo = d.normalize();
+    }
+    // Coge el paso al arrancar y lo suelta al parar: no sale ni se queda
+    // clavado de golpe.
+    let dt = time.delta_secs().min(PASO_MAXIMO_S);
+    figura.brio = crate::andar::brio(figura.brio, !quieto, dt);
+    figura.avanza = false;
+    if figura.brio > 0.0 {
         // Un eje cada vez, para resbalar a lo largo de los muros en vez de
         // quedarse pegado a ellos.
         // El paso depende del tiempo, no de los cuadros: con render lento el
         // narrador anda igual de rápido, y `andar` lo trocea para no
         // atravesar nada. El tope solo evita un salto tras una pausa larga.
-        let paso = d.normalize() * VELOCIDAD_NARRADOR * time.delta_secs().min(PASO_MAXIMO_S);
-        let destino = andar(mapa, tr.translation.truncate(), paso);
+        let paso = figura.rumbo * VELOCIDAD_NARRADOR * figura.brio * dt;
+        let origen = tr.translation.truncate();
+        let destino = andar(mapa, origen, paso);
+        let avance = destino.distance(origen);
+        // Contra un muro no se patalea.
+        figura.avanza = avance > paso.length() * 0.2;
+        figura.andado += avance;
         tr.translation.x = destino.x;
         tr.translation.y = destino.y;
     }
@@ -1477,7 +1504,7 @@ fn correr_el_reloj(
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
-    perfil: Res<crate::grieta::Perfil>,
+    (perfil, espera): (Res<crate::grieta::Perfil>, Res<crate::esperar::Espera>),
 ) {
     // Dentro de una cámara de grieta el tiempo lo lleva ella (`terraza`).
     if perfil.en_camara {
@@ -1491,7 +1518,8 @@ fn correr_el_reloj(
     let por_segundo = match *vista {
         // Con un globo abierto el reloj se frena para dejar leer.
         Vista::Valle if !dialogo.cola.is_empty() => ritmo * FRENO_CON_DIALOGO,
-        Vista::Valle => ritmo,
+        // Quien deja pasar el rato lo ve correr.
+        Vista::Valle => ritmo * espera.factor(),
         // Acoplado, mirar cuesta: el Valle corre al menos al factor del
         // círculo, pero solo mientras se mueve la mirada. Pensar no cuesta.
         Vista::Acoplado
@@ -3675,12 +3703,14 @@ fn pintar_interfaz(
     progresion: Res<ProgresionDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
     gente: Query<(&crate::vecindario::Personaje, &Transform)>,
-    (camara, cercania, vida, rutinas, oficio): (
+    (camara, cercania, vida, rutinas, oficio, cielo, espera): (
         Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
         Res<Cercania>,
         Res<crate::vida::VidaDelValle>,
         Res<crate::vecindario::RutinasDelValle>,
         Res<crate::oficio::OficioDelValle>,
+        Res<crate::clima::ClimaDelValle>,
+        Res<crate::esperar::Espera>,
     ),
     ventana: Query<&Window>,
     mut textos: ParamSet<(
@@ -3719,6 +3749,14 @@ fn pintar_interfaz(
             .map(|z| mapa.nombre_de_zona(z))
             .unwrap_or("En el camino")
             .to_owned();
+        // El tiempo que hace, si hay algo que contar; abajo no se sabe.
+        let tiempo = cielo.tiempo().nombre();
+        if !tiempo.is_empty() && !perfil.activo {
+            s += &format!(" · {tiempo}");
+        }
+        if let Some(pasa) = espera.rotulo() {
+            s += &format!("\n{pasa}…");
+        }
         for (e, quedan) in p.eventos_abiertos() {
             let hacia = rumbo(mapa, aqui, &e.lugar)
                 .map(|r| format!(", {r}"))
@@ -3878,6 +3916,22 @@ fn pintar_interfaz(
                 s = format!("F  {}\n{s}", vida.0.accion(&oferta, &p.mundo));
             }
         }
+        // Quedarse quieto también es hacer algo: que pase el rato.
+        if !perfil.activo && dialogo.vacio() {
+            s = format!("{}     T  {}", s.trim_end(), crate::esperar::lo_del_rato(p));
+            if let Some(que) = crate::esperar::lo_de_la_luz(p) {
+                s += &format!("     G  {que}");
+            }
+        }
+        if perfil.activo
+            && (p.mundo.habilidades.contains("zancada") || parametro("saberes").is_some())
+        {
+            s = s.replacen(
+                "Espacio  saltar     ",
+                "Espacio  saltar     Mayús  zancada     ",
+                1,
+            );
+        }
         // Con el cuaderno abierto, la barra dice cómo se usa.
         if paneles.cuaderno {
             s = match paneles.hoja {
@@ -3887,6 +3941,13 @@ fn pintar_interfaz(
                 0 => String::from(
                     "W S  elegir     Enter  tomar un cabo y atarlo     L  llevar a la vista     A D  pasar hoja     Tab  cerrar",
                 ),
+                1 if crate::esperar::su_hora(p, &vida.0, &rutinas.0, paneles.cursor())
+                    .is_some() =>
+                {
+                    String::from(
+                        "W S  elegir     T  esperar a su hora     A D  pasar hoja     Tab  cerrar",
+                    )
+                }
                 1 => String::from("W S  elegir     A D  pasar hoja     Tab  cerrar"),
                 crate::oficio::HOJA => {
                     String::from("W S  elegir     F  hacerlo     A D  pasar hoja     Tab  cerrar")
@@ -3894,6 +3955,7 @@ fn pintar_interfaz(
                 _ => String::from("A D  pasar hoja     Tab  cerrar"),
             };
         } else if !perfil.en_camara {
+            s = s.trim_end().to_owned();
             s += "     Esc  pausa     ?  recoger";
         }
         if pedida.0 != s {
@@ -4429,12 +4491,19 @@ mod tests {
         assert_eq!(meta_de_cercania(true, false), CERCANIA_JUNTO_A_ALGUIEN);
         assert_eq!(meta_de_cercania(true, true), CERCANIA_DE_PASEO);
         assert_eq!(meta_de_cercania(false, false), CERCANIA_DE_PASEO);
+        // Andando, el cuadro va con lo que avanza, no con el reloj.
         f.andando = true;
+        f.avanza = true;
         assert_eq!(f.cuadro(), 1);
-        f.reloj = 0.3; // tercer cuadro a 8 por segundo
+        f.andado = CICLO_DEL_PASO * 0.55;
         assert_eq!(f.cuadro(), 3);
-        f.reloj = 0.5;
+        f.andado = CICLO_DEL_PASO * 1.1;
         assert_eq!(f.cuadro(), 1);
+        assert_eq!(f.paso(), Some(2));
+        // Contra un muro no patalea: se queda de pie y no suena.
+        f.avanza = false;
+        assert_eq!(f.cuadro(), 0);
+        assert_eq!(f.paso(), None);
     }
 
     #[test]

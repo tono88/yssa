@@ -90,6 +90,14 @@ impl Rutinas {
         // Lo que la rutina dice expresamente se ve, sea la hora que sea.
         Some(match self.tramo(quien, mundo, llave) {
             Some((_, t)) if t.zona == FUERA => Paradero::Dentro(&r.casa),
+            // Con la condensación alta nadie se queda a la intemperie.
+            Some((_, t))
+                if mundo
+                    .instante
+                    .is_some_and(|i| crate::clima::se_recogen(i, &t.zona)) =>
+            {
+                Paradero::Dentro(&r.casa)
+            }
             Some((_, t)) => Paradero::Zona(&t.zona),
             None if hora.0 >= SE_RECOGEN => Paradero::Dentro(&r.casa),
             None => Paradero::Zona(&r.casa),

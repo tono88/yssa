@@ -70,3 +70,50 @@ de memoria. Lo que se lleva hecho va en las `claves` del mundo (prefijos `c_`, `
 Los textos de `vida.ron` son propuesta de programación, hechos a partir de las frases de las rutinas:
 faltan el repaso de guion y el visto bueno de la autora. Ninguno lleva cifras ni nombra la sala
 (otra prueba lo vigila).
+
+## El clima (`yssa_core::clima`)
+
+No tiene datos: sale del instante, así que no se guarda y una partida retomada encuentra el mismo tiempo
+que dejó. En el Valle no llueve (los libros hablan de «el goteo de la condensación en las canaletas» y
+de «la temporada de condensación alta»). Los tiempos son `templado`, `seco`, `aire`, `bruma`, `gotea` y
+`alta`; los dos primeros días del círculo son secos.
+
+- Un quehacer de `vida.ron` o un sitio de `oficio.ron` puede pedir un tiempo con `con: Some("aire")`.
+  `gotea` vale también con la condensación alta.
+- Cada día que gotea deja agua en la pila de la franja (`oficio.ron`).
+- Con la condensación alta, quien por rutina estaría en una zona sin techo (`clima::al_raso`) se queda
+  en su casa. Las citas del guion mandan sobre esto, como sobre toda la rutina.
+- `crates/yssa_game/src/clima.rs` lo pinta (gotas y ondas, polvo en la luz, semillas, bruma y un tono
+  sobre el mapa) y apunta al margen cada cambio. Con «reducir movimiento» no cae ni flota nada.
+
+## El oficio (`oficio.ron`)
+
+Lo lee `yssa_core::oficio` y se juega con `F` delante de cada cosa. Como la vida de cada día, no da
+fichas ni marca hechos del guion: cuesta tiempo y lo que se lleva va en las `claves` del mundo (`m_`
+lo que se lleva, `r_` cuándo se recogió cada sitio, `b<n>_` cada bancal, `of_` el día y la pila).
+
+- **Materia**: `id, nombre`. Se llevan como mucho nueve de cada una.
+- **Sitio**: donde se recoge algo (`zona, sitio` en px del mapa, `da, cuanto, vuelve_en` días, `con` si
+  pide un tiempo, `accion, texto, minutos`) y el `dibujo` de `vegetacion.png` que lo señala. Solo se
+  recoge lo caído o lo que vuelve a crecer; el sedimento de los grandes no se raspa.
+- **Cultivo** y **Bancal**: la franja de cultivo del terreno, donde está la luz. Se siembra con semilla,
+  se riega una vez al día con agua de la pila (un día sin regar no crece), el sedimento adelanta un día
+  y al madurar se cosecha lo que dice `da`.
+- **Receta**: `pide` y `da`, la `zona` donde se hace y, si hace falta, la costumbre y el grado que pide
+  (`sabe: Some(("banco", 1))`). Se hacen desde la hoja «Oficio» del cuaderno.
+- Lo hecho sirve: una vela alumbra las galerías viejas y deja pasar del umbral sin lámpara; una cuerda
+  se ata a una argolla de una grieta y queda tendida.
+
+Los textos son propuesta de programación, con las palabras de los libros: faltan el repaso de guion y
+el visto bueno de la autora.
+
+## Saberes que da la vida y pasos que se abren
+
+- Una costumbre puede dar un saber al llegar a un grado (`da` en `vida.ron`), y una historia al
+  cerrarse (`da` en el hilo): `zancada` y `apoyo` valen en las vistas de perfil; `dejar_correr`,
+  `hasta_la_luz` y `pronostico` son maneras de llevar el tiempo (`crates/yssa_game/src/esperar.rs`).
+  Ningún saber hace falta para acabar un tramo del guion: abren caminos más cortos.
+- Los niveles de perfil (`assets/mundo/*.ron`) traen `argollas` (donde atar una cuerda propia), `pasos`
+  (un pasadizo a otra región: solo se destranca desde el lado que lleva `abre: true`) y `salidas` (una
+  puerta al mapa que solo se abre desde dentro). Una vez abiertos quedan en las `claves` (`at_`) y se
+  usan en los dos sentidos.

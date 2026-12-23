@@ -76,3 +76,16 @@ La piedra del mirador levanta a quien se sube (`yssa_core::relieve::alza_en`, la
 ## Gente
 
 `zonas.ron` trae las `puertas` de los edificios. La gente sigue `assets/progresion/rutinas.ron` y va a pie por la rejilla (`Mapa::camino`). Como las casas se ven de frente, se entra por el pie de la fachada dibujada; la puerta del plano solo se usa donde no hay casa de pie.
+
+## Vegetación
+
+Las matas, flores, helechos y juncos del mapa no están pintados en la hoja ni guardados en ningún
+archivo: los siembra `crates/yssa_game/src/vegetacion.rs` (`sembrar`) a partir del mapa, siempre igual.
+Crecen donde se pisa, más en el lindero y el terreno, flores en el barrio de la luz, juncos junto al
+agua; nada en los caminos, delante de las puertas, en las plazas ni sobre lo que se trabaja. Se mecen
+con el aire del clima, se apartan al paso y toman el color de la hora.
+
+Los dibujos salen de `tools/arte/vegetacion.py assets/arte/valle/vegetacion` (celdas de 96 × 128 con el
+pie en (48, 122); el orden de `NOMBRES` es el mismo en el generador y en `vegetacion.rs`, y una prueba
+comprueba el tamaño de la hoja). En la misma hoja van los bancales por etapas, la pila, la caja de
+semilla, el cajón de recortes y lo que flota con el clima.

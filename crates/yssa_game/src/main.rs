@@ -8,6 +8,7 @@
 //! - `←` / `→`: ajuste fino entre círculos.
 //! - `Espacio`: pausar el reloj.
 
+mod andar;
 mod atajos;
 mod auditorio;
 mod boveda;
@@ -15,6 +16,8 @@ mod camara;
 #[cfg(not(target_arch = "wasm32"))]
 mod capturas;
 mod cel;
+mod clima;
+mod esperar;
 mod galerias;
 mod grieta;
 mod guardado;
@@ -31,6 +34,7 @@ mod teclas;
 mod terraza;
 mod valle;
 mod vecindario;
+mod vegetacion;
 mod viajero;
 mod vida;
 
@@ -71,6 +75,11 @@ fn main() {
             valle::VallePlugin,
             viajero::ViajeroPlugin,
         ));
+    app.add_plugins((
+        clima::ClimaPlugin,
+        esperar::EsperarPlugin,
+        vegetacion::VegetacionPlugin,
+    ));
     app.add_plugins((
         cel::CelPlugin,
         grieta::GrietaPlugin,
