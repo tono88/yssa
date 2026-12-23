@@ -35,6 +35,9 @@ def tonos(base):  # referencia para la guía (los mismos que calcula toon)
     return f(luz), base, f(som)
 
 def escena(w=1920, h=1080, linea=1.6, fondo=PAPEL):
+    # YSSA_LINEA=<grosor> fuerza el contorno (personajes en crayón: el filtro crayon.py lo vuelve trazo de cera)
+    import os
+    if os.environ.get('YSSA_LINEA'): linea = float(os.environ['YSSA_LINEA']) * w / 600
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = 'BLENDER_EEVEE'
@@ -62,7 +65,7 @@ def escena(w=1920, h=1080, linea=1.6, fondo=PAPEL):
     ls.select_contour = True
     st = ls.linestyle or bpy.data.linestyles.new('sepia')
     ls.linestyle = st
-    st.color = lin(SEPIA)[:3]; st.thickness = linea; st.alpha = 0.9
+    st.color = lin(os.environ.get('YSSA_LINEA_COLOR', SEPIA))[:3]; st.thickness = linea; st.alpha = 0.9
     st.caps = 'ROUND'
     m = st.thickness_modifiers.new('lejos', 'DISTANCE_FROM_CAMERA')
     m.range_min, m.range_max = 2.0, 40.0; m.value_min, m.value_max = 1.4, 0.35
@@ -241,6 +244,19 @@ def carne(nombre, nodos, aristas, mats=None, res=None, paso=0.25):
 def render(ruta):
     sc = bpy.context.scene; sc.render.filepath = ruta; sc.render.image_settings.file_format = 'PNG'
     bpy.ops.render.render(write_still=True)
+    import os
+    if os.environ.get('YSSA_IDS'):   # segunda pasada plana (sin sol, luz igual por todas partes): cada zona de color
+        render_ids(ruta[:-4] + '_ids.png')   # sale en un tono liso; crayon.py saca de ahí las líneas
+
+def render_ids(ruta):
+    sc = bpy.context.scene
+    for o in sc.objects:
+        if o.type == 'LIGHT': o.hide_render = True
+    bg = sc.world.node_tree.nodes['Background']; antes = bg.inputs[1].default_value; bg.inputs[1].default_value = 0.75   # cae en el tono medio del toon: el color propio de la zona
+    sc.render.filepath = ruta; bpy.ops.render.render(write_still=True)
+    bg.inputs[1].default_value = antes
+    for o in sc.objects:
+        if o.type == 'LIGHT': o.hide_render = False
 
 def cabeza(nombre, hc, piel_hex, pelo_hex, rnd, ojo='#4a3424', estilo='corto', ancho=1.0, largo=1.0,
            mandibula=0.30, nariz=1.0, labio='#b8756a', lados=False, pestanas=False, mono=False, ojos=1.0):

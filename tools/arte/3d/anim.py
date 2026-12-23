@@ -9,6 +9,7 @@ import narrador3d as N
 import personaje3d as PJ
 from lib3d import *
 from mancha import mancha_capa
+from crayon import crayon_capa
 from PIL import Image
 
 def s(t): return math.sin(2 * math.pi * t)
@@ -305,7 +306,7 @@ def hacer(personaje, salida, solo=None):
             for k, fr in enumerate(frs):
                 r = f'/tmp/an_{personaje}_{nombre}_{vista}_{k}.png'
                 render_frame(fr, vista, r)
-                mancha_capa(r, r, 0.6, semilla=50 + k % 3, fondo=False)   # misma semilla en bucle: la mancha no «hierve»
+                crayon_capa(r, r, semilla=50 + k % 3)   # crayón (Ana, 2026-12-23); tres semillas que se alternan: el trazo vibra poco
                 tiras.append(Image.open(r))
             W, H = tiras[0].size; t = Image.new('RGBA', (W * len(tiras), H))
             for k, im in enumerate(tiras): t.paste(im, (k * W, 0))

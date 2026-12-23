@@ -4,14 +4,37 @@ import json, math, subprocess, sys
 sys.path.insert(0, '/home/claude/art3d')
 POSES = {}
 POSES['reposo'] = {}
-for k in range(4):
-    s = math.sin(k * math.pi / 2); c = math.cos(k * math.pi / 2)
-    li, ld = 0.1 * max(0, c), 0.1 * max(0, -c)      # la pierna que pasa por delante se levanta
-    POSES[f'caminar_{k + 1}'] = {
-        11: (0, -0.12 * s - 0.08 * li / 0.1 if li else -0.12 * s, 0.03 * max(0, s) + li), 12: (0, -0.26 * s + 0.1 * li / 0.1 if li else -0.26 * s, 0.07 * max(0, -s) + li * 1.3),
-        14: (0, 0.12 * s - 0.08 * ld / 0.1 if ld else 0.12 * s, 0.03 * max(0, -s) + ld), 15: (0, 0.26 * s + 0.1 * ld / 0.1 if ld else 0.26 * s, 0.07 * max(0, s) + ld * 1.3),
-        5: (0, 0.07 * s, 0), 6: (0, 0.17 * s, 0.03 * abs(s)), 8: (0, -0.07 * s, 0), 9: (0, -0.17 * s, 0.03 * abs(s)),
-        0: (0, 0, 0.015 * abs(s)), 1: (0, 0, 0.015 * abs(s))}
+def paso(p, S=0.25):
+    """Un andar natural en 8 tiempos (p en [0,1), contacto del pie izquierdo en 0): el pie de apoyo
+    se queda en el suelo y va hacia atrás; el otro despega, dobla la rodilla y llega estirado con el talón;
+    la cadera baja en el contacto y sube al pasar; los brazos van al revés que las piernas, codo blando."""
+    def pierna(q):
+        if q < 0.5:   # apoyo: de delante a detrás, pie en el suelo; la rodilla cede un poco al recibir el peso
+            y = -S + 2 * S * (q / 0.5); z = 0.0
+            ry = 0.42 * y - 0.035 * math.sin(math.pi * q / 0.5) ** 0.5 * (q < 0.25); rz = 0.0
+            if q > 0.4: z = 0.05 * (q - 0.4) / 0.1    # el talón se levanta antes de despegar
+        else:         # vuelo: de detrás a delante, sube y dobla la rodilla, llega estirada
+            u = (q - 0.5) / 0.5; e = 0.5 - 0.5 * math.cos(math.pi * u)
+            y = S - 2 * S * e; z = 0.05 * (1 - u) + 0.1 * math.sin(math.pi * u)
+            ry = 0.5 * y - 0.09 * math.sin(math.pi * u); rz = 0.07 * math.sin(math.pi * u)
+        return (0, y, z), (0, ry, rz)
+    pi, ri = pierna(p % 1.0); pd, rd = pierna((p + 0.5) % 1.0)
+    bob = -0.022 * math.cos(4 * math.pi * p)          # baja con los dos pies en el suelo, sube al pasar
+    lean = -0.025                                      # el pecho va un poco por delante de la cadera
+    bi = 0.16 * math.cos(2 * math.pi * p); bd = -bi   # brazo izquierdo atrás cuando el pie izquierdo va delante
+    n = {11: ri, 12: pi, 14: rd, 15: pd,
+         10: (0, 0.1 * pi[1], 0), 13: (0, 0.1 * pd[1], 0),
+         0: (0, 0, bob), 1: (0, lean * 0.4, bob), 2: (0, lean, bob), 3: (0, lean * 1.2, bob), 4: (0, lean, bob), 7: (0, lean, bob)}
+    for c, m, b in ((5, 6, bi), (8, 9, bd)):
+        adel = max(0, -b)
+        n[c] = (0, lean + 0.45 * b, bob + 0.01 * adel)
+        n[m] = (0, lean + b - 0.03, bob + 0.03 + 0.18 * adel * adel / 0.16)   # el codo se dobla al ir hacia delante
+    return n
+
+for k in range(8):
+    POSES[f'caminar8_{k + 1}'] = paso(k / 8)
+for k in range(4):   # la hoja de 8 celdas usa 4 tiempos: contacto, paso, contacto, paso
+    POSES[f'caminar_{k + 1}'] = paso(k / 4)
 POSES['saltar'] = {11: (0, -0.2, 0.25), 12: (0, -0.02, 0.32), 14: (0, -0.12, 0.2), 15: (0, 0.06, 0.28),
                    5: (0, -0.1, 0.15), 6: (0, -0.15, 0.35), 8: (0, -0.1, 0.15), 9: (0, -0.15, 0.35)}
 for k, sg in ((1, 1), (2, -1)):

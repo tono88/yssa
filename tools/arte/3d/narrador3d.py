@@ -124,6 +124,9 @@ def _cuerpo(M):
         (*P(786, 2220, -0.03), 0.062, 0.062),   # 14 rodilla der (relajada)
         (*P(818, 2820), 0.05, 0.05),            # 15 tobillo der
     ]
+    # cuerpo más definido pero natural (Ana, 2026-12-23): pecho y cadera con fondo, cintura algo más estrecha
+    for i_, (fx, fy) in {0: (1.0, 1.1), 1: (0.94, 1.0), 2: (1.0, 1.18)}.items():
+        x_, y_, z_, rx_, ry_ = n[i_][:5]; n[i_] = (x_, y_, z_, rx_ * fx, ry_ * fy, *n[i_][5:])
     e = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (3, 7), (7, 8), (8, 9), (0, 10), (10, 11), (11, 12), (0, 13), (13, 14), (14, 15)]
     if POSE is not None:   # pose de juego: brazo derecho suelto (simétrico al izquierdo) y desplazamientos por nodo
         for a, b in ((8, 5), (9, 6), (14, 11), (15, 12)):

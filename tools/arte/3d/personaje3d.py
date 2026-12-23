@@ -84,6 +84,9 @@ def _nodos(p):
         (0.085 * w * hc, 0, 0.48 * f, 0.06 * w, 0.06 * w),
         (0.08 * w, 0, 0.08 * f, 0.048 * w, 0.048 * w),
     ]
+    # cuerpo más definido pero natural (Ana, 2026-12-23): pecho y cadera con fondo, cintura algo más estrecha
+    for i_, (fx, fy) in {0: (1.0, 1.1), 1: (0.94, 1.0), 2: (1.0, 1.18)}.items():
+        x_, y_, z_, rx_, ry_ = n[i_][:5]; n[i_] = (x_, y_, z_, rx_ * fx, ry_ * fy, *n[i_][5:])
     if p.get('encorvada'):   # la espalda se curva: hombros y cuello adelante y abajo
         e = p['encorvada']
         for i in (2, 3, 4, 7):
