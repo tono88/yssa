@@ -1,0 +1,71 @@
+// El oficio del Valle: lo que se recoge, lo que se siembra y lo que se hace
+// con las manos. Lo lee `yssa_core::oficio`.
+//
+// De los libros: se guarda semilla desde la Larga Noche; se siembra donde
+// está la luz; el agua es la de la condensación; al pie de los grandes
+// árboles se acumula un sedimento fino que abona. Aquí solo se recoge lo
+// caído: nadie raspa ni corta en los grandes.
+//
+// Nada da fichas ni marca hechos del guion; solo cuesta tiempo. Sitios en px
+// del mapa pintado. Los textos son propuesta de programación y están
+// pendientes de que guion los repase.
+(
+    materias: [
+        Materia(id: "fibra", nombre: "fibra", sirve: "para torcer cordel."),
+        Materia(id: "semilla", nombre: "semilla", sirve: "para la franja de cultivo."),
+        Materia(id: "sedimento", nombre: "sedimento", sirve: "abona lo sembrado."),
+        Materia(id: "madera", nombre: "madera", sirve: "para tablas."),
+        Materia(id: "fruto", nombre: "fruto", sirve: "para velas, o para llevárselo a alguien."),
+        Materia(id: "cordel", nombre: "cordel", sirve: "para cuerda y para pabilo."),
+        Materia(id: "cuerda", nombre: "cuerda", sirve: "se tiende donde hay una argolla."),
+        Materia(id: "tabla", nombre: "tabla", sirve: "rehace un paso roto."),
+        Materia(id: "vela", nombre: "vela", sirve: "para lo oscuro."),
+    ],
+    sitios: [
+        Sitio(id: "mata_del_lindero", zona: "lindero", sitio: (1300.0, 1620.0), da: "fibra", cuanto: 2, vuelve_en: 2,
+            accion: "Cortar fibra de la mata", minutos: 20, dibujo: Some("mata_de_fibra"),
+            texto: "Cortas las hojas largas de fuera y dejas el corazón de la mata, para que vuelva. La fibra sale en hebras que huelen a verde."),
+        Sitio(id: "mata_del_carro", zona: "camino_del_lindero", sitio: (1780.0, 1582.0), da: "fibra", cuanto: 2, vuelve_en: 2,
+            accion: "Cortar fibra de la mata", minutos: 20, dibujo: Some("mata_de_fibra"),
+            texto: "La mata crece donde el carro no pisa. Cortas lo de fuera y dejas el corazón."),
+        Sitio(id: "mata_de_la_franja", zona: "terreno", sitio: (2300.0, 1180.0), da: "fibra", cuanto: 2, vuelve_en: 2,
+            accion: "Cortar fibra de la mata", minutos: 20, dibujo: Some("mata_de_fibra"),
+            texto: "En la orilla de la franja, donde nadie siembra, la fibra crece sola. Te llevas un manojo."),
+        Sitio(id: "caja_de_semilla", zona: "casa_edda_fondo", sitio: (900.0, 1245.0), da: "semilla", cuanto: 2, vuelve_en: 4,
+            accion: "Coger semilla de la caja", minutos: 10,
+            texto: "En casa de tu madre la semilla se guarda en una caja de piedra, al fondo, como se ha guardado siempre por si vuelve la Larga Noche. Coges un puñado y vuelves a tapar."),
+        Sitio(id: "semilla_al_aire", zona: "lindero", sitio: (1500.0, 1700.0), da: "semilla", cuanto: 1, vuelve_en: 1, con: Some("aire"),
+            accion: "Coger semilla al vuelo", minutos: 10, dibujo: Some("vilano"),
+            texto: "Cuando corre aire, las matas sueltan la semilla y pasa a la altura de la mano. Cierras el puño sobre una."),
+        Sitio(id: "sedimento_del_grande", zona: "terreno_base_arbol", sitio: (2736.0, 1468.0), da: "sedimento", cuanto: 2, vuelve_en: 3,
+            accion: "Recoger sedimento suelto", minutos: 20, dibujo: Some("sedimento"),
+            texto: "Al pie del grande se junta un polvo fino y oscuro. Recoges solo lo que ya ha caído. No raspas."),
+        Sitio(id: "recortes_de_aron", zona: "carpinteria", sitio: (1086.0, 2112.0), da: "madera", cuanto: 2, vuelve_en: 3,
+            accion: "Llevarse recortes de madera", minutos: 15,
+            texto: "Aron deja los recortes en un cajón junto a la puerta para quien los quiera. Eliges dos que no estén torcidos. La madera se mueve, aunque parezca quieta."),
+        Sitio(id: "fruto_del_lindero", zona: "lindero", sitio: (1350.0, 1400.0), da: "fruto", cuanto: 1, vuelve_en: 3,
+            accion: "Recoger fruto caído", minutos: 10, dibujo: Some("frutal"),
+            texto: "El cultivable del lindero ya no es de nadie y sigue dando. Recoges del suelo el fruto que no está picado."),
+    ],
+    cultivos: [
+        Cultivo(id: "fibra", nombre: "fibra", dias: 3, da: [("fibra", 4), ("semilla", 2)]),
+        Cultivo(id: "frutal", nombre: "un cultivable", dias: 6, da: [("fruto", 3), ("madera", 1), ("semilla", 1)]),
+    ],
+    bancales: [
+        Bancal(zona: "terreno", sitio: (2330.0, 1300.0), cultivo: "fibra"),
+        Bancal(zona: "terreno", sitio: (2400.0, 1300.0), cultivo: "fibra"),
+        Bancal(zona: "terreno", sitio: (2470.0, 1300.0), cultivo: "fibra"),
+        Bancal(zona: "terreno", sitio: (2540.0, 1300.0), cultivo: "frutal"),
+        Bancal(zona: "terreno", sitio: (2610.0, 1300.0), cultivo: "frutal"),
+    ],
+    recetas: [
+        Receta(id: "cordel", nombre: "Cordel", pide: [("fibra", 2)], da: ("cordel", 1), zona: "casa_narrador", minutos: 30,
+            texto: "Tuerces dos hebras contra el muslo, cada una para su lado, y las dejas abrazarse. Sale un palmo de cordel, y luego otro."),
+        Receta(id: "vela", nombre: "Vela", pide: [("cordel", 1), ("fruto", 2)], da: ("vela", 1), zona: "casa_orla", minutos: 45,
+            texto: "En la cocina de Orla el fruto se derrite despacio hasta soltar la grasa. Mojas el pabilo, lo dejas enfriar y lo vuelves a mojar. Huele a domingo."),
+        Receta(id: "cuerda", nombre: "Cuerda", pide: [("cordel", 3)], da: ("cuerda", 1), zona: "taller", minutos: 60, sabe: Some(("banco", 1)),
+            texto: "Sujetas los tres cordeles al gancho del banco y los colchas juntos, tirando parejo. La cuerda queda dura y aguanta a alguien colgado."),
+        Receta(id: "tabla", nombre: "Tabla", pide: [("madera", 2)], da: ("tabla", 1), zona: "taller", minutos: 60, sabe: Some(("banco", 2)),
+            texto: "Cepillas los dos recortes hasta que casan y los unes a media madera. Dejas holgura, por si se hincha."),
+    ],
+)

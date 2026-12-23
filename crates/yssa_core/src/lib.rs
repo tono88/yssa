@@ -4,11 +4,13 @@
 //! `cargo test` sin abrir una ventana.
 
 pub mod circulo;
+pub mod clima;
 pub mod guion;
 pub mod interfaz;
 pub mod luz;
 pub mod mapa;
 pub mod mundo;
+pub mod oficio;
 pub mod partida;
 pub mod percepcion;
 pub mod perfil;

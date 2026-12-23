@@ -25,6 +25,10 @@ pub struct Costumbre {
     /// Veces que hacen falta para cada grado y lo que el narrador anota al
     /// llegar, de menos a más.
     pub grados: Vec<(u32, String)>,
+    /// Lo que se aprende al llegar a un grado (1, 2 o 3): el saber y la
+    /// nota que lo cuenta.
+    #[serde(default)]
+    pub da: Vec<(usize, String, String)>,
 }
 
 /// Algo que el narrador puede hacer cada día en un sitio y a unas horas.
@@ -42,6 +46,9 @@ pub struct Quehacer {
     pub minutos: u32,
     #[serde(default = "siempre")]
     pub si: Cond,
+    /// Solo con ese tiempo (`"seco"`, `"aire"`, `"bruma"`, `"gotea"`).
+    #[serde(default)]
+    pub con: Option<String>,
 }
 
 /// La historia de alguien: se sigue estando con esa persona en los
@@ -54,6 +61,9 @@ pub struct Hilo {
     pub pasos: Vec<Paso>,
     /// Lo que queda anotado al terminarla.
     pub cierre: String,
+    /// Lo que esa persona le deja enseñado al narrador: el saber y la nota.
+    #[serde(default)]
+    pub da: Option<(String, String)>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -180,6 +190,11 @@ impl Vida {
             mundo.zona.as_deref() == Some(q.zona.as_str())
                 && en_horas(mundo, &q.dias, q.desde, q.hasta)
                 && q.si.se_cumple(mundo, llave)
+                && q.con.as_deref().is_none_or(|con| {
+                    mundo
+                        .instante
+                        .is_some_and(|i| crate::clima::clima(i).tiempo.cumple(con))
+                })
                 && !hoy(mundo, &format!("q_{}", q.id))
         });
         if let Some(q) = quehacer {
@@ -240,6 +255,11 @@ impl Vida {
                 if dados + 1 == h.pasos.len() {
                     mundo.hechos.insert(format!("hilo_{hilo}"));
                     hecho.notas.push(format!("«{}». {}", h.titulo, h.cierre));
+                    if let Some((saber, nota)) = &h.da
+                        && mundo.habilidades.insert(saber.clone())
+                    {
+                        hecho.notas.push(nota.clone());
+                    }
                 } else if dados == 0 {
                     hecho.notas.push(format!(
                         "Abro una hoja para {}: «{}».",
@@ -261,14 +281,7 @@ impl Vida {
                     .entry(format!("c_{}", q.costumbre))
                     .or_insert(0) += 1;
                 marcar_hoy(mundo, format!("q_{id}"));
-                let ahora = self.grado(mundo, &q.costumbre);
-                if ahora > antes
-                    && let Some(c) = self.costumbres.iter().find(|c| c.id == q.costumbre)
-                {
-                    hecho
-                        .notas
-                        .push(format!("{}: {}", c.nombre, c.grados[ahora - 1].1));
-                }
+                self.al_repetir(&q.costumbre, antes, mundo, &mut hecho);
             }
             Oferta::Acompanar { quien, tramo } => {
                 let hace = rutinas
@@ -282,10 +295,80 @@ impl Vida {
                 hecho.texto = format!("Te quedas un rato con {}. {hace}", nombre(quien))
                     .trim_end()
                     .to_owned();
+                // Quien lleva fruto lo comparte: el rato cuenta doble.
+                let fruto = mundo.claves.get("m_fruto").copied().unwrap_or(0);
+                if fruto > 0 && !hoy(mundo, &format!("td_{quien}")) {
+                    mundo.claves.insert("m_fruto".into(), fruto - 1);
+                    hecho.texto += " Sacas un fruto. Lo parte en dos y te devuelve la mitad.";
+                    *mundo.claves.entry(format!("t_{quien}")).or_insert(0) += 1;
+                }
                 self.tratar(quien, mundo, &mut hecho);
             }
         }
         hecho
+    }
+
+    fn trajo_algo(&self, texto: &str) -> bool {
+        texto.contains("Sacas un fruto")
+    }
+
+    /// Tras repetir una costumbre (aquí o en el oficio): si con esta vez
+    /// sube de grado, lo anota y entrega lo que ese grado enseña.
+    pub fn al_repetir(&self, costumbre: &str, antes: usize, mundo: &mut Mundo, hecho: &mut Hecho) {
+        let ahora = self.grado(mundo, costumbre);
+        let Some(c) = self.costumbres.iter().find(|c| c.id == costumbre) else {
+            return;
+        };
+        if ahora <= antes {
+            return;
+        }
+        hecho
+            .notas
+            .push(format!("{}: {}", c.nombre, c.grados[ahora - 1].1));
+        for (grado, saber, nota) in &c.da {
+            if *grado <= ahora && mundo.habilidades.insert(saber.clone()) {
+                hecho.notas.push(nota.clone());
+            }
+        }
+    }
+
+    /// El trato con alguien: 0 sin trato, 1 de vista, 2 de saludo, 3 de
+    /// confianza.
+    pub fn trato(&self, mundo: &Mundo, quien: &str) -> usize {
+        let veces = clave(mundo, &format!("t_{quien}"));
+        TRATOS.iter().filter(|(n, _)| veces >= *n).count()
+    }
+
+    /// El próximo momento de la historia de alguien: cuántos minutos faltan
+    /// para que empiece su siguiente paso (0 si es ahora mismo). Solo lo
+    /// sabe quien ya se trata de saludo con esa persona.
+    pub fn minutos_hasta_su_hora(&self, mundo: &Mundo, quien: &str) -> Option<u32> {
+        if self.trato(mundo, quien) < 2 {
+            return None;
+        }
+        let ahora = mundo.instante?;
+        self.hilos
+            .iter()
+            .filter(|h| h.de == quien)
+            .filter_map(|h| h.pasos.get(self.pasos_dados(mundo, &h.id)))
+            .filter_map(|paso| {
+                let de_hoy = ahora.hora.0 as i32 * 60 + ahora.hora.1 as i32;
+                (0..8).find_map(|mas| {
+                    let dia = Dia::desde_indice(ahora.dia.indice() + mas);
+                    if !paso.dias.contains(&dia) {
+                        return None;
+                    }
+                    let (desde, hasta) = (
+                        paso.desde.0 as i32 * 60 + paso.desde.1 as i32,
+                        paso.hasta.0 as i32 * 60 + paso.hasta.1 as i32,
+                    );
+                    if mas == 0 && de_hoy >= hasta {
+                        return None;
+                    }
+                    Some((mas as i32 * 1440 + desde - de_hoy).max(0) as u32)
+                })
+            })
+            .min()
     }
 
     /// Un rato con alguien cuenta una vez al día.
@@ -296,7 +379,12 @@ impl Vida {
         marcar_hoy(mundo, format!("td_{quien}"));
         let veces = mundo.claves.entry(format!("t_{quien}")).or_insert(0);
         *veces += 1;
-        if let Some((_, trato)) = TRATOS.iter().find(|(n, _)| n == veces) {
+        // Con un regalo se sube de dos en dos: cuenta el grado que se cruza.
+        if let Some((_, trato)) = TRATOS
+            .iter()
+            .rev()
+            .find(|(n, _)| *n == *veces || *n == *veces - 1 && self.trajo_algo(&hecho.texto))
+        {
             hecho
                 .notas
                 .push(format!("Con {} ya me trato {trato}.", nombre(quien)));
@@ -732,6 +820,8 @@ mod tests {
         let (v, r, ll) = (vida(), rutinas(), llave());
         // Clara no tiene historia aquí: la del guion es la suya.
         let mut m = a_las(0, Dia::Sabado, (16, 30), "barrio_luz", &["clara"]);
+        // Si ese sábado hace el tiempo de un quehacer del barrio, ya está hecho.
+        marcar_hoy(&mut m, "q_polvo_en_la_franja".into());
         let oferta = v.a_mano(&r, &m, &ll).expect("acompañar");
         let Oferta::Acompanar { quien, tramo } = &oferta else {
             panic!("{oferta:?}");
@@ -766,5 +856,79 @@ mod tests {
         assert_eq!(dias_en_palabras(&[Domingo]), "los domingos");
         assert_eq!(franja((13, 0)), "a mediodía");
         assert_eq!(franja((19, 0)), "al caer la luz");
+    }
+
+    #[test]
+    fn los_quehaceres_del_clima_piden_su_tiempo() {
+        let (v, r, ll) = (vida(), rutinas(), llave());
+        let q = v.quehaceres.iter().find(|q| q.id == "contar_el_goteo").unwrap();
+        let (mut con, mut sin) = (0, 0);
+        for h in 0..(21 * 24) {
+            let i = Instante::desde_segundos(h as f64 * 3600.0);
+            if i.hora < q.desde || i.hora >= q.hasta {
+                continue;
+            }
+            let m = a_las(i.semana, i.dia, i.hora, &q.zona, &[]);
+            let gotea = crate::clima::clima(i).tiempo.gotea();
+            let ofrece = v.a_mano(&r, &m, &ll) == Some(Oferta::Quehacer { id: q.id.clone() });
+            assert_eq!(ofrece, gotea, "semana {} {:?} {:?}", i.semana, i.dia, i.hora);
+            con += u32::from(gotea);
+            sin += u32::from(!gotea);
+        }
+        assert!(con > 0 && sin > 0);
+        for q in v.quehaceres.iter().filter_map(|q| q.con.as_deref()) {
+            assert!(["seco", "aire", "bruma", "gotea", "alta"].contains(&q), "{q}");
+        }
+    }
+
+    #[test]
+    fn las_costumbres_y_las_historias_ensenan_saberes() {
+        let (v, r, ll) = (vida(), rutinas(), llave());
+        // El primer paseo por el lindero ya deja la zancada.
+        let mut m = a_las(0, Dia::Lunes, (17, 0), "lindero", &[]);
+        marcar_hoy(&mut m, "q_hebra_al_aire".into());
+        let oferta = v.a_mano(&r, &m, &ll).expect("caminar el lindero");
+        let hecho = v.hacer(&oferta, &r, &mut m);
+        assert!(m.habilidades.contains("zancada"), "{hecho:?}");
+        assert!(hecho.notas.iter().any(|n| n.contains("zancada")));
+        // Lo que enseña cada cosa tiene nombre y nota, y no se repite.
+        let mut saberes: Vec<&str> = v
+            .costumbres
+            .iter()
+            .flat_map(|c| c.da.iter().map(|(g, s, n)| {
+                assert!((1..=3).contains(g) && !n.is_empty(), "{}", c.id);
+                s.as_str()
+            }))
+            .chain(v.hilos.iter().filter_map(|h| h.da.as_ref().map(|(s, _)| s.as_str())))
+            .collect();
+        let cuantos = saberes.len();
+        saberes.sort();
+        saberes.dedup();
+        assert_eq!(saberes.len(), cuantos);
+        for s in ["zancada", "apoyo", "dejar_correr", "hasta_la_luz", "pronostico"] {
+            assert!(saberes.contains(&s), "{s}");
+        }
+    }
+
+    #[test]
+    fn un_fruto_compartido_cuenta_doble_y_la_hora_de_alguien_se_sabe() {
+        let (v, r, ll) = (vida(), rutinas(), llave());
+        let mut m = a_las(0, Dia::Sabado, (16, 30), "barrio_luz", &["clara"]);
+        marcar_hoy(&mut m, "q_polvo_en_la_franja".into());
+        m.claves.insert("m_fruto".into(), 1);
+        let oferta = v.a_mano(&r, &m, &ll).unwrap();
+        let hecho = v.hacer(&oferta, &r, &mut m);
+        assert!(hecho.texto.contains("fruto"), "{}", hecho.texto);
+        assert_eq!(m.claves.get("m_fruto"), Some(&0));
+        assert_eq!(m.claves.get("t_clara"), Some(&2));
+        // Sin trato no se sabe la hora de nadie; con trato, sí, y cae en su día.
+        let mut m = a_las(0, Dia::Lunes, (7, 0), "plaza_mayor", &[]);
+        assert_eq!(v.minutos_hasta_su_hora(&m, "edda"), None);
+        m.claves.insert("t_edda".into(), 3);
+        let faltan = v.minutos_hasta_su_hora(&m, "edda").expect("la hora de Edda");
+        let paso = &v.hilos.iter().find(|h| h.de == "edda").unwrap().pasos[0];
+        let llega = Instante::desde_segundos((7 * 60 + faltan) as f64 * 60.0);
+        assert!(paso.dias.contains(&llega.dia) && llega.hora >= paso.desde && llega.hora < paso.hasta);
+        assert_eq!(v.trato(&m, "edda"), 2);
     }
 }
