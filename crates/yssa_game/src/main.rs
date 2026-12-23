@@ -20,6 +20,7 @@ mod circulos;
 mod clima;
 mod esperar;
 mod galerias;
+mod gestos;
 mod grieta;
 mod guardado;
 mod hojas;
@@ -33,6 +34,7 @@ mod reposo;
 mod rostros;
 mod sonido;
 mod teclas;
+mod tercera;
 mod terraza;
 mod valle;
 mod vecindario;
@@ -79,6 +81,8 @@ fn main() {
         ));
     app.add_plugins((
         circulos::CirculosPlugin,
+        gestos::GestosPlugin,
+        tercera::TerceraPlugin,
         hojas::HojasPlugin,
         clima::ClimaPlugin,
         esperar::EsperarPlugin,

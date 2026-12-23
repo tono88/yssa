@@ -367,6 +367,7 @@ fn poblar(
                     meta: Meta::Estar((0.0, 0.0)),
                     sobremesa: 0.0,
                 },
+                crate::tercera::DePie,
                 DelMapa,
             ))
             .with_children(|p| {

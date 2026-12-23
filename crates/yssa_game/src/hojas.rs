@@ -22,7 +22,7 @@ use crate::valle::{
 pub(crate) const VALLE: usize = 0;
 const PONIENTE: usize = 1;
 pub(crate) const MESETA: usize = 2;
-const REGRESO: usize = 3;
+pub(crate) const REGRESO: usize = 3;
 
 /// Lo que va dentro del ejecutable de cada hoja aparte, y dónde se pone.
 struct DeHoja {
@@ -182,7 +182,7 @@ pub(crate) struct Hojas {
 }
 
 impl Hojas {
-    fn nuevas(valle: Mapa) -> Hojas {
+    pub(crate) fn nuevas(valle: Mapa) -> Hojas {
         let mut mapas = vec![valle];
         for h in &APARTE {
             let datos = mapa::leer_zonas(h.zonas)
@@ -215,6 +215,11 @@ impl Hojas {
             anunciado: None,
             mira_afuera: false,
         }
+    }
+
+    /// La hoja en la que está el narrador.
+    pub(crate) fn actual(&self) -> usize {
+        self.actual
     }
 
     pub(crate) fn en_el_valle(&self) -> bool {
@@ -308,6 +313,14 @@ fn paso_cerca(hojas: &Hojas, circulo: u8, px: (f32, f32)) -> Option<(usize, f32)
             (i, (px.0 - en.0).hypot(px.1 - en.1))
         })
         .min_by(|a, b| a.1.total_cmp(&b.1))
+}
+
+/// La pintura del suelo de una hoja, para quien la levanta del papel.
+pub(crate) fn pintura_de(hoja: usize) -> String {
+    match hoja.checked_sub(1).and_then(|i| APARTE.get(i)) {
+        Some(de) => format!("mapas/{}/fondo.png", de.carpeta),
+        None => "mapas/valle_c0/suelo.png".to_owned(),
+    }
 }
 
 /// Las capas pintadas de una hoja aparte.

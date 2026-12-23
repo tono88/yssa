@@ -129,6 +129,29 @@ cambio de rumbo de un instante no da la vuelta al dibujo. Quien aún no tiene es
 hoja sigue con la de perfil; al llegar la suya basta añadir su nombre a
 `CON_TODAS_LAS_VISTAS`.
 
+### El último círculo, en tercera persona
+
+En el regreso (y en la meseta, ya de vuelta) el mapa no se mira desde arriba:
+`tercera.rs` baja la cámara del Valle detrás del narrador y la pasa a
+perspectiva. El escenario es la misma hoja pintada: lo que en el plano no se
+pisa se levanta del papel con su pintura (una pared corta y un tejado bajo), y
+la gente, las matas y lo que se lleva en la mano se ponen de pie. Las reglas no
+cambian. `?tercera=1` lo fuerza en cualquier hoja, para probar.
+
+### Lo que se lleva en la mano
+
+`gestos.rs` enseña en el narrador lo que acaba de tomar o de hacer (recoger,
+sembrar, regar, fabricar, comprar el pan, apuntar una ficha) y pone en la mano
+de la gente lo que pide su rutina de esa hora. Los dibujos salen de
+`python3 tools/arte/objetos.py assets/arte/valle/objetos`.
+
+### Los textos, siempre en el mismo sitio
+
+El cuadro de diálogo va centrado al pie de la pantalla, hable quien hable; el
+aviso de `E` y `F` sale en ese mismo sitio cuando nadie habla, y las notas, arriba
+a la derecha. Quien habla murmura en su tono (`sonido.rs`, `murmurar`): no dice
+palabras.
+
 ### Sonido
 
 Los sonidos de `assets/sonido/` se sintetizan con `python3 tools/sonido.py` (numpy y

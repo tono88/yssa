@@ -315,6 +315,43 @@ def vuelve_la_luz():
 # --- los fondos: dan la vuelta sin costura ---------------------------------
 
 
+def murmullo():
+    """Alguien habla y no se le entienden las palabras: unas pocas sílabas
+    a boca casi cerrada. Cada vez sale una frase distinta; quién habla lo
+    pone el juego con el tono."""
+    silabas = int(AZAR.integers(3, 6))
+    largos = 0.11 + 0.09 * AZAR.random(silabas)
+    dura = float(largos.sum()) + 0.12
+    n = int(dura * HZ)
+    x = np.arange(n) / HZ
+    # La entonación: baja un poco hacia el final, con un quiebro por sílaba.
+    f0 = 148 * (1.06 - 0.12 * x / dura) + 3 * np.sin(2 * np.pi * 5.5 * x)
+    en = 0.0
+    forma = np.zeros(n)
+    vocal = np.zeros((2, n))
+    for largo in largos:
+        a, b = int(en * HZ), int((en + largo) * HZ)
+        m = b - a
+        sube = max(1, int(m * 0.28))
+        forma[a:b] = np.concatenate([np.linspace(0, 1, sube), np.linspace(1, 0.05, m - sube) ** 1.4])
+        f0[a:b] *= 1 + 0.07 * (AZAR.random() - 0.5)
+        # Dos formantes de vocal cerrada (u, o, a apagada, e).
+        f1, f2 = [(320, 800), (430, 900), (600, 1150), (420, 1500)][int(AZAR.integers(0, 4))]
+        vocal[0, a:b], vocal[1, a:b] = f1, f2
+        en += largo
+    fase = 2 * np.pi * np.cumsum(f0) / HZ
+    fuente = sum(np.sin(k * fase) / k**1.15 for k in range(1, 16))
+    # Los formantes: dos resonancias que siguen a la vocal de cada sílaba.
+    s = np.zeros(n)
+    for k in range(1, 16):
+        hz = k * f0
+        peso = sum(np.exp(-((hz - vocal[i]) / (110 + 60 * i)) ** 2) for i in range(2))
+        s += (0.12 + peso) * np.sin(k * fase) / k**0.9
+    s = (0.35 * fuente + s) * forma
+    s += 0.04 * ruido(dura, 2, 1500, 4200)[:n] * forma
+    return sala(s, 0.25, 0.12)
+
+
 def pajaro(hz):
     d = 0.09 + 0.08 * AZAR.random()
     x = t(d)
@@ -409,6 +446,7 @@ SONIDOS = {
     "ambiente_valle": ambiente_valle, "ambiente_grieta": ambiente_grieta,
     "ambiente_galerias": ambiente_galerias, "ambiente_ellos": ambiente_ellos,
     "tema_valle": tema_valle,
+    "murmullo_1": murmullo, "murmullo_2": murmullo, "murmullo_3": murmullo, "murmullo_4": murmullo,
 }  # fmt: skip
 
 

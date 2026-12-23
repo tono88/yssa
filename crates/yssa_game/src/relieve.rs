@@ -103,6 +103,7 @@ impl Mancha {
             // La luz viene del noroeste.
             Transform::from_xyz(4.0, SOMBRA_Y, Z_SOMBRA),
             Sombra,
+            crate::tercera::Tumbado,
         )
     }
 }

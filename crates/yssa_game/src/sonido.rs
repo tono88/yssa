@@ -2,9 +2,10 @@
 //!
 //! Cada sonido tiene un trabajo, escrito en `Efecto::ficha`. Lo que avisa de
 //! algo que se puede perder (te esperan, pasó sin ti) manda sobre lo demás.
-//! Los diálogos no suenan a propósito: se leen, y una voz inventada diría
-//! cosas que el libro no dice. Nada depende de oír: todo lo que suena
-//! también se ve o se lee.
+//! Los diálogos no dicen palabras: se leen, y una voz inventada diría
+//! cosas que el libro no dice. Quien habla murmura (`murmurar`), cada uno
+//! en su tono, para que se note que es una persona la que habla. Nada
+//! depende de oír: todo lo que suena también se ve o se lee.
 //!
 //! Los archivos salen de `tools/sonido.py`; ahí se retocan.
 
@@ -16,7 +17,7 @@ use crate::galerias::Galerias;
 use crate::grieta::{GALERIAS, Perfil, Pisadas};
 use crate::interfaz::Pausa;
 use crate::terraza::Terraza;
-use crate::valle::{Bitacora, Figura, Juego, Narrador, Paneles, Vista};
+use crate::valle::{Bitacora, Dialogo, Figura, Juego, Narrador, Paneles, Vista};
 
 pub struct SonidoPlugin;
 
@@ -26,7 +27,7 @@ impl Plugin for SonidoPlugin {
             .init_resource::<Mesa>()
             .add_systems(Startup, cargar)
             // Después de todo lo que decide el cuadro.
-            .add_systems(PostUpdate, (escuchar, tocar, ambientar).chain());
+            .add_systems(PostUpdate, (escuchar, tocar, murmurar, ambientar).chain());
     }
 }
 
@@ -454,6 +455,71 @@ fn tocar(
     }
 }
 
+// --- el murmullo de quien habla ------------------------------------------------
+
+/// Las frases sin palabras: se alternan para que nadie repita la misma.
+const MURMULLOS: [&str; 4] = ["murmullo_1", "murmullo_2", "murmullo_3", "murmullo_4"];
+/// Más bajo que los pasos: acompaña a la lectura, no la tapa.
+const MURMULLO_DB: f32 = -11.0;
+
+/// El tono de cada cual: los niños arriba, los viejos abajo, y los demás
+/// repartidos para que dos que hablan seguidos no suenen igual.
+fn tono_de(quien: &str) -> f32 {
+    match quien {
+        "noa" => 1.62,
+        "ari" | "kai" | "elin" => 1.38,
+        "clara" | "ilse" | "vera" | "leira" => 1.16,
+        "orla" | "mara" => 1.06,
+        "edda" => 0.98,
+        "narrador" => 0.9,
+        "emil" | "niko" | "erik" => 0.86,
+        "bruno" | "aron" | "ivo" => 0.8,
+        "joel" | "arno" => 0.74,
+        otro => {
+            // Quien no está en la lista tiene también su tono, siempre el mismo.
+            let suma: u32 = otro.bytes().map(u32::from).sum();
+            0.84 + (suma % 9) as f32 * 0.04
+        }
+    }
+}
+
+/// Cuando alguien empieza a decir algo, murmura. Lo que el narrador cuenta
+/// de otros (sin que nadie hable) no suena.
+fn murmurar(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    volumen: Res<Volumen>,
+    dialogo: Res<Dialogo>,
+    paneles: Res<Paneles>,
+    vista: Res<Vista>,
+    mut dicho: Local<Option<(String, String)>>,
+    mut veces: Local<u32>,
+) {
+    let ahora = dialogo
+        .cola
+        .first()
+        .filter(|_| *vista == Vista::Valle && !paneles.a_pantalla_limpia())
+        .cloned();
+    if *dicho == ahora {
+        return;
+    }
+    *dicho = ahora;
+    let Some((quien, _)) = dicho.as_ref() else {
+        return;
+    };
+    if quien.starts_with('~') || quien.is_empty() || volumen.cuanto() == 0.0 {
+        return;
+    }
+    *veces = veces.wrapping_add(1);
+    let archivo = MURMULLOS[*veces as usize % MURMULLOS.len()];
+    commands.spawn((
+        AudioPlayer::<AudioSource>(assets.load(ruta(archivo))),
+        PlaybackSettings::DESPAWN
+            .with_volume(Volume::Linear(lineal(MURMULLO_DB) * volumen.cuanto()))
+            .with_speed(tono_de(&quien.to_lowercase())),
+    ));
+}
+
 /// Un fondo sonando: cuál y cuánto, de 0 a 1.
 #[derive(Component)]
 struct Fondo(Lugar, f32);
@@ -546,9 +612,21 @@ mod tests {
             .flat_map(|e| e.ficha().archivos.iter().copied())
             .chain(LUGARES.iter().map(|l| l.archivo()))
             .chain([TEMA])
+            .chain(MURMULLOS)
             .map(str::to_owned)
             .collect();
         assert_eq!(hay, piden);
+    }
+
+    #[test]
+    fn cada_cual_murmura_en_su_tono() {
+        assert!(tono_de("noa") > tono_de("clara"));
+        assert!(tono_de("clara") > tono_de("narrador"));
+        assert!(tono_de("narrador") > tono_de("joel"));
+        // Quien no está en la lista suena siempre igual, y como una persona.
+        let alguien = tono_de("la_vecina");
+        assert_eq!(alguien, tono_de("la_vecina"));
+        assert!((0.7..1.3).contains(&alguien));
     }
 
     #[test]

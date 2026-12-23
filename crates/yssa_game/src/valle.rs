@@ -1189,6 +1189,7 @@ fn crear_mapa(
             Visibility::default(),
             Narrador,
             Figura::default(),
+            crate::tercera::DePie,
             DelMapa,
         ))
         .with_children(|n| {
@@ -2867,6 +2868,9 @@ struct AvisoDeAccion {
     renglones: [(Entity, Entity); 2],
 }
 
+/// Lo que suele ocupar el aviso de E y F, para centrarlo al pie.
+const ANCHO_DEL_AVISO: f32 = 260.0;
+
 /// Lo que hay que avisar junto al narrador: lo que hace la E, si no es el
 /// «mirar de cerca» de siempre en el mapa, y lo que hace la F.
 fn acciones_a_mano(tira: &str, de_perfil: bool) -> [Option<&str>; 2] {
@@ -2891,9 +2895,7 @@ fn aviso_junto_al_narrador(
     paneles: Res<Paneles>,
     dialogo: Res<Dialogo>,
     vista: Res<Vista>,
-    camara: Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
-    narrador: Query<&GlobalTransform, With<Narrador>>,
-    de_perfil: Query<&GlobalTransform, With<crate::grieta::NarradorDePerfil>>,
+    ventana: Query<&Window>,
     mut aviso: Query<(&mut Node, &mut Visibility, &AvisoDeAccion)>,
     mut renglones: Query<&mut Node, Without<AvisoDeAccion>>,
     mut letras: Query<&mut Text>,
@@ -2913,28 +2915,14 @@ fn aviso_junto_al_narrador(
         .filter(|_| se_puede)
         .map(|p| acciones_a_mano(&p.0, perfil.activo))
         .unwrap_or_default();
-    // Sobre la cabeza de quien se ve: el narrador de perfil o el del mapa.
-    let sitio = acciones
-        .iter()
-        .any(Option::is_some)
-        .then_some(())
-        .and_then(|_| {
-            let (cabeza, alto) = if perfil.activo {
-                (de_perfil.single().ok()?.translation(), 86.0)
-            } else {
-                (narrador.single().ok()?.translation(), 58.0)
-            };
-            let (c, gt) = camara.single().ok()?;
-            c.world_to_viewport(gt, cabeza + Vec3::Y * alto).ok()
-        });
-    let Some(sitio) = sitio else {
+    // Siempre en el mismo sitio: donde se leen los diálogos, al pie.
+    if acciones.iter().all(Option::is_none) {
         visible.set_if_neq(Visibility::Hidden);
         return;
-    };
-    let mut cuantos = 0.0;
+    }
+    let ancho = ventana.single().map(|v| v.width()).unwrap_or(1280.0);
     for (accion, (letra, renglon)) in acciones.iter().zip(aviso.renglones) {
         let quiere = if accion.is_some() {
-            cuantos += 1.0;
             Display::Flex
         } else {
             Display::None
@@ -2950,13 +2938,13 @@ fn aviso_junto_al_narrador(
             t.0 = (*accion).to_owned();
         }
     }
-    let (izquierda, arriba) = (
-        Val::Px(sitio.x - 28.0),
-        Val::Px(sitio.y - 8.0 - 26.0 * cuantos),
+    let (izquierda, abajo) = (
+        Val::Px((ancho / 2.0 - ANCHO_DEL_AVISO / 2.0).max(16.0)),
+        Val::Px(PIE_DEL_GLOBO),
     );
-    if nodo.left != izquierda || nodo.top != arriba {
+    if nodo.left != izquierda || nodo.bottom != abajo {
         nodo.left = izquierda;
-        nodo.top = arriba;
+        nodo.bottom = abajo;
     }
     visible.set_if_neq(Visibility::Inherited);
 }
@@ -3664,43 +3652,22 @@ fn texto_balance(b: &Balance, partida: &Partida, mapa: &Mapa) -> String {
     t + "\nEnter para seguir"
 }
 
-const ANCHO_GLOBO: f32 = 440.0;
-/// El sitio que hay que dejarle por arriba a un globo con cara.
-const ALTO_DEL_GLOBO: f32 = 190.0;
-/// Lo que ensancha el globo la cara de quien habla.
-const ANCHO_DE_LA_CARA: f32 = 126.0;
+/// El ancho del cuadro de diálogo, con el sitio de la cara dentro: no
+/// cambia según quién hable.
+const ANCHO_GLOBO: f32 = 700.0;
+/// Lo que separa el cuadro de diálogo del pie de la pantalla.
+const PIE_DEL_GLOBO: f32 = 84.0;
 
-/// Dónde va el globo: sobre la cabeza de quien habla (los pies, en px de
-/// pantalla desde arriba a la izquierda, y cuánto se acercó la cámara) o, si no hay a quién anclarlo,
-/// centrado al pie de la pantalla.
-fn lugar_del_globo(
-    pies: Option<Vec2>,
-    pantalla: Vec2,
-    cercania: f32,
-    ancho: f32,
-) -> (Val, Val, Val, Val) {
-    // Por encima de la cabeza; si ahí no cabe (quien habla está muy arriba
-    // en la pantalla), al pie, como lo que no tiene a quién anclarse.
-    let sobre_la_cabeza = pies
-        .map(|p| (p, pantalla.y - p.y + CUADRO_PX as f32 * cercania + 10.0))
-        .filter(|(_, abajo)| *abajo <= pantalla.y - ALTO_DEL_GLOBO);
-    match sobre_la_cabeza {
-        Some((p, abajo)) => {
-            let x = (p.x - ancho / 2.0).clamp(16.0, (pantalla.x - ancho - 16.0).max(16.0));
-            (
-                Val::Px(x),
-                Val::Auto,
-                Val::Px(ancho),
-                Val::Px(abajo.max(60.0)),
-            )
-        }
-        None => (
-            Val::Percent(18.0),
-            Val::Percent(18.0),
-            Val::Auto,
-            Val::Px(84.0),
-        ),
-    }
+/// Dónde va el cuadro de diálogo: siempre en el mismo sitio, centrado al
+/// pie de la pantalla, hable quien hable y se mire desde donde se mire.
+/// Devuelve la izquierda, el ancho y lo que lo separa del pie.
+fn lugar_del_globo(pantalla: Vec2) -> (Val, Val, Val) {
+    let ancho = ANCHO_GLOBO.min((pantalla.x - 32.0).max(240.0));
+    (
+        Val::Px(((pantalla.x - ancho) / 2.0).max(16.0)),
+        Val::Px(ancho),
+        Val::Px(PIE_DEL_GLOBO),
+    )
 }
 
 fn texto_nota(n: &yssa_core::partida::Nota) -> String {
@@ -3762,10 +3729,7 @@ fn pintar_interfaz(
     terraza: Res<crate::terraza::Terraza>,
     progresion: Res<ProgresionDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
-    gente: Query<(&crate::vecindario::Personaje, &Transform)>,
-    (camara, cercania, vida, rutinas, oficio, cielo, espera): (
-        Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
-        Res<Cercania>,
+    (vida, rutinas, oficio, cielo, espera): (
         Res<crate::vida::VidaDelValle>,
         Res<crate::vecindario::RutinasDelValle>,
         Res<crate::oficio::OficioDelValle>,
@@ -3853,28 +3817,6 @@ fn pintar_interfaz(
             t.0 += &format!("Llevas a la vista: «{}»", recortar(&f.texto, 90));
         }
     }
-    // El globo va sobre la cabeza de quien habla, si está en el mapa.
-    let ancla = dialogo.cola.first().and_then(|(quien, _)| {
-        let quien = quien.to_lowercase();
-        let pies = if quien == "narrador" {
-            narrador.single().ok().map(|t| t.translation)
-        } else {
-            gente
-                .iter()
-                .find(|(p, _)| p.quien == quien)
-                .map(|(_, t)| t.translation)
-        }?;
-        let pies = pies + Vec3::Y * alza_en(a_px(mapa, pies.truncate()));
-        let (c, gt) = camara.single().ok()?;
-        let en_pantalla = c.world_to_viewport(gt, pies).ok()?;
-        // Un globo no se ancla a quien no se ve.
-        let v = ventana.single().ok()?;
-        (en_pantalla.x > 0.0
-            && en_pantalla.y > 0.0
-            && en_pantalla.x < v.width()
-            && en_pantalla.y < v.height())
-        .then_some(en_pantalla)
-    });
     let pantalla = ventana
         .single()
         .map(|v| Vec2::new(v.width(), v.height()))
@@ -3882,19 +3824,10 @@ fn pintar_interfaz(
     if let Ok((escrito, nombre_del_globo, mut v, mut nodo)) = textos.p2().single_mut() {
         // Los globos no se montan sobre el balance ni sobre el cuaderno.
         *v = ver(!dialogo.cola.is_empty() && paneles.balances.is_empty() && !paneles.cuaderno);
-        let con_cara = dialogo
-            .voz()
-            .is_some_and(|(q, _)| crate::rostros::CON_ROSTRO.contains(&q.as_str()));
-        let ancho = ANCHO_GLOBO + if con_cara { ANCHO_DE_LA_CARA } else { 0.0 };
-        let (izquierda, derecha, ancho, mut abajo) =
-            lugar_del_globo(ancla, pantalla, cercania.0 * encuadre(pantalla.y), ancho);
-        // De perfil el suelo y los pies están abajo: el globo va arriba.
-        if perfil.activo && ancla.is_none() {
-            abajo = Val::Px(pantalla.y * 0.66);
-        }
-        if nodo.left != izquierda || nodo.bottom != abajo {
+        let (izquierda, ancho, abajo) = lugar_del_globo(pantalla);
+        if nodo.left != izquierda || nodo.width != ancho || nodo.bottom != abajo {
             nodo.left = izquierda;
-            nodo.right = derecha;
+            nodo.right = Val::Auto;
             nodo.width = ancho;
             nodo.bottom = abajo;
         }
@@ -4728,24 +4661,16 @@ mod tests {
     }
 
     #[test]
-    fn el_globo_va_sobre_quien_habla_y_no_se_sale() {
+    fn el_cuadro_de_dialogo_no_cambia_de_sitio() {
         let pantalla = Vec2::new(1280.0, 800.0);
-        let (x, _, ancho, abajo) =
-            lugar_del_globo(Some(Vec2::new(640.0, 400.0)), pantalla, 1.0, ANCHO_GLOBO);
-        assert_eq!(x, Val::Px(640.0 - ANCHO_GLOBO / 2.0));
+        let (x, ancho, abajo) = lugar_del_globo(pantalla);
+        assert_eq!(x, Val::Px((1280.0 - ANCHO_GLOBO) / 2.0));
         assert_eq!(ancho, Val::Px(ANCHO_GLOBO));
-        assert_eq!(abajo, Val::Px(400.0 + 64.0 + 10.0));
-        // Pegado al borde derecho, sigue dentro.
-        let (x, ..) = lugar_del_globo(Some(Vec2::new(1275.0, 400.0)), pantalla, 1.0, ANCHO_GLOBO);
-        assert_eq!(x, Val::Px(1280.0 - ANCHO_GLOBO - 16.0));
-        // Si quien habla está arriba del todo, encima no cabe: va al pie.
-        let (x, _, _, abajo) =
-            lugar_del_globo(Some(Vec2::new(640.0, 150.0)), pantalla, 2.2, ANCHO_GLOBO);
-        assert_eq!((x, abajo), (Val::Percent(18.0), Val::Px(84.0)));
-        assert_eq!(
-            lugar_del_globo(None, pantalla, 1.0, ANCHO_GLOBO).0,
-            Val::Percent(18.0)
-        );
+        assert_eq!(abajo, Val::Px(PIE_DEL_GLOBO));
+        // En una pantalla estrecha se encoge, pero sigue dentro y al pie.
+        let (x, ancho, abajo) = lugar_del_globo(Vec2::new(480.0, 800.0));
+        assert_eq!((x, ancho), (Val::Px(16.0), Val::Px(448.0)));
+        assert_eq!(abajo, Val::Px(PIE_DEL_GLOBO));
     }
 
     #[test]

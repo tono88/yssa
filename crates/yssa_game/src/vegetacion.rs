@@ -351,6 +351,7 @@ pub(crate) fn plantar(commands: &mut Commands, hoja: &Handle<Image>, mapa: &Mapa
                 cede: cede(p.dibujo),
                 apartada: 0.0,
             },
+            crate::tercera::DePie,
             SeDesvanece(1.0),
             SeTine,
             DelMapa,
