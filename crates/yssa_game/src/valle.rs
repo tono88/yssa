@@ -68,6 +68,7 @@ impl Plugin for VallePlugin {
                     mover_el_reloj,
                     montar_la_ayuda,
                     recoger_la_ayuda,
+                    ajustar_la_interfaz,
                     aviso_junto_al_narrador,
                 ),
             )
@@ -819,6 +820,27 @@ const ALTO_DE_REFERENCIA: f32 = 720.0;
 /// Cuánto hay que acercar o alejar por el tamaño de la ventana.
 fn encuadre(alto_de_ventana: f32) -> f32 {
     (alto_de_ventana / ALTO_DE_REFERENCIA).clamp(0.35, 3.0)
+}
+
+/// La ventana para la que está dibujada la interfaz, y lo más que se encoge.
+const VENTANA_DE_LA_INTERFAZ: Vec2 = Vec2::new(1280.0, ALTO_DE_REFERENCIA);
+const INTERFAZ_MAS_PEQUENA: f32 = 0.45;
+
+/// Cuánto se encoge la interfaz en una ventana más pequeña que aquella para
+/// la que está dibujada: lo justo para que quepa igual. Nunca se agranda.
+pub(crate) fn escala_de_interfaz(ventana: Vec2) -> f32 {
+    let cabe = ventana / VENTANA_DE_LA_INTERFAZ;
+    cabe.x.min(cabe.y).clamp(INTERFAZ_MAS_PEQUENA, 1.0)
+}
+
+/// En una ventana pequeña (el juego incrustado en otra página, un portátil)
+/// los textos no se comen la pantalla.
+fn ajustar_la_interfaz(ventana: Query<&Window>, mut escala: ResMut<UiScale>) {
+    let Ok(v) = ventana.single() else { return };
+    let quiere = escala_de_interfaz(Vec2::new(v.width(), v.height()));
+    if (escala.0 - quiere).abs() > 0.005 {
+        escala.0 = quiere;
+    }
 }
 
 /// Mirar es la E; hacer, la F.
@@ -2111,6 +2133,7 @@ fn pasar_dialogo(
     pulsadas: Res<crate::teclas::Pulsadas>,
     vista: Res<Vista>,
     paneles: Res<Paneles>,
+    perfil: Res<crate::grieta::Perfil>,
     mut dialogo: ResMut<Dialogo>,
 ) {
     // Acoplado no se ven globos: lo que se dijo espera a la vuelta.
@@ -2125,7 +2148,8 @@ fn pasar_dialogo(
     }
     dialogo.restante -= time.delta_secs();
     // En el cuaderno, Enter ata fichas: no salta líneas.
-    let pasa = pulsadas.alguna(&[KeyCode::Enter, KeyCode::Space]);
+    // Abajo, de perfil, la barra espaciadora es saltar: allí solo pasa Enter.
+    let pasa = pulsadas.una(KeyCode::Enter) || (!perfil.activo && pulsadas.una(KeyCode::Space));
     if dialogo.restante <= 0.0 || (pasa && !paneles.cuaderno) {
         dialogo.cola.remove(0);
         dialogo.restante = SEGUNDOS_POR_LINEA;
@@ -2968,7 +2992,11 @@ fn aviso_junto_al_narrador(
         visible.set_if_neq(Visibility::Hidden);
         return;
     }
-    let ancho = ventana.single().map(|v| v.width()).unwrap_or(1280.0);
+    // En px de la interfaz, que en ventanas pequeñas se encoge.
+    let ancho = ventana
+        .single()
+        .map(|v| v.width() / escala_de_interfaz(Vec2::new(v.width(), v.height())))
+        .unwrap_or(1280.0);
     for (accion, (letra, renglon)) in acciones.iter().zip(aviso.renglones) {
         let quiere = if accion.is_some() {
             Display::Flex
@@ -3974,9 +4002,11 @@ fn pintar_interfaz(
             t.0 += &format!("Llevas a la vista: «{}»", recortar(&f.texto, 90));
         }
     }
+    // En px de la interfaz, que en ventanas pequeñas se encoge.
     let pantalla = ventana
         .single()
         .map(|v| Vec2::new(v.width(), v.height()))
+        .map(|v| v / escala_de_interfaz(v))
         .unwrap_or(Vec2::new(1280.0, 800.0));
     if let Ok((escrito, nombre_del_globo, mut v, mut nodo)) = textos.p2().single_mut() {
         // Los globos no se montan sobre el balance ni sobre el cuaderno.
@@ -4145,7 +4175,24 @@ fn pintar_interfaz(
         let (izquierda, derecha) = if paneles.hoja == 0 {
             paginas_del_cuaderno(p, &paneles, &bitacora)
         } else if paneles.hoja == crate::oficio::HOJA {
-            crate::oficio::paginas(p, &oficio.0, &vida.0, mapa, &paneles)
+            let (mut izquierda, derecha) =
+                crate::oficio::paginas(p, &oficio.0, &vida.0, mapa, &paneles);
+            // Lo que alguien ha pedido y aún no se le ha llevado.
+            let encargos = interiores.casas.pendientes(&p.mundo, |m| {
+                oficio
+                    .0
+                    .materias
+                    .iter()
+                    .find(|x| x.id == m)
+                    .map_or_else(|| m.to_owned(), |x| x.nombre.clone())
+            });
+            if !encargos.is_empty() {
+                izquierda += "\n\nEncargos";
+                for e in encargos {
+                    izquierda += &format!("\n· {e}");
+                }
+            }
+            (izquierda, derecha)
         } else {
             crate::vida::paginas(p, &vida.0, &rutinas.0, mapa, &paneles)
         };
@@ -4251,6 +4298,19 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn la_interfaz_se_encoge_en_ventanas_pequenas_y_no_se_agranda() {
+        assert_eq!(escala_de_interfaz(Vec2::new(1280.0, 800.0)), 1.0);
+        assert_eq!(escala_de_interfaz(Vec2::new(2560.0, 1440.0)), 1.0);
+        assert!((escala_de_interfaz(Vec2::new(640.0, 400.0)) - 0.5).abs() < 1e-6);
+        // Una ventana ancha y baja manda por el alto.
+        assert!((escala_de_interfaz(Vec2::new(1280.0, 540.0)) - 0.75).abs() < 1e-6);
+        assert_eq!(
+            escala_de_interfaz(Vec2::new(200.0, 100.0)),
+            INTERFAZ_MAS_PEQUENA
+        );
+    }
     use yssa_core::partida::Nota;
 
     #[test]

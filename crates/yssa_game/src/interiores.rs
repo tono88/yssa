@@ -36,7 +36,7 @@ const EMPUJE_S: f32 = 0.22;
 /// A qué distancia del escalón de dentro se sale.
 const EN_EL_ESCALON: f32 = 13.0;
 /// A cuánto del felpudo de fuera se está ya encima.
-const SOBRE_EL_FELPUDO: f32 = 11.0;
+const SOBRE_EL_FELPUDO: f32 = 13.0;
 /// A cuánto de la puerta se deja al narrador al salir: fuera del felpudo.
 const PASO_AL_SALIR: f32 = 18.0;
 /// Desde cuánto se mira una cosa de cerca.
@@ -232,7 +232,10 @@ fn cruzar_la_puerta(
             // En la pantalla la y sube; en el mapa, baja.
             let rumbo = Vec2::new(figura.rumbo().x, -figura.rumbo().y);
             let empuja = anda && rumbo.dot(hacia) > 0.6;
-            (cuarto.llegada, empuja, anda && lejos <= SOBRE_EL_FELPUDO)
+            // Pasar por encima del felpudo de largo no es entrar: hay que
+            // pisarlo yendo hacia la casa.
+            let pisa = anda && lejos <= SOBRE_EL_FELPUDO && rumbo.dot(hacia) > 0.25;
+            (cuarto.llegada, empuja, pisa)
         });
         let (ox, oy) = crate::hojas::ORIGEN_DE_INTERIORES;
         match entra {
@@ -242,7 +245,7 @@ fn cruzar_la_puerta(
                 interiores.empuje = 0.0;
             }
             Some(_) if interiores.recien_salido => interiores.empuje = 0.0,
-            // Pisar el felpudo es entrar.
+            // Pisar el felpudo yendo hacia la puerta es entrar.
             Some((llegada, _, true)) => {
                 interiores.empuje = 0.0;
                 hojas.ir(INTERIORES, (llegada.0 - ox, llegada.1 - oy));

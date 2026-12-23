@@ -172,7 +172,7 @@ va a pasar, solo dónde. Con todas las fichas, manda al cuaderno.
 ### Las casas, por dentro
 
 A la puerta de cada casa o comercio en el que se entra hay un felpudo. Se
-entra pisándolo (o andando contra la puerta) y se sale pisando el de dentro;
+entra pisándolo de camino a la puerta (pasar de largo no entra) y se sale pisando el de dentro;
 junto al reloj se lee a qué casa da. Cada interior es de quien es: la cocina de Edda, el cuarto
 de las velas de Orla, las placas de Emil, el archivo, el taller, la
 carpintería, la estación de bombeo, el comedor del viejo camino, la clínica y
@@ -182,6 +182,10 @@ de cerca (queda apuntado en el cuaderno, una vez) y con `F` se piden y se
 entregan encargos entre vecinos o se cambia algo en un comercio. Las reglas
 están en `yssa_core::casas`, los datos en `assets/progresion/casas.ron` y el
 dibujo en `assets/mapas/interiores/`. Para probar: `?inicio=dentro_casa_edda`.
+
+Los encargos pedidos y sin llevar quedan apuntados en la hoja «Oficio» del
+cuaderno. En una ventana más pequeña que 1280×720 la interfaz se encoge con ella
+(`valle::escala_de_interfaz`).
 
 Junto al reloj, mientras quede un sitio de abajo sin pisar, se lee «Por bajar:
 la grieta, al oriente»: así se encuentra la parte de trepar y saltar.
