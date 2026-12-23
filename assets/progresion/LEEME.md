@@ -129,6 +129,9 @@ sacada de `rutinas.ron` y del guion; falta que guion los repase.
   cerca dentro (`Cosa(id, que)`: se apunta una vez, clave `vi_<casa>_<cosa>`).
   `en_la_calle` (opcional) lista los descubrimientos del guion de esa zona
   que se hacen fuera (el portón de Edda): dentro de la casa no se ofrecen.
+  Una `Cosa` puede llevar `hace: ["cordel"]`: las recetas de `oficio.ron` que
+  se fabrican delante de ella con `F` (el banco de casa, las velas de Orla,
+  el banco del taller), además de desde la hoja «Oficio» del cuaderno.
 - `encargos`: `Encargo(id, de, casa, pide, da, pedir, gracias, nota)`. Lo pide
   `de` estando en `casa`; `pide` y `da` son materias del oficio. Clave
   `e_<id>`: 1 pedido, 2 cumplido. Cumplirlo sube el trato con esa persona.

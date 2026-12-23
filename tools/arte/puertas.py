@@ -4,6 +4,7 @@ que se pasa y el portón de tablas de las galerías.
 Saca en assets/arte/valle/piezas/:
 - felpudo.png (120x72): una esterilla trenzada, vista desde arriba.
 - porton.png (160x208): tres tablas, dos travesaños y la tranca.
+- manta.png (208x176): la manta de la cama de casa, para taparse al dormir.
 
 Son dibujos provisionales de programación, a lápiz de color como el resto.
 
@@ -68,10 +69,31 @@ def porton():
     return borde_blando(rayado(im, 5, 22))
 
 
+def manta(fondo="assets/mapas/interiores/fondo.png"):
+    """La manta de la cama de casa, para taparse al dormir: del color que la
+    cama tiene pintada en la hoja de interiores, con el embozo vuelto."""
+    try:
+        r, g, b = Image.open(fondo).convert("RGB").getpixel((327, 330))
+    except OSError:
+        r, g, b = 96, 150, 200
+    w, h = 208, 176
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    borde = (int(r * 0.62), int(g * 0.62), int(b * 0.62), 255)
+    d.rounded_rectangle((4, 4, w - 5, h - 5), 12, fill=(r, g, b, 255), outline=borde, width=3)
+    # el embozo: la vuelta de la sábana, más clara
+    d.rounded_rectangle((8, 8, w - 9, 40), 8, fill=(236, 232, 222, 255), outline=borde, width=2)
+    # dos pliegues a lo largo
+    for x in (w // 3, 2 * w // 3):
+        d.line((x, 52, x - 6, h - 14), fill=borde, width=2)
+    return borde_blando(rayado(im, 7, fuerza=18))
+
+
 def main(salida):
     os.makedirs(salida, exist_ok=True)
     felpudo().save(os.path.join(salida, "felpudo.png"))
     porton().save(os.path.join(salida, "porton.png"))
+    manta().save(os.path.join(salida, "manta.png"))
 
 
 if __name__ == "__main__":

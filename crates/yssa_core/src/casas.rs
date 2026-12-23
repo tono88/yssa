@@ -42,6 +42,10 @@ pub struct Cosa {
     pub id: String,
     /// Lo que el narrador anota la primera vez que la mira de cerca.
     pub que: String,
+    /// Lo que se fabrica en ella (ids de recetas del oficio): el banco de
+    /// casa, el rincón de las velas de Orla, el banco del taller.
+    #[serde(default)]
+    pub hace: Vec<String>,
 }
 
 /// Algo que alguien pide en su casa y que se le lleva.
@@ -115,6 +119,13 @@ impl Casas {
 
     pub fn casa(&self, id: &str) -> Option<&Casa> {
         self.casas.iter().find(|c| c.id == id)
+    }
+
+    /// Las recetas que se hacen en esa cosa de esa casa.
+    pub fn se_hace_en(&self, casa: &str, cosa: &str) -> &[String] {
+        self.casa(casa)
+            .and_then(|c| c.cosas.iter().find(|x| x.id == cosa))
+            .map_or(&[], |x| x.hace.as_slice())
     }
 
     /// ¿Es `que` algo que en la zona de `casa` se hace fuera, en la calle?
@@ -424,6 +435,38 @@ mod tests {
                 assert!(!vetadas.contains(&palabra), "«{palabra}» en: {t}");
             }
         }
+    }
+
+    #[test]
+    fn lo_que_se_hace_en_un_banco_es_una_receta_de_esa_casa() {
+        let casas = casas();
+        let oficio =
+            crate::oficio::Oficio::leer(include_str!("../../../assets/progresion/oficio.ron"))
+                .unwrap();
+        let mut con_banco = Vec::new();
+        for casa in &casas.casas {
+            for cosa in &casa.cosas {
+                for id in &cosa.hace {
+                    let receta = oficio
+                        .recetas
+                        .iter()
+                        .find(|r| r.id == *id)
+                        .unwrap_or_else(|| panic!("{id} no es una receta"));
+                    assert_eq!(receta.zona, casa.id, "{id} no se hace en {}", casa.id);
+                    con_banco.push(id.as_str());
+                }
+                assert_eq!(casas.se_hace_en(&casa.id, &cosa.id), cosa.hace.as_slice());
+            }
+        }
+        // Toda receta tiene su sitio dentro de una casa.
+        for receta in &oficio.recetas {
+            assert!(
+                con_banco.contains(&receta.id.as_str()),
+                "{} sin banco",
+                receta.id
+            );
+        }
+        assert!(casas.se_hace_en("casa_edda", "mesa").is_empty());
     }
 
     #[test]

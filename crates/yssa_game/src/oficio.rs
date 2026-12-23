@@ -88,6 +88,28 @@ pub(crate) fn paginas(
     )
 }
 
+/// Hace una receta donde se está: lo cuenta, lo apunta y cobra el rato.
+/// Si no sale, devuelve por qué.
+pub(crate) fn fabricar(
+    id: &str,
+    oficio: &Oficio,
+    vida: &Vida,
+    partida: &mut Partida,
+    bitacora: &mut Bitacora,
+    dialogo: &mut Dialogo,
+) -> Result<Vec<Suceso>, String> {
+    let grado = |m: &Mundo, c: &str| vida.grado(m, c);
+    let hecho = oficio.fabricar(id, &mut partida.mundo, &grado)?;
+    dialogo.contar_de("", &hecho.texto);
+    let nombre = oficio
+        .recetas
+        .iter()
+        .find(|r| r.id == id)
+        .map_or(id.to_owned(), |r| r.nombre.to_lowercase());
+    bitacora.anotar(format!("Hecho: {nombre}."));
+    Ok(partida.avanzar(hecho.minutos as f64 * 60.0))
+}
+
 /// Con el cuaderno abierto por «Oficio», F hace lo que señala el cursor.
 fn hacer_en_el_cuaderno(
     pulsadas: Res<crate::teclas::Pulsadas>,
@@ -111,16 +133,18 @@ fn hacer_en_el_cuaderno(
     let Some(receta) = oficio.0.recetas.get(paneles.cursor()) else {
         return;
     };
-    let grado = |m: &Mundo, c: &str| vida.0.grado(m, c);
-    match oficio
-        .0
-        .fabricar(&receta.id, &mut juego.partida.mundo, &grado)
-    {
-        Ok(hecho) => {
+    let id = receta.id.clone();
+    let nombre = receta.nombre.clone();
+    match fabricar(
+        &id,
+        &oficio.0,
+        &vida.0,
+        &mut juego.partida,
+        &mut bitacora,
+        &mut dialogo,
+    ) {
+        Ok(sucesos) => {
             paneles.cuaderno = false;
-            dialogo.contar_de("", &hecho.texto);
-            bitacora.anotar(format!("Hecho: {}.", receta.nombre.to_lowercase()));
-            let sucesos = juego.partida.avanzar(hecho.minutos as f64 * 60.0);
             crate::valle::contar(
                 &juego.partida,
                 &mapa.0,
@@ -130,7 +154,7 @@ fn hacer_en_el_cuaderno(
                 Some(&mut paneles),
             );
         }
-        Err(falta) => bitacora.anotar(format!("{}: {falta}.", receta.nombre)),
+        Err(falta) => bitacora.anotar(format!("{nombre}: {falta}.")),
     }
 }
 

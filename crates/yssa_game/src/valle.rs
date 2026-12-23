@@ -765,6 +765,11 @@ const GIRA_EN_S: f32 = 0.05;
 use crate::andar::TIEMPOS_DEL_PASO;
 
 impl Figura {
+    /// Se queda mirando de frente, como al empezar (al acostarse).
+    pub(crate) fn mirar_de_frente(&mut self) {
+        self.mirada = crate::andar::Mirada::default();
+    }
+
     /// Segundos que lleva de pie sin moverse (0 si anda).
     pub fn lleva_quieto(&self) -> f32 {
         if self.andando { 0.0 } else { self.reloj }
@@ -1868,6 +1873,30 @@ fn hacer_lo_de_cada_dia(
             &mut dialogo,
             Some(&mut paneles),
         );
+        return;
+    }
+    // Delante del banco de una casa, lo que en él se hace.
+    if let Some(receta) =
+        crate::interiores::en_el_banco(&juego.partida, &interiores, &oficio.0, &vida.0, aqui)
+    {
+        let id = receta.id.clone();
+        if let Ok(sucesos) = crate::oficio::fabricar(
+            &id,
+            &oficio.0,
+            &vida.0,
+            &mut juego.partida,
+            &mut bitacora,
+            &mut dialogo,
+        ) {
+            contar(
+                &juego.partida,
+                &mapa.0,
+                sucesos,
+                &mut bitacora,
+                &mut dialogo,
+                Some(&mut paneles),
+            );
+        }
         return;
     }
     if let Some(faena) = crate::oficio::a_mano(&juego.partida, &oficio.0, aqui) {
@@ -4137,6 +4166,10 @@ fn pintar_interfaz(
         if !perfil.activo && dialogo.vacio() {
             if let Some(trato) = crate::interiores::a_mano(p, &interiores) {
                 s = format!("F  {}\n{s}", interiores.casas.accion(&trato));
+            } else if let Some(receta) =
+                crate::interiores::en_el_banco(p, &interiores, &oficio.0, &vida.0, aqui)
+            {
+                s = format!("F  Hacer {} aquí\n{s}", receta.nombre.to_lowercase());
             } else if let Some(faena) = crate::oficio::a_mano(p, &oficio.0, aqui) {
                 s = format!("F  {}\n{s}", oficio.0.accion(&faena));
             } else if let Some(oferta) = crate::vida::a_mano(p, &vida.0, &rutinas.0) {

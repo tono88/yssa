@@ -179,7 +179,10 @@ carpintería, la estación de bombeo, el comedor del viejo camino, la clínica y
 la escuela. Dentro está quien su rutina pone ahí a esa hora (y entra o se va
 por la puerta si la hora cambia mientras se está dentro), se miran los muebles
 de cerca (queda apuntado en el cuaderno, una vez) y con `F` se piden y se
-entregan encargos entre vecinos o se cambia algo en un comercio. Las reglas
+entregan encargos entre vecinos o se cambia algo en un comercio. Delante del
+banco de casa, del rincón de las velas de Orla o del banco del taller, `F`
+hace lo que allí se hace si se lleva con qué. Dormir (`G`, de noche) es
+acostarse: el narrador pasa a su cama y se tapa hasta que vuelve la luz. Las reglas
 están en `yssa_core::casas`, los datos en `assets/progresion/casas.ron` y el
 dibujo en `assets/mapas/interiores/`. Para probar: `?inicio=dentro_casa_edda`, y
 `?llevo=fruto:3,cordel:2` para empezar con algo encima (no guarda).

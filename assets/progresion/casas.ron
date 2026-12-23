@@ -10,7 +10,7 @@ Casas(
                 Cosa(id: "mesa", que: "La mesa. El plato del otro lado está limpio, sin usar."),
                 Cosa(id: "lampara", que: "La lámpara de las placas. Contra su luz se nota más lo que no se mueve que lo que se mueve."),
                 Cosa(id: "cama", que: "La cama. Aquí el día se cierra solo."),
-                Cosa(id: "banco", que: "Fibra, un clavo en el marco y paciencia: aquí se tuerce el cordel."),
+                Cosa(id: "banco", que: "Fibra, un clavo en el marco y paciencia: aquí se tuerce el cordel.", hace: ["cordel"]),
             ],
         ),
         Casa(
@@ -31,7 +31,7 @@ Casas(
                 Cosa(id: "mesa", que: "La mesa de Orla: de día, las tareas de Ari; de noche, las cuentas."),
                 Cosa(id: "guerreros", que: "Los guerreros de Ari, en formación sobre el suelo. Mejor no pisar."),
                 Cosa(id: "mesa_kai", que: "La mesa de Kai: algo desarmado y las piezas en fila."),
-                Cosa(id: "velas", que: "Velas puestas a cuajar. Aquí se hacen, con cordel y fruto."),
+                Cosa(id: "velas", que: "Velas puestas a cuajar. Aquí se hacen, con cordel y fruto.", hace: ["vela"]),
                 Cosa(id: "cordel", que: "El cordel de Ari, colgado donde lo vea al despertar."),
             ],
         ),
@@ -58,7 +58,7 @@ Casas(
             id: "taller", nombre: "El taller", de: ["bruno"],
             cosas: [
                 Cosa(id: "mostrador", que: "El mostrador. En la libreta hay un encargo más de los que caben."),
-                Cosa(id: "banco", que: "El banco. Aquí se hace cuerda de cordel y tabla de madera."),
+                Cosa(id: "banco", que: "El banco. Aquí se hace cuerda de cordel y tabla de madera.", hace: ["cuerda", "tabla"]),
                 Cosa(id: "tornillos", que: "Tornillos ordenados por paso de rosca. Eso es cosa de Ari."),
                 Cosa(id: "herramientas", que: "Falta una herramienta en el tablero. Kai la devuelve siempre."),
             ],

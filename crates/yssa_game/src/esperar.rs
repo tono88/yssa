@@ -76,6 +76,11 @@ impl Espera {
         self.factor.min(PRISA_DE_LA_GENTE)
     }
 
+    /// ¿Está durmiendo hasta que vuelva la luz?
+    pub(crate) fn durmiendo(&self) -> bool {
+        matches!(self.hasta, Some((_, Hasta::Dormir)))
+    }
+
     pub(crate) fn corriendo(&self) -> bool {
         self.factor > 1.5
     }

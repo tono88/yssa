@@ -347,6 +347,29 @@ pub(crate) fn a_mano<'a>(partida: &Partida, interiores: &'a Interiores) -> Optio
         .a_mano(&partida.mundo, &partida.mundo.cerca)
 }
 
+/// La receta que sale ahora mismo en el banco que el narrador tiene
+/// delante, dentro de una casa: con lo que lleva y con lo que sabe.
+pub(crate) fn en_el_banco<'a>(
+    partida: &Partida,
+    interiores: &Interiores,
+    oficio: &'a yssa_core::oficio::Oficio,
+    vida: &yssa_core::vida::Vida,
+    aqui: (f32, f32),
+) -> Option<&'a yssa_core::oficio::Receta> {
+    let cuarto = interiores.cuarto_en(aqui)?;
+    let (cosa, _) = cuarto
+        .cosas
+        .iter()
+        .find(|(_, p)| (p.0 - aqui.0).hypot(p.1 - aqui.1) <= DE_CERCA)?;
+    let grado = |m: &yssa_core::guion::Mundo, c: &str| vida.grado(m, c);
+    interiores
+        .casas
+        .se_hace_en(&cuarto.casa, cosa)
+        .iter()
+        .filter_map(|id| oficio.recetas.iter().find(|r| r.id == *id))
+        .find(|r| oficio.falta_para(r, &partida.mundo, &grado).is_none())
+}
+
 /// Lo hace: quien pide o agradece lo dice con su voz, lo demás se anota, y
 /// pasa un rato.
 pub(crate) fn hacer(
@@ -366,12 +389,103 @@ pub(crate) fn hacer(
     partida.avanzar(MINUTOS_DE_UN_TRATO * 60.0)
 }
 
+/// La casa en la que se duerme.
+const SU_CASA: &str = "casa_narrador";
+/// Dónde quedan los pies de quien se acuesta y el centro de la manta,
+/// contados desde el punto en que se mira la cama de cerca, en px.
+const PIES_EN_LA_CAMA: (f32, f32) = (-45.0, 4.0);
+const MANTA_EN_LA_CAMA: (f32, f32) = (-44.0, 0.0);
+/// Lo que mide la manta sobre el mapa.
+const MANTA: Vec2 = Vec2::new(52.0, 44.0);
+/// La manta va por encima de quien duerme.
+const Z_DE_LA_MANTA: f32 = 2.6;
+
+/// La manta con la que se tapa el narrador mientras duerme.
+#[derive(Component)]
+struct Manta;
+
+/// Dormir es acostarse: quien se echa a dormir a la puerta de casa o en
+/// mitad del cuarto pasa a su cama y se tapa; al volver la luz (o al
+/// cortar el sueño) se levanta por el lado de la cama.
+fn acostarse(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    espera: Res<crate::esperar::Espera>,
+    interiores: Res<Interiores>,
+    mapa: Res<MapaDelValle>,
+    mut hojas: ResMut<Hojas>,
+    mut narrador: Query<(&mut Transform, &mut Figura), With<Narrador>>,
+    mantas: Query<Entity, With<Manta>>,
+    mut acostado: Local<bool>,
+) {
+    let Some(cama) = interiores
+        .cuarto(SU_CASA)
+        .and_then(|c| c.cosas.iter().find(|(id, _)| id == "cama"))
+        .map(|(_, p)| *p)
+    else {
+        return;
+    };
+    let Ok((mut n, mut figura)) = narrador.single_mut() else {
+        return;
+    };
+    if !espera.durmiendo() {
+        if *acostado {
+            *acostado = false;
+            let pie = crate::valle::a_mundo(&mapa.0, cama);
+            n.translation.x = pie.x;
+            n.translation.y = pie.y;
+        }
+        for manta in &mantas {
+            commands.entity(manta).despawn();
+        }
+        return;
+    }
+    if *acostado || hojas.cambiando() {
+        return;
+    }
+    let aqui = a_px(&mapa.0, n.translation.truncate());
+    let junto_a_la_cama = hojas.actual() == INTERIORES
+        && interiores
+            .cuarto_en(aqui)
+            .is_some_and(|c| c.casa == SU_CASA)
+        && (cama.0 - aqui.0).hypot(cama.1 - aqui.1) <= DE_CERCA * 1.5;
+    if !junto_a_la_cama {
+        // De la calle, o del otro lado del cuarto, a la cama, con su aguada.
+        let (ox, oy) = crate::hojas::ORIGEN_DE_INTERIORES;
+        hojas.ir(INTERIORES, (cama.0 - ox, cama.1 - oy));
+        return;
+    }
+    *acostado = true;
+    figura.mirar_de_frente();
+    let pies = crate::valle::a_mundo(
+        &mapa.0,
+        (cama.0 + PIES_EN_LA_CAMA.0, cama.1 + PIES_EN_LA_CAMA.1),
+    );
+    n.translation.x = pies.x;
+    n.translation.y = pies.y;
+    let centro = crate::valle::a_mundo(
+        &mapa.0,
+        (cama.0 + MANTA_EN_LA_CAMA.0, cama.1 + MANTA_EN_LA_CAMA.1),
+    );
+    commands.spawn((
+        Sprite {
+            image: assets.load("arte/valle/piezas/manta.png"),
+            custom_size: Some(MANTA),
+            ..default()
+        },
+        Transform::from_xyz(centro.x, centro.y, Z_DE_LA_MANTA),
+        Manta,
+    ));
+}
+
 pub struct InterioresPlugin;
 
 impl Plugin for InterioresPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Interiores::cargar())
-            .add_systems(Update, (tender_felpudos, cruzar_la_puerta, mirar_de_cerca));
+        app.insert_resource(Interiores::cargar()).add_systems(
+            Update,
+            (tender_felpudos, cruzar_la_puerta, mirar_de_cerca, acostarse),
+        );
     }
 }
 
