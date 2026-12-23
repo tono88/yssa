@@ -1056,17 +1056,18 @@ fn opacidad_llanura(abstraccion: f32) -> f32 {
 #[derive(Component)]
 pub(crate) struct SeDesvanece(pub f32);
 
-/// Los rótulos pintados del mapa: se atenúan mientras la cámara se acerca
-/// a la gente, para no taparla.
+/// Los rótulos pintados del mapa: se van mientras la cámara se acerca, y
+/// a la distancia de paseo ya no están.
 #[derive(Component)]
 pub(crate) struct Etiquetas;
 
 /// Opacidad de los rótulos según cuánto se ha acercado la cámara.
 fn rotulos_al_acercarse(cercania: f32) -> f32 {
-    // De paseo ya quedan en marca de agua: el nombre del sitio lo dice el
-    // papel de arriba, y a esa distancia las letras del mapa son enormes.
+    // De paseo no se ven: el nombre del sitio lo dice el papel de arriba, y
+    // a esa distancia las letras del mapa son enormes y cruzan la calle
+    // como un aviso de pruebas. Vuelven al alejarse la cámara.
     let k = ((cercania - 1.0) / (CERCANIA_DE_PASEO - 1.0)).clamp(0.0, 1.0);
-    1.0 - 0.8 * k
+    1.0 - k
 }
 
 /// La capa de copas, que se aclara cuando el narrador camina debajo.
@@ -4424,8 +4425,9 @@ mod tests {
     fn los_rotulos_del_mapa_se_atenuan_al_acercarse() {
         assert_eq!(rotulos_al_acercarse(1.0), 1.0);
         assert!(rotulos_al_acercarse(CERCANIA_JUNTO_A_ALGUIEN) < 0.25);
-        // De paseo se leen todavía, sin tapar la calle.
-        assert!(rotulos_al_acercarse(CERCANIA_DE_PASEO) < 0.25);
+        // De paseo ya no se ven: desde que la cámara va cerca, eran letras
+        // enormes a media tinta cruzando la calle.
+        assert_eq!(rotulos_al_acercarse(CERCANIA_DE_PASEO), 0.0);
         assert!(rotulos_al_acercarse(1.5) < 1.0);
     }
 
