@@ -473,7 +473,10 @@ impl Vida {
         let Some(r) = rutinas.personajes.iter().find(|r| r.quien == quien) else {
             return s;
         };
-        let vistos: Vec<String> = r
+        // Primero lo de hoy, que es lo que se viene a mirar; lo de otros
+        // días, hasta donde dé la hoja.
+        let hoy = mundo.instante.map(|i| i.dia);
+        let mut vistos: Vec<(bool, String)> = r
             .tramos
             .iter()
             .enumerate()
@@ -481,18 +484,34 @@ impl Vida {
                 t.zona != "fuera" && mundo.claves.contains_key(&format!("v_{quien}_{i}"))
             })
             .map(|(_, t)| {
-                format!(
+                let linea = format!(
                     "\n· {}, {}: {}.",
                     dias_en_palabras(&t.dias),
                     franja(t.desde),
                     lugar(&t.zona)
+                );
+                (
+                    hoy.is_some_and(|d| t.dias.contains(&d)),
+                    mayuscula_tras_punto(&linea),
                 )
             })
             .collect();
+        vistos.sort_by_key(|(de_hoy, _)| !de_hoy);
         if !vistos.is_empty() {
+            // El título y su renglón en blanco.
+            let mut quedan = RENGLONES_DE_UNA_HOJA.saturating_sub(renglones(&s) + 2);
             s += "\n\nDónde anda";
-            for v in vistos {
-                s += &mayuscula_tras_punto(&v);
+            let total = vistos.len();
+            for (i, (_, v)) in vistos.iter().enumerate() {
+                let ocupa = renglones(v.trim_start_matches('\n'));
+                // Si no cabe todo, el último renglón dice que hay más.
+                let ultimo = i + 1 == total;
+                if ocupa + usize::from(!ultimo) > quedan {
+                    s += "\n· Y más apuntes, de otros días.";
+                    break;
+                }
+                quedan -= ocupa;
+                s += v;
             }
         }
         s
@@ -516,6 +535,20 @@ impl Vida {
         }
         s
     }
+}
+
+/// Los renglones que caben en una página del cuaderno y las letras que
+/// entran en cada uno, contadas por lo bajo: la letra no es de ancho fijo.
+const RENGLONES_DE_UNA_HOJA: usize = 17;
+const LETRAS_POR_RENGLON: usize = 46;
+
+/// Cuántos renglones ocupa un texto en una página del cuaderno, contando
+/// los que se parten por largos.
+pub fn renglones(texto: &str) -> usize {
+    texto
+        .lines()
+        .map(|l| l.chars().count().max(1).div_ceil(LETRAS_POR_RENGLON))
+        .sum()
 }
 
 fn mayuscula_tras_punto(linea: &str) -> String {
@@ -813,6 +846,43 @@ mod tests {
             hoja.contains("«El segundo plato»") && hoja.contains("de saludo"),
             "{hoja}"
         );
+    }
+
+    #[test]
+    fn la_hoja_de_alguien_cabe_aunque_se_sepa_todo_de_su_semana() {
+        let (v, r) = (vida(), rutinas());
+        for quien in ["edda", "clara", "ari", "joel", "emil"] {
+            let mut m = a_las(0, Dia::Jueves, (16, 0), "casa_orla", &[]);
+            // Se le ha visto en todos sus sitios y su historia va empezada.
+            for i in 0..20 {
+                m.claves.insert(format!("v_{quien}_{i}"), 1);
+            }
+            m.claves.insert(format!("t_{quien}"), 9);
+            for h in v.hilos.iter().filter(|h| h.de == quien) {
+                m.claves.insert(format!("h_{}", h.id), 1);
+            }
+            let hoja = v.hoja_de(quien, &r, &m, &|z| z.replace('_', " "));
+            assert!(
+                renglones(&hoja) <= RENGLONES_DE_UNA_HOJA,
+                "{quien}: {} renglones\n{hoja}",
+                renglones(&hoja)
+            );
+            assert!(hoja.contains("Dónde anda"), "{hoja}");
+        }
+        // Lo de hoy va delante: un jueves, la tarde de Edda en casa de Orla.
+        let mut m = a_las(0, Dia::Jueves, (16, 0), "casa_orla", &[]);
+        for i in 0..20 {
+            m.claves.insert(format!("v_edda_{i}"), 1);
+        }
+        let hoja = v.hoja_de("edda", &r, &m, &|z| z.replace('_', " "));
+        let jueves = hoja.find("Los jueves").expect("lo del jueves");
+        let domingos = hoja.find("Los domingos").unwrap_or(usize::MAX);
+        assert!(jueves < domingos, "{hoja}");
+        // Y quien tiene poco apuntado lo ve todo, sin aviso de que hay más.
+        let mut m = a_las(0, Dia::Jueves, (16, 0), "casa_orla", &[]);
+        m.claves.insert("v_edda_0".into(), 1);
+        let hoja = v.hoja_de("edda", &r, &m, &|z| z.to_owned());
+        assert!(!hoja.contains("Y más apuntes"), "{hoja}");
     }
 
     #[test]
