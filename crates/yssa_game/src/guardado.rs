@@ -102,7 +102,7 @@ pub struct Guardado {
 /// empezar en otro sitio u otro día: esas partidas ni se leen ni se guardan.
 /// Los tramos sueltos llevan cada uno la suya.
 fn ranura(pedido: impl Fn(&str) -> Option<String>) -> Option<String> {
-    if ["dia", "hora", "inicio", "perfil", "gente"]
+    if ["dia", "hora", "inicio", "perfil", "gente", "circulo"]
         .iter()
         .any(|p| pedido(p).is_some())
         || pedido("guardar").as_deref() == Some("0")
@@ -151,7 +151,7 @@ fn atender_la_portada(
     mut pausa: ResMut<Pausa>,
     mut tiempo: ResMut<Time<Virtual>>,
     mut guardado: ResMut<Guardado>,
-    mapa: Res<MapaDelValle>,
+    (mut mapa, mut hojas): (ResMut<MapaDelValle>, ResMut<crate::hojas::Hojas>),
     mut juego: ResMut<Juego>,
     mut reloj: ResMut<Reloj>,
     mut perfil: ResMut<Perfil>,
@@ -170,12 +170,15 @@ fn atender_la_portada(
             let Some(foto) = guardado.pendiente.take() else {
                 return;
             };
-            match Partida::retomar(juego.partida.guion.clone(), foto.partida) {
+            let guion = crate::circulos::guion_de(foto.partida.circulo, foto.partida.mundo());
+            match Partida::retomar(guion, foto.partida) {
                 Ok(p) => {
                     juego.partida = p;
                     reloj.tiempo = foto.reloj;
                     if let Ok(mut n) = narrador.single_mut() {
                         let (x, y) = foto.narrador;
+                        // Si se guardó en otra hoja, se sigue en ella.
+                        hojas.situar(&mut mapa, (x, y));
                         let (x, y) = mapa.0.caminable_cerca(x, y);
                         let donde = a_mundo(&mapa.0, (x, y));
                         n.translation.x = donde.x;

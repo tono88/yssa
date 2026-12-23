@@ -130,6 +130,13 @@ pub struct PartidaGuardada {
     vinculos_al_abrir: HashMap<String, i32>,
 }
 
+impl PartidaGuardada {
+    /// El mundo tal como se guardó: de él sale el guion con el que seguir.
+    pub fn mundo(&self) -> &Mundo {
+        &self.mundo
+    }
+}
+
 #[derive(Debug, Clone)]
 struct Abierto {
     indice: usize,
@@ -185,6 +192,23 @@ impl Partida {
         p.poner_a_lapiz();
         p.mundo.instante = Some(p.instante());
         p
+    }
+
+    /// Empieza el círculo siguiente con el mundo tal como quedó: el
+    /// cuaderno, los saberes, los vínculos y todo lo hecho viajan con el
+    /// narrador; el calendario empieza de nuevo, un lunes.
+    pub fn pasar_a(self, mut siguiente: Guion) -> Partida {
+        siguiente.heredar(&self.guion, &self.mundo);
+        let mut mundo = self.mundo;
+        mundo.en_la_mano = None;
+        mundo.quieto_segundos = 0.0;
+        mundo.cerca.clear();
+        Partida::nueva(siguiente, mundo, 7)
+    }
+
+    /// Si el círculo siguiente ya está abierto y toca pasar a él.
+    pub fn abrio_el_siguiente(&self) -> bool {
+        self.mundo.circulo_abierto > self.guion.circulo
     }
 
     /// La partida tal como está, lista para escribirla.

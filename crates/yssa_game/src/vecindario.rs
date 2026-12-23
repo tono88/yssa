@@ -43,6 +43,9 @@ const ESCALA_DE_ANDAR: f32 = 47.5 / 229.0;
 const PIES_DE_ANDAR: f32 = 281.0;
 /// Px del mapa que avanza cada cuadro del paso.
 const PX_POR_CUADRO: f32 = 15.0;
+/// Lo que tiene que durar un quiebro del camino para que alguien gire:
+/// los caminos van por una rejilla y tienen escalones de un paso.
+const GIRA_EN_S: f32 = 0.22;
 
 pub fn cargar_rutinas() -> Rutinas {
     Rutinas::leer(RUTINAS_RON).expect("assets/progresion/rutinas.ron debe cargar")
@@ -87,7 +90,8 @@ impl Ventana {
 pub struct Caminante {
     pub pos: (f32, f32),
     pub anda: bool,
-    pub a_la_izquierda: bool,
+    /// Hacia dónde mira mientras anda.
+    pub mirada: crate::andar::Mirada,
     /// 1 a la vista; 0 dentro de una casa.
     pub presencia: f32,
     /// Lo que lleva andado, para elegir el cuadro del paso.
@@ -160,9 +164,9 @@ impl Caminante {
             && let Some(&p) = self.camino.last()
         {
             let d = lejos(self.pos, p);
-            if (p.0 - self.pos.0).abs() > 0.5 {
-                self.a_la_izquierda = p.0 < self.pos.0;
-            }
+            // En el mapa la y crece hacia abajo; en la pantalla, hacia arriba.
+            self.mirada
+                .girar((p.0 - self.pos.0, self.pos.1 - p.1), GIRA_EN_S, dt);
             if d <= resta {
                 self.pos = p;
                 self.camino.pop();
@@ -340,14 +344,15 @@ fn poblar(
     mut reposos: ResMut<Reposos>,
     mancha: Res<Mancha>,
 ) {
-    let rejilla = atlas.add(TextureAtlasLayout::from_grid(
-        HOJA_DE_ANDAR,
-        crate::andar::CELDAS_DE_LA_HOJA,
-        1,
-        None,
-        None,
-    ));
     for quien in ELENCO_CON_REPOSO {
+        let (hoja, columnas, filas) = crate::andar::hoja_de(quien);
+        let rejilla = atlas.add(TextureAtlasLayout::from_grid(
+            HOJA_DE_ANDAR,
+            columnas,
+            filas,
+            None,
+            None,
+        ));
         let Some(dibujo) = reposos.dibujo(&assets, quien, Postura::Cenital) else {
             continue;
         };
@@ -372,11 +377,9 @@ fn poblar(
                 ));
                 p.spawn((
                     Sprite::from_atlas_image(
-                        assets.load(format!(
-                            "arte/valle/elenco_perfil/{quien}/{quien}_perfil_hoja12_200x300.png"
-                        )),
+                        assets.load(hoja),
                         TextureAtlas {
-                            layout: rejilla.clone(),
+                            layout: rejilla,
                             index: 1,
                         },
                     ),
@@ -526,6 +529,14 @@ pub fn hacer_vida(
             cerca.insert(p.quien.to_owned());
         }
     }
+    // Hay gente del guion que todavía no tiene dibujo en el mapa: cuando
+    // el guion la pide aquí, está, y se anota para que se sepa.
+    for quien in crate::hojas::presentes_sin_dibujo(&juego.partida, &ELENCO_CON_REPOSO) {
+        if !juego.partida.mundo.cerca.contains(&quien) {
+            bitacora.anotar(format!("{} está aquí.", crate::valle::nombre(&quien)));
+        }
+        cerca.insert(quien);
+    }
     // El guion puede pedir que alguien esté cerca (Cerca("ari")).
     // Acercarse con una ficha a la vista es enseñársela a quien esté.
     if juego.partida.mundo.cerca != cerca {
@@ -599,13 +610,14 @@ pub fn dibujar_a_la_gente(
             sprite.color.set_alpha(cuerpo.presencia);
             t.translation.y = alza;
             if andando {
-                sprite.flip_x = cuerpo.a_la_izquierda;
+                sprite.flip_x = cuerpo.mirada.en_espejo(p.quien);
                 if let Some(atlas) = &mut sprite.texture_atlas {
-                    atlas.index = 1 + crate::andar::cuadro_del_paso(
+                    let paso = 1 + crate::andar::cuadro_del_paso(
                         cuerpo.andado,
                         PX_POR_CUADRO * 4.0,
                         crate::andar::TIEMPOS_DEL_PASO,
                     );
+                    atlas.index = crate::andar::celda(p.quien, cuerpo.mirada.vista, paso);
                 }
             }
             // Quien tiene la palabra hace su gesto propio.

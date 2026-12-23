@@ -96,8 +96,38 @@ volver, el juego ofrece seguir donde lo dejaste o empezar otra vez.
   carpeta de datos del usuario; `YSSA_CARPETA=/otra/ruta` la cambia.
 - Una partida que no se puede leer no se borra: se aparta como `partida_ilegible`.
 - Para probar: `?guardar=0` no lee ni escribe. Tampoco lo hacen `?dia`, `?inicio`,
-  `?perfil`, `?gente` ni el modo `F1`. `?tramo=terraza` y `?tramo=mano_ocre` guardan
+  `?perfil`, `?gente`, `?circulo` ni el modo `F1`. `?tramo=terraza` y `?tramo=mano_ocre` guardan
   cada uno en su sitio.
+
+### De un círculo al siguiente
+
+El juego encadena los siete guiones de `assets/guion/` (`circulos.rs`). Cuando el
+narrador abre el círculo siguiente, la partida pasa a él con el cuaderno, los
+saberes y lo hecho; se lee la portada del círculo nuevo y el narrador aparece
+donde toca (en casa en los dos primeros; en la cápsula después). Al llegar a uno
+de los finales del guion se lee su página y empieza otro ciclo, que recuerda
+cuántos lleva. `crates/yssa_core/tests/alcance.rs` recorre el juego entero, del
+primer lunes al final «El silencio de las cosas», solo con las reglas.
+
+- `?circulo=<n>` empieza en ese círculo con lo abierto hasta ahí (no guarda). Se
+  puede juntar con `?inicio=<zona>`, también de las hojas aparte:
+  `?circulo=1&inicio=hospital`.
+- Los lugares que no caben en el mapa del Valle están en hojas aparte
+  (`assets/mapas/LEEME.md`): se llega andando por el puente de la carpintería y
+  por el montacargas del instituto, cuando el guion los abre.
+- Dentro de la cápsula el narrador no sale mientras dura el viaje; `Q` lo acerca
+  a la cubierta para mirar lo de fuera, y moverse lo devuelve adentro.
+- Quien sale en el guion y todavía no tiene dibujo cuenta como presente en su
+  lugar: se lee «… está aquí» al margen y sus escenas ocurren.
+
+### El narrador, de frente, de espaldas y en diagonal
+
+`andar.rs` elige la fila de la hoja de andar según hacia dónde va
+(`<id>_andar_200x300.png`: perfil, frente, espaldas, diagonal de frente y diagonal
+de espaldas, nueve celdas por fila; hacia la izquierda se dibuja en espejo). Un
+cambio de rumbo de un instante no da la vuelta al dibujo. Quien aún no tiene esa
+hoja sigue con la de perfil; al llegar la suya basta añadir su nombre a
+`CON_TODAS_LAS_VISTAS`.
 
 ### Sonido
 

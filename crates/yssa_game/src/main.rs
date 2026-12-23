@@ -16,11 +16,13 @@ mod camara;
 #[cfg(not(target_arch = "wasm32"))]
 mod capturas;
 mod cel;
+mod circulos;
 mod clima;
 mod esperar;
 mod galerias;
 mod grieta;
 mod guardado;
+mod hojas;
 mod hud;
 mod interfaz;
 mod oficio;
@@ -76,6 +78,8 @@ fn main() {
             viajero::ViajeroPlugin,
         ));
     app.add_plugins((
+        circulos::CirculosPlugin,
+        hojas::HojasPlugin,
         clima::ClimaPlugin,
         esperar::EsperarPlugin,
         vegetacion::VegetacionPlugin,

@@ -401,6 +401,16 @@ impl Cond {
         }
     }
 
+    /// A quiénes pide tener cerca esta condición.
+    pub fn pide_cerca(&self) -> Vec<&str> {
+        match self {
+            Cond::Cerca(q) => vec![q],
+            Cond::Todas(v) => v.iter().flat_map(Cond::pide_cerca).collect(),
+            Cond::Cuando(c) => c.pide_cerca(),
+            _ => Vec::new(),
+        }
+    }
+
     /// La zona que pide esta condición, si pide alguna (la primera que nombre).
     pub fn zona_pedida(&self) -> Option<&str> {
         match self {
@@ -413,6 +423,37 @@ impl Cond {
 }
 
 impl Guion {
+    /// Lo que se trae del círculo anterior al empezar este: las fichas que
+    /// ya están en el cuaderno, para seguir atándolas con lo nuevo, y lo
+    /// que hace falta para releerlas. Las escenas y las citas de entonces
+    /// se quedan en su círculo.
+    pub fn heredar(&mut self, anterior: &Guion, mundo: &Mundo) {
+        let ganadas: Vec<Ficha> = anterior
+            .fichas
+            .iter()
+            .filter(|f| mundo.fichas.contains(&f.id))
+            .filter(|f| self.fichas.iter().all(|mia| mia.id != f.id))
+            .cloned()
+            .collect();
+        self.fichas.splice(0..0, ganadas);
+        for e in &anterior.enlaces {
+            if self.enlace(&e.a, &e.b).is_none() {
+                self.enlaces.push(e.clone());
+            }
+        }
+        for r in &anterior.relecturas {
+            let pendiente = mundo.fichas.contains(&r.ficha) && !mundo.hechos.contains(&r.id);
+            if pendiente && self.relecturas.iter().all(|mia| mia.id != r.id) {
+                self.relecturas.push(r.clone());
+            }
+        }
+        for l in &anterior.no_es_para_mi {
+            if self.no_es_para_mi.iter().all(|mia| mia.quien != l.quien) {
+                self.no_es_para_mi.push(l.clone());
+            }
+        }
+    }
+
     /// Las fichas que entran al cuaderno a lápiz: las de literatura.
     pub fn de_literatura(&self) -> impl Iterator<Item = &str> {
         self.fichas

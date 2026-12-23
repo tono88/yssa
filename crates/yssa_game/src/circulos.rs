@@ -1,0 +1,402 @@
+//! El hilo entero del juego: de un círculo al siguiente y hasta un final.
+//!
+//! Cada círculo tiene su guion (`assets/guion/circulo_<n>.ron`). Cuando el
+//! narrador abre el siguiente, la partida pasa a él con todo lo que lleva:
+//! el cuaderno, los saberes, los vínculos y lo hecho. Cuando la historia
+//! llega a uno de sus finales, se lee a pantalla limpia y se ofrece otro
+//! ciclo.
+
+use bevy::prelude::*;
+use yssa_core::guion::{self, Guion, Mundo};
+use yssa_core::partida::Partida;
+
+use crate::valle::{Bitacora, Dialogo, Juego, Paneles, Vista};
+
+/// Los guiones van dentro del ejecutable, como el mapa.
+const GUIONES: [&str; 7] = [
+    include_str!("../../../assets/guion/circulo_0.ron"),
+    include_str!("../../../assets/guion/circulo_1.ron"),
+    include_str!("../../../assets/guion/circulo_2.ron"),
+    include_str!("../../../assets/guion/circulo_3.ron"),
+    include_str!("../../../assets/guion/circulo_4.ron"),
+    include_str!("../../../assets/guion/circulo_5.ron"),
+    include_str!("../../../assets/guion/circulo_6.ron"),
+];
+
+/// El último círculo: el regreso.
+pub(crate) const ULTIMO: u8 = GUIONES.len() as u8 - 1;
+
+/// Los finales del guion, con el nombre que se lee al llegar. Ninguno es
+/// una derrota.
+const FINALES: [(&str, &str); 7] = [
+    ("final_cuatro_nudos", "Cuatro nudos"),
+    ("final_un_semestre", "Un semestre"),
+    ("final_sobre_nosotros", "Sobre nosotros"),
+    ("final_veinte_minutos", "Veinte minutos"),
+    ("final_veinte_minutos_tardio", "Veinte minutos"),
+    ("final_el_silencio_de_las_cosas", "El silencio de las cosas"),
+    ("final_sin_pulsos", "El silencio de las cosas"),
+];
+
+fn leer(circulo: u8) -> Guion {
+    let n = circulo.min(ULTIMO) as usize;
+    guion::leer(GUIONES[n]).unwrap_or_else(|e| panic!("assets/guion/circulo_{n}.ron: {e}"))
+}
+
+/// El guion de un círculo tal como lo lleva quien llegó a él con este
+/// mundo: con las fichas de los círculos de antes que ya tiene.
+pub(crate) fn guion_de(circulo: u8, mundo: &Mundo) -> Guion {
+    let mut g = leer(0);
+    for n in 1..=circulo.min(ULTIMO) {
+        let mut siguiente = leer(n);
+        siguiente.heredar(&g, mundo);
+        g = siguiente;
+    }
+    g
+}
+
+/// En los círculos de la cápsula el calendario del Valle no corre con el
+/// reloj de quien está dentro: lo que pasa abajo lo cuenta cada acción.
+pub(crate) fn dentro_de_la_capsula(partida: &Partida) -> bool {
+    (3..=5).contains(&partida.guion.circulo)
+}
+
+/// El final al que llegó la historia, si llegó a alguno.
+pub(crate) fn final_alcanzado(mundo: &Mundo) -> Option<&'static str> {
+    FINALES
+        .iter()
+        .find(|(marca, _)| mundo.hechos.contains(*marca))
+        .map(|(_, nombre)| *nombre)
+}
+
+/// La portada de un círculo que empieza.
+fn portada(g: &Guion) -> String {
+    format!(
+        "{}\n\n{}\n\nLo que llevas en el cuaderno viene contigo.\n\nEnter  seguir",
+        g.titulo, g.pregunta
+    )
+}
+
+/// Lo que se lee al llegar a un final.
+fn pagina_del_final(nombre: &str, p: &Partida) -> String {
+    let fichas = p.mundo.fichas.len();
+    let atadas = p.mundo.ataduras.len();
+    let mut s = format!("Final\n«{nombre}»\n");
+    s += "\nNo es una derrota. Es hasta donde llegó esta vez.\n";
+    s += &match (fichas, atadas) {
+        (0, _) => String::new(),
+        (_, 0) => "\nEl cuaderno se queda con todo lo que anotaste.\n".to_string(),
+        _ => "\nEl cuaderno se queda con todo lo que anotaste y con lo que ataste.\n".to_string(),
+    };
+    s += "\n¿Y si fuéramos árboles?\n\nEnter  otro ciclo";
+    s
+}
+
+/// La portada del ciclo que empieza después de un final.
+const OTRO_CICLO: &str = "Otro ciclo\n\n«Vuelve todo. Pero no tú.»\n\nEl Valle empieza de nuevo, un lunes, en casa.\n\nEnter  seguir";
+
+/// En qué punto del cierre está la partida.
+#[derive(Resource, Default)]
+pub(crate) struct Trama {
+    /// El final ya está en pantalla: al cerrarlo empieza otro ciclo.
+    en_el_final: bool,
+    /// Lo que hay que hacer con el narrador en el mapa tras un cambio.
+    pub(crate) colocar: Option<Colocar>,
+}
+
+/// Dónde debe aparecer el narrador cuando empieza un círculo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Colocar {
+    /// En su casa del Valle, como el primer día.
+    EnCasa,
+    /// Dentro de la cápsula, arriba, en la meseta.
+    EnLaCapsula,
+}
+
+/// El mundo de quien pide empezar en un círculo para probarlo: lo abierto
+/// hasta ahí, los saberes del Valle y, de la cápsula en adelante, ya dentro.
+pub(crate) fn mundo_de_prueba(circulo: u8) -> Mundo {
+    let mut mundo = Mundo::default();
+    let circulo = circulo.min(ULTIMO);
+    mundo.circulo_abierto = circulo;
+    if circulo >= 1 {
+        for saber in [
+            "rutas_y_cuerdas",
+            "madera_y_espera",
+            "lampara",
+            "leer_legajos",
+        ] {
+            mundo.habilidades.insert(saber.into());
+        }
+    }
+    if circulo >= 3 {
+        for hecho in ["firma_de_mara", "tres_condiciones", "entro_en_la_capsula"] {
+            mundo.hechos.insert(hecho.into());
+        }
+    }
+    mundo
+}
+
+/// Un mundo recién empezado que recuerda cuántos ciclos lleva.
+fn mundo_de_otro_ciclo(anterior: &Mundo) -> Mundo {
+    let mut mundo = Mundo::default();
+    let ciclos = anterior.claves.get("ciclos").copied().unwrap_or(0) + 1;
+    mundo.claves.insert("ciclos".into(), ciclos);
+    mundo
+}
+
+fn seguir_la_trama(
+    vista: Res<Vista>,
+    dialogo: Res<Dialogo>,
+    perfil: Res<crate::grieta::Perfil>,
+    mut trama: ResMut<Trama>,
+    mut juego: ResMut<Juego>,
+    mut paneles: ResMut<Paneles>,
+    mut bitacora: ResMut<Bitacora>,
+) {
+    if *vista != Vista::Valle || perfil.ocupado() || paneles.a_pantalla_limpia() {
+        return;
+    }
+    if trama.en_el_final {
+        // Se leyó el final: todo vuelve a empezar.
+        trama.en_el_final = false;
+        let mundo = mundo_de_otro_ciclo(&juego.partida.mundo);
+        juego.partida = Partida::nueva(guion_de(0, &mundo), mundo, 7);
+        trama.colocar = Some(Colocar::EnCasa);
+        bitacora.retomar(Vec::new());
+        paneles.leer_a_pantalla_limpia(OTRO_CICLO.to_string());
+        return;
+    }
+    // Las últimas líneas se leen antes de pasar página.
+    if !dialogo.vacio() {
+        return;
+    }
+    if let Some(nombre) = final_alcanzado(&juego.partida.mundo) {
+        trama.en_el_final = true;
+        paneles.leer_a_pantalla_limpia(pagina_del_final(nombre, &juego.partida));
+        return;
+    }
+    let p = &juego.partida;
+    if p.abrio_el_siguiente() && p.guion.circulo < ULTIMO {
+        let siguiente = p.guion.circulo + 1;
+        let nueva = p.clone().pasar_a(leer(siguiente));
+        paneles.leer_a_pantalla_limpia(portada(&nueva.guion));
+        juego.partida = nueva;
+        trama.colocar = match siguiente {
+            1 | 2 => Some(Colocar::EnCasa),
+            // La cápsula vuelve a la meseta, y de ella se sale.
+            _ => Some(Colocar::EnLaCapsula),
+        };
+    }
+}
+
+pub struct CirculosPlugin;
+
+impl Plugin for CirculosPlugin {
+    fn build(&self, app: &mut App) {
+        // Quien pide el último círculo para probarlo empieza donde empieza:
+        // en la cápsula, recién vuelta.
+        let pedido: Option<u8> = crate::valle::parametro("circulo").and_then(|c| c.parse().ok());
+        app.insert_resource(Trama {
+            en_el_final: false,
+            colocar: pedido
+                .filter(|c| *c >= ULTIMO)
+                .map(|_| Colocar::EnLaCapsula),
+        })
+        .add_systems(Update, seguir_la_trama);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cada_circulo_tiene_su_guion_y_hereda_el_cuaderno() {
+        let mut mundo = Mundo::default();
+        let primero = guion_de(0, &mundo);
+        assert_eq!(primero.circulo, 0);
+        // Con una ficha del primer círculo en el cuaderno, el segundo la trae.
+        let ficha = primero.fichas[0].id.clone();
+        mundo.fichas.insert(ficha.clone());
+        for n in 1..=ULTIMO {
+            let g = guion_de(n, &mundo);
+            assert_eq!(g.circulo, n);
+            assert!(g.fichas.iter().any(|f| f.id == ficha), "círculo {n}");
+            assert!(!g.titulo.is_empty() && !g.pregunta.is_empty());
+        }
+        // Las que no se ganaron no viajan.
+        let otra = &primero.fichas[1].id;
+        assert!(guion_de(1, &mundo).fichas.iter().all(|f| &f.id != otra));
+    }
+
+    /// El juego con lo justo para seguir la trama, en el círculo dado.
+    fn juego_en(circulo: u8) -> App {
+        let mundo = mundo_de_prueba(circulo);
+        let mut app = App::new();
+        app.insert_resource(Vista::Valle)
+            .insert_resource(Dialogo::default())
+            .insert_resource(crate::grieta::Perfil::nuevo())
+            .insert_resource(Trama::default())
+            .insert_resource(Paneles::default())
+            .insert_resource(Bitacora::default())
+            .insert_resource(Juego {
+                partida: Partida::nueva(guion_de(circulo, &mundo), mundo, 7),
+            })
+            .add_systems(Update, seguir_la_trama);
+        app
+    }
+
+    fn pagina(app: &mut App) -> Option<String> {
+        app.world_mut().resource_mut::<Paneles>().pasar_pagina()
+    }
+
+    #[test]
+    fn al_abrirse_el_siguiente_se_pasa_a_el_con_el_cuaderno() {
+        let mut app = juego_en(0);
+        app.update();
+        assert!(pagina(&mut app).is_none(), "sin abrir nada no pasa nada");
+        let ficha = {
+            let mut juego = app.world_mut().resource_mut::<Juego>();
+            let ficha = juego.partida.guion.fichas[0].id.clone();
+            juego.partida.mundo.fichas.insert(ficha.clone());
+            juego.partida.mundo.circulo_abierto = 1;
+            ficha
+        };
+        // Con algo por decir todavía, espera a que se lea.
+        app.world_mut()
+            .resource_mut::<Dialogo>()
+            .cola
+            .push(("Edda".into(), "Ven.".into()));
+        app.update();
+        assert_eq!(app.world().resource::<Juego>().partida.guion.circulo, 0);
+        app.world_mut().resource_mut::<Dialogo>().callar();
+        app.update();
+        let juego = app.world().resource::<Juego>();
+        assert_eq!(juego.partida.guion.circulo, 1);
+        assert!(juego.partida.mundo.fichas.contains(&ficha));
+        assert!(juego.partida.guion.fichas.iter().any(|f| f.id == ficha));
+        let titulo = juego.partida.guion.titulo.clone();
+        assert_eq!(
+            app.world().resource::<Trama>().colocar,
+            Some(Colocar::EnCasa)
+        );
+        let portada = pagina(&mut app).expect("la portada del círculo");
+        assert!(portada.starts_with(&titulo), "{portada}");
+        // Y no vuelve a pasar de círculo él solo.
+        app.update();
+        assert_eq!(app.world().resource::<Juego>().partida.guion.circulo, 1);
+        assert!(pagina(&mut app).is_none());
+    }
+
+    #[test]
+    fn de_la_capsula_en_adelante_se_empieza_dentro_de_ella() {
+        for circulo in 2..ULTIMO {
+            let mut app = juego_en(circulo);
+            app.world_mut()
+                .resource_mut::<Juego>()
+                .partida
+                .mundo
+                .circulo_abierto = circulo + 1;
+            app.update();
+            assert_eq!(
+                app.world().resource::<Juego>().partida.guion.circulo,
+                circulo + 1
+            );
+            assert_eq!(
+                app.world().resource::<Trama>().colocar,
+                Some(Colocar::EnLaCapsula),
+                "círculo {circulo}"
+            );
+        }
+    }
+
+    #[test]
+    fn un_final_se_lee_y_despues_empieza_otro_ciclo() {
+        let mut app = juego_en(ULTIMO);
+        {
+            let mut juego = app.world_mut().resource_mut::<Juego>();
+            juego
+                .partida
+                .mundo
+                .hechos
+                .insert("final_el_silencio_de_las_cosas".into());
+        }
+        app.update();
+        let final_ = pagina(&mut app).expect("la página del final");
+        assert!(final_.contains("El silencio de las cosas"), "{final_}");
+        // Mientras se lee no pasa nada más; al cerrarla, otro ciclo.
+        app.update();
+        let otro = pagina(&mut app).expect("la portada del otro ciclo");
+        assert!(otro.starts_with("Otro ciclo"), "{otro}");
+        let juego = app.world().resource::<Juego>();
+        assert_eq!(juego.partida.guion.circulo, 0);
+        assert_eq!(juego.partida.mundo.circulo_abierto, 0);
+        assert!(juego.partida.mundo.hechos.is_empty());
+        assert_eq!(juego.partida.mundo.claves.get("ciclos"), Some(&1));
+        assert_eq!(
+            app.world().resource::<Trama>().colocar,
+            Some(Colocar::EnCasa)
+        );
+        app.update();
+        assert!(
+            pagina(&mut app).is_none(),
+            "el ciclo nuevo no se cierra solo"
+        );
+    }
+
+    #[test]
+    fn los_finales_del_guion_se_reconocen() {
+        // Todo final que marca el guion está en la lista, y al revés.
+        let mut marcados: Vec<String> = Vec::new();
+        for texto in GUIONES {
+            let mut resto = texto;
+            while let Some(i) = resto.find("Marcar(\"final_") {
+                let desde = &resto[i + 8..];
+                let fin = desde.find('"').unwrap();
+                marcados.push(desde[..fin].to_string());
+                resto = &desde[fin..];
+            }
+        }
+        marcados.sort();
+        marcados.dedup();
+        let mut conocidos: Vec<String> = FINALES.iter().map(|(m, _)| m.to_string()).collect();
+        conocidos.sort();
+        assert_eq!(marcados, conocidos);
+        let mut mundo = Mundo::default();
+        assert_eq!(final_alcanzado(&mundo), None);
+        mundo.hechos.insert("final_cuatro_nudos".into());
+        assert_eq!(final_alcanzado(&mundo), Some("Cuatro nudos"));
+    }
+
+    #[test]
+    fn otro_ciclo_empieza_de_cero_y_lleva_la_cuenta() {
+        let mut mundo = Mundo::default();
+        mundo.fichas.insert("algo".into());
+        mundo.circulo_abierto = 6;
+        let nuevo = mundo_de_otro_ciclo(&mundo);
+        assert!(nuevo.fichas.is_empty());
+        assert_eq!(nuevo.circulo_abierto, 0);
+        assert_eq!(nuevo.claves.get("ciclos"), Some(&1));
+        assert_eq!(mundo_de_otro_ciclo(&nuevo).claves.get("ciclos"), Some(&2));
+    }
+
+    #[test]
+    fn las_portadas_no_llevan_cifras_de_tiempo() {
+        let mundo = Mundo::default();
+        for n in 0..=ULTIMO {
+            let texto = portada(&guion_de(n, &mundo));
+            assert!(texto.ends_with("Enter  seguir"));
+        }
+        assert!(dentro_de_la_capsula(&Partida::nueva(
+            guion_de(4, &mundo),
+            Mundo::default(),
+            7
+        )));
+        assert!(!dentro_de_la_capsula(&Partida::nueva(
+            guion_de(6, &mundo),
+            Mundo::default(),
+            7
+        )));
+    }
+}

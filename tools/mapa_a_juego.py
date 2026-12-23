@@ -24,6 +24,15 @@ import numpy as np
 from PIL import Image
 
 CELDA = 8
+
+# Lugares del guion que la lámina de arte todavía no pinta y que programación
+# sitúa sobre la piedra del salón, al norte de la grieta: (id, nombre, centro
+# y radios de su elipse, color). Se añaden al final de `zonas.ron` y solo
+# ocupan celdas que eran del salón. Cuando arte los pinte, se quitan de aquí.
+ZONAS_DE_MAS = [
+    ("estacion_provisional", "Estación provisional", (2420, 470), (130, 62), (96, 142, 150)),
+    ("borde_norte", "Borde norte", (2610, 78), (190, 60), (142, 96, 150)),
+]
 # La leyenda de la lámina, abajo a la izquierda, en px de la capa a media resolución.
 LEYENDA = (16, 1176, 700, 1280)
 
@@ -40,10 +49,9 @@ def main(origen: Path, destino: Path) -> None:
         im.save(destino / f"{nombre}.png", optimize=True)
 
     # Los datos viajan con la rejilla: sus índices son los de este zonas.ron.
-    for nombre in ["zonas.ron", "rincones.ron"]:
-        (destino / nombre).write_bytes((origen / nombre).read_bytes())
-
-    ron = (origen / "zonas.ron").read_text(encoding="utf-8")
+    (destino / "rincones.ron").write_bytes((origen / "rincones.ron").read_bytes())
+    ron = con_zonas_de_mas((origen / "zonas.ron").read_text(encoding="utf-8"))
+    (destino / "zonas.ron").write_text(ron, encoding="utf-8")
     colores = [
         tuple(int(c) for c in m.groups())
         for m in re.finditer(r"Zona\(id: \"[^\"]+\".*?color: \((\d+), (\d+), (\d+)\)", ron)
@@ -53,6 +61,8 @@ def main(origen: Path, destino: Path) -> None:
     indice = np.zeros((alto, ancho), dtype=np.uint8)
     for i, color in enumerate(colores):
         indice[(zonas == np.array(color, dtype=np.uint8)).all(axis=2)] = i + 1
+
+    pintar_zonas_de_mas(indice, ron)
 
     colision = np.asarray(Image.open(origen / "colision.png").convert("L")) > 127
     filas, columnas = alto // CELDA, ancho // CELDA
@@ -73,6 +83,29 @@ def main(origen: Path, destino: Path) -> None:
     abrir_puertas(rejilla, ron)
     (destino / "rejilla.bin").write_bytes(rejilla.tobytes())
     print(f"{columnas}x{filas} celdas, {len(colores)} zonas")
+
+
+def con_zonas_de_mas(ron: str) -> str:
+    """Añade a `zonas.ron` las zonas de `ZONAS_DE_MAS` que arte aún no trae."""
+    lineas = [
+        f'        Zona(id: "{i}", nombre: "{n}", forma: Elipse(cx: {c[0]}, cy: {c[1]}, rx: {r[0]}, ry: {r[1]}), '
+        f'color: ({k[0]}, {k[1]}, {k[2]}), nota: "puesta por programación (tools/mapa_a_juego.py) hasta que arte la pinte"),\n'
+        for i, n, c, r, k in ZONAS_DE_MAS
+        if f'Zona(id: "{i}"' not in ron
+    ]
+    corte = ron.index("    ],\n    rutas:")
+    return ron[:corte] + "".join(lineas) + ron[corte:]
+
+
+def pintar_zonas_de_mas(indice: np.ndarray, ron: str) -> None:
+    """Da a cada zona de más las celdas de su elipse que eran del salón."""
+    ids = [m.group(1) for m in re.finditer(r'Zona\(id: "([^"]+)"', ron)]
+    salon = ids.index("salon") + 1
+    alto, ancho = indice.shape
+    ys, xs = np.mgrid[0:alto, 0:ancho]
+    for nombre, _, (cx, cy), (rx, ry), _ in ZONAS_DE_MAS:
+        dentro = ((xs - cx) / rx) ** 2 + ((ys - cy) / ry) ** 2 <= 1.0
+        indice[dentro & (indice == salon)] = ids.index(nombre) + 1
 
 
 # Rutas de zonas.ron que cruzan una grieta por un paso estrecho.

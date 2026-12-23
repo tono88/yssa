@@ -8,9 +8,11 @@
 use bevy::image::{ImageAddressMode, ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor};
 use bevy::math::Affine2;
 use bevy::prelude::*;
+#[cfg(test)]
+use yssa_core::guion::Mundo;
 use yssa_core::guion::{self, Dia};
 use yssa_core::mapa::{self, Mapa};
-use yssa_core::partida::{Balance, Mundo, Partida, Suceso};
+use yssa_core::partida::{Balance, Partida, Suceso};
 use yssa_core::progresion::{self, Camara, Progresion};
 use yssa_core::relieve::alza_en;
 
@@ -27,9 +29,16 @@ pub(crate) struct InterfazEscrita;
 
 impl Plugin for VallePlugin {
     fn build(&self, app: &mut App) {
-        let guion = guion::leer(GUION_CIRCULO_0).expect("assets/guion/circulo_0.ron debe cargar");
+        // Quien prueba puede pedir un círculo (`?circulo=<n>`): llega a él
+        // con lo puesto, sin el cuaderno de los anteriores.
+        let mundo = crate::circulos::mundo_de_prueba(
+            parametro("circulo")
+                .and_then(|c| c.parse().ok())
+                .unwrap_or(0),
+        );
+        let guion = crate::circulos::guion_de(mundo.circulo_abierto, &mundo);
         // El círculo empieza un lunes a las siete, en casa.
-        let mut partida = Partida::nueva(guion, Mundo::default(), 7);
+        let mut partida = Partida::nueva(guion, mundo, 7);
         // Quien prueba puede pedir otro día: lo de antes pasa sin él.
         partida.avanzar(segundos_hasta_el_dia(
             parametro("dia").as_deref(),
@@ -98,6 +107,7 @@ impl Plugin for VallePlugin {
 
 /// El guion y el mapa van dentro del ejecutable para que la versión web no
 /// dependa de leer archivos. Las capas pintadas sí se cargan como imágenes.
+#[cfg(test)]
 const GUION_CIRCULO_0: &str = include_str!("../../../assets/guion/circulo_0.ron");
 const ZONAS_RON: &str = include_str!("../../../assets/mapas/valle_c0/zonas.ron");
 /// El Valle por regiones: puertas, claves y cámaras (provisional hasta que
@@ -493,12 +503,12 @@ fn salida(mapa: &Mapa) -> (f32, f32) {
 
 /// Para pruebas: empezar en otra zona. En la web, `?inicio=mirador`; en el
 /// escritorio, la variable `YSSA_INICIO=mirador`.
-fn inicio_pedido() -> Option<String> {
+pub(crate) fn inicio_pedido() -> Option<String> {
     parametro("inicio")
 }
 
 /// El punto de aparición: el pedido para pruebas, si existe, o la casa.
-fn aparicion(mapa: &Mapa, pedido: Option<&str>) -> (f32, f32) {
+pub(crate) fn aparicion(mapa: &Mapa, pedido: Option<&str>) -> (f32, f32) {
     match pedido.and_then(|z| centro_de(mapa, z)) {
         Some(centro) => sitio_despejado(mapa, centro, Some(salida(mapa))),
         None => salida(mapa),
@@ -619,6 +629,24 @@ impl Paneles {
         }
     }
 
+    /// Algo que se lee con el mundo detenido, hasta pulsar Enter: un
+    /// círculo que empieza, un final.
+    pub(crate) fn leer_a_pantalla_limpia(&mut self, texto: String) {
+        self.apertura = Some(texto);
+        self.cuaderno = false;
+    }
+
+    /// Lo que hay a pantalla limpia, y lo da por leído.
+    #[cfg(test)]
+    pub(crate) fn pasar_pagina(&mut self) -> Option<String> {
+        self.apertura.take()
+    }
+
+    /// Si hay algo a pantalla limpia esperando a que se lea.
+    pub(crate) fn a_pantalla_limpia(&self) -> bool {
+        self.apertura.is_some() || !self.balances.is_empty()
+    }
+
     /// Lo que se oye del cuaderno: abierto, fallos y si se abre un círculo.
     pub(crate) fn oido(&self) -> (bool, u32, bool) {
         (self.cuaderno, self.fallos, self.apertura.is_some())
@@ -709,8 +737,8 @@ struct FranjaDeLuz;
 /// Hacia dónde mira el narrador y si camina: elige la fila de su hoja de sprites.
 #[derive(Component, Default)]
 pub struct Figura {
-    /// 0 abajo, 1 arriba, 2 izquierda, 3 derecha (el orden de la hoja).
-    direccion: usize,
+    /// Hacia dónde mira: de frente, de espaldas, de lado o en diagonal.
+    mirada: crate::andar::Mirada,
     andando: bool,
     reloj: f32,
     /// Hacia dónde va, aunque ya haya soltado las teclas: frena andando.
@@ -725,6 +753,9 @@ pub struct Figura {
 
 /// Lo que avanza el narrador en un paso entero por el mapa, en px.
 const CICLO_DEL_PASO: f32 = 92.0;
+/// Lo que tiene que durar un rumbo nuevo para que el narrador gire: lo
+/// justo para que soltar dos teclas a destiempo no le dé la vuelta.
+const GIRA_EN_S: f32 = 0.05;
 use crate::andar::TIEMPOS_DEL_PASO;
 
 impl Figura {
@@ -764,7 +795,7 @@ const ESCALA_DEL_PERFIL: f32 = 47.5 / 229.0;
 const PIES_DEL_PERFIL: f32 = 279.0;
 
 /// El narrador quieto en el mapa, respirando: uno por dirección (el orden
-/// de `Figura::direccion`).
+/// de `Mirada::de_reposo`).
 #[derive(Component)]
 pub struct NarradorQuieto(usize);
 /// Segundos de pie antes de pasar de la pose de la hoja a reposar.
@@ -1141,6 +1172,7 @@ fn crear_mapa(
         DelMapa,
     ));
 
+    let (hoja_de_andar, columnas, filas) = crate::andar::hoja_de("narrador");
     // El narrador, con la hoja de sprites de arte: una animación por fila.
     let rejilla = atlas.add(TextureAtlasLayout::from_grid(
         UVec2::splat(CUADRO_PX),
@@ -1179,12 +1211,12 @@ fn crear_mapa(
             // grietas, que aguanta la vista de cerca.
             n.spawn((
                 Sprite::from_atlas_image(
-                    assets.load("arte/valle/narrador_perfil/narrador_perfil_hoja12_200x300.png"),
+                    assets.load(hoja_de_andar),
                     TextureAtlas {
                         layout: atlas.add(TextureAtlasLayout::from_grid(
                             HOJA_DE_PERFIL,
-                            crate::andar::CELDAS_DE_LA_HOJA,
-                            1,
+                            columnas,
+                            filas,
                             None,
                             None,
                         )),
@@ -1292,11 +1324,17 @@ fn cambiar_de_vista(
     mut paneles: ResMut<Paneles>,
     mundo: Res<ProgresionDelValle>,
     perfil: Res<crate::grieta::Perfil>,
+    hojas: Res<crate::hojas::Hojas>,
 ) {
     if pulsadas.una(KeyCode::F1) && pruebas_permitidas() {
         depurar.0 = !depurar.0;
     }
     if leyendo_balance(&vista, &paneles) {
+        return;
+    }
+    // Las cámaras por las que se sube la mirada están en el Valle; en las
+    // hojas aparte la Q es de la cápsula (`hojas::mirar_afuera`).
+    if *vista == Vista::Valle && !hojas.en_el_valle() {
         return;
     }
     match *vista {
@@ -1381,6 +1419,7 @@ fn caminar(
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
     perfil: Res<crate::grieta::Perfil>,
+    mut hojas: ResMut<crate::hojas::Hojas>,
     mut narrador: Query<(&mut Transform, &mut Figura), With<Narrador>>,
 ) {
     // Con el cuaderno abierto, las teclas de andar recorren las fichas; y
@@ -1389,6 +1428,7 @@ fn caminar(
         || leyendo_balance(&vista, &paneles)
         || paneles.cuaderno
         || perfil.ocupado()
+        || hojas.cambiando()
     {
         return;
     }
@@ -1420,14 +1460,10 @@ fn caminar(
         }
     }
     if !quieto {
-        figura.direccion = if d.x != 0.0 {
-            if d.x < 0.0 { 2 } else { 3 }
-        } else if d.y > 0.0 {
-            1
-        } else {
-            0
-        };
         figura.rumbo = d.normalize();
+        figura
+            .mirada
+            .girar((d.x, d.y), GIRA_EN_S, time.delta_secs());
     }
     // Coge el paso al arrancar y lo suelta al parar: no sale ni se queda
     // clavado de golpe.
@@ -1442,7 +1478,14 @@ fn caminar(
         // atravesar nada. El tope solo evita un salto tras una pausa larga.
         let paso = figura.rumbo * VELOCIDAD_NARRADOR * figura.brio * dt;
         let origen = tr.translation.truncate();
-        let destino = andar(mapa, origen, paso);
+        let mut destino = andar(mapa, origen, paso);
+        // Con la cápsula cerrada no se sale de ella.
+        if crate::hojas::encerrado(&juego.partida)
+            && hojas.dentro_de_la_capsula(a_px(mapa, origen))
+            && !hojas.dentro_de_la_capsula(a_px(mapa, destino))
+        {
+            destino = origen;
+        }
         let avance = destino.distance(origen);
         // Contra un muro no se patalea.
         figura.avanza = avance > paso.length() * 0.2;
@@ -1458,8 +1501,17 @@ fn caminar(
         0.0
     };
 
+    // Quien echa a andar deja de mirar por la cubierta.
+    if !quieto && hojas.mira_afuera() {
+        hojas.volver_adentro();
+    }
     let (x, y) = a_px(mapa, tr.translation.truncate());
-    let zona = mapa.zona_en(x, y).map(|z| z.id.as_str());
+    // Mirando lo de fuera desde la cápsula, lo que cuenta es lo de fuera.
+    let zona = if hojas.mira_afuera() {
+        Some("sala")
+    } else {
+        mapa.zona_en(x, y).map(|z| z.id.as_str())
+    };
     if zona != juego.partida.mundo.zona.as_deref() {
         let sucesos = juego.partida.mover_a(zona);
         contar(
@@ -1511,6 +1563,10 @@ fn correr_el_reloj(
     }
     // El balance detiene el mundo hasta que el jugador lo lee.
     if reloj.en_pausa || leyendo_balance(&vista, &paneles) || juego.partida.terminada() {
+        return;
+    }
+    // Dentro de la cápsula el calendario del Valle no va con este reloj.
+    if crate::circulos::dentro_de_la_capsula(&juego.partida) {
         return;
     }
     let ritmo = MINUTOS_POR_SEGUNDO * 60.0;
@@ -2539,8 +2595,16 @@ pub fn seguir_al_narrador(
         let cerca = cercania.0 * encuadre(vista.y);
         let vista = vista / cerca;
         let margen = (Vec2::new(w as f32, h as f32) - vista).max(Vec2::ZERO) / 2.0;
-        c.translation.x = n.translation.x.clamp(-margen.x, margen.x);
-        c.translation.y = n.translation.y.clamp(-margen.y, margen.y);
+        // Cada hoja tiene su sitio en el mundo: la cámara no sale de la suya.
+        let centro = a_mundo(mapa, mapa.centro());
+        c.translation.x = n
+            .translation
+            .x
+            .clamp(centro.x - margen.x, centro.x + margen.x);
+        c.translation.y = n
+            .translation
+            .y
+            .clamp(centro.y - margen.y, centro.y + margen.y);
         altura.ancla = a_sala(mapa, c.translation.truncate());
         altura.encuadre_mapa = vista.y * metros_por_px;
         1.0 / cerca
@@ -2590,22 +2654,18 @@ pub fn animar_narrador(
         (&NarradorQuieto, &mut Sprite, &mut Visibility),
         (Without<DibujoNarrador>, Without<NarradorAndando>),
     >,
-    mut a_la_izquierda: Local<bool>,
 ) {
     let (Ok(figura), Ok(hoja), Ok((mut sprite, mut visible))) =
         (narrador.single(), dibujo.single(), andando.single_mut())
     else {
         return;
     };
-    // De perfil mira hacia donde anduvo por última vez de lado.
-    match figura.direccion {
-        2 => *a_la_izquierda = true,
-        3 => *a_la_izquierda = false,
-        _ => {}
-    }
-    let cuadro = figura.cuadro();
-    if sprite.flip_x != *a_la_izquierda {
-        sprite.flip_x = *a_la_izquierda;
+    // Con la hoja de todas las vistas se le ve como va; con la de perfil,
+    // mirando hacia donde anduvo por última vez de lado.
+    let cuadro = crate::andar::celda("narrador", figura.mirada.vista, figura.cuadro());
+    let en_espejo = figura.mirada.en_espejo("narrador");
+    if sprite.flip_x != en_espejo {
+        sprite.flip_x = en_espejo;
     }
     if let Some(atlas) = &mut sprite.texture_atlas
         && atlas.index != cuadro
@@ -2615,9 +2675,10 @@ pub fn animar_narrador(
     // Tras un momento quieto pasa a sus tiras de reposo, las de la dirección
     // en que mira. Todos sus dibujos llevan la transparencia de la hoja de
     // siempre (al mirar por una cámara se desvanece).
+    let mira = figura.mirada.de_reposo();
     let reposa = figura.lleva_quieto() >= TARDA_EN_REPOSAR
         && !reposos.parado()
-        && quietos.iter().any(|(q, ..)| q.0 == figura.direccion);
+        && quietos.iter().any(|(q, ..)| q.0 == mira);
     let ver = |si: bool| {
         if si {
             Visibility::Inherited
@@ -2631,7 +2692,7 @@ pub fn animar_narrador(
         sprite.color.set_alpha(alfa);
     }
     for (q, mut s, mut v) in &mut quietos {
-        v.set_if_neq(ver(reposa && q.0 == figura.direccion));
+        v.set_if_neq(ver(reposa && q.0 == mira));
         if s.color.alpha() != alfa {
             s.color.set_alpha(alfa);
         }

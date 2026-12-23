@@ -168,8 +168,16 @@ fn lo_que_crece(zona: Option<&str>) -> (f32, &'static [&'static str]) {
             | "carpinteria_sala"
             | "casa_orla_entrada"
             | "casa_edda_corredor"
-            | "salon",
+            | "salon"
+            | "capsula"
+            | "cobertizo"
+            | "gimnasio"
+            | "taller_arno"
+            | "hospital",
         ) => (0.0, CAMPO),
+        // Arriba, en la meseta, casi nada; en el patio, lo que alguien cuida.
+        Some("meseta") => (0.10, CAMPO),
+        Some("patio_del_viajero") => (0.22, CASA),
         Some(z)
             if z.starts_with("casa_")
                 || matches!(
@@ -227,8 +235,8 @@ pub(crate) fn sembrar(mapa: &Mapa, oficio: &Oficio) -> Vec<Planta> {
     let mut plantas = Vec::new();
     for j in 0..(alto as f32 / PASO) as i32 {
         for i in 0..(ancho as f32 / PASO) as i32 {
-            let x = (i as f32 + 0.15 + 0.7 * azar(i, j, 1)) * PASO;
-            let y = (j as f32 + 0.15 + 0.7 * azar(i, j, 2)) * PASO;
+            let x = (i as f32 + 0.15 + 0.7 * azar(i, j, 1)) * PASO + mapa.origen().0;
+            let y = (j as f32 + 0.15 + 0.7 * azar(i, j, 2)) * PASO + mapa.origen().1;
             // Donde se pisa, y con sitio alrededor: ni en un muro ni al filo.
             if !mapa.caminable(x, y)
                 || !mapa.caminable(x - 9.0, y)
@@ -324,23 +332,16 @@ fn cede(dibujo: &str) -> f32 {
     }
 }
 
-fn crear(
-    mut commands: Commands,
-    asset_server: Res<AssetServer>,
-    mapa: Res<MapaDelValle>,
-    oficio: Res<OficioDelValle>,
-) {
-    let hoja: Handle<Image> = asset_server.load(HOJA);
-    let mapa = &mapa.0;
-    let dibujo = |nombre: &str, del_reves: bool| Sprite {
-        image: hoja.clone(),
-        rect: Some(celda(nombre)),
-        flip_x: del_reves,
-        ..default()
-    };
-    for p in sembrar(mapa, &oficio.0) {
+/// Planta una hoja entera: lo que crece en cada una de sus zonas.
+pub(crate) fn plantar(commands: &mut Commands, hoja: &Handle<Image>, mapa: &Mapa, oficio: &Oficio) {
+    for p in sembrar(mapa, oficio) {
         commands.spawn((
-            dibujo(p.dibujo, p.del_reves),
+            Sprite {
+                image: hoja.clone(),
+                rect: Some(celda(p.dibujo)),
+                flip_x: p.del_reves,
+                ..default()
+            },
             pie(),
             Transform::from_translation(a_mundo(mapa, p.sitio).extend(z_de_pie(p.sitio.1)))
                 .with_scale(Vec3::splat(p.escala)),
@@ -355,6 +356,28 @@ fn crear(
             DelMapa,
         ));
     }
+}
+
+/// La hoja de dibujos de lo que crece.
+pub(crate) fn hoja_de_dibujos(asset_server: &AssetServer) -> Handle<Image> {
+    asset_server.load(HOJA)
+}
+
+fn crear(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    mapa: Res<MapaDelValle>,
+    oficio: Res<OficioDelValle>,
+) {
+    let hoja: Handle<Image> = asset_server.load(HOJA);
+    let mapa = &mapa.0;
+    let dibujo = |nombre: &str, del_reves: bool| Sprite {
+        image: hoja.clone(),
+        rect: Some(celda(nombre)),
+        flip_x: del_reves,
+        ..default()
+    };
+    plantar(&mut commands, &hoja, mapa, &oficio.0);
     let mut de_oficio = |cosa: DelOficio, sitio: (f32, f32), nombre: &str, cede_esto: f32| {
         commands.spawn((
             dibujo(nombre, false),

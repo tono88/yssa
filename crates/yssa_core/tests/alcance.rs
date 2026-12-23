@@ -62,11 +62,18 @@ fn es_asiento(g: &Guion, id: &str) -> bool {
 }
 
 /// Juega el círculo entero, hora a hora, pasando por todas las zonas.
-fn jugar(mut p: Partida, atar: bool) -> Partida {
+fn jugar(p: Partida, atar: bool) -> Partida {
+    jugar_sin(p, atar, &[])
+}
+
+/// Lo mismo, sin hacer nunca lo que se le dice que evite y actuando antes
+/// de quedarse quieto: así sigue el camino largo y no los finales tempranos.
+fn jugar_sin(mut p: Partida, atar: bool, evita: &[&str]) -> Partida {
+    let actua_antes = !evita.is_empty();
     let zonas = zonas(&p.guion);
     let horas = p.guion.semanas as u64 * 7 * 24;
     for _ in 0..horas {
-        if p.mundo.circulo_abierto > 0 {
+        if p.mundo.circulo_abierto > p.guion.circulo {
             break;
         }
         // Las fichas a lápiz que alguien puede releer, de una en una.
@@ -82,27 +89,15 @@ fn jugar(mut p: Partida, atar: bool) -> Partida {
             p.llevar(ficha.as_deref());
             for zona in &zonas {
                 p.mover_a(Some(zona));
+                let cerca = cerca_en(&p, zona);
+                if actua_antes {
+                    p.acercarse(cerca.clone());
+                    hacer_lo_que_haya(&mut p, evita);
+                }
                 // Esperar también es actuar.
                 p.mundo.quieto_segundos = 120.0;
-                let cerca = cerca_en(&p, zona);
                 p.acercarse(cerca);
-                loop {
-                    // En cada asiento se sienta una sola vez: después el
-                    // recorrido ya espera por su cuenta, hora a hora.
-                    let a_mano: Vec<String> = p
-                        .al_alcance()
-                        .iter()
-                        .filter(|id| !(es_asiento(&p.guion, id) && p.mundo.hechos.contains(**id)))
-                        .map(|s| (*s).to_owned())
-                        .collect();
-                    let antes = p.mundo.hechos.len();
-                    for id in a_mano {
-                        p.explorar(&id);
-                    }
-                    if p.mundo.hechos.len() == antes {
-                        break;
-                    }
-                }
+                hacer_lo_que_haya(&mut p, evita);
                 p.mundo.quieto_segundos = 0.0;
             }
         }
@@ -135,6 +130,28 @@ fn jugar(mut p: Partida, atar: bool) -> Partida {
         p.avanzar(3600.0);
     }
     p
+}
+
+/// Hace todo lo que la zona ofrece, hasta que no quede nada nuevo.
+fn hacer_lo_que_haya(p: &mut Partida, evita: &[&str]) {
+    loop {
+        // En cada asiento se sienta una sola vez: después el
+        // recorrido ya espera por su cuenta, hora a hora.
+        let a_mano: Vec<String> = p
+            .al_alcance()
+            .iter()
+            .filter(|id| !(es_asiento(&p.guion, id) && p.mundo.hechos.contains(**id)))
+            .filter(|id| !evita.contains(*id))
+            .map(|s| (*s).to_owned())
+            .collect();
+        let antes = p.mundo.hechos.len();
+        for id in a_mano {
+            p.explorar(&id);
+        }
+        if p.mundo.hechos.len() == antes {
+            break;
+        }
+    }
 }
 
 #[test]
@@ -182,4 +199,45 @@ fn todas_las_fichas_se_consiguen_jugando() {
         faltan.is_empty(),
         "fichas que no se consiguen jugando: {faltan:?}"
     );
+}
+
+fn circulo(n: u8) -> Guion {
+    let ruta = format!(
+        "{}/../../assets/guion/circulo_{n}.ron",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    guion::leer(&std::fs::read_to_string(ruta).unwrap()).unwrap()
+}
+
+/// Lo que acaba la historia antes de tiempo: quien quiere llegar al final
+/// del último círculo no lo hace.
+const CAMINO_LARGO: &[&str] = &[
+    "volvio_en_el_proximo_paquete",
+    "propuesta_estudiar_primero",
+    "volvio_a_los_veinte_minutos",
+    "volvio_antes_del_limite",
+];
+
+/// El juego entero, de la primera mañana en el Valle al patio del final:
+/// cada círculo se abre jugando y el último acaba en su final.
+#[test]
+fn el_juego_entero_se_juega_hasta_el_final() {
+    let mut p = Partida::nueva(circulo(0), Mundo::default(), 7);
+    for n in 0..=6u8 {
+        if n > 0 {
+            p = p.pasar_a(circulo(n));
+        }
+        p = jugar_sin(p, true, CAMINO_LARGO);
+        if n < 6 {
+            assert!(
+                p.abrio_el_siguiente(),
+                "el círculo {n} no abre el siguiente (semana {})",
+                p.instante().semana
+            );
+        }
+    }
+    assert!(p.mundo.hechos.contains("final_el_silencio_de_las_cosas"));
+    // El cuaderno llega entero: lo ganado en cada círculo sigue en él.
+    assert!(p.guion.fichas.len() > 150);
+    assert!(p.fichas_por_recientes().len() > 100);
 }
