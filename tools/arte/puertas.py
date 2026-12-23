@@ -4,6 +4,8 @@ que se pasa y el portón de tablas de las galerías.
 Saca en assets/arte/valle/piezas/:
 - felpudo.png (120x72): una esterilla trenzada, vista desde arriba.
 - porton.png (160x208): tres tablas, dos travesaños y la tranca.
+- bandera.png (64x92): la estaca con el trapo rojo de la brigada, como la de
+  la boca, para marcar el camino.
 - manta.png (208x176): la manta de la cama de casa, para taparse al dormir.
 
 Son dibujos provisionales de programación, a lápiz de color como el resto.
@@ -89,10 +91,24 @@ def manta(fondo="assets/mapas/interiores/fondo.png"):
     return borde_blando(rayado(im, 7, fuerza=18))
 
 
+def bandera():
+    w, h = 64, 92
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    # dos piedras que sujetan la estaca
+    for x, y, r in ((8, 76, 11), (24, 79, 12)):
+        d.ellipse((x - 2, y - 2, x + 2 * r, y + r), fill=(222, 212, 194, 255), outline=(176, 162, 142, 255), width=2)
+    d.rounded_rectangle((14, 6, 23, h - 8), 4, fill=(158, 124, 90, 255), outline=(112, 84, 60, 255), width=2)
+    d.polygon([(22, 8), (58, 12), (56, 36), (22, 31)], fill=(206, 92, 78, 255), outline=(150, 62, 54, 255))
+    d.line((22, 31, 56, 36), fill=(232, 150, 132, 255), width=2)
+    return borde_blando(rayado(im, 11, fuerza=20), 0.8)
+
+
 def main(salida):
     os.makedirs(salida, exist_ok=True)
     felpudo().save(os.path.join(salida, "felpudo.png"))
     porton().save(os.path.join(salida, "porton.png"))
+    bandera().save(os.path.join(salida, "bandera.png"))
     manta().save(os.path.join(salida, "manta.png"))
 
 
