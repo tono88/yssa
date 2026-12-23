@@ -32,6 +32,7 @@ mod interiores;
 mod oficio;
 mod persona;
 mod planos;
+mod puertas;
 mod relieve;
 mod reloj;
 mod reposo;

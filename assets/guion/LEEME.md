@@ -172,7 +172,8 @@ Salió del playtest de la deducción (2/5: «se siente como probar combinaciones
    porque el jugador no los ve.
 2. **El tiempo se deja pasar sentándose.** No hay botón de «esperar». Un `Descubrimiento` cuyo
    efecto incluye `Marcar("pasar_el_tiempo")` es un lugar donde sentarse (la silla de más, una
-   silla de la carpintería, el escalón de Orla): el reloj avanza hasta el siguiente evento y el
+   silla de la carpintería, el escalón de Orla): el reloj avanza hasta el siguiente evento, o hasta
+   que se acaba el rato que dice su `que` (la mañana, la tarde, la noche, un día entero), y el
    mundo sigue alrededor. Los eventos con ventana siguen corriendo mientras tanto.
 
 ## Reglas de canon que el guion no rompe

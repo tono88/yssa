@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::guion::{Cond, Efecto, Evento, Guion, Instante, Linea, TipoFallo};
+use crate::guion::{Cond, Descubrimiento, Efecto, Evento, Guion, Instante, Linea, TipoFallo};
 
 pub use crate::guion::Mundo;
 
@@ -366,19 +366,33 @@ impl Partida {
         sucesos
     }
 
-    /// Descubrimientos al alcance en la zona actual.
+    /// Descubrimientos al alcance en la zona actual. Primero lo que se hace
+    /// una vez; después los asientos, que no se gastan y taparían lo demás;
+    /// y al final lo que acaba la historia.
     pub fn al_alcance(&self) -> Vec<&str> {
         let Some(zona) = self.mundo.zona.as_deref() else {
             return Vec::new();
         };
-        self.guion
+        let mut a_mano: Vec<&Descubrimiento> = self
+            .guion
             .descubrimientos
             .iter()
             .filter(|d| d.zona == zona)
             .filter(|d| es_asiento(&d.efectos) || !self.mundo.hechos.contains(&d.id))
             .filter(|d| d.requiere.se_cumple(&self.mundo, &self.guion.llave))
-            .map(|d| d.id.as_str())
-            .collect()
+            .collect();
+        a_mano.sort_by_key(|d| (self.es_un_final(&d.id), es_asiento(&d.efectos)));
+        a_mano.into_iter().map(|d| d.id.as_str()).collect()
+    }
+
+    /// Si hacer eso lleva derecho a un final: de ahí no se vuelve.
+    pub fn es_un_final(&self, id: &str) -> bool {
+        self.guion.escenas.iter().any(|e| {
+            e.cuando == Cond::Hizo(id.to_owned())
+                && e.efectos
+                    .iter()
+                    .any(|x| matches!(x, Efecto::Marcar(m) if m.starts_with("final_")))
+        })
     }
 
     /// El jugador se acerca a mirar un descubrimiento que está a su alcance.
@@ -390,13 +404,18 @@ impl Partida {
         let Some(d) = self.guion.descubrimientos.iter().find(|d| d.id == id) else {
             return sucesos;
         };
-        let (efectos, ficha) = (d.efectos.clone(), d.da_ficha.clone());
+        let (mut efectos, ficha) = (d.efectos.clone(), d.da_ficha.clone());
+        let sentado = es_asiento(&efectos).then(|| lo_que_dura(&d.que, self.instante().hora));
+        efectos.retain(|e| !matches!(e, Efecto::Marcar(m) if m == PASAR_EL_TIEMPO));
         self.mundo.hechos.insert(id.to_owned());
         sucesos.push(Suceso::Descubrimiento { id: id.to_owned() });
         if let Some(f) = ficha {
             self.dar_ficha(&f, &mut sucesos);
         }
         self.aplicar(&efectos, &mut sucesos);
+        if let Some(minutos) = sentado {
+            self.pasar_el_tiempo(minutos, &mut sucesos);
+        }
         self.reaccionar(&mut sucesos);
         sucesos
     }
@@ -719,16 +738,17 @@ impl Partida {
         }
         // Sentarse no deja huella: es una orden de dejar correr el reloj.
         if self.mundo.hechos.remove(PASAR_EL_TIEMPO) {
-            self.pasar_el_tiempo(sucesos);
+            self.pasar_el_tiempo(MINUTOS_POR_SEMANA, sucesos);
         }
     }
 
-    /// El reloj corre hasta que se abre el siguiente evento. Las ventanas que
-    /// ya estaban abiertas siguen corriendo y pueden perderse mientras tanto.
-    fn pasar_el_tiempo(&mut self, sucesos: &mut Vec<Suceso>) {
+    /// El reloj corre hasta que se abre el siguiente evento, o hasta que se
+    /// acaba el rato que se dijo. Las ventanas que ya estaban abiertas siguen
+    /// corriendo y pueden perderse mientras tanto.
+    fn pasar_el_tiempo(&mut self, minutos: u64, sucesos: &mut Vec<Suceso>) {
         let inicio = self.minuto;
         // Como mucho una semana: sentado también se acaba el domingo.
-        let tope = inicio + MINUTOS_POR_SEMANA;
+        let tope = inicio + minutos.min(MINUTOS_POR_SEMANA);
         let mut llego = false;
         while self.minuto < tope && !self.terminada() && !llego {
             let antes = sucesos.len();
@@ -771,6 +791,32 @@ fn es_asiento(efectos: &[Efecto]) -> bool {
     efectos
         .iter()
         .any(|e| matches!(e, Efecto::Marcar(m) if m == PASAR_EL_TIEMPO))
+}
+
+/// Los minutos que dura un asiento, por lo que dice de sí mismo: el que
+/// promete una noche no se lleva la semana. Si no promete nada, hasta lo
+/// siguiente que pase.
+fn lo_que_dura(que: &str, (h, m): (u8, u8)) -> u64 {
+    const DIA: u64 = 24 * 60;
+    let ahora = h as u64 * 60 + m as u64;
+    let hasta = |hora: u64| match (hora * 60 + DIA - ahora) % DIA {
+        // Fuera de su hora no se espera un día entero a que vuelva.
+        0 => DIA / 2,
+        n => n.min(DIA / 2),
+    };
+    if que.contains("día entero") {
+        DIA
+    } else if que.contains("noche") {
+        hasta(7)
+    } else if que.contains("la mañana") {
+        hasta(12)
+    } else if que.contains("la tarde") {
+        hasta(19)
+    } else if que.contains("hasta que terminen") {
+        120
+    } else {
+        MINUTOS_POR_SEMANA
+    }
 }
 
 /// Qué cambió entre dos estados, ordenado por nombre.
@@ -1028,7 +1074,8 @@ mod tests {
     fn sentarse_deja_correr_el_reloj_hasta_el_siguiente_evento() {
         let mut p = partida();
         p.mover_a(Some("casa"));
-        assert_eq!(p.al_alcance(), ["silla", "porton"]);
+        // El asiento va al final: no se gasta y taparía lo demás.
+        assert_eq!(p.al_alcance(), ["porton", "silla"]);
         let s = p.explorar("silla");
         // De las 7:00 a las 16:00 del lunes.
         assert!(hay(
@@ -1053,6 +1100,34 @@ mod tests {
         ));
         let i = p.instante();
         assert_eq!((i.dia, i.hora), (Dia::Sabado, (8, 0)));
+    }
+
+    #[test]
+    fn un_asiento_dura_lo_que_dice() {
+        let noche = "Quedarse a dormir aquí esta noche.";
+        assert_eq!(lo_que_dura(noche, (22, 0)), 9 * 60);
+        assert_eq!(lo_que_dura(noche, (3, 0)), 4 * 60);
+        assert_eq!(lo_que_dura("Sentarse deja pasar la mañana.", (8, 30)), 210);
+        assert_eq!(lo_que_dura("Sentarse deja pasar la tarde.", (16, 0)), 180);
+        // Fuera de su hora, medio día como mucho.
+        assert_eq!(lo_que_dura("Sentarse deja pasar la tarde.", (20, 0)), 720);
+        assert_eq!(lo_que_dura("La silla de más.", (8, 0)), MINUTOS_POR_SEMANA);
+        // Ningún asiento de los guiones se lleva más de un día sin decirlo.
+        for n in 0..=6 {
+            let ruta = format!(
+                "{}/../../assets/guion/circulo_{n}.ron",
+                env!("CARGO_MANIFEST_DIR")
+            );
+            let g = leer(&std::fs::read_to_string(ruta).unwrap()).unwrap();
+            for d in g.descubrimientos.iter().filter(|d| es_asiento(&d.efectos)) {
+                assert!(
+                    lo_que_dura(&d.que, (9, 0)) <= 24 * 60,
+                    "{}: {}",
+                    d.id,
+                    d.que
+                );
+            }
+        }
     }
 
     #[test]

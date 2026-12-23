@@ -1618,7 +1618,13 @@ fn caminar(
     } else {
         mapa.zona_en(x, y).map(|z| z.id.as_str())
     };
+    // Un sitio cerrado no cuenta como estar en él: solo se lee por qué.
+    let cerrada = zona.and_then(|z| crate::puertas::no_se_entra(&juego.partida, z));
+    let zona = zona.filter(|_| cerrada.is_none());
     if zona != juego.partida.mundo.zona.as_deref() {
+        if let Some(dice) = cerrada {
+            bitacora.anotar(dice.to_owned());
+        }
         let sucesos = juego.partida.mover_a(zona);
         contar(
             &juego.partida,
@@ -1787,6 +1793,9 @@ fn rodeo(libre: &impl Fn(Vec2) -> bool, p: Vec2, avance: Vec2) -> Option<Vec2> {
     None
 }
 
+/// Lo que el guion apunta en una zona pero solo ocurre dentro de su cámara.
+const LO_MARCA_LA_CAMARA: [&str; 1] = ["se_acabo_la_vela"];
+
 /// Lo que el narrador puede mirar ahora mismo. Un rincón del mapa pide,
 /// además de estar en su zona, acercarse a él.
 /// `dentro` son las casas cuando se está bajo techo: lo que en la zona de
@@ -1806,6 +1815,8 @@ fn a_mano<'a>(
         .filter(|id| !crate::banco::es_del_banco(id))
         // Ni lo que la agenda del ensayo cuenta por horas.
         .filter(|id| !crate::agenda::es_tarea(id))
+        // Ni lo que solo puede pasar dentro de una cámara: lo marca ella.
+        .filter(|id| !LO_MARCA_LA_CAMARA.contains(id))
         .find(|id| mapa.rincon(id).is_none() || mapa.alcanza_rincon(id, x, y))
 }
 
@@ -1820,11 +1831,14 @@ fn explorar(
     mut paneles: ResMut<Paneles>,
     perfil: Res<crate::grieta::Perfil>,
     (hojas, interiores): (Res<crate::hojas::Hojas>, Res<crate::interiores::Interiores>),
+    mut avisado: Local<Option<String>>,
 ) {
+    // Con alguien hablando, E no hace lo siguiente de la lista sin querer.
     if *vista != Vista::Valle
         || leyendo_balance(&vista, &paneles)
         || paneles.cuaderno
         || perfil.ocupado()
+        || !dialogo.vacio()
         || !pulsadas.una(KeyCode::KeyE)
     {
         return;
@@ -1847,8 +1861,18 @@ fn explorar(
         .descubrimientos
         .iter()
         .find(|d| d.id == id)
-        .map(|d| d.que.clone())
+        .map(|d| a_la_vista(&d.que))
         .unwrap_or_default();
+    // Lo que acaba la historia se pide dos veces.
+    if juego.partida.es_un_final(&id) && avisado.as_deref() != Some(id.as_str()) {
+        dialogo.cola.push((
+            String::new(),
+            format!("{que} De esto no se vuelve. Si es lo que quieres, otra vez E."),
+        ));
+        *avisado = Some(id);
+        return;
+    }
+    *avisado = None;
     let sucesos = juego.partida.explorar(&id);
     dialogo.cola.push((String::new(), que));
     contar(
@@ -3861,6 +3885,15 @@ fn texto_de_lo_de_abajo(
     ))
 }
 
+/// Lo que el guion dice de una cosa, sin sus notas para quien lo escribe:
+/// los huecos reservados van entre paréntesis y no son para leerse aquí.
+fn a_la_vista(que: &str) -> String {
+    match que.split_once(" (Hueco reservado") {
+        Some((antes, _)) => antes.to_owned(),
+        None => que.to_owned(),
+    }
+}
+
 /// Los sitios del guion que no son un punto del mapa: valen en cualquier parte.
 const SITIOS_SIN_SITIO: [&str; 3] = ["mapa", "cualquiera", "sala"];
 
@@ -3882,7 +3915,11 @@ fn texto_del_cabo(p: &Partida, mapa: &Mapa, aqui: (f32, f32), con_rumbo: bool) -
         }
     };
     Some(match crate::agenda::cabo(p)? {
-        Pista::Lugar(zona) => format!("Cabo suelto: {}", hacia(zona)),
+        // Si a ese sitio aún no se llega, lo que falta es abrirlo.
+        Pista::Lugar(zona) => match crate::puertas::cerrada(p, zona) {
+            Some(dice) => format!("Cabo suelto: {dice}"),
+            None => format!("Cabo suelto: {}", hacia(zona)),
+        },
         Pista::Releer(_, Some(zona)) => format!(
             "Cabo suelto: una ficha a lápiz, que alguien la relea. {}",
             hacia(zona)
@@ -4234,7 +4271,7 @@ fn pintar_interfaz(
                     .descubrimientos
                     .iter()
                     .find(|d| d.id == id)
-                    .map(|d| recortar(&d.que, 150))
+                    .map(|d| recortar(&a_la_vista(&d.que), 150))
                     .unwrap_or_default(),
             };
             s = format!("E  {que}\n{s}");
