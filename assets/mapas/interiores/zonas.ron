@@ -1,0 +1,34 @@
+// Las casas por dentro: una zona por cuarto, con el id de su casa en el Valle.
+// Lo escribe tools/arte/interiores.py; no se edita a mano.
+MapaValle(
+    tamano: (3840, 1920),
+    mm_por_px: 0.2,
+    zonas: [
+        Zona(id: "casa_narrador", nombre: "Tu casa", forma: Rect(x0: 270, y0: 160, x1: 690, y1: 520), color: (40, 200, 90), nota: "por dentro"),
+        Zona(id: "casa_edda", nombre: "La cocina de Edda", forma: Rect(x0: 1222, y0: 160, x1: 1658, y1: 520), color: (58, 188, 99), nota: "por dentro"),
+        Zona(id: "casa_orla", nombre: "La casa de Orla", forma: Rect(x0: 2174, y0: 156, x1: 2626, y1: 524), color: (76, 176, 108), nota: "por dentro"),
+        Zona(id: "casa_emil", nombre: "La casa de Emil", forma: Rect(x0: 3150, y0: 160, x1: 3570, y1: 520), color: (94, 164, 117), nota: "por dentro"),
+        Zona(id: "archivo", nombre: "El archivo", forma: Rect(x0: 254, y0: 796, x1: 706, y1: 1164), color: (112, 152, 126), nota: "por dentro"),
+        Zona(id: "taller", nombre: "El taller", forma: Rect(x0: 1222, y0: 800, x1: 1658, y1: 1160), color: (130, 140, 135), nota: "por dentro"),
+        Zona(id: "carpinteria", nombre: "La carpintería de Aron", forma: Rect(x0: 2182, y0: 800, x1: 2618, y1: 1160), color: (148, 128, 144), nota: "por dentro"),
+        Zona(id: "estacion_bombeo", nombre: "La estación de bombeo", forma: Rect(x0: 3142, y0: 796, x1: 3578, y1: 1164), color: (166, 116, 153), nota: "por dentro"),
+        Zona(id: "comedor_viejo_camino", nombre: "El comedor del Viejo Camino", forma: Rect(x0: 254, y0: 1436, x1: 706, y1: 1804), color: (184, 104, 162), nota: "por dentro"),
+        Zona(id: "clinica_sur", nombre: "La clínica del sur", forma: Rect(x0: 1222, y0: 1440, x1: 1658, y1: 1800), color: (202, 92, 171), nota: "por dentro"),
+        Zona(id: "escuela", nombre: "La escuela", forma: Rect(x0: 2174, y0: 1436, x1: 2626, y1: 1804), color: (220, 80, 180), nota: "por dentro"),
+    ],
+    rutas: [],
+    puertas: [
+        Puerta(zona: "casa_narrador", x: 480, y: 458, umbral: (480, 506), lado: "S", angulo: 1.571, interior: None),
+        Puerta(zona: "casa_edda", x: 1472, y: 458, umbral: (1472, 506), lado: "S", angulo: 1.571, interior: None),
+        Puerta(zona: "casa_orla", x: 2400, y: 462, umbral: (2400, 510), lado: "S", angulo: 1.571, interior: None),
+        Puerta(zona: "casa_emil", x: 3310, y: 458, umbral: (3310, 506), lado: "S", angulo: 1.571, interior: None),
+        Puerta(zona: "archivo", x: 514, y: 1102, umbral: (514, 1150), lado: "S", angulo: 1.571, interior: None),
+        Puerta(zona: "taller", x: 1492, y: 1098, umbral: (1492, 1146), lado: "S", angulo: 1.571, interior: None),
+        Puerta(zona: "carpinteria", x: 2402, y: 1098, umbral: (2402, 1146), lado: "S", angulo: 1.571, interior: None),
+        Puerta(zona: "estacion_bombeo", x: 3452, y: 1102, umbral: (3452, 1150), lado: "S", angulo: 1.571, interior: None),
+        Puerta(zona: "comedor_viejo_camino", x: 414, y: 1742, umbral: (414, 1790), lado: "S", angulo: 1.571, interior: None),
+        Puerta(zona: "clinica_sur", x: 1472, y: 1738, umbral: (1472, 1786), lado: "S", angulo: 1.571, interior: None),
+        Puerta(zona: "escuela", x: 2514, y: 1742, umbral: (2514, 1790), lado: "S", angulo: 1.571, interior: None),
+    ],
+    capas: [],
+)
