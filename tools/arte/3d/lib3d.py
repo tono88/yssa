@@ -46,7 +46,7 @@ def escena(w=1920, h=1080, linea=1.6, fondo=PAPEL):
     sc.view_settings.view_transform = 'Standard'
     sc.view_settings.look = 'None'
     try:
-        sc.eevee.taa_render_samples = 16
+        sc.eevee.taa_render_samples = int(os.environ.get('YSSA_MUESTRAS', 16))
     except Exception:
         pass
     world = bpy.data.worlds.new('mundo'); sc.world = world; world.use_nodes = True
@@ -253,7 +253,10 @@ def render_ids(ruta):
     for o in sc.objects:
         if o.type == 'LIGHT': o.hide_render = True
     bg = sc.world.node_tree.nodes['Background']; antes = bg.inputs[1].default_value; bg.inputs[1].default_value = 0.75   # cae en el tono medio del toon: el color propio de la zona
+    try: m_ = sc.eevee.taa_render_samples; sc.eevee.taa_render_samples = 4
+    except Exception: m_ = None
     sc.render.filepath = ruta; bpy.ops.render.render(write_still=True)
+    if m_: sc.eevee.taa_render_samples = m_
     bg.inputs[1].default_value = antes
     for o in sc.objects:
         if o.type == 'LIGHT': o.hide_render = False

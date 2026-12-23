@@ -34,6 +34,7 @@ reposo y el retrato. Así el viajero se ve igual en todas partes. Lo que cambia 
 | Qué | Dónde | Formato |
 |---|---|---|
 | Perfil | `assets/arte/valle/narrador_perfil/` y `assets/arte/valle/elenco_perfil/<id>/` | `<id>_perfil_hoja_200x300.png`: 8 celdas (reposo, caminar 1-4, saltar, trepar 1-2), la que lee el motor hoy. `<id>_perfil_hoja12_200x300.png`: 12 celdas (reposo, caminar 1-8, saltar, trepar 1-2). Celdas de 200×300, pies en y 279, mirando a la derecha. Cuadros sueltos a 400×600. |
+| Andar por direcciones | `assets/arte/valle/narrador_perfil/narrador_andar_200x300.png` y `assets/arte/valle/elenco_perfil/<id>/<id>_andar_200x300.png` | 9 columnas (de pie, caminar 1-8) × 5 filas: perfil a la derecha, de frente, de espaldas, diagonal de frente (abajo a la derecha), diagonal de espaldas (arriba a la derecha). La izquierda sale en espejo. A la altura de los ojos, sin picado (`andar_hoja.py`, `YSSA_GIRO`). |
 | Reposo | `assets/arte/personajes/<id>/reposo/` | Las mismas tiras y el mismo `reposo.ron`. |
 | Caras | `assets/arte/retratos/retrato_<id>.png` y `_web.png` | 1024×640 con celdas de 256×320: fila 0 respirar, fila 1 el gesto propio. Están los diez, con su `.json` y `entradas_interfaz.ron`. |
 
@@ -49,3 +50,5 @@ python3 anim.py <id> <salida> <anim>            # un proceso por animación (bpy
 
 Los sprites del mapa cenital (`assets/arte/sprites3d/`) siguen en mancha. Para pasarlos a crayón, cambiar
 `mancha_capa` por `crayon_capa` en `sprites3d.py` y volver a montar el atlas.
+
+Rasgos pequeños (ojos, boca, cejas, monturas y surcos) se pintan con su propio color y sin contorno. Si se contornean por los dos lados, se cierran en una mancha. Las monturas van en tono medio.

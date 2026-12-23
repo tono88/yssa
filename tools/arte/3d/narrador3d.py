@@ -235,8 +235,11 @@ if __name__ == '__main__':
         bpy.context.scene.render.resolution_x = 600; bpy.context.scene.render.resolution_y = 900
         bpy.context.scene.render.film_transparent = True
         narrador()
-        sol((-0.6, -0.3, -0.75), 3.2); relleno(0.5)
-        camara((-6, 0, 0.98), (0, 0, 0.98), orto=2.3)
+        import os
+        g_ = math.radians(float(os.environ.get('YSSA_GIRO', 0)))   # 0 perfil, 90 frente, -90 espaldas, ±45 diagonales
+        def _r(x, y): return (x * math.cos(g_) - y * math.sin(g_), x * math.sin(g_) + y * math.cos(g_))
+        sol((*_r(-0.6, -0.3), -0.75), 3.2); relleno(0.5)
+        camara((*_r(-6, 0), 0.98), (0, 0, 0.98), orto=2.3)
         render(f'/tmp/n3d_{vista}.png'); sys.exit(0)
     narrador()
     if vista == 'cara':

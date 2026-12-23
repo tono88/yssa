@@ -25,7 +25,7 @@ ELENCO = {
                  ancho_cara=1.02, largo_cara=1.04, pestanas=False, ojos=0.95, cinturon='#6a4a34', cuerda_hombro=True, sombrero='#8a6a44',
                  postura={2: (0, -0.04, 0), 3: (0, -0.07, -0.01), 4: (0, -0.03, 0), 7: (0, -0.03, 0), 11: (0, -0.03, -0.01), 14: (0, -0.03, -0.01)}, semilla=7),
     # Edda: la vecina mayor; pelo blanco recogido, blusa malva, falda y chal ocre, algo encorvada
-    'edda': dict(altura=1.58, ancho=0.98, cadera=1.1, hombro=0.9, cabeza=1.0, ropa='#9a6ab0', pant='#6f5a7a', piel='#ecc2a0',
+    'edda': dict(altura=1.58, ancho=0.98, cadera=1.1, hombro=0.9, cabeza=1.1, ropa='#9a6ab0', pant='#6f5a7a', piel='#ecc2a0',
                  pelo='#e2ddd4', estilo='recogido', mono=True, ojo='#4a3a30', zap='#5a4438', mandibula=0.34, nariz=0.95, labio='#b98078',
                  ancho_cara=1.0, largo_cara=0.98, pestanas=False, ojos=0.85, falda='#6f5a7a', chal='#e0aa58', mayor=1.0, encorvada=0.05, semilla=11),
     # Orla: la madre de Clara; cocinera que calcula precios en voz alta; delantal sobre vestido verde oliva, pelo canoso recogido
@@ -249,10 +249,11 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
     cab = cabeza(pid, Vector((0, 0, 0)), p['piel'], p['pelo'], rnd, ojo=p['ojo'], estilo=p['estilo'],
                  ancho=p.get('ancho_cara', 1.0), largo=p.get('largo_cara', 1.0), mandibula=p['mandibula'], nariz=p['nariz'], labio=p['labio'],
                  lados=p.get('lados', False), ojos=p.get('ojos', 1.0), pestanas=p.get('pestanas', False), mono=p.get('mono', False))
+    # montura de tono medio: en crayón una montura negra se lee como gafas de sol (2026-12-23)
     if p.get('lentes'):   # monturas finas delante de los ojos, puente y patillas
-        ac = p.get('ancho_cara', 1.0); mm = plano(pid + '_montura', '#3a2e28'); cuadr = p['lentes'] == 'cuadrados'
+        ac = p.get('ancho_cara', 1.0); mm = plano(pid + '_montura', '#6e5646'); cuadr = p['lentes'] == 'cuadrados'
         for sx in (-1, 1):
-            bpy.ops.mesh.primitive_torus_add(location=(sx * 0.031 * ac, -0.104, 0.008), major_radius=0.019, minor_radius=0.0028,
+            bpy.ops.mesh.primitive_torus_add(location=(sx * 0.031 * ac, -0.104, 0.008), major_radius=0.02, minor_radius=0.0021,
                                             major_segments=4 if cuadr else 24, minor_segments=6, rotation=(math.pi / 2, math.pi / 4 if cuadr else 0, 0))
             t = bpy.context.object; t.data.materials.append(mm); cab.append(t)
             cab.append(cilindro(pid + '_patilla', Vector((sx * 0.066 * ac, -0.06, 0.012)), 0.0025, 0.1, mm, rot=(math.pi / 2, 0, 0)))
@@ -268,12 +269,13 @@ def personaje(pid, loc=(0, 0, 0), rotz=0.0):
         cab.append(cilindro(pid + '_ala', Vector((0, 0.005, 0.085)), 0.165, 0.014, ms, seg=32))
         cab.append(cilindro(pid + '_copa', Vector((0, 0.008, 0.125)), 0.098, 0.075, ms, seg=32))
         cab.append(cilindro(pid + '_cinta', Vector((0, 0.008, 0.098)), 0.1, 0.018, toon(pid + '_cinta_s', '#5e4232'), seg=32))
+    # surco suave: junto a la boca no debe leerse como bigote (crayón, 2026-12-23)
     if p.get('mayor'):   # años: ojeras, surcos junto a la boca y patas de gallo (más marcados con mayor)
-        k = p['mayor']; sur = plano(pid + '_surco', darken(p['piel'], 0.78)); oje = toon(pid + '_ojera', darken(p['piel'], 0.88))
+        k = p['mayor']; sur = plano(pid + '_surco', darken(p['piel'], 0.86)); oje = toon(pid + '_ojera', darken(p['piel'], 0.88))
         ac = p.get('ancho_cara', 1.0); cz = (hcz - zcue) / hs * 0 
         for sx in (-1, 1):
             cab.append(esfera(pid + '_ojera', Vector((sx * 0.031 * ac, -0.094, -0.012)), 0.014, oje, esc=(1.3, 0.35, 0.45)))
-            su = esfera(pid + '_surco', Vector((sx * 0.026 * ac, -0.093, -0.055)), 0.022, sur, esc=(0.12 + 0.05 * k, 0.3, 0.9)); su.rotation_euler = (0, sx * 0.35, 0); cab.append(su)
+            su = esfera(pid + '_surco', Vector((sx * 0.026 * ac, -0.093, -0.055)), 0.022, sur, esc=(0.1 + 0.04 * k, 0.3, 0.6)); su.rotation_euler = (0, sx * 0.35, 0); cab.append(su)
             for j in (-1, 1):
                 pg = esfera(pid + '_pata', Vector((sx * 0.06 * ac, -0.072, 0.006 + j * 0.006)), 0.01, sur, esc=(1.2, 0.3, 0.12 * k + 0.05)); pg.rotation_euler = (0, sx * j * 0.3, 0); cab.append(pg)
     piv = bpy.data.objects.new(pid + '_cuello', None); link(piv)

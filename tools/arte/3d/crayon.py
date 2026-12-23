@@ -46,7 +46,15 @@ def crayon_rgba(A, semilla=7, fuerza=1.0, grosor=2.0, ids=None):
     if ids is not None: ids = np.stack([map_coordinates(ids[..., i], coords, order=1) for i in range(3)], -1)
     # 2. el contorno se saca del propio render: borde del alfa y fronteras entre materiales (cambio de tono,
     #    no de luz: la sombra plana del toon no dibuja línea). Rasgos pequeños y oscuros (ojos, cejas) quedan marcados.
-    src_l = ids if ids is not None else rgb   # la pasada plana manda: ahí la luz no cambia el tono
+    rasgo = np.zeros((h, w), bool)
+    if ids is not None:
+        # rasgos pequeños (ojos, boca, cejas, monturas, surcos): se pintan con su color y no se contornean;
+        # si no, el contorno por los dos lados los vuelve una mancha (boca de Edda, lentes opacos)
+        from scipy.ndimage import median_filter
+        t_ = int(7 * k) | 1
+        grandes = np.stack([median_filter(ids[..., i], t_) for i in range(3)], -1)
+        rasgo = (np.abs(ids - grandes).sum(-1) > 0.14) & (al > 0.5)
+    src_l = grandes if ids is not None else rgb   # la pasada plana manda: ahí la luz no cambia el tono
     lum = src_l @ np.array([0.3, 0.55, 0.15], np.float32)
     cro = src_l / (src_l.sum(-1, keepdims=True) + 0.08)
     def grad(c):
@@ -85,7 +93,8 @@ def crayon_rgba(A, semilla=7, fuerza=1.0, grosor=2.0, ids=None):
     presion = 0.45 + 0.7 * (1 - blum)
     tex = 0.62 * t1 + 0.38 * t2 * (blum < 0.62) + 0.55 * diente
     cubre = np.clip((tex + 1.6 * presion - 0.35) / 1.1, 0, 1) ** 1.2
-    cubre = 0.34 + 0.66 * cubre                       # nunca queda papel puro dentro de la figura: se lee entera
+    cubre = 0.34 + 0.66 * cubre
+    cubre = np.where(rasgo, np.maximum(cubre, 0.92), cubre)   # el rasgo se aprieta: que se lea entero                       # nunca queda papel puro dentro de la figura: se lee entera
     P = np.array(PAPEL, np.float32)
     # la cera es algo más saturada y oscura que el tono plano (pigmento apretado)
     m = base.mean(-1, keepdims=True)

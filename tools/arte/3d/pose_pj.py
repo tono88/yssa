@@ -9,6 +9,9 @@ PJ.POSE = {int(k): tuple(v) for k, v in json.load(open(sys.argv[3] if len(sys.ar
 if PJ.ELENCO[pid].get('brazos') == 'noa':   # Clara no suelta a Noa: los brazos no siguen la pose
     PJ.POSE = {k: v for k, v in PJ.POSE.items() if not 4 <= k <= 9}
 PJ.personaje(pid)
-sol((-0.6, -0.3, -0.75), 3.2); relleno(0.5)
-camara((-6, 0, 0.98), (0, 0, 0.98), orto=2.3)
+import os, math
+g_ = math.radians(float(os.environ.get('YSSA_GIRO', 0)))   # gira cámara y sol alrededor del personaje: 0 perfil, 90 frente, -90 espaldas
+def _r(x, y): return (x * math.cos(g_) - y * math.sin(g_), x * math.sin(g_) + y * math.cos(g_))
+sol((*_r(-0.6, -0.3), -0.75), 3.2); relleno(0.5)
+camara((*_r(-6, 0), 0.98), (0, 0, 0.98), orto=2.3)
 render(f'/tmp/pj_{pid}_pose_{n}.png' if len(sys.argv) > 3 else f'/tmp/n3d_pose_{n}.png')
