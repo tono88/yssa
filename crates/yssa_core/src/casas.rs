@@ -267,6 +267,19 @@ impl Casas {
             })
             .collect()
     }
+
+    /// Los encargos ya cumplidos, para el cuaderno: a quién y qué se le
+    /// llevó (en palabras).
+    pub fn cumplidos(&self, mundo: &Mundo, materia: impl Fn(&str) -> String) -> Vec<String> {
+        self.encargos
+            .iter()
+            .filter(|e| self.cumplido(e, mundo))
+            .map(|e| {
+                let llevado: Vec<String> = e.pide.iter().map(|(m, _)| materia(m)).collect();
+                format!("A {}, {}.", crate::vida::nombre(&e.de), llevado.join(" y "))
+            })
+            .collect()
+    }
 }
 
 #[cfg(test)]

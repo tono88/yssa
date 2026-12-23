@@ -46,8 +46,14 @@ impl Plugin for VallePlugin {
         ));
         // Y llevar ya algo encima (`?llevo=fruto:3,cordel:2`), para probar
         // encargos y trueques sin tener que juntarlo antes.
+        // Con `!` delante es una clave tal cual (`!e_pabilo_para_orla:1`, un
+        // encargo ya pedido), para probar estados que cuesta montar a mano.
         for (materia, cuanto) in materias_pedidas(parametro("llevo").as_deref()) {
-            partida.mundo.claves.insert(format!("m_{materia}"), cuanto);
+            let clave = match materia.strip_prefix('!') {
+                Some(clave) => clave.to_owned(),
+                None => format!("m_{materia}"),
+            };
+            partida.mundo.claves.insert(clave, cuanto);
         }
         app.insert_resource(Juego { partida })
             .insert_resource(MapaDelValle(cargar_mapa()))
@@ -4257,24 +4263,9 @@ fn pintar_interfaz(
         let (izquierda, derecha) = if paneles.hoja == 0 {
             paginas_del_cuaderno(p, &paneles, &bitacora)
         } else if paneles.hoja == crate::oficio::HOJA {
-            let (mut izquierda, derecha) =
-                crate::oficio::paginas(p, &oficio.0, &vida.0, mapa, &paneles);
-            // Lo que alguien ha pedido y aún no se le ha llevado.
-            let encargos = interiores.casas.pendientes(&p.mundo, |m| {
-                oficio
-                    .0
-                    .materias
-                    .iter()
-                    .find(|x| x.id == m)
-                    .map_or_else(|| m.to_owned(), |x| x.nombre.clone())
-            });
-            if !encargos.is_empty() {
-                izquierda += "\n\nEncargos";
-                for e in encargos {
-                    izquierda += &format!("\n· {e}");
-                }
-            }
-            (izquierda, derecha)
+            crate::oficio::paginas(p, &oficio.0, &vida.0, mapa, &paneles)
+        } else if paneles.hoja == crate::interiores::HOJA {
+            crate::interiores::paginas(p, &interiores, &oficio.0)
         } else {
             crate::vida::paginas(p, &vida.0, &rutinas.0, mapa, &paneles)
         };

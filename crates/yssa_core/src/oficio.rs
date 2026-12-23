@@ -451,12 +451,12 @@ impl Oficio {
                 m.sirve
             );
         }
-        izquierda += "\n\nLa franja de cultivo";
+        let mut franja = String::from("La franja de cultivo");
         let sembrados = (0..self.bancales.len())
             .filter(|b| self.etapa(*b, mundo) != Etapa::Vacio)
             .count();
         if sembrados == 0 {
-            izquierda += "\nNada sembrado.";
+            franja += "\nNada sembrado.";
         }
         for b in 0..self.bancales.len() {
             let como = match self.etapa(b, mundo) {
@@ -466,12 +466,12 @@ impl Oficio {
                 Etapa::Mata => "a media altura",
                 Etapa::Maduro => "para recoger",
             };
-            izquierda += &format!(
+            franja += &format!(
                 "\n· {}: {como}",
                 self.cultivo(b).map_or("", |c| c.nombre.as_str())
             );
         }
-        izquierda += match self.deposito(mundo) {
+        franja += match self.deposito(mundo) {
             0 => "\nEl depósito está seco.",
             1 | 2 => "\nEn el depósito queda poca agua.",
             n if n >= DEPOSITO_LLENO => "\nEl depósito está lleno.",
@@ -496,6 +496,10 @@ impl Oficio {
                 };
             }
         }
+        // La franja va a la derecha: a la izquierda, con todo lo que se
+        // puede llevar encima, ya no cabía.
+        derecha += "\n\n";
+        derecha += &franja;
         (izquierda, derecha)
     }
 }
@@ -794,7 +798,10 @@ mod tests {
         o.hacer(&Faena::Sembrar { bancal: 0 }, &mut m, &sin_costumbre);
         for cursor in 0..o.recetas.len() {
             let (a, b) = o.hoja(&m, cursor, &sin_costumbre, &|z| z.to_owned());
-            assert!(a.contains("fibra, cuatro") && a.contains("sembrado"), "{a}");
+            assert!(
+                a.contains("fibra, cuatro") && b.contains("sembrado"),
+                "{a}\n{b}"
+            );
             assert!(b.contains('»'));
             assert!(!(a + &b).chars().any(|c| c.is_ascii_digit()));
         }

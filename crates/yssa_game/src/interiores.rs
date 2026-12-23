@@ -340,6 +340,44 @@ fn mirar_de_cerca(
     }
 }
 
+/// La hoja del cuaderno que lleva los encargos (su puesto en `vida::HOJAS`).
+pub(crate) const HOJA: usize = 4;
+
+/// La hoja «Encargos»: a la izquierda lo que alguien ha pedido y aún no se
+/// le ha llevado; a la derecha lo ya cumplido. Tiene hoja propia porque en
+/// la de «Oficio», con las manos llenas, se salía por abajo.
+pub(crate) fn paginas(
+    partida: &Partida,
+    interiores: &Interiores,
+    oficio: &yssa_core::oficio::Oficio,
+) -> (String, String) {
+    let materia = |m: &str| {
+        oficio
+            .materias
+            .iter()
+            .find(|x| x.id == m)
+            .map_or_else(|| m.to_owned(), |x| x.nombre.clone())
+    };
+    let mut izquierda = format!("{}\n\nMe han pedido", crate::vida::pestanas(HOJA));
+    let pendientes = interiores.casas.pendientes(&partida.mundo, materia);
+    if pendientes.is_empty() {
+        izquierda +=
+            "\nNada por ahora. En las casas,\nquien necesita algo lo dice\nsi se le pregunta.";
+    }
+    for e in pendientes {
+        izquierda += &format!("\n· {e}");
+    }
+    let mut derecha = String::from("Ya llevé");
+    let cumplidos = interiores.casas.cumplidos(&partida.mundo, materia);
+    if cumplidos.is_empty() {
+        derecha += "\nNada todavía.";
+    }
+    for e in cumplidos {
+        derecha += &format!("\n· {e}");
+    }
+    (izquierda, derecha)
+}
+
 /// Lo que `F` haría ahora en esta casa o en este puesto.
 pub(crate) fn a_mano<'a>(partida: &Partida, interiores: &'a Interiores) -> Option<Trato<'a>> {
     interiores

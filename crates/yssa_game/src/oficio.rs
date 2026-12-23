@@ -75,12 +75,12 @@ pub(crate) fn paginas(
     let grado = |m: &Mundo, c: &str| vida.grado(m, c);
     let lugar = |z: &str| crate::vida::lugar(mapa, z);
     let cursor = paneles.cursor().min(oficio.recetas.len().saturating_sub(1));
-    let (izquierda, mut derecha) = oficio.hoja(&partida.mundo, cursor, &grado, &lugar);
+    let (mut izquierda, derecha) = oficio.hoja(&partida.mundo, cursor, &grado, &lugar);
     // Quien sabe leer el aire apunta lo que viene.
     if partida.mundo.habilidades.contains("pronostico")
         && let Some(i) = partida.mundo.instante
     {
-        derecha += &format!("\n\nEl aire\n{}", yssa_core::clima::manana(i));
+        izquierda += &format!("\n\nEl aire\n{}", yssa_core::clima::manana(i));
     }
     (
         format!("{}\n\n{izquierda}", crate::vida::pestanas(HOJA)),
@@ -213,11 +213,13 @@ mod tests {
             "{izquierda}"
         );
         assert!(
-            derecha.contains("Cordel") && !derecha.contains("Mañana"),
+            derecha.contains("Cordel") && derecha.contains("La franja de cultivo"),
             "{derecha}"
         );
+        assert!(!izquierda.contains("Mañana"), "{izquierda}");
+        // El tiempo de mañana va con lo que se lleva, a la izquierda.
         juego.partida.mundo.habilidades.insert("pronostico".into());
-        let (_, derecha) = paginas(&juego.partida, &oficio, &vida, &mapa, &paneles);
-        assert!(derecha.contains("Mañana"), "{derecha}");
+        let (izquierda, _) = paginas(&juego.partida, &oficio, &vida, &mapa, &paneles);
+        assert!(izquierda.contains("Mañana"), "{izquierda}");
     }
 }

@@ -137,7 +137,7 @@ pub(crate) fn lugar(mapa: &Mapa, zona: &str) -> String {
 }
 
 /// Las hojas del cuaderno, por orden.
-pub(crate) const HOJAS: [&str; 4] = ["Fichas", "Gente", "Costumbres", "Oficio"];
+pub(crate) const HOJAS: [&str; 5] = ["Fichas", "Gente", "Costumbres", "Oficio", "Encargos"];
 
 /// La tira de arriba del cuaderno: en qué hoja se está.
 pub(crate) fn pestanas(hoja: usize) -> String {

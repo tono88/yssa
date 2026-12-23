@@ -185,10 +185,11 @@ hace lo que allí se hace si se lleva con qué. Dormir (`G`, de noche) es
 acostarse: el narrador pasa a su cama y se tapa hasta que vuelve la luz. Las reglas
 están en `yssa_core::casas`, los datos en `assets/progresion/casas.ron` y el
 dibujo en `assets/mapas/interiores/`. Para probar: `?inicio=dentro_casa_edda`, y
-`?llevo=fruto:3,cordel:2` para empezar con algo encima (no guarda).
+`?llevo=fruto:3,cordel:2` para empezar con algo encima (no guarda); con `!`
+delante es una clave tal cual (`!e_pabilo_para_orla:1`, un encargo ya pedido).
 
-Los encargos pedidos y sin llevar quedan apuntados en la hoja «Oficio» del
-cuaderno. En una ventana más pequeña que 1280×720 la interfaz se encoge con ella
+Los encargos tienen hoja propia en el cuaderno, «Encargos»: a la izquierda lo
+pedido y sin llevar, a la derecha lo ya llevado. En una ventana más pequeña que 1280×720 la interfaz se encoge con ella
 (`valle::escala_de_interfaz`).
 
 Junto al reloj, mientras quede un sitio de abajo sin pisar, se lee «Por bajar:
