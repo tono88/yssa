@@ -515,6 +515,20 @@ mod tests {
                 );
             }
         }
+        // Quien pide algo en una casa pasa por ella en su rutina.
+        for e in &c.encargos {
+            let rutina = rutinas
+                .personajes
+                .iter()
+                .find(|r| r.quien == e.de)
+                .unwrap_or_else(|| panic!("{} no tiene rutina", e.de));
+            assert!(
+                rutina.casa == e.casa || rutina.tramos.iter().any(|t| t.zona == e.casa),
+                "{} nunca está en {}",
+                e.de,
+                e.casa
+            );
+        }
         // Los puestos sin puerta (el mercado) son zonas del mapa.
         for t in &c.trueques {
             assert!(

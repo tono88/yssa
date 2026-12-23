@@ -149,6 +149,24 @@ Casas(
             gracias: "Hace dos semanas, aquí. Hoy, aquí. Así ya no puedo engañarme.",
             nota: "Emil ató las placas y volvió a contarlas, por si acaso.",
         ),
+        Encargo(
+            id: "cordel_para_medir", de: "ari", casa: "escuela", pide: [("cordel", 1)],
+            pedir: "El sábado medimos y el cordel ya no me da para más nudos. ¿Me traes otro palmo?",
+            gracias: "Ya llega. El sábado lo estreno, si vienes.",
+            nota: "Ari empalmó el cordel nuevo con el viejo y contó los nudos desde el principio.",
+        ),
+        Encargo(
+            id: "tabla_para_el_banco", de: "clara", casa: "clinica_sur", pide: [("tabla", 1)],
+            pedir: "El banco de espera cojea del lado de la puerta y nadie se sienta ahí. Con una tabla se arregla.",
+            gracias: "Ya no baila. A ver si ahora alguien se atreve con ese extremo.",
+            nota: "Clara probó el banco con Noa en brazos, marcando los cuatro tiempos con el pie.",
+        ),
+        Encargo(
+            id: "cordel_para_la_terraza", de: "joel", casa: "comedor_viejo_camino", pide: [("cordel", 3)],
+            pedir: "Hay una cuerda en la terraza alta que ya dio lo que tenía. Con tres cordeles la rehago yo.",
+            gracias: "Buen torcido. Esto aguanta a uno colgado y a otro pensándoselo.",
+            nota: "Joel colchó la cuerda con una sola mano, sin mirarla. Miraba la puerta.",
+        ),
     ],
     trueques: [
         Trueque(

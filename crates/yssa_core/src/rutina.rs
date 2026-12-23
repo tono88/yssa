@@ -164,10 +164,15 @@ mod tests {
                 Some(Paradero::Dentro(p.casa.as_str()))
             );
         }
-        // Lo que el mapa no pinta no se ve: Clara, en la clínica.
+        // Clara pasa consulta en la clínica, que el mapa ya pinta.
         assert_eq!(
             ver("clara", Dia::Lunes, (9, 0)),
-            Some(Paradero::Dentro("casa_orla"))
+            Some(Paradero::Zona("clinica_sur"))
+        );
+        // Lo que el mapa no pinta no se ve: Emil, en la dirección.
+        assert_eq!(
+            ver("emil", Dia::Lunes, (10, 0)),
+            Some(Paradero::Dentro("casa_emil"))
         );
         assert_eq!(ver("nadie", Dia::Lunes, (9, 0)), None);
     }
