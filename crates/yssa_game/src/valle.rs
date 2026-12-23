@@ -706,6 +706,11 @@ impl Dialogo {
         self.cola.clear();
     }
 
+    /// La línea que se lee se queda hasta que la pasen.
+    pub(crate) fn esperar(&mut self) {
+        self.restante = SEGUNDOS_POR_LINEA;
+    }
+
     /// Una línea que no viene del guion (alguien habla en una grieta).
     pub(crate) fn decir(&mut self, quien: &str, texto: &str) {
         self.cola.push((quien.to_owned(), texto.to_owned()));

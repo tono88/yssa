@@ -694,9 +694,17 @@ impl Cubierta {
         if let Some((renglon, _)) = &self.mirando {
             return Imagen::De(*renglon);
         }
-        let Some((quien, _)) = dialogo.cola.first() else {
+        if dialogo.vacio() {
             return Imagen::De(self.elegido(p));
-        };
+        }
+        // Lo que se cuenta de alguien va antes de lo que dice: ya se le ve.
+        let quien = dialogo
+            .cola
+            .iter()
+            .take(2)
+            .map(|(q, _)| q.to_lowercase())
+            .find(|q| !q.is_empty())
+            .unwrap_or_default();
         match &self.ultima {
             None => Imagen::DeEspaldas,
             Some((i, _)) if acaba(*i) => Imagen::Despedida,
@@ -730,6 +738,8 @@ struct Pieza {
     tam: Vec2,
     giro: f32,
     color: Color,
+    /// Qué trozo del dibujo se ve, en sus px; entero si no se dice.
+    trozo: Option<Rect>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -777,7 +787,45 @@ impl Lienzo {
                 tam,
                 giro,
                 color,
+                trozo: None,
             });
+        }
+    }
+
+    /// Una pieza de la que solo se ve lo que cae dentro de un marco;
+    /// `natural` es lo que mide su dibujo.
+    fn asomada(&mut self, que: &'static str, r: Rect, natural: Vec2, marco: Rect) {
+        let ve = r.intersect(marco);
+        if ve.is_empty() {
+            return;
+        }
+        let q = natural / r.size();
+        self.dentro.push(Pieza {
+            que,
+            en: ve.center(),
+            tam: ve.size(),
+            giro: 0.0,
+            color: Color::WHITE,
+            trozo: Some(Rect::from_corners(
+                (ve.min - r.min) * q,
+                (ve.max - r.min) * q,
+            )),
+        });
+    }
+
+    /// Un tallo o una raíz: trazos seguidos que se pisan, a lo largo de una
+    /// línea dada por puntos.
+    fn hebra(&mut self, que: &'static str, puntos: &[(Vec2, f32)], alfa: f32) {
+        for par in puntos.windows(2) {
+            let ((a, grueso), (b, _)) = (par[0], par[1]);
+            let largo = (b - a).length() * 1.6 + grueso;
+            self.pieza(
+                que,
+                (a + b) / 2.0,
+                v(largo, grueso),
+                (b - a).to_angle(),
+                alfa,
+            );
         }
     }
 
@@ -956,6 +1004,7 @@ fn los_verdes(l: &mut Lienzo, centro: Vec2, escala: f32, aire: Aire) {
     let en = |p: Vec2| centro + (p - LAMINA / 2.0) * escala;
     l.pieza("ventana_cielo", centro, LAMINA * escala, 0.0, 1.0);
     l.pieza("ventana_troncos", centro, LAMINA * escala, 0.0, 1.0);
+    const MATA: Vec2 = Vec2::new(460.0, 360.0);
     const MATAS: [(f32, f32, f32, &str); 9] = [
         (90.0, 40.0, 1.0, "follaje_0"),
         (330.0, -10.0, 1.1, "follaje_1"),
@@ -973,12 +1022,12 @@ fn los_verdes(l: &mut Lienzo, centro: Vec2, escala: f32, aire: Aire) {
             aire.vaiven(5.2, f) * 9.0 + aire.vaiven(2.3, f * 2.0) * 3.0,
             aire.vaiven(4.1, f + 1.0) * 5.0,
         );
-        l.pieza(
+        // En una pantalla las hojas no se salen del marco.
+        l.asomada(
             que,
-            en(v(x, y) + mece),
-            v(460.0, 360.0) * s * escala,
-            aire.vaiven(6.0, f) * 0.03,
-            1.0,
+            Rect::from_center_size(en(v(x, y) + mece), MATA * s * escala),
+            MATA,
+            Rect::from_center_size(centro, LAMINA * escala),
         );
     }
 }
@@ -1061,7 +1110,7 @@ fn lo_de_cada_paso(l: &mut Lienzo, m: &Mira, aire: Aire, suelo: f32) {
                 v(-200.0 + 1600.0 * corre + i as f32 * 210.0, suelo * 0.5),
                 v(150.0, suelo + 60.0),
                 0.22,
-                Color::srgb(1.0, 0.95, 0.70).with_alpha(0.34 * minutos),
+                Color::srgb(1.0, 0.95, 0.70).with_alpha(0.24 * minutos),
             );
         }
     }
@@ -1105,12 +1154,12 @@ fn dibujar_brote(l: &mut Lienzo, m: &Mira, aire: Aire) {
                 -alto * u + 34.0 * dobla * (1.0 - fase.cos()) * 0.5,
             )
         };
-        let n = 26;
-        for i in 0..=n {
-            let u = i as f32 / n as f32;
-            let grueso = 27.0 - 12.0 * u;
-            l.pieza("tallo", punto(u), Vec2::splat(grueso), 0.0, alfa);
-        }
+        let n = 24;
+        let tallo: Vec<(Vec2, f32)> = (0..=n)
+            .map(|i| i as f32 / n as f32)
+            .map(|u| (punto(u), 25.0 - 12.0 * u))
+            .collect();
+        l.hebra("tallo", &tallo, alfa);
         // Las hojas: se abren de día y se recogen de noche.
         let noche = 0.5 - 0.5 * ((m.sim / 86_400.0).fract() as f32 * TAU).cos();
         let recoge = noche * (1.0 - emborrona) + 0.5 * emborrona;
@@ -1196,17 +1245,14 @@ fn dibujar_raiz(l: &mut Lienzo, m: &Mira, aire: Aire) {
             l.pieza("raiz", en, tam, giro, 0.7 * alfa);
         }
     }
-    for i in 0..=hasta {
-        let w = i as f32 / n as f32;
-        let grueso = 15.0 + 19.0 * ((u - w) * 2.2).min(1.0);
-        l.pieza(
-            "raiz",
-            en_la_raiz(w) + v(tiembla(i), 0.0),
-            Vec2::splat(grueso),
-            0.0,
-            alfa,
-        );
-    }
+    let hilo: Vec<(Vec2, f32)> = (0..=hasta)
+        .map(|i| {
+            let w = i as f32 / n as f32;
+            let grueso = 13.0 + 18.0 * ((u - w) * 2.2).min(1.0);
+            (en_la_raiz(w) + v(tiembla(i), 0.0), grueso)
+        })
+        .collect();
+    l.hebra("raiz", &hilo, alfa);
     // La punta tantea.
     let tantea = (m.sim / 5400.0).fract() as f32 * TAU;
     let suelta = 1.0 - suave((valor - 3.3) / 0.5);
@@ -1229,10 +1275,11 @@ fn dibujar_planta(l: &mut Lienzo, m: &Mira, aire: Aire) {
     // El tallo entero cede un poco cuando se cierra.
     let cede = pliegue(FOLIOLOS, toque) * 34.0;
     let eje = |u: f32| base.lerp(punta, u) + v(0.0, -70.0 * (u * PI).sin() + cede * u * u);
-    for i in 0..=30 {
-        let u = i as f32 / 30.0;
-        l.pieza("tallo", eje(u), Vec2::splat(20.0 - 9.0 * u), 0.0, 1.0);
-    }
+    let tallo: Vec<(Vec2, f32)> = (0..=30)
+        .map(|i| i as f32 / 30.0)
+        .map(|u| (eje(u), 20.0 - 10.0 * u))
+        .collect();
+    l.hebra("tallo", &tallo, 1.0);
     for i in 0..FOLIOLOS {
         let u = 1.0 - i as f32 * 0.095;
         let largo = (eje(u) - eje(u - 0.02)).to_angle();
@@ -1276,7 +1323,7 @@ fn dibujar_subir(l: &mut Lienzo, m: &Mira) {
     l.pieza("silla", v(600.0, 540.0), v(200.0, 220.0), 0.0, 1.0);
     // El vaho, cuando la cara llega al vidrio.
     let vaho = m.cierre.unwrap_or(0.0) / CIERRE_S;
-    let pies = v(430.0 + 170.0 * va, 640.0 - 146.0 * sube);
+    let pies = v(430.0 + 170.0 * va, 640.0 - 120.0 * sube);
     let tam = v(300.0, 470.0) * 0.74;
     l.tinte(
         "luz",
@@ -1629,7 +1676,7 @@ fn lo_que_se_busca(renglon: Renglon, m: &Mira) -> String {
 /// Las teclas que valen ahora.
 fn ayuda(cubierta: &Cubierta, leyendo: bool) -> String {
     if leyendo {
-        return "Enter  seguir".into();
+        return String::new();
     }
     let Some((renglon, m)) = &cubierta.mirando else {
         return "W S  elegir     F  mirar     Tab  cuaderno     Q  dejar la cubierta     Esc  pausa"
@@ -1703,7 +1750,10 @@ fn pintar(c: &Cubierta, p: &Partida, dialogo: &Dialogo, vivo: bool) -> Lienzo {
             };
             dibujar(&mut l, renglon, mira, p, aire);
         }
-        Imagen::Habla(quien) => retrato(&mut l, quien, true, aire),
+        Imagen::Habla(quien) => {
+            let habla = dialogo.cola.first().is_some_and(|(q, _)| !q.is_empty());
+            retrato(&mut l, quien, habla, aire);
+        }
         Imagen::DeEspaldas => l.foto("espaldas", 1.0),
         Imagen::Copas => {
             // Desde arriba, y alejándose muy despacio.
@@ -1747,6 +1797,7 @@ fn la_mesa(l: &mut Lienzo, c: &Cubierta, p: &Partida, leyendo: bool) {
         tam: v(1296.0, 770.0) * e,
         giro: 0.0,
         color: Color::WHITE,
+        trozo: None,
     });
     let liso = |en: Vec2, tam: Vec2, color: Color| Pieza {
         que: "",
@@ -1754,6 +1805,7 @@ fn la_mesa(l: &mut Lienzo, c: &Cubierta, p: &Partida, leyendo: bool) {
         tam,
         giro: 0.0,
         color,
+        trozo: None,
     };
     // Los mensajes ya abiertos se quedan a la vista, sobre el canto.
     if c.mirando.is_none() {
@@ -1764,6 +1816,7 @@ fn la_mesa(l: &mut Lienzo, c: &Cubierta, p: &Partida, leyendo: bool) {
                 tam: v(58.0, 40.0),
                 giro: (azar(i) - 0.5) * 0.25,
                 color: Color::WHITE,
+                trozo: None,
             });
         }
     }
@@ -1772,9 +1825,9 @@ fn la_mesa(l: &mut Lienzo, c: &Cubierta, p: &Partida, leyendo: bool) {
     }
     l.rotular(
         ayuda(c, leyendo),
-        v(44.0, 688.0),
+        v(44.0, 685.0),
         1200.0,
-        17.0,
+        19.0,
         Letra::Normal,
         TINTA_DE_LADO,
     );
@@ -1784,9 +1837,9 @@ fn la_mesa(l: &mut Lienzo, c: &Cubierta, p: &Partida, leyendo: bool) {
         }
         l.rotular(
             lo_que_se_busca(*renglon, m),
-            v(156.0, 624.0),
+            v(156.0, 616.0),
             980.0,
-            27.0,
+            32.0,
             Letra::Mano,
             A_MANO,
         );
@@ -1806,6 +1859,7 @@ fn la_mesa(l: &mut Lienzo, c: &Cubierta, p: &Partida, leyendo: bool) {
                 tam: Vec2::splat(30.0),
                 giro: m.mando.valor() * 0.8,
                 color: Color::WHITE,
+                trozo: None,
             });
             let paso = &contemplacion().ritmos[m.mando.muesca].nombre;
             l.rotular(
@@ -1887,10 +1941,11 @@ fn la_mesa(l: &mut Lienzo, c: &Cubierta, p: &Partida, leyendo: bool) {
     }
     if !c.nota.is_empty() {
         l.rotular(
-            c.nota.clone(),
+            // Lo que alguien dijo ya trae sus comillas.
+            c.nota.replace("««", "«").replace("»»", "»"),
             v(x, y + 12.0),
             386.0,
-            21.0,
+            25.0,
             Letra::Mano,
             A_MANO,
         );
@@ -1916,7 +1971,7 @@ fn la_mesa(l: &mut Lienzo, c: &Cubierta, p: &Partida, leyendo: bool) {
             "Abajo no pasa ni un día.".into(),
         ),
     };
-    l.rotular(que, v(44.0, 536.0), 1190.0, 22.0, Letra::Normal, TINTA);
+    l.rotular(que, v(44.0, 530.0), 1190.0, 24.0, Letra::Normal, TINTA);
     l.rotular(
         cuesta,
         v(44.0, 652.0),
@@ -1950,6 +2005,8 @@ struct Globo;
 struct QuienHabla;
 #[derive(Component)]
 struct LoQueDice;
+#[derive(Component)]
+struct ComoSeguir;
 
 #[derive(Resource, Default)]
 struct Nodos {
@@ -2094,6 +2151,17 @@ fn montar(
                 TextColor(TINTA),
                 LoQueDice,
             ));
+            g.spawn((
+                Node {
+                    right: Val::Px(22.0),
+                    bottom: Val::Px(8.0),
+                    ..suelto()
+                },
+                Text::new("Enter  seguir"),
+                piezas.letra(&assets, Letra::Normal, 17.0),
+                TextColor(TINTA_DE_LADO),
+                ComoSeguir,
+            ));
         })
         .id();
     let mesa = commands
@@ -2178,6 +2246,8 @@ fn mirar_por_la_cubierta(
             cubierta.tecla(t, &mut juego.partida) || pasa
         })
     } else {
+        // Aquí no hay prisa: cada línea espera a quien la lee.
+        dialogo.esperar();
         teclas
             .iter()
             .any(|t| matches!(t, KeyCode::Enter | KeyCode::Space))
@@ -2256,12 +2326,18 @@ fn pintar_la_cubierta(
                 &mut ConLetra,
                 &mut Visibility,
             ),
-            Without<ImageNode>,
+            (
+                Without<ImageNode>,
+                Without<QuienHabla>,
+                Without<LoQueDice>,
+                Without<ComoSeguir>,
+            ),
         >,
     )>,
     mut voces: ParamSet<(
         Query<(&mut Text, &mut TextFont), With<QuienHabla>>,
         Query<(&mut Text, &mut TextFont), With<LoQueDice>>,
+        Query<&mut TextFont, With<ComoSeguir>>,
     )>,
     mut tamano_del_globo: Local<i32>,
 ) {
@@ -2327,6 +2403,9 @@ fn pintar_la_cubierta(
                 }
                 if imagen.color != pieza.color {
                     imagen.color = pieza.color;
+                }
+                if imagen.rect != pieza.trozo {
+                    imagen.rect = pieza.trozo;
                 }
                 if let Some(h) = nodos.imagenes.get(pieza.que)
                     && imagen.image != *h
@@ -2404,7 +2483,12 @@ fn pintar_la_cubierta(
             nodo.left = Val::Px(100.0 * k);
             nodo.width = Val::Px(1080.0 * k);
             nodo.min_height = Val::Px(112.0 * k);
-            nodo.padding = UiRect::axes(Val::Px(30.0 * k), Val::Px(15.0 * k));
+            nodo.padding = UiRect::new(
+                Val::Px(30.0 * k),
+                Val::Px(30.0 * k),
+                Val::Px(14.0 * k),
+                Val::Px(30.0 * k),
+            );
             nodo.row_gap = Val::Px(3.0 * k);
             nodo.border_radius = BorderRadius::all(Val::Px(10.0 * k));
         }
@@ -2413,11 +2497,12 @@ fn pintar_la_cubierta(
         return;
     };
     let cambia = poner(&mut *tamano_del_globo, (k * 100.0) as i32);
-    let firma = if quien.is_empty() || quien.starts_with('~') || quien == "narrador" {
-        String::new()
-    } else {
-        crate::valle::nombre(quien)
-    };
+    let firma =
+        if quien.is_empty() || quien.starts_with('~') || quien.eq_ignore_ascii_case("narrador") {
+            String::new()
+        } else {
+            crate::valle::nombre(quien)
+        };
     if let Ok((mut t, mut letra)) = voces.p0().single_mut() {
         if t.0 != firma {
             t.0 = firma;
@@ -2433,6 +2518,11 @@ fn pintar_la_cubierta(
         if cambia {
             *letra = piezas.letra(&assets, Letra::Normal, 24.0 * k);
         }
+    }
+    if let Ok(mut letra) = voces.p2().single_mut()
+        && cambia
+    {
+        *letra = piezas.letra(&assets, Letra::Normal, 17.0 * k);
     }
 }
 
@@ -2542,6 +2632,16 @@ mod tests {
         for t in teclas {
             m.tecla(*t, r, p);
         }
+    }
+
+    #[test]
+    fn los_sistemas_no_se_pisan_unos_datos_a_otros() {
+        // Bevy lo comprueba al prepararlos, y si no, no arranca el juego.
+        let mut mundo = World::new();
+        IntoSystem::into_system(montar).initialize(&mut mundo);
+        IntoSystem::into_system(mirar_por_la_cubierta).initialize(&mut mundo);
+        IntoSystem::into_system(pintar_la_cubierta).initialize(&mut mundo);
+        IntoSystem::into_system(publicar).initialize(&mut mundo);
     }
 
     #[test]
