@@ -13,10 +13,11 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 pid = sys.argv[2] if len(sys.argv) > 2 else 'narrador'
 COLS = ['reposo'] + [f'caminar8_{k}' for k in range(1, 9)]
-FILAS = [('perfil', 0), ('frente', 90), ('espaldas', -90), ('diag_frente', 45), ('diag_espaldas', -45)]
+FILAS = [('perfil', 0), ('frente', 90), ('espaldas', -90), ('diag_frente', 60), ('diag_espaldas', -60)]   # diagonales a 30° del frente: a 45° se leían como perfil
 hoja = Image.new('RGBA', (200 * len(COLS), 300 * len(FILAS)))
 for f, (vista, giro) in enumerate(FILAS):
     for c, n in enumerate(COLS):
+        if vista != 'perfil' and n.startswith('caminar8_'): n = n.replace('caminar8_', 'caminarF8_')
         env = dict(os.environ, YSSA_GIRO=str(giro))
         pj = f'/tmp/pose_and_{pid}_{os.getpid()}.json'
         json.dump({str(k): v for k, v in POSES[n].items()}, open('/tmp/pose.json' if pid == 'narrador' else pj, 'w'))

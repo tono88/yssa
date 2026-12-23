@@ -259,6 +259,17 @@ ANIMS_DE = {
     'emil': dict(respirar=(respirar, True), girar_anillo=(girar_anillo, False), taza_vacia=(taza_vacia, False)),
     'bruno': dict(respirar=(respirar, True), saludar=(saludar, False), revisar_libreta=(revisar_libreta, False)),
     'mara': dict(respirar=(respirar, True), escuchar_pared=(escuchar_pared, False), brazos_cruzados=(brazos_cruzados, False)),
+    # gente del guion sin dibujo hasta el 2026-12-23: gestos ya hechos que les van, a la espera de los suyos
+    'vera': dict(respirar=(respirar, True), cuadrar_legajos=(cuadrar_legajos, False)),
+    'niko': dict(respirar=(respirar, True), subir_mangas=(subir_mangas, False)),
+    'ivo': dict(respirar=(respirar, True), balancearse=(balancearse, False)),
+    'arno': dict(respirar=(respirar, True), mirar_marcas=(mirar_marcas, False)),
+    'elin': dict(respirar=(respirar, True), cordel=(cordel, False)),
+    'leira': dict(respirar=(respirar, True), brazos_cruzados=(brazos_cruzados, False)),
+    'noa': dict(respirar=(respirar, True), balancearse=(balancearse, False)),
+    'kai': dict(respirar=(respirar, True), girar_anillo=(girar_anillo, False)),
+    'aron': dict(respirar=(respirar, True), alisar_mantel=(alisar_mantel, False)),
+    'erik': dict(respirar=(respirar, True), acomodarse=(acomodarse, False)),
 }
 ANIMS = ANIMS_DE['narrador']
 PERSONAJE = 'narrador'

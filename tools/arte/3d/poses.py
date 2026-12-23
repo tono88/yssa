@@ -4,7 +4,7 @@ import json, math, subprocess, sys
 sys.path.insert(0, '/home/claude/art3d')
 POSES = {}
 POSES['reposo'] = {}
-def paso(p, S=0.25):
+def paso(p, S=0.25, frontal=False):
     """Un andar natural en 8 tiempos (p en [0,1), contacto del pie izquierdo en 0): el pie de apoyo
     se queda en el suelo y va hacia atrás; el otro despega, dobla la rodilla y llega estirado con el talón;
     la cadera baja en el contacto y sube al pasar; los brazos van al revés que las piernas, codo blando."""
@@ -15,8 +15,9 @@ def paso(p, S=0.25):
             if q > 0.4: z = 0.05 * (q - 0.4) / 0.1    # el talón se levanta antes de despegar
         else:         # vuelo: de detrás a delante, sube y dobla la rodilla, llega estirada
             u = (q - 0.5) / 0.5; e = 0.5 - 0.5 * math.cos(math.pi * u)
-            y = S - 2 * S * e; z = 0.05 * (1 - u) + 0.1 * math.sin(math.pi * u)
-            ry = 0.5 * y - 0.09 * math.sin(math.pi * u); rz = 0.07 * math.sin(math.pi * u)
+            alto = 0.17 if frontal else 0.1     # de frente la zancada va en profundidad: se nota por el pie que sube
+            y = S - 2 * S * e; z = 0.05 * (1 - u) + alto * math.sin(math.pi * u)
+            ry = 0.5 * y - (0.14 if frontal else 0.09) * math.sin(math.pi * u); rz = (0.15 if frontal else 0.07) * math.sin(math.pi * u)
         return (0, y, z), (0, ry, rz)
     pi, ri = pierna(p % 1.0); pd, rd = pierna((p + 0.5) % 1.0)
     bob = -0.022 * math.cos(4 * math.pi * p)          # baja con los dos pies en el suelo, sube al pasar
@@ -28,11 +29,17 @@ def paso(p, S=0.25):
     for c, m, b in ((5, 6, bi), (8, 9, bd)):
         adel = max(0, -b)
         n[c] = (0, lean + 0.45 * b, bob + 0.01 * adel)
-        n[m] = (0, lean + b - 0.03, bob + 0.03 + 0.18 * adel * adel / 0.16)   # el codo se dobla al ir hacia delante
+        n[m] = (0, lean + b - 0.03, bob + 0.03 + (0.3 if frontal else 0.18) * adel * adel / 0.16)   # el codo se dobla al ir hacia delante
+    if frontal:   # de frente y de espaldas: el peso pasa de un pie al otro, el cuerpo se mece a los lados
+        lado = -0.03 * math.sin(2 * math.pi * p)
+        for i in range(10):
+            x, y, z = n.get(i, (0, 0, 0)); n[i] = (x + lado, y, z)
     return n
 
 for k in range(8):
     POSES[f'caminar8_{k + 1}'] = paso(k / 8)
+for k in range(8):   # el mismo andar visto de frente, de espaldas o en diagonal
+    POSES[f'caminarF8_{k + 1}'] = paso(k / 8, frontal=True)
 for k in range(4):   # la hoja de 8 celdas usa 4 tiempos: contacto, paso, contacto, paso
     POSES[f'caminar_{k + 1}'] = paso(k / 4)
 POSES['saltar'] = {11: (0, -0.2, 0.25), 12: (0, -0.02, 0.32), 14: (0, -0.12, 0.2), 15: (0, 0.06, 0.28),

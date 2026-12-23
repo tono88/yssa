@@ -59,6 +59,51 @@ ELENCO = {
                   pelo='#2e2219', estilo='corto', ojo='#3b2a1e', zap='#3e3430', mandibula=0.3, nariz=1.0, labio='#b87a6a',
                   ancho_cara=1.06, largo_cara=0.98, pestanas=False, ojos=1.0, lentes='cuadrados', tablilla=True,
                   postura={3: (0, 0.0, 0.015), 4: (0, 0, 0.02), 7: (0, 0, 0.02), 8: (-0.02, -0.1, 0.12), 9: (-0.13, -0.2, 0.32)}, semilla=29),
+    # --- gente del guion que aún no tenía dibujo (pedido de programación, 2026-12-23) ---
+    # Vera: la prima; 24 años, dirige un observatorio; melena oscura a media altura, chaqueta azul tinta con cuello claro, libreta
+    'vera': dict(altura=1.66, ancho=0.9, cadera=1.02, hombro=0.94, cabeza=1.0, ropa='#3f5a7a', pant='#5a5048', piel='#c99470',
+                 pelo='#2a1e18', estilo='medio', lados=True, ojo='#3a281c', zap='#3e3430', mandibula=0.3, nariz=0.86, labio='#b8706a',
+                 ancho_cara=0.95, largo_cara=1.02, pestanas=True, ojos=1.05, legajos='#e8dcc0',
+                 postura={2: (0, -0.01, 0.01), 3: (0, -0.015, 0.01)}, semilla=31),
+    # Niko: estudiante flaco y amable que diseñó la baliza; muy alto y delgado, pelo revuelto claro, jersey mostaza, mochila
+    'niko': dict(altura=1.86, ancho=0.82, cadera=0.96, hombro=0.92, cabeza=0.98, ropa='#c9a24a', pant='#4f5a6a', piel='#f0c8a4',
+                 pelo='#b98a52', estilo='corto', revuelto=True, ojo='#4a6a7a', zap='#5a4030', mandibula=0.26, nariz=1.0, labio='#c08070',
+                 ancho_cara=0.9, largo_cara=1.08, pestanas=False, ojos=1.05, mochila='#6a7a5a', lentes='redondos',
+                 postura={2: (0, 0.02, 0), 3: (0, 0.04, -0.005)}, semilla=33),
+    # Ivo: el muchacho que se queda apartado (gimnasio de Ivo, el regreso); adolescente, sudadera granate, hombros caídos
+    'ivo': dict(altura=1.62, ancho=0.86, cadera=0.96, hombro=0.9, cabeza=1.02, ropa='#8a3e46', pant='#3f4a5a', piel='#b07a58',
+                pelo='#1e1612', estilo='corto', revuelto=True, ojo='#2e2018', zap='#e8e2d6', mandibula=0.24, nariz=0.86, labio='#9a5e52',
+                ancho_cara=0.96, largo_cara=1.0, pestanas=False, ojos=1.1, nino=True,
+                postura={3: (0, -0.02, -0.01), 4: (0.01, 0, -0.025), 7: (-0.01, 0, -0.025)}, semilla=35),
+    # Arno: el de la máquina de tala del borde poniente; fornido, pelo gris rapado, mono de trabajo y cinturón de herramientas
+    'arno': dict(altura=1.78, ancho=1.18, cadera=1.04, hombro=1.14, cabeza=1.0, ropa='#7a6a4a', pant='#7a6a4a', piel='#c98e68',
+                 pelo='#8a8580', estilo='corto', ojo='#3a281c', zap='#4e3a2e', mandibula=0.46, nariz=1.1, labio='#a86a5e',
+                 ancho_cara=1.06, largo_cara=1.0, pestanas=False, ojos=0.9, cinturon='#5a4030', mayor=0.4, semilla=37),
+    # Elin: descendiente de Ari, doscientos veinte años después (no va a material público); joven adulta, pelo castaño trenzado
+    'elin': dict(altura=1.64, ancho=0.9, cadera=1.04, hombro=0.92, cabeza=1.0, ropa='#e0a070', pant='#6a7a8a', piel='#d8ab86',
+                 pelo='#5a3a24', estilo='largo', lados=True, ojo='#3b2a1e', zap='#6e4a36', mandibula=0.3, nariz=0.82, labio='#c07a6e',
+                 ancho_cara=1.02, largo_cara=0.98, pestanas=True, ojos=1.12, bufanda='#7fb3d8', semilla=39),
+    # Leira: investigadora del observatorio (el regreso); mediana edad, pelo rojizo recogido, abrigo largo verde botella
+    'leira': dict(altura=1.7, ancho=0.94, cadera=1.06, hombro=0.94, cabeza=1.0, ropa='#3e6a5a', pant='#4e4a52', piel='#ecc2a0',
+                  pelo='#a85a34', estilo='recogido', mono=True, ojo='#4a6a5a', zap='#3e3430', mandibula=0.36, nariz=0.94, labio='#b87468',
+                  ancho_cara=0.96, largo_cara=1.04, pestanas=True, ojos=1.0, falda='#3e6a5a', falda_hasta=0.5, mayor=0.3, semilla=41),
+    # Noa: la pequeña de la casa; cuando no va en brazos, apenas camina
+    'noa': dict(altura=0.82, ancho=0.72, cadera=1.0, hombro=0.82, cabeza=1.25, ropa='#f0d8a8', pant='#f0d8a8', piel='#ecc2a0',
+                pelo='#7a5236', estilo='corto', ojo='#3b2a1e', zap='#d0705e', mandibula=0.1, nariz=0.55, labio='#d08a7a',
+                ancho_cara=1.15, largo_cara=0.86, pestanas=False, ojos=1.4, nino=True, semilla=43),
+    # Kai: hermano de Clara, repara aparatos; pelo oscuro con coleta corta, camisa de cuadros roja apagada, cinturón con herramientas
+    'kai': dict(altura=1.76, ancho=1.0, cadera=1.0, hombro=1.04, cabeza=1.0, ropa='#a8524a', pant='#4f5a6a', piel='#d8a07a',
+                pelo='#3a2418', estilo='medio', ojo='#3b2a1e', zap='#4e3a2e', mandibula=0.4, nariz=0.96, labio='#b07466',
+                ancho_cara=1.0, largo_cara=1.02, pestanas=False, ojos=0.98, cinturon='#6a4a34', semilla=45),
+    # Aron: el carpintero que leía el Libro; mayor, delantal de cuero sobre camisa crema, pelo blanco
+    'aron': dict(altura=1.72, ancho=1.04, cadera=1.02, hombro=1.02, cabeza=1.0, ropa='#e2d4b4', pant='#5a4a3a', piel='#d3a27e',
+                 pelo='#ecebe6', estilo='corto', ojo='#3a281c', zap='#4e3a2e', mandibula=0.42, nariz=1.08, labio='#a86a5e',
+                 ancho_cara=1.02, largo_cara=1.04, pestanas=False, ojos=0.9, delantal='#8a5a38', mayor=1.0, encorvada=0.03, semilla=47),
+    # Erik: el padre del narrador; se sienta de lado, como listo para levantarse; chaqueta gris, mayor
+    'erik': dict(altura=1.76, ancho=0.94, cadera=0.98, hombro=0.98, cabeza=0.98, ropa='#6a6a70', pant='#4a4a50', piel='#e0b08c',
+                 pelo='#c8c2b8', estilo='corto', ojo='#3b2a1e', zap='#3e3430', mandibula=0.42, nariz=1.04, labio='#b07466',
+                 ancho_cara=0.98, largo_cara=1.06, pestanas=False, ojos=0.95, mayor=0.9,
+                 postura={2: (0.015, 0, 0), 3: (0.02, 0, 0)}, semilla=49),
 }
 
 def _nodos(p):

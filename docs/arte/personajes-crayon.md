@@ -52,3 +52,9 @@ Los sprites del mapa cenital (`assets/arte/sprites3d/`) siguen en mancha. Para p
 `mancha_capa` por `crayon_capa` en `sprites3d.py` y volver a montar el atlas.
 
 Rasgos pequeños (ojos, boca, cejas, monturas y surcos) se pintan con su propio color y sin contorno. Si se contornean por los dos lados, se cierran en una mancha. Las monturas van en tono medio.
+
+## Gente nueva (2026-12-23)
+
+Vera, Niko, Ivo, Arno, Elin, Leira, Noa, Kai, Aron y Erik están en `personaje3d.ELENCO`. Cada uno tiene hoja de perfil (8 y 12 celdas) y retrato, y su gesto de reposo es uno de los que ya existían (`anim.ANIMS_DE`), hasta que tenga uno propio. Elin y todo lo de 220 años después no van a material público.
+
+El andar de frente y de espaldas usa `poses.paso(frontal=True)`: el pie que avanza sube más, la rodilla se dobla y el cuerpo se mece de un pie al otro. Las diagonales están a 30° del frente.
