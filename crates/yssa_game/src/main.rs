@@ -13,6 +13,7 @@ mod andar;
 mod atajos;
 mod auditorio;
 mod banco;
+mod banderas;
 mod boveda;
 mod camara;
 #[cfg(not(target_arch = "wasm32"))]
@@ -96,6 +97,7 @@ fn main() {
         clima::ClimaPlugin,
         esperar::EsperarPlugin,
         banco::BancoPlugin,
+        banderas::BanderasPlugin,
         matriz::MatrizPlugin,
         desvios::DesviosPlugin,
         agenda::AgendaPlugin,

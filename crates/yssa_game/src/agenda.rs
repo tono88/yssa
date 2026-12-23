@@ -12,7 +12,9 @@
 use std::sync::LazyLock;
 
 use bevy::prelude::*;
-use yssa_core::agenda::{Agenda, Estado, HUECO_DEL_TABLERO, Que, cuanto_trabajo, viaje_min};
+use yssa_core::agenda::{
+    Agenda, Estado, HUECO_DEL_TABLERO, NO_CABE_HOY, Que, cuanto_trabajo, viaje_min,
+};
 use yssa_core::clima::minutos_de;
 use yssa_core::guion::Dia;
 use yssa_core::partida::Partida;
@@ -206,6 +208,7 @@ fn usar_la_agenda(
     mut paneles: ResMut<Paneles>,
     mut tablero: ResMut<Tablero>,
     mut hojas: ResMut<Hojas>,
+    mut espera: ResMut<crate::esperar::Espera>,
     narrador: Query<&Transform, With<Narrador>>,
 ) {
     if !(paneles.cuaderno && paneles.hoja() == HOJA) {
@@ -225,7 +228,14 @@ fn usar_la_agenda(
         tablero.dia -= 1;
         paneles.poner_cursor(0);
     }
-    if tablero.dia != hoy || !dialogo.vacio() || !pulsadas.una(crate::valle::TECLA_DE_HACER) {
+    if tablero.dia < hoy || !dialogo.vacio() || !pulsadas.una(crate::valle::TECLA_DE_HACER) {
+        return;
+    }
+    if tablero.dia > hoy {
+        // Un día por venir: se deja que llegue, viviendo los que faltan.
+        let fin = (tablero.dia as u64 * 24 + SE_LEVANTA) * 60;
+        espera.hasta_el_dia(fin, juego.partida.eventos_abiertos().count());
+        paneles.cuaderno = false;
         return;
     }
     let pendientes = agenda().pendientes(&juego.partida);
@@ -240,8 +250,14 @@ fn usar_la_agenda(
         Que::Tarea(i) => Some(i),
         _ => None,
     };
+    let minutos = camino(&juego.partida, &hojas, &interiores, aqui, &p.lugar);
+    // Ir para no poder tocar nada sería perder el camino.
+    if tarea.is_some() && agenda().cabe_hoy(&juego.partida, minutos.unwrap_or(0) as u64) == 0 {
+        bitacora.anotar(NO_CABE_HOY.into());
+        return;
+    }
     paneles.cuaderno = false;
-    let Some(minutos) = camino(&juego.partida, &hojas, &interiores, aqui, &p.lugar) else {
+    let Some(minutos) = minutos else {
         // Ya se está allí: el trabajo empieza sin más.
         if let Some(i) = tarea {
             tablero.faena = Faena::Yendo(i);
@@ -298,7 +314,13 @@ fn faenar(
                 bitacora.anotar("Desde aquí no se puede seguir con eso.".into());
                 return;
             }
-            let queda = agenda().queda(&juego.partida, i);
+            let cabe = agenda().cabe_hoy(&juego.partida, 0);
+            if cabe == 0 {
+                tablero.faena = Faena::Ninguna;
+                bitacora.anotar(NO_CABE_HOY.into());
+                return;
+            }
+            let queda = agenda().queda(&juego.partida, i).min(cabe);
             espera.faenar(ahora + queda, juego.partida.eventos_abiertos().count());
             tablero.faena = Faena::En(i, ahora);
         }
@@ -325,8 +347,13 @@ fn faenar(
             if !espera.faenando() {
                 tablero.faena = Faena::Ninguna;
                 let queda = agenda().queda(&juego.partida, i);
+                let como = if agenda().cabe_hoy(&juego.partida, 0) == 0 {
+                    "Por hoy ya está"
+                } else {
+                    "Lo dejas"
+                };
                 bitacora.anotar(format!(
-                    "Lo dejas: a {nombre} le queda {}.",
+                    "{como}: a {nombre} le queda {}.",
                     cuanto_trabajo(queda)
                 ));
             }
@@ -346,6 +373,8 @@ struct Casilla(u32);
 #[derive(Component)]
 struct Marca(u32, usize);
 
+/// A qué hora se levanta uno cuando ha dejado que llegue un día.
+const SE_LEVANTA: u64 = 7;
 const CASILLA: (f32, f32) = (50.0, 38.0);
 const HUECO: f32 = 5.0;
 const CABECERA: f32 = 24.0;

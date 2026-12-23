@@ -513,7 +513,7 @@ pub(crate) fn centro_de(mapa: &Mapa, zona: &str) -> Option<(f32, f32)> {
 
 /// Donde empieza el narrador: delante de su casa, con sitio para echar a
 /// andar y unido al mirador.
-fn salida(mapa: &Mapa) -> (f32, f32) {
+pub(crate) fn salida(mapa: &Mapa) -> (f32, f32) {
     // A la puerta: por detrás de la casa no se le vería al empezar.
     let casa = mapa
         .puerta_de("casa_narrador")
@@ -560,7 +560,7 @@ fn nota_de_ficha(f: &guion::Ficha, otras: usize) -> String {
     match otras {
         0 => {}
         1 => nota += "\nY otra más, en el cuaderno.",
-        n => nota += &format!("\nY otras {n}, en el cuaderno."),
+        _ => nota += "\nY algunas más, en el cuaderno.",
     }
     nota
 }
@@ -3897,8 +3897,14 @@ fn texto_de_lo_de_abajo(
             let d = |(_, (x, y)): &(&str, (f32, f32))| (x - aqui.0).hypot(y - aqui.1);
             d(a).total_cmp(&d(b))
         })?;
+    // En los primeros círculos la brigada tiene marcado el camino.
+    let marcado = if p.guion.circulo <= 2 {
+        ", por las banderas"
+    } else {
+        ""
+    };
     Some(format!(
-        "Por bajar: {}, {}",
+        "Por bajar: {}, {}{marcado}",
         nombre_de_lo_de_abajo(region),
         rumbo_a(aqui, boca)
     ))
@@ -4136,6 +4142,11 @@ fn pintar_interfaz(
             .zona
             .as_deref()
             .map(|z| mapa.nombre_de_zona(z))
+            .or_else(|| {
+                // Al pie de un sitio cerrado se lee qué lo cierra.
+                let z = mapa.zona_en(aqui.0, aqui.1)?;
+                crate::puertas::no_se_entra(p, &z.id)
+            })
             .unwrap_or("En el camino")
             .to_owned();
         // El tiempo que hace, si hay algo que contar; abajo no se sabe.
@@ -5466,7 +5477,7 @@ mod tests {
         assert_eq!(b.notas.len(), 1);
         assert!(
             b.notas[0].starts_with("Anoto: «")
-                && b.notas[0].ends_with("Y otras 2, en el cuaderno."),
+                && b.notas[0].ends_with("Y algunas más, en el cuaderno."),
             "{}",
             b.notas[0]
         );
