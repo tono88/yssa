@@ -233,7 +233,7 @@ fn mover_lo_que_flota(
     time: Res<Time>,
     cielo: Res<ClimaDelValle>,
     movimiento: Res<Movimiento>,
-    perfil: Res<Perfil>,
+    (perfil, hojas): (Res<Perfil>, Res<crate::hojas::Hojas>),
     camara: Query<(&Transform, &Projection), With<CamaraValle>>,
     mut flota: Query<(&Flota, &mut Transform, &mut SeDesvanece), Without<CamaraValle>>,
     mut tono: Query<(&mut Sprite, &mut SeDesvanece), (With<Tono>, Without<Flota>)>,
@@ -243,7 +243,12 @@ fn mover_lo_que_flota(
     };
     let hay = cielo.hay;
     // Abajo, en una grieta, el cielo del mapa no se ve.
-    let en_el_mapa = if perfil.activo { 0.0 } else { 1.0 };
+    // Ni bajo techo, dentro de una casa.
+    let en_el_mapa = if perfil.activo || hojas.bajo_techo() {
+        0.0
+    } else {
+        1.0
+    };
     for (mut sprite, mut ver) in &mut tono {
         let color = Color::srgba(hay.tono[0], hay.tono[1], hay.tono[2], sprite.color.alpha());
         if sprite.color != color {

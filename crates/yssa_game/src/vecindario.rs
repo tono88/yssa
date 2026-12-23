@@ -185,6 +185,16 @@ impl Caminante {
         }
     }
 
+    /// Llega por una puerta que se está viendo: aparece en ella y, al
+    /// siguiente instante, sale andando hacia donde vaya.
+    pub fn asomar_por(&mut self, puerta: (f32, f32)) {
+        self.pos = puerta;
+        self.presencia = 0.0;
+        self.anda = false;
+        self.camino.clear();
+        self.meta = Some(Meta::Entrar(puerta));
+    }
+
     /// ¿Se le puede hablar? Dentro de una casa, no.
     pub fn esta(&self) -> bool {
         self.presencia > 0.5
@@ -217,6 +227,8 @@ fn desde_donde_asoma(camino: &[(f32, f32)], ve: impl Fn((f32, f32)) -> bool) -> 
 enum Motivo {
     Rutina(String),
     Dentro(String),
+    /// Dentro de su casa, con el narrador también dentro: se le ve.
+    EnCasa(String),
     Guion((f32, f32)),
     Habla((f32, f32)),
 }
@@ -240,7 +252,7 @@ impl Personaje {
 
     /// ¿Está ya, quieto y a la vista, donde su rutina lo tiene?
     pub(crate) fn en_lo_suyo(&self) -> bool {
-        matches!(self.motivo, Some(Motivo::Rutina(_)))
+        matches!(self.motivo, Some(Motivo::Rutina(_) | Motivo::EnCasa(_)))
             && !self.cuerpo.anda
             && self.cuerpo.presencia >= 1.0
     }
@@ -404,6 +416,7 @@ fn poblar(
 pub fn hacer_vida(
     time: Res<Time>,
     (mapa, relieve, rutinas): (Res<MapaDelValle>, Res<Relieve>, Res<RutinasDelValle>),
+    (hojas, interiores): (Res<crate::hojas::Hojas>, Res<crate::interiores::Interiores>),
     (vista, altura, perfil, espera): (
         Res<Vista>,
         Res<Altura>,
@@ -427,7 +440,15 @@ pub fn hacer_vida(
         return;
     };
     let aqui = a_px(mapa, n.translation.truncate());
-    let ventana = (*vista == Vista::Valle && altura.s <= 0.0 && !perfil.activo).then(|| {
+    // Bajo techo, el cuarto en el que está el narrador. Mientras el papel se
+    // lava al cambiar de hoja no hay testigos: cada cual aparece en su sitio.
+    let cuarto = hojas
+        .bajo_techo()
+        .then(|| interiores.cuarto_en(aqui))
+        .flatten();
+    let a_la_vista =
+        *vista == Vista::Valle && altura.s <= 0.0 && !perfil.activo && !hojas.cambiando();
+    let ventana = a_la_vista.then(|| {
         let escala = match proyeccion {
             Projection::Orthographic(o) => o.scale,
             _ => 1.0,
@@ -475,6 +496,12 @@ pub fn hacer_vida(
             let partida = &juego.partida;
             let llave = &partida.guion.llave;
             match rutinas.0.paradero(p.quien, &partida.mundo, llave) {
+                // En la casa en la que está el narrador, se le ve dentro.
+                Some(Paradero::Zona(z) | Paradero::Dentro(z))
+                    if cuarto.is_some_and(|c| c.casa == z) =>
+                {
+                    Motivo::EnCasa(z.to_owned())
+                }
                 Some(Paradero::Zona(z)) => Motivo::Rutina(z.to_owned()),
                 Some(Paradero::Dentro(z)) => Motivo::Dentro(z.to_owned()),
                 None => continue,
@@ -509,6 +536,20 @@ pub fn hacer_vida(
                     Meta::Estar(p.cuerpo.pos)
                 }
                 Motivo::Habla(donde) | Motivo::Guion(donde) => estar(*donde, None),
+                Motivo::EnCasa(_) => {
+                    let Some(c) = cuarto else { continue };
+                    // Si llega con el narrador ya dentro, entra por la puerta.
+                    if ventana.is_some() && !c.tiene(p.cuerpo.pos) {
+                        p.cuerpo.asomar_por(c.llegada);
+                    }
+                    Meta::Estar(c.sitio_de(p.quien, &los_demas))
+                }
+                // Bajo techo, lo demás queda fuera: quien estaba en el
+                // cuarto se va por la puerta, y los otros no se ven.
+                Motivo::Rutina(_) | Motivo::Dentro(_) if hojas.bajo_techo() => match cuarto {
+                    Some(c) if c.tiene(p.cuerpo.pos) && p.cuerpo.esta() => Meta::Entrar(c.llegada),
+                    _ => continue,
+                },
                 Motivo::Rutina(z) => match base_de(mapa, &relieve.0, z) {
                     Some(base) => estar(base, Some(z)),
                     None => continue,

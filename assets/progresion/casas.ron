@@ -1,0 +1,175 @@
+// Las casas por dentro (lo lee `yssa_core::casas`; formato en LEEME.md).
+// Textos: propuesta de programación hecha con las frases de `rutinas.ron` y
+// del guion. Faltan el repaso de guion y el visto bueno de la autora.
+// Sin cifras y sin nombrar lo que el narrador todavía no sabe.
+Casas(
+    casas: [
+        Casa(
+            id: "casa_narrador", nombre: "Tu casa", de: [],
+            cosas: [
+                Cosa(id: "mesa", que: "La mesa. El plato del otro lado está limpio, sin usar."),
+                Cosa(id: "lampara", que: "La lámpara de las placas. Contra su luz se nota más lo que no se mueve que lo que se mueve."),
+                Cosa(id: "cama", que: "La cama. Aquí el día se cierra solo."),
+                Cosa(id: "banco", que: "Fibra, un clavo en el marco y paciencia: aquí se tuerce el cordel."),
+            ],
+        ),
+        Casa(
+            id: "casa_edda", nombre: "La cocina de Edda", de: ["edda"],
+            cosas: [
+                Cosa(id: "mesa", que: "La mesa del domingo. El mantel no tiene una arruga."),
+                Cosa(id: "fogon", que: "La olla grande. Edda cocina para más gente de la que viene."),
+                Cosa(id: "silla", que: "La última silla está donde estaba. Edda la deja siempre así."),
+                Cosa(id: "lampara", que: "La lámpara de coser. En Vísperas Edda no sale al corredor: cose aquí."),
+                Cosa(id: "frascos", que: "Frascos con tapa de tela. Edda los revisa como si fueran a contestarle."),
+            ],
+        ),
+        Casa(
+            id: "casa_orla", nombre: "La casa de Orla", de: ["orla", "clara", "ari", "kai"],
+            cosas: [
+                Cosa(id: "ollas", que: "Tres ollas y una cuenta que Orla lleva en la cabeza."),
+                Cosa(id: "estufa", que: "La estufa. Cuando la condensación está alta, aquí se seca la ropa."),
+                Cosa(id: "mesa", que: "La mesa de Orla: de día, las tareas de Ari; de noche, las cuentas."),
+                Cosa(id: "guerreros", que: "Los guerreros de Ari, en formación sobre el suelo. Mejor no pisar."),
+                Cosa(id: "mesa_kai", que: "La mesa de Kai: algo desarmado y las piezas en fila."),
+                Cosa(id: "velas", que: "Velas puestas a cuajar. Aquí se hacen, con cordel y fruto."),
+                Cosa(id: "cordel", que: "El cordel de Ari, colgado donde lo vea al despertar."),
+            ],
+        ),
+        Casa(
+            id: "casa_emil", nombre: "La casa de Emil", de: ["emil"],
+            cosas: [
+                Cosa(id: "placas", que: "Placas en cajas, con la fecha a lápiz. Las de hace dos semanas están arriba."),
+                Cosa(id: "visor", que: "El visor, limpio. Lo demás de la casa, no tanto."),
+                Cosa(id: "taza", que: "Una taza vacía. Hay otra en la ventana y otra en el suelo."),
+                Cosa(id: "abrigo", que: "El abrigo, colgado de una manga."),
+            ],
+        ),
+        Casa(
+            id: "archivo", nombre: "El archivo", de: ["ilse"],
+            cosas: [
+                Cosa(id: "mostrador", que: "El mostrador de préstamos. Todo lo que entra se fecha."),
+                Cosa(id: "legajos", que: "Legajos atados con cinta. Año, testigo, lugar. Sin adjetivos."),
+                Cosa(id: "tabla", que: "La tabla de Ilse, a medio pasar. Primero los datos; después las ideas."),
+                Cosa(id: "mesa_emil", que: "La mesa que Ilse le presta a Emil, a regañadientes. Tiene marcas de taza."),
+                Cosa(id: "escalera", que: "La escalera baja al tercer sótano. Abajo se copia lo que se está borrando."),
+            ],
+        ),
+        Casa(
+            id: "taller", nombre: "El taller", de: ["bruno"],
+            cosas: [
+                Cosa(id: "mostrador", que: "El mostrador. En la libreta hay un encargo más de los que caben."),
+                Cosa(id: "banco", que: "El banco. Aquí se hace cuerda de cordel y tabla de madera."),
+                Cosa(id: "tornillos", que: "Tornillos ordenados por paso de rosca. Eso es cosa de Ari."),
+                Cosa(id: "herramientas", que: "Falta una herramienta en el tablero. Kai la devuelve siempre."),
+            ],
+        ),
+        Casa(
+            id: "carpinteria", nombre: "La carpintería de Aron", de: ["aron"],
+            cosas: [
+                Cosa(id: "banco", que: "El banco de Aron. Mide una vez y espera antes de cortar."),
+                Cosa(id: "madera", que: "Madera puesta a secar. Aquí no se apura nada."),
+                Cosa(id: "piedra", que: "La piedra de afilar. Los filos de la semana se hacen despacio."),
+                Cosa(id: "silla", que: "La silla de la hora del silencio. No hay ninguna herramienta cerca."),
+            ],
+        ),
+        Casa(
+            id: "estacion_bombeo", nombre: "La estación de bombeo", de: ["mara"],
+            cosas: [
+                Cosa(id: "tableros", que: "Los tableros. Mara los recorre con la mano antes de leerlos."),
+                Cosa(id: "maquina", que: "La máquina. Suena distinto cuando el nivel sube."),
+                Cosa(id: "cuaderno", que: "El cuaderno de guardia: lo que la máquina hace cuando nadie mira."),
+            ],
+        ),
+        Casa(
+            id: "comedor_viejo_camino", nombre: "El comedor del Viejo Camino", de: ["joel", "bruno", "mara"],
+            cosas: [
+                Cosa(id: "barra", que: "La barra. Aquí se come rápido o se come largo; no hay término medio."),
+                Cosa(id: "mesa_fondo", que: "La mesa del fondo. Alguien llega antes de la hora y pide dos tazas."),
+                Cosa(id: "mesa_puerta", que: "La silla que mira a la puerta es la de Joel."),
+                Cosa(id: "pizarra", que: "La pizarra del día, escrita con tiza mojada."),
+            ],
+        ),
+        Casa(
+            id: "clinica_sur", nombre: "La clínica del sur", de: ["clara"],
+            cosas: [
+                Cosa(id: "rueda", que: "La rueda de los cuatro tiempos, colgada donde todos la vean."),
+                Cosa(id: "camilla", que: "La camilla. Un paciente tras otro."),
+                Cosa(id: "banco", que: "El banco de espera. Nadie se sienta en el extremo de la puerta."),
+            ],
+        ),
+        Casa(
+            id: "escuela", nombre: "La escuela", de: ["ari"],
+            cosas: [
+                Cosa(id: "pupitres", que: "Pupitres con nombres rayados debajo de otros nombres."),
+                Cosa(id: "pizarra", que: "La pizarra. Alguien borró con la manga y dejó la mitad."),
+                Cosa(id: "banco", que: "El banco junto a la puerta. Ari espera aquí con los zapatos puestos y la mochila en las rodillas."),
+            ],
+        ),
+    ],
+    encargos: [
+        Encargo(
+            id: "fruto_para_la_olla", de: "edda", casa: "casa_edda", pide: [("fruto", 2)],
+            pedir: "¿Comiste? Para la olla del domingo me falta fruto. Del que cae solo, no del que se arranca.",
+            gracias: "Ponlo ahí. Y siéntate, que estás de pie como una visita.",
+            nota: "Edda puso un plato más. No preguntó para quién.",
+        ),
+        Encargo(
+            id: "pabilo_para_orla", de: "orla", casa: "casa_orla", pide: [("cordel", 2)], da: [("vela", 1)],
+            pedir: "Se me acabó el pabilo y tengo fruto esperando. Tráeme cordel y te llevas una vela. Así salen las cuentas.",
+            gracias: "Bien torcido. Toma, esta cuajó derecha.",
+            nota: "Orla contó el cordel con los dedos antes de guardarlo.",
+        ),
+        Encargo(
+            id: "vela_para_el_sotano", de: "ilse", casa: "archivo", pide: [("vela", 1)],
+            pedir: "Abajo se está borrando un legajo y no hay luz que llegue. Con una vela lo copio hoy.",
+            gracias: "Año, testigo, lugar. Lo demás puede esperar; esto no.",
+            nota: "Ilse bajó con la vela sin dar las gracias. Subió con tres hojas copiadas.",
+        ),
+        Encargo(
+            id: "tabla_prometida", de: "bruno", casa: "taller", pide: [("tabla", 1)], da: [("cuerda", 1)],
+            pedir: "Prometí un estante para hoy y me falta una tabla. Tengo cuerda de sobra, si te sirve.",
+            gracias: "Con esto cumplo. Apunto que te debo otra.",
+            nota: "Bruno apuntó el encargo de mañana antes de acabar el de hoy.",
+        ),
+        Encargo(
+            id: "madera_caida", de: "aron", casa: "carpinteria", pide: [("madera", 2)], da: [("tabla", 1)],
+            pedir: "De los grandes no se corta. Si encuentras madera caída, tráela y la dejamos secar.",
+            gracias: "Esta ya esperó lo suyo en el suelo. Llévate una tabla de las que sí están.",
+            nota: "Aron midió la madera una vez y la dejó donde le diera el aire.",
+        ),
+        Encargo(
+            id: "cuerda_para_el_nivel", de: "mara", casa: "estacion_bombeo", pide: [("cuerda", 1)],
+            pedir: "El tablero dice una cosa y el pozo suena a otra. Con una cuerda lo mido yo.",
+            gracias: "Ahora sé cuánto miente el tablero.",
+            nota: "Mara bajó la cuerda al pozo y escuchó antes de mirar la marca.",
+        ),
+        Encargo(
+            id: "cordel_para_las_placas", de: "emil", casa: "casa_emil", pide: [("cordel", 1)],
+            pedir: "Las placas viejas se me mezclan con las nuevas. Si tuviera con qué atarlas por fecha…",
+            gracias: "Hace dos semanas, aquí. Hoy, aquí. Así ya no puedo engañarme.",
+            nota: "Emil ató las placas y volvió a contarlas, por si acaso.",
+        ),
+    ],
+    trueques: [
+        Trueque(
+            id: "semilla_en_el_mercado", casa: "mercado_sur", das: ("fruto", 2), recibes: ("semilla", 2),
+            accion: "Cambiar fruto por semilla",
+            texto: "En el puesto de las cajas de piedra cambian fruto por semilla. Nadie regatea aquí más que Edda.",
+        ),
+        Trueque(
+            id: "madera_en_el_mercado", casa: "mercado_sur", das: ("vela", 1), recibes: ("madera", 2),
+            accion: "Cambiar una vela por madera caída",
+            texto: "Una vela por un atado de madera caída. El del puesto la olió antes de aceptarla.",
+        ),
+        Trueque(
+            id: "vela_de_orla", casa: "casa_orla", con: Some("orla"), das: ("fruto", 3), recibes: ("vela", 1),
+            accion: "Cambiarle fruto a Orla por una vela",
+            texto: "Orla pesa el fruto con la mano y saca una vela del cajón. Sabe quién paga y quién no puede.",
+        ),
+        Trueque(
+            id: "cordel_en_el_taller", casa: "taller", con: Some("bruno"), das: ("fibra", 3), recibes: ("cordel", 1),
+            accion: "Cambiarle fibra a Bruno por cordel",
+            texto: "Bruno cambia fibra por cordel ya torcido y lo apunta en la libreta.",
+        ),
+    ],
+)

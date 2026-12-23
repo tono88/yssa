@@ -23,6 +23,11 @@ pub(crate) const VALLE: usize = 0;
 const PONIENTE: usize = 1;
 pub(crate) const MESETA: usize = 2;
 pub(crate) const REGRESO: usize = 3;
+/// Las casas por dentro: todos los cuartos en una hoja (`interiores.rs`).
+pub(crate) const INTERIORES: usize = 4;
+
+/// La esquina de la hoja de interiores, en px.
+pub(crate) const ORIGEN_DE_INTERIORES: (f32, f32) = (40_000.0, 0.0);
 
 /// Lo que va dentro del ejecutable de cada hoja aparte, y dónde se pone.
 struct DeHoja {
@@ -33,7 +38,7 @@ struct DeHoja {
     origen: (f32, f32),
 }
 
-const APARTE: [DeHoja; 3] = [
+const APARTE: [DeHoja; 4] = [
     DeHoja {
         carpeta: "poniente",
         zonas: include_str!("../../../assets/mapas/poniente/zonas.ron"),
@@ -51,6 +56,12 @@ const APARTE: [DeHoja; 3] = [
         zonas: include_str!("../../../assets/mapas/regreso/zonas.ron"),
         rejilla: include_bytes!("../../../assets/mapas/regreso/rejilla.bin"),
         origen: (30_000.0, 0.0),
+    },
+    DeHoja {
+        carpeta: "interiores",
+        zonas: include_str!("../../../assets/mapas/interiores/zonas.ron"),
+        rejilla: include_bytes!("../../../assets/mapas/interiores/rejilla.bin"),
+        origen: ORIGEN_DE_INTERIORES,
     },
 ];
 
@@ -174,7 +185,7 @@ pub(crate) struct Hojas {
     actual: usize,
     cambio: Option<Cambio>,
     /// Las hojas que ya tienen su dibujo puesto.
-    pintadas: [bool; 4],
+    pintadas: [bool; 5],
     /// El último paso que se anotó, para no repetirlo a cada cuadro.
     anunciado: Option<usize>,
     /// Dentro de la cápsula, mirando lo de fuera en vez de los instrumentos.
@@ -211,7 +222,7 @@ impl Hojas {
             mapas,
             actual: VALLE,
             cambio: None,
-            pintadas: [true, false, false, false],
+            pintadas: [true, false, false, false, false],
             anunciado: None,
             mira_afuera: false,
         }
@@ -240,8 +251,26 @@ impl Hojas {
         self.mira_afuera = false;
     }
 
+    /// Bajo techo: dentro de una casa no hay cielo ni matas.
+    pub(crate) fn bajo_techo(&self) -> bool {
+        self.actual == INTERIORES
+    }
+
+    /// Empieza el cambio a otra hoja, para aparecer en un punto suyo (en px
+    /// de esa hoja). Si ya hay un cambio en marcha, no hace nada.
+    pub(crate) fn ir(&mut self, a: usize, local: (f32, f32)) {
+        if self.cambio.is_none() {
+            self.cambio = Some(Cambio {
+                a,
+                sale: self.px(a, local),
+                t: 0.0,
+                hecho: false,
+            });
+        }
+    }
+
     /// Un punto de una hoja, en los px en que se anda por el juego.
-    fn px(&self, hoja: usize, local: (f32, f32)) -> (f32, f32) {
+    pub(crate) fn px(&self, hoja: usize, local: (f32, f32)) -> (f32, f32) {
         let o = self.mapas[hoja].origen();
         (local.0 + o.0, local.1 + o.1)
     }
@@ -364,17 +393,32 @@ fn preparar(
     let hojas = Hojas::nuevas(mapa.0.clone());
     // Lo que crece en las hojas aparte se planta ya: son los mismos dibujos.
     let dibujos = crate::vegetacion::hoja_de_dibujos(&assets);
-    for hoja in &hojas.mapas()[1..] {
+    for hoja in &hojas.mapas()[1..INTERIORES] {
         crate::vegetacion::plantar(&mut commands, &dibujos, hoja, &oficio.0);
     }
     let mut hojas = hojas;
-    // `?inicio=<zona>` también vale para los lugares de las hojas aparte.
-    if let Some(zona) = crate::valle::inicio_pedido()
-        && let Some((hoja, centro)) = hojas.mapas.iter().enumerate().skip(1).find_map(|(i, m)| {
-            let z = m.datos.zonas.iter().find(|z| z.id == zona)?;
-            Some((i, z.forma.centro().unwrap_or(m.centro())))
-        })
-    {
+    // `?inicio=<zona>` también vale para los lugares de las hojas aparte; y
+    // `?inicio=dentro_<casa>`, para empezar bajo techo, junto a la puerta.
+    let pedido = crate::valle::inicio_pedido();
+    let dentro = pedido.as_deref().and_then(|z| z.strip_prefix("dentro_"));
+    let bajo_techo = dentro.and_then(|casa| {
+        let (ox, oy) = ORIGEN_DE_INTERIORES;
+        let cuartos = crate::interiores::Interiores::cargar();
+        let (x, y) = cuartos.cuarto(casa)?.llegada;
+        Some((INTERIORES, (x - ox, y - oy)))
+    });
+    let aparte = pedido.as_deref().and_then(|zona| {
+        let hasta = hojas.mapas.len().min(INTERIORES);
+        hojas.mapas[..hasta]
+            .iter()
+            .enumerate()
+            .skip(1)
+            .find_map(|(i, m)| {
+                let z = m.datos.zonas.iter().find(|z| z.id == zona)?;
+                Some((i, z.forma.centro().unwrap_or(m.centro())))
+            })
+    });
+    if let Some((hoja, centro)) = bajo_techo.or(aparte) {
         hojas.cambio = Some(Cambio {
             a: hoja,
             sale: centro,

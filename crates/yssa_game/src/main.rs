@@ -26,6 +26,7 @@ mod guardado;
 mod hojas;
 mod hud;
 mod interfaz;
+mod interiores;
 mod oficio;
 mod persona;
 mod planos;
@@ -85,6 +86,7 @@ fn main() {
         gestos::GestosPlugin,
         tercera::TerceraPlugin,
         planos::PlanosPlugin,
+        interiores::InterioresPlugin,
         hojas::HojasPlugin,
         clima::ClimaPlugin,
         esperar::EsperarPlugin,

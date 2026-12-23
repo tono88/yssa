@@ -226,7 +226,7 @@ fn mover_los_planos(
     vista: Res<Vista>,
     perfil: Res<crate::grieta::Perfil>,
     tercera: Res<Tercera>,
-    luz: Res<crate::relieve::LuzDelDia>,
+    (luz, hojas): (Res<crate::relieve::LuzDelDia>, Res<crate::hojas::Hojas>),
     camara: Query<(&Transform, &Projection), (With<CamaraValle>, Without<Plano>)>,
     narrador: Query<&Transform, (With<Narrador>, Without<Plano>)>,
     mut planos: Query<(&Plano, &mut Transform, &mut Sprite, &mut Visibility)>,
@@ -234,7 +234,8 @@ fn mover_los_planos(
     let (Ok((c, lente)), Ok(n)) = (camara.single(), narrador.single()) else {
         return;
     };
-    let se_ve = *vista == Vista::Valle && !perfil.ocupado();
+    // Bajo techo no cruzan sombras ni se mete una mata por delante.
+    let se_ve = *vista == Vista::Valle && !perfil.ocupado() && !hojas.bajo_techo();
     let quieto = movimiento.reducido;
     let t = if quieto { 0.0 } else { time.elapsed_secs() };
     let narrador = n.translation.truncate();

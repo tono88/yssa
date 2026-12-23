@@ -764,6 +764,11 @@ impl Figura {
         if self.andando { 0.0 } else { self.reloj }
     }
 
+    /// Hacia dónde anda (o hacia dónde anduvo por última vez), en la pantalla.
+    pub(crate) fn rumbo(&self) -> Vec2 {
+        self.rumbo
+    }
+
     /// Cuántas veces ha apoyado un pie desde que echó a andar.
     pub fn paso(&self) -> Option<u32> {
         self.avanza
@@ -1264,10 +1269,13 @@ pub(crate) const ELENCO_CON_REPOSO: [&str; 9] = [
     "clara", "ari", "joel", "edda", "orla", "mara", "ilse", "emil", "bruno",
 ];
 
-/// Los que ya tienen hoja de perfil y cara pero todavía no tiras de reposo
-/// ni rutina: de pie se ven con la primera celda de su hoja, y están donde
-/// el guion los pide.
-pub(crate) const ELENCO_SOLO_DE_PERFIL: [&str; 4] = ["niko", "ivo", "arno", "elin"];
+/// Los que ya tienen hoja de perfil pero todavía no tiras de reposo: de pie
+/// se ven con la primera celda de su hoja. Están donde el guion los pide
+/// y, los que tienen rutina (Kai, Aron), donde ella diga. Noa tiene hoja,
+/// pero va en brazos de Clara: no se la pone a andar sola.
+pub(crate) const ELENCO_SOLO_DE_PERFIL: [&str; 9] = [
+    "niko", "ivo", "arno", "elin", "leira", "kai", "aron", "erik", "vera",
+];
 
 /// El sitio de cada uno en el corro de `?inicio=reunion`: un arco por
 /// encima y a los lados del narrador, a un par de pasos, sin taparlo.
@@ -1771,6 +1779,7 @@ fn hacer_lo_de_cada_dia(
     vida: Res<crate::vida::VidaDelValle>,
     rutinas: Res<crate::vecindario::RutinasDelValle>,
     oficio: Res<crate::oficio::OficioDelValle>,
+    interiores: Res<crate::interiores::Interiores>,
     narrador: Query<&Transform, With<Narrador>>,
 ) {
     if *vista != Vista::Valle
@@ -1789,6 +1798,25 @@ fn hacer_lo_de_cada_dia(
         .single()
         .map(|t| a_px(&mapa.0, t.translation.truncate()))
         .unwrap_or_default();
+    // En una casa o en un puesto, primero lo que se trata con su gente.
+    if let Some(trato) = crate::interiores::a_mano(&juego.partida, &interiores) {
+        let sucesos = crate::interiores::hacer(
+            &trato,
+            &interiores,
+            &mut juego.partida,
+            &mut bitacora,
+            &mut dialogo,
+        );
+        contar(
+            &juego.partida,
+            &mapa.0,
+            sucesos,
+            &mut bitacora,
+            &mut dialogo,
+            Some(&mut paneles),
+        );
+        return;
+    }
     if let Some(faena) = crate::oficio::a_mano(&juego.partida, &oficio.0, aqui) {
         let sucesos = crate::oficio::hacer(
             &faena,
@@ -3614,7 +3642,7 @@ const SITIOS_SIN_SITIO: [&str; 3] = ["mapa", "cualquiera", "sala"];
 
 /// Por dónde seguir, en un renglón: el sitio del cabo que falta y hacia
 /// dónde queda. Lo dice el narrador, sin cifras y sin contar qué va a pasar.
-fn texto_del_cabo(p: &Partida, mapa: &Mapa, aqui: (f32, f32)) -> Option<String> {
+fn texto_del_cabo(p: &Partida, mapa: &Mapa, aqui: (f32, f32), con_rumbo: bool) -> Option<String> {
     use yssa_core::pista::Pista;
     let hacia = |zona: &str| {
         let nombre = mapa.nombre_de_zona(zona);
@@ -3624,7 +3652,7 @@ fn texto_del_cabo(p: &Partida, mapa: &Mapa, aqui: (f32, f32)) -> Option<String> 
         if p.mundo.zona.as_deref() == Some(zona) {
             return "aquí mismo".to_owned();
         }
-        match rumbo(mapa, aqui, zona) {
+        match rumbo(mapa, aqui, zona).filter(|_| con_rumbo) {
             Some(r) => format!("{nombre}, {r}"),
             None => nombre.to_owned(),
         }
@@ -3781,12 +3809,14 @@ fn pintar_interfaz(
     terraza: Res<crate::terraza::Terraza>,
     progresion: Res<ProgresionDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
-    (vida, rutinas, oficio, cielo, espera): (
+    (vida, rutinas, oficio, cielo, espera, hojas, interiores): (
         Res<crate::vida::VidaDelValle>,
         Res<crate::vecindario::RutinasDelValle>,
         Res<crate::oficio::OficioDelValle>,
         Res<crate::clima::ClimaDelValle>,
         Res<crate::esperar::Espera>,
+        Res<crate::hojas::Hojas>,
+        Res<crate::interiores::Interiores>,
     ),
     ventana: Query<&Window>,
     mut textos: ParamSet<(
@@ -3827,14 +3857,17 @@ fn pintar_interfaz(
             .to_owned();
         // El tiempo que hace, si hay algo que contar; abajo no se sabe.
         let tiempo = cielo.tiempo().nombre();
-        if !tiempo.is_empty() && !perfil.activo {
+        if !tiempo.is_empty() && !perfil.activo && !hojas.bajo_techo() {
             s += &format!(" · {tiempo}");
         }
+        // Dentro de una casa no se sabe hacia dónde queda nada.
+        let con_rumbo = !hojas.bajo_techo();
         if let Some(pasa) = espera.rotulo() {
             s += &format!("\n{pasa}…");
         }
         for (e, quedan) in p.eventos_abiertos() {
             let hacia = rumbo(mapa, aqui, &e.lugar)
+                .filter(|_| con_rumbo)
                 .map(|r| format!(", {r}"))
                 .unwrap_or_default();
             s += &format!(
@@ -3844,7 +3877,7 @@ fn pintar_interfaz(
             );
         }
         // Y por dónde seguir, para que nadie se quede sin saber adónde ir.
-        if let Some(cabo) = texto_del_cabo(p, mapa, aqui) {
+        if let Some(cabo) = texto_del_cabo(p, mapa, aqui, con_rumbo) {
             s += &format!("\n{cabo}");
         }
         *v = ver(!paneles.cuaderno);
@@ -3959,11 +3992,23 @@ fn pintar_interfaz(
         // Lo de cada día: lo que hay delante (una mata, un bancal) y, si
         // no, un quehacer, un rato con alguien, su historia.
         if !perfil.activo && dialogo.vacio() {
-            if let Some(faena) = crate::oficio::a_mano(p, &oficio.0, aqui) {
+            if let Some(trato) = crate::interiores::a_mano(p, &interiores) {
+                s = format!("F  {}\n{s}", interiores.casas.accion(&trato));
+            } else if let Some(faena) = crate::oficio::a_mano(p, &oficio.0, aqui) {
                 s = format!("F  {}\n{s}", oficio.0.accion(&faena));
             } else if let Some(oferta) = crate::vida::a_mano(p, &vida.0, &rutinas.0) {
                 s = format!("F  {}\n{s}", vida.0.accion(&oferta, &p.mundo));
             }
+        }
+        // A la puerta de una casa, si no hay otra cosa que mirar, E es entrar
+        // (también se entra andando contra la puerta).
+        if !perfil.activo
+            && dialogo.vacio()
+            && hojas.en_el_valle()
+            && acciones_a_mano(&s, false)[0].is_none()
+            && let Some((_, nombre, _)) = crate::interiores::puerta_a_mano(&interiores, mapa, aqui)
+        {
+            s = format!("E  Entrar: {nombre}\n{s}");
         }
         // Quedarse quieto también es hacer algo: que pase el rato.
         if !perfil.activo && dialogo.vacio() {
@@ -4717,12 +4762,29 @@ mod tests {
     }
 
     #[test]
+    fn quien_solo_tiene_hoja_de_perfil_la_tiene() {
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        for quien in ELENCO_SOLO_DE_PERFIL {
+            let (ruta, columnas, filas) = crate::andar::hoja_de(quien);
+            let bytes =
+                std::fs::read(assets.join(&ruta)).unwrap_or_else(|_| panic!("falta {ruta}"));
+            let ancho = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
+            let alto = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
+            assert_eq!((ancho, alto), (200 * columnas, 300 * filas), "{ruta}");
+            assert!(!ELENCO_CON_REPOSO.contains(&quien));
+        }
+    }
+
+    #[test]
     fn junto_al_reloj_se_lee_por_donde_seguir() {
         let mapa = cargar_mapa();
         let mut p = Partida::nueva(guion_del_circulo(), Mundo::default(), 7);
         let aqui = salida(&mapa);
         // Al empezar, el cabo lleva a un sitio con nombre y con rumbo.
-        let cabo = texto_del_cabo(&p, &mapa, aqui).expect("sin cabo al empezar");
+        let cabo = texto_del_cabo(&p, &mapa, aqui, true).expect("sin cabo al empezar");
+        // Bajo techo se dice el sitio, pero no hacia dónde queda.
+        let dentro = texto_del_cabo(&p, &mapa, aqui, false).unwrap();
+        assert!(!dentro.contains(", al "), "{dentro}");
         assert!(cabo.starts_with("Cabo suelto: "), "{cabo}");
         assert!(cabo.contains(", al "), "{cabo}");
         // Sin identificadores del guion a la vista.
@@ -4733,7 +4795,7 @@ mod tests {
             p.mundo.fichas.insert(f.clone());
         }
         p.mundo.a_lapiz.clear();
-        let cabo = texto_del_cabo(&p, &mapa, aqui).unwrap();
+        let cabo = texto_del_cabo(&p, &mapa, aqui, true).unwrap();
         assert!(cabo.contains("cuaderno"), "{cabo}");
     }
 
