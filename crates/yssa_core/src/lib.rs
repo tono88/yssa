@@ -14,6 +14,7 @@ pub mod oficio;
 pub mod partida;
 pub mod percepcion;
 pub mod perfil;
+pub mod pista;
 pub mod progresion;
 pub mod relieve;
 pub mod reloj;

@@ -15,8 +15,8 @@ use crate::camara::Altura;
 use crate::relieve::{FUERZA_SOMBRA, Mancha, Relieve, SOMBRA_Y, Sombra, z_de_pie};
 use crate::reposo::{EnReposo, Reposos, Vista as Postura};
 use crate::valle::{
-    Bitacora, CERCA_PX, CamaraValle, DelMapa, Dialogo, ELENCO_CON_REPOSO, Juego, MapaDelValle,
-    Narrador, Vista, a_mundo, a_px, centro_de, contar, elenco_en_escena,
+    Bitacora, CERCA_PX, CamaraValle, DelMapa, Dialogo, ELENCO_CON_REPOSO, ELENCO_SOLO_DE_PERFIL,
+    Juego, MapaDelValle, Narrador, Vista, a_mundo, a_px, centro_de, contar, elenco_en_escena,
 };
 
 const RUTINAS_RON: &str = include_str!("../../../assets/progresion/rutinas.ron");
@@ -344,7 +344,7 @@ fn poblar(
     mut reposos: ResMut<Reposos>,
     mancha: Res<Mancha>,
 ) {
-    for quien in ELENCO_CON_REPOSO {
+    for quien in ELENCO_CON_REPOSO.into_iter().chain(ELENCO_SOLO_DE_PERFIL) {
         let (hoja, columnas, filas) = crate::andar::hoja_de(quien);
         let rejilla = atlas.add(TextureAtlasLayout::from_grid(
             HOJA_DE_ANDAR,
@@ -353,9 +353,23 @@ fn poblar(
             None,
             None,
         ));
-        let Some(dibujo) = reposos.dibujo(&assets, quien, Postura::Cenital) else {
-            continue;
+        let de_la_hoja = |celda: usize| {
+            (
+                Sprite::from_atlas_image(
+                    assets.load(hoja.clone()),
+                    TextureAtlas {
+                        layout: rejilla.clone(),
+                        index: celda,
+                    },
+                ),
+                bevy::sprite::Anchor(Vec2::new(0.0, 0.5 - PIES_DE_ANDAR / HOJA_DE_ANDAR.y as f32)),
+                Transform::from_scale(Vec3::splat(ESCALA_DE_ANDAR)),
+            )
         };
+        let dibujo = reposos.dibujo(&assets, quien, Postura::Cenital);
+        if dibujo.is_none() && !ELENCO_SOLO_DE_PERFIL.contains(&quien) {
+            continue;
+        }
         commands
             .spawn((
                 Transform::from_xyz(0.0, 0.0, 2.0),
@@ -372,26 +386,15 @@ fn poblar(
             ))
             .with_children(|p| {
                 p.spawn(mancha.sombra());
-                p.spawn((
-                    dibujo,
-                    Transform::from_scale(Vec3::splat(crate::reposo::ESCALA_CENITAL)),
-                ));
-                p.spawn((
-                    Sprite::from_atlas_image(
-                        assets.load(hoja),
-                        TextureAtlas {
-                            layout: rejilla,
-                            index: 1,
-                        },
-                    ),
-                    bevy::sprite::Anchor(Vec2::new(
-                        0.0,
-                        0.5 - PIES_DE_ANDAR / HOJA_DE_ANDAR.y as f32,
+                match dibujo {
+                    Some(dibujo) => p.spawn((
+                        dibujo,
+                        Transform::from_scale(Vec3::splat(crate::reposo::ESCALA_CENITAL)),
                     )),
-                    Transform::from_scale(Vec3::splat(ESCALA_DE_ANDAR)),
-                    Visibility::Hidden,
-                    Andando,
-                ));
+                    // Sin tiras de reposo: de pie, la primera celda de su hoja.
+                    None => p.spawn(de_la_hoja(0)),
+                };
+                p.spawn((de_la_hoja(1), Visibility::Hidden, Andando));
             });
     }
 }
@@ -533,7 +536,8 @@ pub fn hacer_vida(
     // Hay gente del guion que todavía no tiene dibujo en el mapa: cuando
     // el guion la pide aquí, está, y se anota para que se sepa.
     for quien in crate::hojas::presentes_sin_dibujo(&juego.partida, &ELENCO_CON_REPOSO) {
-        if !juego.partida.mundo.cerca.contains(&quien) {
+        let sin_dibujo = !ELENCO_SOLO_DE_PERFIL.contains(&quien.as_str());
+        if sin_dibujo && !juego.partida.mundo.cerca.contains(&quien) {
             bitacora.anotar(format!("{} está aquí.", crate::valle::nombre(&quien)));
         }
         cerca.insert(quien);

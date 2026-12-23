@@ -405,33 +405,81 @@ def ambiente_ellos():
     return s + 0.35 * ruido(d, 5, 50, 500) * oleaje(d, (1, 2), 0.4)
 
 
-def tema_valle():
-    """El tema: una mano sola sobre la lámina, con mucho aire. Pregunta,
-    la repite un paso más allá y no la contesta del todo."""
-    pulso = 0.62
-    frases = [
-        # (pulso, grado, fuerza)
-        [(0, 0, 0.9), (1.5, 3, 0.7), (2, 5, 0.9), (4, 4, 0.7), (6, 2, 0.8)],
-        [(0, 0, 0.8), (1.5, 3, 0.7), (2, 7, 0.9), (4, 5, 0.7), (6, 3, 0.7)],
-        [(0, 2, 0.8), (1, 5, 0.6), (2, 8, 0.9), (3.5, 7, 0.6), (4, 5, 0.7), (6, 4, 0.7)],
-        [(0, 0, 0.8), (1.5, 2, 0.6), (3, 3, 0.7), (6, 0, 0.8)],
-        [(0, 0, 0.8), (1.5, 3, 0.7), (2, 5, 0.8), (4, 7, 0.8), (5, 8, 0.6), (6, 10, 0.7)],
-        [(0, 7, 0.6), (2, 5, 0.6), (4, 3, 0.7), (7, 2, 0.6)],
-    ]
-    graves = (-5, -7, -8, -5, -7, -10)
-    largo = len(frases) * 10 * pulso + 5
-    s = silencio(largo)
-    for i, (frase, grave) in enumerate(zip(frases, graves)):
-        en = i * 10 * pulso
-        poner(s, lamina(nota(grave), 4.0, 0.12), en, 0.75)
-        poner(s, lamina(nota(grave + 3), 3.2, 0.1), en + 5 * pulso, 0.4)
-        for p, g, f in frase:
-            # Una mano, no una máquina.
-            poner(s, lamina(nota(g), 2.4, 0.28), en + p * pulso + 0.018 * AZAR.random(), 0.6 * f)
-    s = sala(s, 1.8, 0.35)
-    fin = int(3 * HZ)
-    s[-fin:] *= np.linspace(1, 0, fin) ** 1.5
-    return s
+# --- la música del Valle, por capas -------------------------------------------
+#
+# Cinco pistas del mismo largo que dan la vuelta sin costura y suenan a la
+# vez. La primera está siempre; las demás entran según se llena el cuaderno
+# (crates/yssa_game/src/sonido.rs). Todas salen de las mismas seis frases.
+
+PULSO = 0.62
+FRASES = [
+    # (pulso, grado, fuerza)
+    [(0, 0, 0.9), (1.5, 3, 0.7), (2, 5, 0.9), (4, 4, 0.7), (6, 2, 0.8)],
+    [(0, 0, 0.8), (1.5, 3, 0.7), (2, 7, 0.9), (4, 5, 0.7), (6, 3, 0.7)],
+    [(0, 2, 0.8), (1, 5, 0.6), (2, 8, 0.9), (3.5, 7, 0.6), (4, 5, 0.7), (6, 4, 0.7)],
+    [(0, 0, 0.8), (1.5, 2, 0.6), (3, 3, 0.7), (6, 0, 0.8)],
+    [(0, 0, 0.8), (1.5, 3, 0.7), (2, 5, 0.8), (4, 7, 0.8), (5, 8, 0.6), (6, 10, 0.7)],
+    [(0, 7, 0.6), (2, 5, 0.6), (4, 3, 0.7), (7, 2, 0.6)],
+]
+GRAVES = (-5, -7, -8, -5, -7, -10)
+LARGO_DE_MUSICA = len(FRASES) * 10 * PULSO
+
+
+def soplo(hz, dura):
+    """Una flauta de caña: la nota con un poco de aire y un temblor lento."""
+    x = t(dura)
+    tiembla = 1 + 0.004 * np.sin(2 * np.pi * 4.6 * x) * np.minimum(x / 0.5, 1)
+    fase = 2 * np.pi * np.cumsum(hz * tiembla) / HZ
+    s = np.sin(fase) + 0.18 * np.sin(2 * fase) + 0.05 * np.sin(3 * fase)
+    s += 0.08 * ruido(dura, 2, 900, 3200)[: len(x)]
+    return s * np.minimum(x / 0.14, 1) * np.minimum((dura - x) / 0.5, 1) ** 1.5
+
+
+def colchon(hz, dura):
+    """Un acorde tenido que entra y se va despacio, como aire en un tubo ancho."""
+    x = t(dura)
+    s = sum(np.sin(2 * np.pi * hz * d * x + f) for d, f in ((1.0, 0.0), (1.003, 1.1), (0.5, 0.4), (1.498, 2.0)))
+    return s * np.minimum(x / 1.8, 1) * np.minimum((dura - x) / 2.2, 1)
+
+
+def musica(capa):
+    s = silencio(LARGO_DE_MUSICA)
+    for i, (frase, grave) in enumerate(zip(FRASES, GRAVES)):
+        en = i * 10 * PULSO
+        if capa == 1:
+            # La mano sola sobre la lámina: la melodía y su bajo.
+            poner(s, lamina(nota(grave), 4.0, 0.12), en, 0.75, True)
+            poner(s, lamina(nota(grave + 3), 3.2, 0.1), en + 5 * PULSO, 0.4, True)
+            for p, g, f in frase:
+                poner(s, lamina(nota(g), 2.4, 0.28), en + p * PULSO + 0.018 * AZAR.random(), 0.6 * f, True)
+        elif capa == 2:
+            # El aire: un acorde tenido por frase.
+            for g, cuanto in ((grave, 1.0), (grave + 2, 0.6), (grave + 5, 0.45)):
+                poner(s, colchon(nota(g), 10 * PULSO + 2.0), en, cuanto, True)
+        elif capa == 3:
+            # Otra voz: contesta a la lámina en los huecos, más arriba.
+            for p, g, largo in ((3, frase[2][1] + 2, 2.2), (7.5, frase[-1][1] + 5, 2.6)):
+                poner(s, soplo(nota(g), largo * PULSO + 0.6), en + p * PULSO, 0.8, True)
+        elif capa == 4:
+            # Un goteo de notas altas, dos por pulso, que deja aire en dos frases.
+            if i in (2, 5):
+                continue
+            acorde = [grave + 10, grave + 12, grave + 13, grave + 15]
+            for k in range(20):
+                g = acorde[(k * 3 + i) % 4]
+                fuerza = 0.5 + 0.3 * (k % 4 == 0)
+                poner(s, lamina(nota(g), 0.9, 0.18), en + k * PULSO / 2 + 0.012 * AZAR.random(), fuerza, True)
+        else:
+            # El paso: un tambor de piel muy quedo y una semilla que se agita.
+            for p, cuanto in ((0, 1.0), (5, 0.7), (7.5, 0.45)):
+                x = t(0.5)
+                piel = np.sin(2 * np.pi * (78 * x - 26 * x**2)) * golpe(0.5, 0.004, 0.12)
+                poner(s, piel, en + p * PULSO, cuanto, True)
+            for k in range(10):
+                if k % 5 in (1, 3):
+                    poner(s, ruido(0.12, 2, 2500, 7000) * golpe(0.12, 0.02, 0.03), en + k * PULSO, 0.22, True)
+            poner(s, lamina(nota(grave - 5), 5.0, 0.05), en, 0.9, True)
+    return sala(s, 1.8, 0.3 if capa != 2 else 0.15, vuelta=True)
 
 
 SONIDOS = {
@@ -445,7 +493,8 @@ SONIDOS = {
     "alarma": alarma, "se_apoya": se_apoya, "tapa": tapa, "vuelve_la_luz": vuelve_la_luz,
     "ambiente_valle": ambiente_valle, "ambiente_grieta": ambiente_grieta,
     "ambiente_galerias": ambiente_galerias, "ambiente_ellos": ambiente_ellos,
-    "tema_valle": tema_valle,
+    "musica_1": lambda: musica(1), "musica_2": lambda: musica(2), "musica_3": lambda: musica(3),
+    "musica_4": lambda: musica(4), "musica_5": lambda: musica(5),
     "murmullo_1": murmullo, "murmullo_2": murmullo, "murmullo_3": murmullo, "murmullo_4": murmullo,
 }  # fmt: skip
 
@@ -488,8 +537,8 @@ def main():
     for nombre in sys.argv[1:] or SONIDOS:
         # Cada sonido con su propio azar: rehacer uno no cambia los demás.
         AZAR = np.random.default_rng(list(nombre.encode()))
-        fondo = nombre.startswith("ambiente_")
-        s = igualar(SONIDOS[nombre](), fondo or nombre == "tema_valle")
+        fondo = nombre.startswith(("ambiente_", "musica_"))
+        s = igualar(SONIDOS[nombre](), fondo)
         costura = abs(s[0] - s[-1]) / (np.abs(np.diff(s)).max() + 1e-9) if fondo else 0
         escribir(nombre, s)
         kb = (SALIDA / f"{nombre}.ogg").stat().st_size / 1024

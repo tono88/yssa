@@ -152,11 +152,43 @@ aviso de `E` y `F` sale en ese mismo sitio cuando nadie habla, y las notas, arri
 a la derecha. Quien habla murmura en su tono (`sonido.rs`, `murmurar`): no dice
 palabras.
 
+### Por dónde seguir
+
+Junto al reloj, debajo del nombre del sitio, se lee siempre un renglón con el cabo
+que falta y hacia dónde queda («Cabo suelto: Archivo, al sur»). Lo saca
+`yssa_core::pista`: busca la primera ficha de la llave que aún no se tiene y baja por
+lo que pide cada paso del guion hasta dar con uno que ya se puede dar. No dice qué
+va a pasar, solo dónde. Con todas las fichas, manda al cuaderno.
+
+### Varios planos
+
+Sobre el suelo pintado van otros planos que no corren igual al andar
+(`planos.rs`): sombras que cruzan despacio, motas doradas a media altura y matas
+desenfocadas en primer plano, que se apartan del narrador. En los caminos se
+levanta polvo al andar y en el pozo de la plaza y en el remolino hay ondas. Los
+dibujos salen de `python3 tools/arte/planos.py assets/arte/valle`. Las grietas y
+las galerías, de perfil, ya llevaban sus capas con paralaje (`grieta.rs`). Con
+«reducir movimiento» solo quedan las sombras, quietas.
+
 ### Sonido
 
 Los sonidos de `assets/sonido/` se sintetizan con `python3 tools/sonido.py` (numpy y
 ffmpeg), sin grabaciones ni muestras de nadie. Cuándo suena cada uno y a qué volumen
 está en `crates/yssa_game/src/sonido.rs`.
+
+La música va por capas (`musica_1.ogg` a `musica_5.ogg`, la misma pieza y el mismo
+largo): empieza una sola lámina y las demás entran según se llena el cuaderno
+(fichas, ataduras y círculos abiertos; `ENTRA_CON`). Suenan todas a la vez desde el
+principio, las que aún no tocan en silencio, para que entren a compás.
+
+### Gente con hoja de perfil y sin reposo
+
+Niko, Ivo, Arno y Elin tienen hoja de perfil y cara, pero aún no tiras de reposo ni
+rutina (`valle::ELENCO_SOLO_DE_PERFIL`): de pie se ven con la primera celda de su
+hoja y están donde el guion los pide. Las tiras de reposo que entrega arte van sin
+recortar (600×900 por fotograma); antes de traerlas al juego se pasan por
+`tools/arte/3d/empaquetar.py` de la rama de arte, que las recorta y escribe el
+ancla en `reposo.ron`.
 
 ### Capturas
 

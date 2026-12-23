@@ -10,8 +10,9 @@ use bevy::prelude::*;
 use crate::valle::{Dialogo, Juego};
 
 /// Los que tienen retrato pintado.
-pub(crate) const CON_ROSTRO: [&str; 10] = [
-    "narrador", "clara", "ari", "joel", "edda", "orla", "mara", "ilse", "emil", "bruno",
+pub(crate) const CON_ROSTRO: [&str; 14] = [
+    "narrador", "clara", "ari", "joel", "edda", "orla", "mara", "ilse", "emil", "bruno", "niko",
+    "ivo", "arno", "elin",
 ];
 
 const CUADRO: UVec2 = UVec2::new(256, 320);

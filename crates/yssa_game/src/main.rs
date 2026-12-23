@@ -28,6 +28,7 @@ mod hud;
 mod interfaz;
 mod oficio;
 mod persona;
+mod planos;
 mod relieve;
 mod reloj;
 mod reposo;
@@ -83,6 +84,7 @@ fn main() {
         circulos::CirculosPlugin,
         gestos::GestosPlugin,
         tercera::TerceraPlugin,
+        planos::PlanosPlugin,
         hojas::HojasPlugin,
         clima::ClimaPlugin,
         esperar::EsperarPlugin,

@@ -222,13 +222,42 @@ impl Lugar {
 }
 
 const DB_DE_FONDO: f32 = -9.0;
-const DB_DEL_TEMA: f32 = -6.0;
 /// Lo que tarda un fondo en dar paso a otro, en segundos.
 const RELEVO: f32 = 2.5;
-/// El tema del Valle suena una vez y luego calla un buen rato, en segundos.
-const PRIMER_TEMA: f32 = 6.0;
-const CALLA_EL_TEMA: f32 = 110.0;
-const TEMA: &str = "tema_valle";
+
+/// La música del Valle: cinco pistas del mismo largo que suenan a la vez.
+/// La primera (la lámina sola) está siempre; las demás entran según se
+/// llena el cuaderno, y ya no se van.
+const MUSICA: [&str; 5] = ["musica_1", "musica_2", "musica_3", "musica_4", "musica_5"];
+/// Cuánto hay que llevar descubierto para que entre cada pista.
+const ENTRA_CON: [usize; 5] = [0, 2, 5, 9, 14];
+/// El nivel de cada pista: la melodía delante, lo demás la arropa.
+const DB_DE_MUSICA: [f32; 5] = [-10.0, -17.0, -14.0, -18.0, -15.0];
+/// Lo que tarda en entrar una pista nueva, para que se note sin asustar.
+const ENTRADA_DE_PISTA: f32 = 5.0;
+/// La música espera un momento al empezar.
+const PRIMERA_MUSICA: f32 = 4.0;
+
+/// Lo que el narrador lleva descubierto: lo apuntado, lo atado y los
+/// círculos abiertos.
+fn descubierto(mundo: &yssa_core::guion::Mundo) -> usize {
+    mundo.fichas.len() + mundo.ataduras.len() + 3 * mundo.circulo_abierto as usize
+}
+
+/// Cuántas pistas suenan con eso.
+fn pistas_con(descubierto: usize) -> usize {
+    ENTRA_CON.iter().filter(|n| **n <= descubierto).count()
+}
+
+/// Cuánto de la música se oye en cada sitio: entera arriba, a medias en
+/// las grietas y nada al otro lado, donde el tiempo es de ellos.
+fn musica_en(lugar: Lugar) -> f32 {
+    match lugar {
+        Lugar::Valle => 1.0,
+        Lugar::Grieta | Lugar::Galerias => 0.45,
+        Lugar::Ellos => 0.0,
+    }
+}
 /// En pausa, el fondo se queda lejos.
 const EN_PAUSA: f32 = 0.35;
 
@@ -280,8 +309,6 @@ struct Mesa {
     veces: u32,
     /// Para no soltar los archivos entre dos toques.
     cargados: Vec<Handle<AudioSource>>,
-    /// Cuándo toca el tema otra vez.
-    tema_en: Option<f32>,
 }
 
 fn cargar(mut commands: Commands, assets: Res<AssetServer>, mut mesa: ResMut<Mesa>) {
@@ -292,7 +319,7 @@ fn cargar(mut commands: Commands, assets: Res<AssetServer>, mut mesa: ResMut<Mes
     let efectos = EFECTOS_DE_ARRANQUE
         .iter()
         .flat_map(|e| e.ficha().archivos.iter());
-    for a in efectos {
+    for a in efectos.chain(MUSICA.iter()) {
         mesa.cargados.push(assets.load(ruta(a)));
     }
 }
@@ -523,10 +550,11 @@ fn murmurar(
 /// Un fondo sonando: cuál y cuánto, de 0 a 1.
 #[derive(Component)]
 struct Fondo(Lugar, f32);
+/// Una pista de la música: cuál y cuánto se oye, de 0 a 1.
 #[derive(Component)]
-struct Tema(f32);
+struct Pista(usize, f32);
 
-/// El fondo del sitio donde se está, y de vez en cuando el tema del Valle.
+/// El fondo del sitio donde se está y la música del Valle, por capas.
 fn ambientar(
     mut commands: Commands,
     time: Res<Time<Real>>,
@@ -535,9 +563,9 @@ fn ambientar(
     vista: Res<Vista>,
     perfil: Res<Perfil>,
     pausa: Res<Pausa>,
-    mut mesa: ResMut<Mesa>,
-    mut fondos: Query<(Entity, &mut Fondo, Option<&mut AudioSink>), Without<Tema>>,
-    mut temas: Query<(&mut Tema, &mut AudioSink)>,
+    juego: Res<Juego>,
+    mut fondos: Query<(Entity, &mut Fondo, Option<&mut AudioSink>), Without<Pista>>,
+    mut pistas: Query<(&mut Pista, Option<&mut AudioSink>)>,
 ) {
     let dt = time.delta_secs().min(0.25);
     let ahora = time.elapsed_secs();
@@ -572,21 +600,38 @@ fn ambientar(
             Fondo(aqui, 0.0),
         ));
     }
-    // El tema es del Valle: abajo y al otro lado se retira.
-    for (mut tema, mut sink) in &mut temas {
-        let hacia = if aqui == Lugar::Valle { dt } else { -dt } / RELEVO;
-        tema.0 = (tema.0 + hacia).clamp(0.0, 1.0);
-        sink.set_volume(Volume::Linear(
-            potencia_igual(tema.0) * lineal(DB_DEL_TEMA) * general,
-        ));
+    // La música: todas las pistas echan a andar a la vez, calladas, y
+    // cada una sube cuando le toca.
+    if pistas.is_empty() {
+        let listas = MUSICA
+            .iter()
+            .all(|m| assets.is_loaded_with_dependencies(&assets.load::<AudioSource>(ruta(m))));
+        if listas && ahora >= PRIMERA_MUSICA {
+            for (i, m) in MUSICA.iter().enumerate() {
+                commands.spawn((
+                    AudioPlayer::<AudioSource>(assets.load(ruta(m))),
+                    PlaybackSettings::LOOP.with_volume(Volume::SILENT),
+                    Pista(i, 0.0),
+                ));
+            }
+        }
+        return;
     }
-    let toca_en = *mesa.tema_en.get_or_insert(ahora + PRIMER_TEMA);
-    if aqui == Lugar::Valle && !pausa.abierta && temas.is_empty() && ahora >= toca_en {
-        mesa.tema_en = Some(ahora + CALLA_EL_TEMA);
-        commands.spawn((
-            AudioPlayer::<AudioSource>(assets.load(ruta(TEMA))),
-            PlaybackSettings::DESPAWN.with_volume(Volume::SILENT),
-            Tema(0.0),
+    let suenan = pistas_con(descubierto(&juego.partida.mundo));
+    let aqui_se_oye = musica_en(aqui);
+    for (mut pista, sink) in &mut pistas {
+        let Some(mut sink) = sink else {
+            continue;
+        };
+        let quiere = if pista.0 < suenan { aqui_se_oye } else { 0.0 };
+        let paso = dt / ENTRADA_DE_PISTA;
+        pista.1 = if pista.1 < quiere {
+            (pista.1 + paso).min(quiere)
+        } else {
+            (pista.1 - paso).max(quiere)
+        };
+        sink.set_volume(Volume::Linear(
+            potencia_igual(pista.1) * lineal(DB_DE_MUSICA[pista.0]) * general,
         ));
     }
 }
@@ -611,11 +656,34 @@ mod tests {
             .iter()
             .flat_map(|e| e.ficha().archivos.iter().copied())
             .chain(LUGARES.iter().map(|l| l.archivo()))
-            .chain([TEMA])
+            .chain(MUSICA)
             .chain(MURMULLOS)
             .map(str::to_owned)
             .collect();
         assert_eq!(hay, piden);
+    }
+
+    #[test]
+    fn la_musica_suma_pistas_segun_se_descubre() {
+        let mut mundo = yssa_core::guion::Mundo::default();
+        assert_eq!(pistas_con(descubierto(&mundo)), 1, "la lámina sola");
+        let mut antes = 1;
+        for n in 0..16 {
+            mundo.fichas.insert(format!("ficha_{n}"));
+            let ahora = pistas_con(descubierto(&mundo));
+            assert!(ahora >= antes, "ninguna pista se va");
+            antes = ahora;
+        }
+        assert_eq!(antes, MUSICA.len(), "con el cuaderno lleno suenan todas");
+        // Abrir un círculo también cuenta.
+        let otro = yssa_core::guion::Mundo {
+            circulo_abierto: 1,
+            ..Default::default()
+        };
+        assert!(pistas_con(descubierto(&otro)) > 1);
+        // Al otro lado no se oye; en las grietas, menos que arriba.
+        assert_eq!(musica_en(Lugar::Ellos), 0.0);
+        assert!(musica_en(Lugar::Grieta) < musica_en(Lugar::Valle));
     }
 
     #[test]

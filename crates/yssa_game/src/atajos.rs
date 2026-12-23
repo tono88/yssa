@@ -316,7 +316,6 @@ fn crear(
                         donde.y + 26.0,
                         crate::relieve::z_de_pie(s.en_el_mapa.1 - 34.0),
                     ),
-                    crate::relieve::SeTine,
                     PortonDeFuera(s.id.clone()),
                 ))
                 .with_children(|n| {

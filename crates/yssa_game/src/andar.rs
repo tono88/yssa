@@ -102,7 +102,7 @@ pub(crate) const FILAS_DE_ANDAR: u32 = Vista::TODAS.len() as u32;
 
 /// Quiénes tienen ya la hoja de andar con todas las vistas. Los demás
 /// andan con su hoja de perfil, mirando a un lado o al otro.
-pub(crate) const CON_TODAS_LAS_VISTAS: &[&str] = &["narrador"];
+pub(crate) const CON_TODAS_LAS_VISTAS: &[&str] = &["narrador", "clara"];
 
 pub(crate) fn tiene_todas_las_vistas(quien: &str) -> bool {
     CON_TODAS_LAS_VISTAS.contains(&quien)

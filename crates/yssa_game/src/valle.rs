@@ -850,7 +850,7 @@ pub fn cuadro_de(quien: &str) -> Option<usize> {
 
 /// Los que se pueden ver a pie en el mapa.
 fn anda_por_el_valle(quien: &str) -> bool {
-    ELENCO_CON_REPOSO.contains(&quien)
+    ELENCO_CON_REPOSO.contains(&quien) || ELENCO_SOLO_DE_PERFIL.contains(&quien)
 }
 
 /// A quién hay que ver en el mapa ahora mismo y dónde (en px del mapa):
@@ -896,6 +896,20 @@ pub(crate) fn elenco_en_escena(
         && let Some((cx, cy)) = centro_de(mapa, "mirador")
     {
         escena.push(("emil".into(), mapa.caminable_cerca(cx + 52.0, cy)));
+    }
+    // Quien no lleva rutina está donde el guion lo pide: en la zona en la
+    // que anda el narrador, a un par de pasos de su centro.
+    for quien in crate::hojas::presentes_sin_dibujo(partida, &ELENCO_CON_REPOSO) {
+        if !ELENCO_SOLO_DE_PERFIL.contains(&quien.as_str())
+            || escena.iter().any(|(q, _)| *q == quien)
+        {
+            continue;
+        }
+        let zona = partida.mundo.zona.as_deref();
+        if let Some((cx, cy)) = zona.and_then(|z| centro_de(mapa, z)) {
+            let hueco = 40.0 + escena.len() as f32 * 44.0;
+            escena.push((quien, mapa.caminable_cerca(cx + hueco, cy)));
+        }
     }
     // Quien puede releer la ficha que el narrador lleva a la vista espera
     // en el sitio que pide su relectura.
@@ -1249,6 +1263,11 @@ fn crear_mapa(
 pub(crate) const ELENCO_CON_REPOSO: [&str; 9] = [
     "clara", "ari", "joel", "edda", "orla", "mara", "ilse", "emil", "bruno",
 ];
+
+/// Los que ya tienen hoja de perfil y cara pero todavía no tiras de reposo
+/// ni rutina: de pie se ven con la primera celda de su hoja, y están donde
+/// el guion los pide.
+pub(crate) const ELENCO_SOLO_DE_PERFIL: [&str; 4] = ["niko", "ivo", "arno", "elin"];
 
 /// El sitio de cada uno en el corro de `?inicio=reunion`: un arco por
 /// encima y a los lados del narrador, a un par de pasos, sin taparlo.
@@ -3590,6 +3609,39 @@ fn rumbo(mapa: &Mapa, desde: (f32, f32), zona: &str) -> Option<&'static str> {
     })
 }
 
+/// Los sitios del guion que no son un punto del mapa: valen en cualquier parte.
+const SITIOS_SIN_SITIO: [&str; 3] = ["mapa", "cualquiera", "sala"];
+
+/// Por dónde seguir, en un renglón: el sitio del cabo que falta y hacia
+/// dónde queda. Lo dice el narrador, sin cifras y sin contar qué va a pasar.
+fn texto_del_cabo(p: &Partida, mapa: &Mapa, aqui: (f32, f32)) -> Option<String> {
+    use yssa_core::pista::Pista;
+    let hacia = |zona: &str| {
+        let nombre = mapa.nombre_de_zona(zona);
+        if SITIOS_SIN_SITIO.contains(&zona) || nombre == zona {
+            return "por aquí cerca".to_owned();
+        }
+        if p.mundo.zona.as_deref() == Some(zona) {
+            return "aquí mismo".to_owned();
+        }
+        match rumbo(mapa, aqui, zona) {
+            Some(r) => format!("{nombre}, {r}"),
+            None => nombre.to_owned(),
+        }
+    };
+    Some(match p.pista()? {
+        Pista::Lugar(zona) => format!("Cabo suelto: {}", hacia(zona)),
+        Pista::Releer(_, Some(zona)) => format!(
+            "Cabo suelto: una ficha a lápiz, que alguien la relea. {}",
+            hacia(zona)
+        ),
+        Pista::Releer(_, None) => {
+            "Cabo suelto: una ficha a lápiz. Llévala a quien la entienda (Tab)".to_owned()
+        }
+        Pista::Atar => "Cabo suelto: atar las fichas en el cuaderno (Tab)".to_owned(),
+    })
+}
+
 /// El cierre de la semana, contado como lo contaría alguien de la casa: sin
 /// contadores ni nombres de variables.
 fn texto_balance(b: &Balance, partida: &Partida, mapa: &Mapa) -> String {
@@ -3790,6 +3842,10 @@ fn pintar_interfaz(
                 mapa.nombre_de_zona(&e.lugar),
                 texto_plazo(quedan as u32)
             );
+        }
+        // Y por dónde seguir, para que nadie se quede sin saber adónde ir.
+        if let Some(cabo) = texto_del_cabo(p, mapa, aqui) {
+            s += &format!("\n{cabo}");
         }
         *v = ver(!paneles.cuaderno);
         t.0 = s;
@@ -4658,6 +4714,27 @@ mod tests {
         for (_, (x, y)) in &escena {
             assert!((x - casa.0).hypot(y - casa.1) < CERCA_PX + 60.0);
         }
+    }
+
+    #[test]
+    fn junto_al_reloj_se_lee_por_donde_seguir() {
+        let mapa = cargar_mapa();
+        let mut p = Partida::nueva(guion_del_circulo(), Mundo::default(), 7);
+        let aqui = salida(&mapa);
+        // Al empezar, el cabo lleva a un sitio con nombre y con rumbo.
+        let cabo = texto_del_cabo(&p, &mapa, aqui).expect("sin cabo al empezar");
+        assert!(cabo.starts_with("Cabo suelto: "), "{cabo}");
+        assert!(cabo.contains(", al "), "{cabo}");
+        // Sin identificadores del guion a la vista.
+        assert!(!cabo.contains('_'), "{cabo}");
+        // Con las fichas en la mano, lo que falta es el cuaderno.
+        let llave = p.guion.llave.clone();
+        for f in llave.fichas_valle.iter().chain(&llave.fichas_sala) {
+            p.mundo.fichas.insert(f.clone());
+        }
+        p.mundo.a_lapiz.clear();
+        let cabo = texto_del_cabo(&p, &mapa, aqui).unwrap();
+        assert!(cabo.contains("cuaderno"), "{cabo}");
     }
 
     #[test]

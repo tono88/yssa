@@ -384,10 +384,10 @@ mod tests {
     fn el_ancla_son_los_pies_y_el_recorte_un_fotograma() {
         let r = Reposos::default();
         let (_, hoja) = r.hoja("narrador", Vista::Perfil).unwrap();
-        // Pies en (33, 255) de un cuadro de 66×259.
+        // Pies en (35, 257) de un cuadro de 71×262 (la tira a crayón).
         let a = ancla(hoja);
-        assert!(a.0.x.abs() < 0.01 && (a.0.y + 0.4846).abs() < 0.01, "{a:?}");
-        assert_eq!(recorte(hoja, 0, 2), Rect::new(132.0, 0.0, 198.0, 259.0));
+        assert!(a.0.x.abs() < 0.01 && (a.0.y + 0.4809).abs() < 0.01, "{a:?}");
+        assert_eq!(recorte(hoja, 0, 2), Rect::new(142.0, 0.0, 213.0, 262.0));
     }
 
     #[test]

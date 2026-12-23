@@ -59,6 +59,13 @@ pub(crate) struct Tercera {
     hechas: Vec<usize>,
 }
 
+impl Tercera {
+    /// Si ahora mismo se mira en tercera persona.
+    pub(crate) fn activa(&self) -> bool {
+        self.activa
+    }
+}
+
 /// ¿Toca mirar en tercera persona? En el regreso, y en la meseta cuando el
 /// narrador ya ha vuelto.
 fn toca(circulo: u8, hoja: usize) -> bool {
