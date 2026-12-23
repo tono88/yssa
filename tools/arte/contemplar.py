@@ -10,10 +10,12 @@ Son dibujos provisionales de programación.
 Uso: python3 tools/arte/contemplar.py [salida] [lámina ...]
 """
 import math, os, sys
+from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 W, H = 1200, 675
+RAIZ = Path(__file__).resolve().parents[2]
 SEPIA = (92, 66, 50)
 
 
@@ -393,6 +395,47 @@ def todas():
     for q, x, y, s, kw in TODAS:
         busto(l, q, x, y, s, **kw)
     mesa(l)
+    return l
+
+
+def _brazo_en_alto(l, hombro, codo, mano, ropa, piel, gordo, semilla):
+    """Un brazo levantado con la mano abierta."""
+    def tira(a, b, ga, gb):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        n = math.hypot(dx, dy)
+        px, py = -dy / n, dx / n
+        return [(a[0] + px * ga, a[1] + py * ga), (b[0] + px * gb, b[1] + py * gb), (b[0] - px * gb, b[1] - py * gb), (a[0] - px * ga, a[1] - py * ga)]
+    puno = (codo[0] + (mano[0] - codo[0]) * .72, codo[1] + (mano[1] - codo[1]) * .72)
+    l.mancha(tira(puno, mano, gordo * .42, gordo * .4), piel, tono(piel, .9), agua=1, tiembla=2, semilla=semilla)
+    for f in (tira(hombro, codo, gordo, gordo * .8), tira(codo, puno, gordo * .82, gordo * .6)):
+        l.mancha(f, ropa, tono(ropa, 1.2), agua=1, tiembla=3, semilla=semilla + 1)
+        l.rayas(f, tono(ropa, .6), cada=6, fuerza=.35, semilla=semilla + 2)
+    x, y = mano
+    for k, a in enumerate((-.62, -.24, .06, .36, .95)):
+        largo = gordo * (1.3 if k < 4 else 1.0)
+        ex, ey = x + math.sin(a) * largo, y - math.cos(a) * largo
+        l.mancha(elipse((x + ex) / 2, (y + ey) / 2, gordo * .17, largo * .62, giro=a), piel, tono(piel, .95), agua=1, tiembla=1, semilla=semilla + 3 + k)
+    l.mancha(elipse(x, y, gordo * .5, gordo * .6), piel, piel, agua=1, borde=0, tiembla=2, semilla=semilla + 9)
+
+
+def todas_adios():
+    """Encima de `todas`: Irene con los dos brazos en alto, la mano de Ada a
+    medio camino y, sobre la cubierta, el guerrero rojo con su brazo nuevo."""
+    l = Lamina()
+    _brazo_en_alto(l, (270, 560), (196, 440), (214, 300), ADA["ropa"], ADA["piel"], 40, 301)
+    _brazo_en_alto(l, (580, 600), (528, 440), (590, 258), IRENE["ropa"], IRENE["piel"], 28, 321)
+    _brazo_en_alto(l, (734, 600), (784, 440), (722, 258), IRENE["ropa"], IRENE["piel"], 28, 341)
+    mesa(l)
+    # el guerrero, de espaldas a quien mira: solo un trozo de madera pintada
+    rojo, clara = (150, 66, 54), (236, 208, 160)
+    gx, gy = 940, 560
+    l.mancha([(gx - 12, gy - 60), (gx + 12, gy - 60), (gx + 20, gy + 40), (gx + 14, gy + 64), (gx - 14, gy + 64), (gx - 20, gy + 40)], rojo, tono(rojo, 1.2), agua=1, tiembla=2, semilla=361)
+    l.rayas([(gx - 12, gy - 60), (gx + 12, gy - 60), (gx + 18, gy + 60), (gx - 18, gy + 60)], tono(rojo, .6), cada=5, fuerza=.4, semilla=362)
+    l.mancha(elipse(gx, gy - 80, 17, 20), rojo, tono(rojo, 1.15), agua=1, tiembla=2, semilla=363)
+    l.mancha([(gx - 18, gy - 48), (gx - 32, gy + 4), (gx - 24, gy + 8), (gx - 10, gy - 34)], rojo, agua=1, tiembla=2, semilla=364)
+    l.mancha([(gx + 8, gy - 52), (gx + 18, gy - 34), (gx + 46, gy - 92), (gx + 30, gy - 100)], clara, clara, agua=1, tiembla=1, semilla=365)
+    for a in (-.35, 0.05, .45):
+        l.mancha(elipse(gx + 39 + math.sin(a) * 12, gy - 102 - math.cos(a) * 12, 4.2, 11, giro=a), clara, agua=1, tiembla=1, semilla=366)
     return l
 
 
@@ -1003,6 +1046,26 @@ def perilla():
     return l
 
 
+def gente():
+    """Los de abajo, vistos despacio: siluetas lavadas de gente que anda, sin
+    cara ni nombre. Seis filas (tres personas, hacia la derecha y en espejo)
+    y nueve columnas: de pie y los ocho tiempos del paso."""
+    from PIL import ImageOps
+    ficha = Image.new("RGBA", (900, 900), (0, 0, 0, 0))
+    for fila, quien in enumerate(("kai", "leira", "erik")):
+        hoja = Image.open(RAIZ / f"assets/arte/valle/elenco_perfil/{quien}/{quien}_perfil_hoja12_200x300.png").convert("RGBA")
+        for k in range(9):
+            c = hoja.crop((k * 200, 0, k * 200 + 200, 300)).resize((100, 150), Image.LANCZOS)
+            a = np.asarray(c, float)
+            luz = a[..., :3].mean(-1, keepdims=True)
+            lavado = np.array([255, 244, 214.0]) * (0.72 + 0.28 * luz / 255)
+            f = np.concatenate([lavado, a[..., 3:] * 0.9], -1).clip(0, 255).astype("uint8")
+            c = Image.fromarray(f, "RGBA").filter(ImageFilter.GaussianBlur(0.8))
+            ficha.paste(c, (k * 100, fila * 150))
+            ficha.paste(ImageOps.mirror(c), (k * 100, (fila + 3) * 150))
+    return ficha
+
+
 def desenfocada(f):
     """La misma lámina antes de secarse: manchas de color sin rasgos."""
     def hace():
@@ -1016,7 +1079,7 @@ def desenfocada(f):
 
 
 LAMINAS = {
-    "todas": todas, "todas_cierran": todas_cierran, "todas_arboles": todas_arboles,
+    "todas": todas, "todas_cierran": todas_cierran, "todas_adios": todas_adios, "gente": gente, "todas_arboles": todas_arboles,
     "ada_sentada": ada_sentada, "ada_sentada_cierra": ada_sentada_cierra, "ada_sentada_habla": ada_sentada_habla, "ada_sentada_agua": desenfocada(ada_sentada),
     "nora": nora, "nora_sin_ventana": nora_sin_ventana, "nora_cierra": nora_cierra, "ada": ada, "ada_cierra": ada_cierra, "espaldas": espaldas, "hilera": hilera,
     "ventana_cielo": ventana_cielo, "ventana_troncos": ventana_troncos, "ventana_marco": ventana_marco, "copas_verdes": copas_verdes,
@@ -1032,7 +1095,9 @@ LAMINAS = {
 
 
 def guardar(l, ruta):
-    im = l.imagen()
+    im = l if isinstance(l, Image.Image) else l.imagen()
+    # Lo que casi no se ve deja un cerco cuadrado al reducir los colores.
+    im.putalpha(im.getchannel("A").point(lambda a: 0 if a < 12 else a))
     if im.getextrema()[3][0] == 255:
         im.convert("RGB").quantize(256, dither=Image.FLOYDSTEINBERG).save(ruta)
     elif max(im.size) >= 400:

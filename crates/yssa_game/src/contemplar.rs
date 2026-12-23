@@ -340,14 +340,11 @@ impl Mira {
                 }
             }
             Modo::Destellos if hace && self.destellos.dar() => self.hecha(),
-            Modo::Decision { .. } if hace => {
-                if self.paso == 0 {
-                    self.paso = 1;
-                    self.t = 0.0;
-                    self.aviso = antes_de_decidir(p, m);
-                } else if self.t > PENSARLO_S {
-                    self.hecha();
-                }
+            // Como todo lo que no tiene vuelta en la cápsula: con su tecla,
+            // y después de leer lo que se pregunta.
+            Modo::Decision { .. } if tecla == Enter => return Tras::Dejar,
+            Modo::Decision { .. } if tecla == crate::desvios::TECLA && self.t > PENSARLO_S => {
+                self.hecha();
             }
             Modo::Escuchar { .. } => self.aviso = "Ada espera a que sueltes el mando.",
             Modo::Asiento { .. } => return Tras::Dejar,
@@ -436,9 +433,12 @@ impl Mira {
             }
             Some(Modo::Circulos { cuantos }) => {
                 self.trazo.avanzar(dt * self.mando.apremio(), *cuantos);
-                if self.quieto > PISTA_S && self.trazo.cerrados >= 1 {
-                    self.aviso = "Cada uno tarda más que el de dentro.";
-                }
+                let despacio = self.mando.muesca < 3 && self.trazo.cerrados >= 1;
+                self.aviso = if self.quieto > PISTA_S && despacio {
+                    "Cada uno tarda más que el de dentro. La mano puede ir más deprisa."
+                } else {
+                    ""
+                };
                 if self.trazo.cerrados >= *cuantos {
                     self.hecha();
                 }
@@ -560,6 +560,8 @@ pub(crate) struct Cubierta {
     desde_la_imagen: f32,
     /// De personas (0) a árboles (1), en la despedida.
     arboles: f32,
+    /// Ya se sabe que llegó la última hora.
+    ultima_hora: bool,
     /// Lo que queda sin poder mirar la pantalla.
     aparta: f32,
     /// La última nota del margen y lo que lleva a la vista.
@@ -647,6 +649,16 @@ impl Cubierta {
         };
         let paso = if vivo { dt / 0.5 } else { 1.0 };
         self.grande += (hacia - self.grande).clamp(-paso, paso);
+        // Con la última hora cambia todo lo que hay a la vista: se señala lo
+        // primero de ella.
+        let llego = p.mundo.hechos.contains("la_ultima_hora");
+        if llego && !self.ultima_hora {
+            self.cursor = renglones(p)
+                .iter()
+                .position(|r| r.mirada().is_some_and(|m| m.cumple == "transfirio_todo"))
+                .unwrap_or(0);
+        }
+        self.ultima_hora = llego;
         let imagen = self.que_imagen(p, dialogo);
         if self.imagen != Some(imagen) {
             self.imagen = Some(imagen);
@@ -818,7 +830,7 @@ impl Lienzo {
     fn hebra(&mut self, que: &'static str, puntos: &[(Vec2, f32)], alfa: f32) {
         for par in puntos.windows(2) {
             let ((a, grueso), (b, _)) = (par[0], par[1]);
-            let largo = (b - a).length() * 1.6 + grueso;
+            let largo = (b - a).length() * 2.4 + grueso;
             self.pieza(
                 que,
                 (a + b) / 2.0,
@@ -946,57 +958,126 @@ fn lamina_de(l: &mut Lienzo, lamina: Lamina, aire: Aire) {
     }
 }
 
+/// La calle a la que se acerca la mirada cuando va despacio.
+const LA_CALLE: Vec2 = Vec2::new(640.0, 505.0);
+/// Por dónde anda la gente: la altura de cada calle y hacia dónde.
+const CALLES: [(f32, f32); 6] = [
+    (548.0, 1.0),
+    (575.0, -1.0),
+    (446.0, 1.0),
+    (470.0, -1.0),
+    (300.0, 1.0),
+    (180.0, -1.0),
+];
+/// La hoja de siluetas: lo que mide cada una y cuántos tiempos tiene el paso.
+const SILUETA: Vec2 = Vec2::new(100.0, 150.0);
+const TIEMPOS: usize = 8;
+
 /// El Valle visto desde arriba. Con el mando, su polvo con prisa se vuelve
-/// gente: `factor` es el paso al que se mira, y `queda` si solo queda una
-/// estela que se reconoce.
+/// gente: `mirando` trae el paso al que se mira y si solo queda una estela
+/// que se reconoce.
 fn el_valle(l: &mut Lienzo, sim: f64, mirando: Option<(f32, bool)>, aire: Aire) {
     // Un poco crecida, para que no asome el borde roto del mapa.
-    let (tam, medio) = (LAMINA * 1.25, v(750.0, 421.0));
-    let deriva = v(aire.vaiven(60.0, 0.0), aire.vaiven(47.0, 1.0)) * 8.0 - v(8.0, 8.0);
-    l.pieza("valle_abajo", medio + deriva, tam, 0.0, 1.0);
+    let (tam, medio) = (LAMINA * 1.25, v(742.0, 413.0));
     let Some((valor, queda)) = mirando else {
+        l.pieza("valle_abajo", medio, tam, 0.0, 1.0);
         return;
     };
-    // Cuanto más despacio se mira, más cuerpo tienen y menos corren.
-    let prisa = (valor / 5.0).clamp(0.0, 1.0);
-    let cuerpo = 1.0 - suave(valor / 2.2);
-    let cuantos = 16;
-    for i in 0..cuantos {
-        let (a, b, d) = (azar(i), azar(i + 40), azar(i + 80));
-        let camino = Vec2::from_angle(a * TAU);
-        // Van y vienen por su calle. Muy deprisa ya no se sigue a nadie:
-        // queda la raya de por donde pasan.
-        let largo = 90.0 + 150.0 * d;
-        let va = ((sim * (0.10 + 0.08 * b as f64) + a as f64 * 7.0) % TAU as f64) as f32;
-        let suelto = 1.0 - suave((valor - 1.2) / 1.2);
-        let base = v(130.0 + 940.0 * b, 90.0 + 470.0 * azar(i + 120));
-        let en = base + camino * va.sin() * largo * 0.5 * suelto;
-        let raya = 26.0 + largo * suave(valor / 2.4);
-        let tenue = 0.30 + 0.35 * cuerpo - 0.16 * prisa;
-        let calido = Color::srgb(0.98, 0.86, 0.62);
+    // Cuanto más despacio se mira, más cerca se está y más cuerpo tienen.
+    let cerca = 1.0 - suave(valor / 1.1);
+    let z = 1.0 + 1.1 * cerca;
+    let foco = (LAMINA / 2.0).lerp(LA_CALLE, cerca);
+    let en = |p: Vec2| (p - foco) * z + LAMINA / 2.0;
+    l.pieza("valle_abajo", en(medio), tam * z, 0.0, 1.0);
+    l.velo(OSCURO.with_alpha(0.34));
+    let calido = Color::srgb(1.0, 0.90, 0.66);
+    // Los días, si van despacio como para contarlos.
+    if valor > 2.4 && aire.vivo {
+        let noche = 0.5 - 0.5 * ((sim / 86_400.0).fract() as f32 * TAU).cos();
+        let cuenta = suave((valor - 2.4) / 0.4) * (1.0 - suave((valor - 3.1) / 0.6));
+        l.velo(Color::srgb(0.10, 0.12, 0.30).with_alpha(0.38 * noche * cuenta));
+    }
+    // Más deprisa que un paso ya no hay nadie: hay por dónde se pasa.
+    let raya = suave((valor - 1.1) / 0.9);
+    let calma = suave((valor - 3.4) / 0.8);
+    for (i, (y, _)) in CALLES.into_iter().enumerate() {
+        for k in 0..5 {
+            let late = 0.5 + 0.5 * aire.vaiven(1.1 + 0.3 * azar(i * 7 + k), k as f32 * 2.1);
+            let fuerza = raya * (0.20 + 0.34 * late * (1.0 - calma) + 0.12 * calma);
+            l.tinte(
+                "luz",
+                en(v(120.0 + 240.0 * k as f32, y)),
+                v(440.0, 22.0 + 10.0 * calma) * z,
+                0.0,
+                calido.with_alpha(fuerza),
+            );
+        }
+    }
+    let cuerpo = suave((0.75 - valor) / 0.75);
+    for i in 0..18 {
+        let (y, hacia) = CALLES[i % CALLES.len()];
+        // A su paso, un segundo suyo es media calle: por eso son polvo.
+        let andado = sim * (260.0 + 160.0 * azar(i) as f64) + azar(i + 30) as f64 * 1500.0;
+        let x = (andado % 1500.0) as f32 - 150.0;
+        let x = if hacia > 0.0 { x } else { 1200.0 - x };
+        let sitio = en(v(x, y + 10.0 * (azar(i + 60) - 0.5)));
+        let mota = 1.0 - raya;
         l.tinte(
             "luz",
-            en,
-            v(raya, 20.0 + 16.0 * cuerpo),
-            camino.to_angle() * (1.0 - cuerpo),
-            calido.with_alpha(tenue),
+            sitio,
+            v(30.0, 13.0) * (1.0 + 0.6 * cerca),
+            0.0,
+            calido.with_alpha(0.85 * mota * (1.0 - cuerpo)),
         );
-        if cuerpo > 0.05 {
-            // De cerca y despacio, un fantasma: hombros y cabeza.
-            let paso = (sim * 3.0 + a as f64 * 9.0).sin() as f32 * 2.0;
-            let claro = Color::srgb(1.0, 0.96, 0.86).with_alpha(0.75 * cuerpo);
-            l.tinte("luz", en + v(0.0, 2.0 + paso), v(22.0, 46.0), 0.0, claro);
-            l.tinte("luz", en + v(0.0, -24.0 + paso), v(17.0, 19.0), 0.0, claro);
+        if cuerpo > 0.01 {
+            let tiempo = 1 + (andado / 4.6) as usize % TIEMPOS;
+            let fila = i % 3 + if hacia > 0.0 { 0 } else { 3 };
+            fantasma(
+                l,
+                sitio,
+                tiempo,
+                fila,
+                Color::WHITE.with_alpha(0.72 * cuerpo),
+            );
         }
     }
     if queda {
-        let late = 0.85 + 0.1 * aire.vaiven(5.0, 0.0);
-        let calido = Color::srgb(1.0, 0.78, 0.42).with_alpha(late);
-        let en = v(705.0, 408.0);
-        l.tinte("luz", en, v(120.0, 120.0), 0.0, calido.with_alpha(0.35));
-        l.tinte("luz", en + v(0.0, 4.0), v(24.0, 50.0), 0.0, calido);
-        l.tinte("luz", en + v(0.0, -24.0), v(19.0, 21.0), 0.0, calido);
+        // La última estela cálida, más quieta que las otras.
+        let sitio = en(v(668.0, 512.0));
+        let late = 0.34 + 0.06 * aire.vaiven(5.0, 0.0);
+        let suya = Color::srgb(1.0, 0.74, 0.36);
+        l.tinte(
+            "luz",
+            sitio,
+            Vec2::splat(74.0 * z),
+            0.0,
+            suya.with_alpha(late),
+        );
+        if cuerpo > 0.01 {
+            fantasma(
+                l,
+                sitio,
+                0,
+                0,
+                Color::srgb(1.0, 0.84, 0.56).with_alpha(cuerpo),
+            );
+        } else {
+            l.tinte("luz", sitio, v(15.0, 24.0), 0.0, suya);
+        }
     }
+}
+
+/// Alguien de abajo, sin cara ni nombre: `tiempo` 0 es de pie.
+fn fantasma(l: &mut Lienzo, pies: Vec2, tiempo: usize, fila: usize, color: Color) {
+    let esquina = v(tiempo as f32, fila as f32) * SILUETA;
+    l.dentro.push(Pieza {
+        que: "gente",
+        en: pies - v(0.0, SILUETA.y * 0.42),
+        tam: SILUETA,
+        giro: 0.0,
+        color,
+        trozo: Some(Rect::from_corners(esquina, esquina + SILUETA)),
+    });
 }
 
 /// Lo que se ve por la ventana de Nora, a cualquier tamaño.
@@ -1068,14 +1149,23 @@ fn dibujar_seguir(l: &mut Lienzo, m: &Mira, aire: Aire) {
 /// Lo que se ve en una grabación por el paso al que va, aparte de lo que se
 /// busca: a cada paso, algo que solo está ahí.
 fn lo_de_cada_paso(l: &mut Lienzo, m: &Mira, aire: Aire, suelo: f32) {
+    let bajo_tierra = suelo < 200.0;
     let valor = m.mando.valor();
     let cerca = |paso: f32| (1.0 - (valor - paso).abs() * 1.6).clamp(0.0, 1.0);
     // Más despacio que ellos: una gota que tarda en caer, un insecto que rema.
     let lento = cerca(0.0);
     if lento > 0.0 {
         let cae = (m.sim / 3.2).fract() as f32;
-        let y = 120.0 + (suelo - 120.0) * (cae * 1.6 - 0.4).clamp(0.0, 1.0).powi(2);
+        let (de, a) = if bajo_tierra {
+            // Aquí se filtra.
+            (suelo + 10.0, 640.0)
+        } else {
+            (120.0, suelo)
+        };
+        let y = de + (a - de) * (cae * 1.6 - 0.4).clamp(0.0, 1.0).powi(2);
         l.pieza("gota", v(820.0, y), v(26.0, 34.0), 0.0, lento);
+    }
+    if lento > 0.0 && !bajo_tierra {
         let en = v(
             320.0 + 120.0 * (m.t * 0.20).sin(),
             250.0 + 26.0 * (m.t * 0.7).sin(),
@@ -1097,12 +1187,16 @@ fn lo_de_cada_paso(l: &mut Lienzo, m: &Mira, aire: Aire, suelo: f32) {
     if normal > 0.0 {
         let cruza = (m.sim / 5.0).fract() as f32;
         let x = -80.0 + 1500.0 * cruza;
-        let y = suelo - 150.0 + 60.0 * (cruza * 21.0).sin();
+        let y = if bajo_tierra {
+            suelo - 24.0 + 6.0 * (cruza * 5.0).sin()
+        } else {
+            suelo - 150.0 + 60.0 * (cruza * 21.0).sin()
+        };
         l.pieza("bicho", v(x, y), v(40.0, 30.0), 0.1, 0.85 * normal);
     }
     // En minutos, la luz de la ventana se corre por la pared.
     let minutos = cerca(2.0);
-    if minutos > 0.0 {
+    if minutos > 0.0 && !bajo_tierra {
         let corre = (m.sim / 2400.0).fract() as f32;
         for i in 0..2 {
             l.tinte(
@@ -1364,9 +1458,9 @@ fn dibujar_tabla(l: &mut Lienzo, m: &Mira, pares: &[(String, String)]) {
             std::cmp::Ordering::Greater => A_MANO.with_alpha(0.45),
             _ => A_MANO,
         };
-        l.escribir(suyo, v(330.0, y), 460.0, 46.0, color);
+        l.escribir(suyo, v(330.0, y), 500.0, 42.0, color);
         if i < hechos {
-            l.escribir(&pares[i].1, v(880.0, y), 480.0, 46.0, A_MANO);
+            l.escribir(&pares[i].1, v(880.0, y), 540.0, 42.0, A_MANO);
             l.tinte("", v(605.0, y + 30.0), v(70.0, 3.0), 0.0, A_MANO);
         } else {
             let k = i - hechos;
@@ -1379,18 +1473,18 @@ fn dibujar_tabla(l: &mut Lienzo, m: &Mira, pares: &[(String, String)]) {
             if elegida {
                 l.tinte(
                     "",
-                    v(880.0, y + 34.0),
-                    v(500.0, 126.0),
+                    v(880.0, y + 28.0),
+                    v(540.0, 110.0),
                     0.0,
                     Color::srgba(0.86, 0.68, 0.36, 0.30),
                 );
             }
-            l.escribir(&pares[sueltas[k]].1, v(880.0, y), 480.0, 46.0, color);
+            l.escribir(&pares[sueltas[k]].1, v(880.0, y), 540.0, 42.0, color);
         }
     }
 }
 
-const DIENTES: usize = 30;
+const DIENTES: usize = 55;
 
 fn dibujar_anillo(l: &mut Lienzo, m: &Mira) {
     l.foto("libreta", 1.0);
@@ -1410,7 +1504,7 @@ fn dibujar_anillo(l: &mut Lienzo, m: &Mira) {
         let tinta = Color::srgb(0.62, 0.30, 0.20).with_alpha(alfa);
         let angulo = u * TAU - PI / 2.0;
         let radio = Vec2::from_angle(angulo) * 170.0;
-        let tam = v(38.0, 12.0 + 5.0 * luz);
+        let tam = v(25.0, 13.0 + 7.0 * luz);
         l.tinte(
             "trazo",
             v(320.0, 340.0) + radio,
@@ -1421,8 +1515,8 @@ fn dibujar_anillo(l: &mut Lienzo, m: &Mira) {
         // Las eras, una detrás de otra: cada una nace, crece y se apaga.
         let era = u * 5.0;
         let lomo = (era.fract() * PI).sin();
-        let fila = v(640.0 + 460.0 * u, 400.0 - 110.0 * lomo);
-        let baja = ((era.fract() * PI).cos() * 110.0 * PI / 92.0).atan();
+        let fila = v(640.0 + 460.0 * u, 380.0 - 70.0 * lomo);
+        let baja = ((era.fract() * PI).cos() * 70.0 * PI / 92.0).atan();
         let en = fila.lerp(v(870.0, 340.0) + radio, curva);
         let giro = -baja * (1.0 - curva) + (angulo + PI / 2.0) * curva;
         l.tinte("trazo", en, tam, giro, tinta);
@@ -1451,25 +1545,7 @@ fn dibujar_circulos(l: &mut Lienzo, m: &Mira, cuantos: usize) {
             if en.x < -40.0 || en.x > 1240.0 || en.y < -30.0 || en.y > 705.0 {
                 continue;
             }
-            l.tinte(
-                "trazo",
-                en,
-                v(largo, 9.0),
-                a + PI / 2.0,
-                A_MANO.with_alpha(0.85),
-            );
-        }
-        let nombre = match k {
-            0 => "",
-            1 => "el nuestro",
-            2 => "el de ellos",
-            3 => "el de los árboles verdes",
-            4 => "otro",
-            _ => "",
-        };
-        if parte >= 1.0 && !nombre.is_empty() {
-            let y = centro.y + radio - 40.0;
-            l.escribir(nombre, v(centro.x, y), 500.0, 30.0, TINTA_DE_LADO);
+            l.tinte("trazo", en, v(largo, 13.0), a + PI / 2.0, A_MANO);
         }
     }
 }
@@ -1545,7 +1621,7 @@ fn dibujar_paquete(l: &mut Lienzo, m: &Mira, escrito: &str) {
     }
     l.escribir(
         escrito,
-        v(600.0, 130.0),
+        v(600.0, 170.0),
         860.0,
         46.0,
         A_MANO.with_alpha(abre),
@@ -1641,14 +1717,14 @@ fn dibujar(l: &mut Lienzo, renglon: Renglon, m: &Mira, p: &Partida, aire: Aire) 
 }
 
 /// Lo que se busca, o lo que se acaba de decir, bajo la lámina.
-fn lo_que_se_busca(renglon: Renglon, m: &Mira) -> String {
+fn lo_que_se_busca(renglon: Renglon, m: &Mira, p: &Partida) -> String {
     if !m.aviso.is_empty() {
         return m.aviso.into();
     }
     let Some(mirada) = renglon.mirada() else {
         return match renglon {
             Renglon::Repisa => String::new(),
-            _ => "Deprisa, polvo. Más despacio que ellos, gente.".into(),
+            _ => "A nuestro paso, polvo con prisa. Más despacio que ellos, gente.".into(),
         };
     };
     match &mirada.modo {
@@ -1665,6 +1741,19 @@ fn lo_que_se_busca(renglon: Renglon, m: &Mira) -> String {
         Modo::Silencio { .. } if m.t > 8.0 => String::new(),
         Modo::Silencio { .. } => "La espalda contra el asiento.".into(),
         Modo::Asiento { .. } => "Si no tocas nada, la máquina decide por ti.".into(),
+        Modo::Decision { .. } => format!(
+            "{} {} No tiene vuelta.",
+            mirada.intencion,
+            antes_de_decidir(p, mirada)
+        ),
+        Modo::Circulos { .. } => match m.trazo.cerrados {
+            0 => mirada.intencion.clone(),
+            1 => "El nuestro.".into(),
+            2 => "El de ellos.".into(),
+            3 => "El de los árboles verdes.".into(),
+            4 | 5 => "Y otro.".into(),
+            _ => "Este ya no cabe.".into(),
+        },
         Modo::Paquete if m.paso > 0 => "Dejarlo en la repisa.".into(),
         Modo::Gesto { pasos, .. } if m.paso > 0 && !pasos.is_empty() => {
             pasos[..(m.paso as usize).min(pasos.len())].join(" ")
@@ -1701,15 +1790,19 @@ fn ayuda(cubierta: &Cubierta, leyendo: bool) -> String {
         Some(Modo::Paquete) if m.paso == 0 => "F  abrirlo     ",
         Some(Modo::Paquete) => "F  dejarlo en la repisa     ",
         Some(Modo::Destellos) => "F  un destello     ",
-        Some(Modo::Decision { .. }) if m.paso > 0 => "F  sí, volver     ",
-        Some(Modo::Decision { .. }) => "F  volver     ",
-        Some(Modo::Gesto { pasos, .. }) if pasos.is_empty() => "F  hacerlo     ",
+        Some(Modo::Decision { .. }) => "X  hacerlo     ",
+        Some(Modo::Gesto { pasos, lamina, .. }) if pasos.is_empty() => match lamina {
+            Lamina::Mensaje | Lamina::Libro => "F  leerlo     ",
+            Lamina::Hilera => "F  dejarlas estar     ",
+            _ => "F  quedarse un momento     ",
+        },
+        Some(Modo::Gesto { veces: 4.., .. }) => "F  pasárselo     ",
         Some(Modo::Gesto { .. }) => "F  decirlo     ",
         _ => "",
     };
     s += match renglon.mirada().map(|m| &m.modo) {
         Some(Modo::Asiento { .. }) => "Cualquier tecla  levantarse",
-        Some(Modo::Decision { .. }) => "Q  todavía no",
+        Some(Modo::Decision { .. }) => "Enter  todavía no",
         _ => "Q  dejarlo",
     };
     s
@@ -1761,16 +1854,19 @@ fn pintar(c: &Cubierta, p: &Partida, dialogo: &Dialogo, vivo: bool) -> Lienzo {
             l.pieza("copas_verdes", LAMINA / 2.0, LAMINA * lejos, 0.0, 1.0);
         }
         Imagen::Despedida => {
-            // Al volverse árboles dejan de parpadear.
-            retrato(
-                &mut l,
-                "todas",
-                false,
-                Aire {
-                    vivo: vivo && c.arboles <= 0.0,
-                    ..aire
-                },
-            );
+            // Al volverse árboles dejan de parpadear, y el gesto se queda a
+            // mitad.
+            let quietas = Aire {
+                vivo: vivo && c.arboles <= 0.0,
+                ..aire
+            };
+            retrato(&mut l, "todas", false, quietas);
+            if c.ultima
+                .as_ref()
+                .is_some_and(|(i, _)| contemplacion().miradas[*i].cumple == "envio_la_orden")
+            {
+                l.foto("todas_adios", suave(c.desde_la_imagen / 1.2));
+            }
             l.foto("todas_arboles", suave(c.arboles));
         }
     }
@@ -1808,7 +1904,7 @@ fn la_mesa(l: &mut Lienzo, c: &Cubierta, p: &Partida, leyendo: bool) {
         trozo: None,
     };
     // Los mensajes ya abiertos se quedan a la vista, sobre el canto.
-    if c.mirando.is_none() {
+    if c.mirando.is_none() && !leyendo {
         for (k, i) in repisa(p).into_iter().enumerate() {
             l.fuera.push(Pieza {
                 que: "paquete",
@@ -1836,7 +1932,7 @@ fn la_mesa(l: &mut Lienzo, c: &Cubierta, p: &Partida, leyendo: bool) {
             return;
         }
         l.rotular(
-            lo_que_se_busca(*renglon, m),
+            lo_que_se_busca(*renglon, m, p),
             v(156.0, 616.0),
             980.0,
             32.0,
@@ -2019,10 +2115,12 @@ struct Nodos {
 }
 
 /// Todo lo que se dibuja, para tenerlo cargado antes de que haga falta.
-const LAMINAS: [&str; 48] = [
+const LAMINAS: [&str; 50] = [
     "todas",
     "todas_cierran",
     "todas_arboles",
+    "todas_adios",
+    "gente",
     "ada_sentada",
     "ada_sentada_cierra",
     "ada_sentada_habla",
@@ -2757,6 +2855,7 @@ mod tests {
                         Modo::Destellos => (m.destellos.dados() != 3
                             || m.destellos.hizo_la_pausa())
                         .then_some(KeyF),
+                        Modo::Decision { .. } => (m.t > 1.0).then_some(KeyX),
                         _ => Some(KeyF),
                     };
                     if let Some(t) = tecla {
@@ -2800,18 +2899,30 @@ mod tests {
     }
 
     #[test]
-    fn lo_que_no_tiene_vuelta_se_pide_dos_veces() {
+    fn lo_que_no_tiene_vuelta_se_pregunta_y_va_con_su_tecla() {
         let p = partida();
         let r = mirada("volvio_antes_del_limite");
         let mut m = Mira::default();
         assert!(!rato(&mut m, r, 60.0, false), "solo no pasa nada");
-        // Dos pulsaciones seguidas no son dos decisiones.
-        pulsar(&mut m, r, &p, &[KeyCode::KeyF, KeyCode::KeyF]);
-        assert!(m.cierre.is_none() && !m.aviso.is_empty());
-        assert!(!rato(&mut m, r, 2.0, false));
-        assert_eq!(m.tecla(KeyCode::KeyQ, r, &p), Tras::Dejar);
-        pulsar(&mut m, r, &p, &[KeyCode::KeyF]);
+        // La tecla de hacer no lo hace, por mucho que se insista.
+        pulsar(
+            &mut m,
+            r,
+            &p,
+            &[KeyCode::KeyF, KeyCode::KeyE, KeyCode::KeyF],
+        );
+        assert!(m.cierre.is_none());
+        assert!(lo_que_se_busca(r, &m, &p).contains("No tiene vuelta"));
+        assert_eq!(m.tecla(KeyCode::Enter, r, &p), Tras::Dejar);
+        // Ni la suya, si llega antes de poder leer.
+        let mut m = Mira::default();
+        pulsar(&mut m, r, &p, &[crate::desvios::TECLA]);
+        assert!(m.cierre.is_none());
+        assert!(!rato(&mut m, r, 1.0, false));
+        pulsar(&mut m, r, &p, &[crate::desvios::TECLA]);
         assert!(rato(&mut m, r, 3.0, false));
+        // Y no sale además por fuera.
+        assert!(crate::desvios::a_mano(&p).is_none());
         // Y volver sin haber dado los planos lo dice.
         let Some(orden) = mirada("envio_la_orden").mirada() else {
             panic!()
