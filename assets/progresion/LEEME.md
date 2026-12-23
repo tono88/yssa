@@ -169,6 +169,28 @@ abierta el Valle se para: pensar el día no lo gasta.
 
 Los nombres y las horas son propuesta de programación, pendientes de guion.
 
+## El brote (`brote.ron`)
+
+El círculo 6 jugado como un paseo en tercera persona con algo que cuidar. Lo
+leen `yssa_core::brote` y `brote.rs`. No hay hoja ni lista: cada cosa se hace
+con `F` donde está, en el patio del viajero.
+
+- El brote existe desde el hecho `sembrado` y se mide desde el hecho `cordel`.
+  Nada de aquí marca hechos ni da fichas, y el brote no se muere: lo que
+  cambia al cuidarlo es cuánto crece, que es lo que se mide.
+- La tierra va de 0 a 1000. Se seca cada hora (más con aire seco) y se moja
+  cuando gotea la condensación (`clima.rs`; en el Valle no llueve). Entre las
+  piedras drena mal: si se encharca, se aparta una piedra y corre.
+- Los sábados, de `sabado_desde` a `sabado_hasta`, se mide con el cordel. Si el
+  narrador no está, mide Elin y deja su raya en el muro (sus notas de `sin_ti`).
+- En el banco se espera al sábado con el tiempo corriendo a la vista. Tras tres
+  cuidados a mano ya es costumbre, y mientras espera el narrador lo cuida solo.
+- Lo que crece se guarda en milésimas de dedo y se dice con la mano («un dedo y
+  medio»), nunca en cifras.
+
+Los textos están en `crates/yssa_core/src/brote.rs` y son propuesta de
+programación, pendientes de guion.
+
 ## Las casas por dentro (`casas.ron`)
 
 Lo leen `yssa_core::casas` y `interiores.rs`. Nada de aquí da fichas ni marca

@@ -8,16 +8,15 @@ Las hojas aparte tienen el mismo formato que el mapa del Valle
 `bevy/salpicaduras.png`, `bevy/etiquetas.png`, `zonas.png`, `colision.png` y
 `zonas.ron`. En la carpeta de destino quedan:
 
-- `fondo.png`: el fondo con las salpicaduras (y el brote, si la hoja lo trae)
-  ya encima, a su tamaño.
+- `fondo.png`: el fondo con las salpicaduras ya encima, a su tamaño.
 - `etiquetas.png`, tal cual.
 - `zonas.ron` y `rincones.ron` (vacío: lo que hay que mirar lo dice el guion).
 - `rejilla.bin`: como la del Valle, celdas de 8 px con (zona, caminable).
 
-La hoja del regreso también: el brote, el cordel, la vela y la piedra que se
-aparta son dibujos vivos del juego (`crates/yssa_game/src/brote.rs`), así que
-el suelo se toma de `bevy/fondo_patio_vacio.png`, que es el de la lámina sin
-ellos, y las demás piedras del corro no se pisan.
+La hoja del regreso también: el brote, las piedras de su corro, el cordel y la
+vela son dibujos vivos del juego (`crates/yssa_game/src/brote.rs`), así que el
+suelo se toma de `bevy/fondo_patio_vacio.png`, que es el de la lámina sin ellos,
+y el corro no se pisa.
 
 La meseta lleva un arreglo: en la lámina la cápsula es un disco macizo y su
 zona, todo el cerco. En el juego se entra en ella: el disco se pisa, se llega
@@ -25,7 +24,6 @@ por la escotilla y la zona `capsula` es solo el interior.
 
 Requiere Pillow y numpy.
 """
-import math
 import re
 import sys
 from pathlib import Path
@@ -41,20 +39,9 @@ CAPSULA = (1480, 640, 88)
 ESCOTILLA = (1368, 640)
 
 
-# El corro de piedras del patio del viajero: centro, radios y la que falta (la
-# que se aparta, la de delante). Es el mismo trazo de `regreso.py`.
-CORRO = (860, 560, 70, 46)
-PIEDRAS, LA_QUE_SE_APARTA = 9, 2
-
-
-def piedras_del_corro() -> list[tuple[float, float]]:
-    cx, cy, rx, ry = CORRO
-    angulos = [(k, k / PIEDRAS * 2 * math.pi + 0.3) for k in range(PIEDRAS)]
-    return [
-        (cx + rx * math.cos(a) * (1 + 0.2 * (k % 2)), cy + ry * math.sin(a))
-        for k, a in angulos
-        if k != LA_QUE_SE_APARTA
-    ]
+# El corro de piedras del patio del viajero, con el brote dentro: centro y
+# radios de lo que no se pisa. Las piedras las pone el juego (`brote.rs`).
+CORRO = (860, 560, 84, 50)
 
 
 def main(origen: Path, destino: Path) -> None:
@@ -111,6 +98,12 @@ def main(origen: Path, destino: Path) -> None:
         colision[(lejos > r - 14) & (lejos <= r + 10)] = False
         ex, ey = ESCOTILLA
         colision[ey - 16:ey + 16, ex - 30:cx - r + 30] = True
+
+    if es_el_regreso:
+        colision = colision.copy()
+        cx, cy, rx, ry = CORRO
+        ys, xs = np.mgrid[0:alto, 0:ancho]
+        colision[np.hypot((xs - cx) / rx, (ys - cy) / ry) <= 1] = False
 
     filas, columnas = alto // CELDA, ancho // CELDA
     rejilla = np.zeros((filas, columnas, 2), dtype=np.uint8)

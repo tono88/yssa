@@ -255,6 +255,7 @@ pub(crate) fn sembrar(mapa: &Mapa, oficio: &Oficio) -> Vec<Planta> {
                 .map(|t| al_tramo((x, y), t[0], t[1]))
                 .fold(f32::MAX, f32::min);
             if al_camino < ORILLA_DEL_CAMINO
+                || crate::brote::se_deja_libre((x, y))
                 || mapa
                     .datos
                     .puertas

@@ -66,7 +66,7 @@ const TECLA_GIRAR_A_UN_LADO: KeyCode = KeyCode::KeyZ;
 const TECLA_GIRAR_AL_OTRO: KeyCode = KeyCode::KeyX;
 const TECLA_DE_ACERCAR: KeyCode = KeyCode::KeyV;
 /// Lo que dice la barra de ayuda.
-pub(crate) const AYUDA: &str = "Z X  girar     V  acercar";
+pub(crate) const AYUDA: &str = "Z X  girar la vista     V  acercarla";
 /// Cuánto se endereza lo que está de pie: casi a plomo.
 const DE_PIE: f32 = 1.38;
 /// La luz no da igual en lo alto que en las caras.
@@ -94,6 +94,9 @@ pub(crate) struct Lente {
     con_relieve: bool,
     /// Si la cámara es del jugador: gira y se acerca.
     se_gira: bool,
+    /// Cuánto abre, en radianes, y lo lejos que sigue, de veces `DISTANCIA`.
+    abre: f32,
+    lejos: f32,
 }
 
 /// La del regreso: la cámara detrás del narrador y el mundo levantado.
@@ -102,6 +105,17 @@ const DE_CERCA: Lente = Lente {
     de_pie: DE_PIE,
     con_relieve: true,
     se_gira: true,
+    abre: ABRE,
+    lejos: 1.0,
+};
+
+/// La de la meseta en el regreso: más baja y más abierta, para que se vea
+/// lo alta que es la Cinta que la rodea (`cinta.rs`).
+const A_RAS: Lente = Lente {
+    tumbada: 1.09,
+    abre: 0.76,
+    lejos: 0.72,
+    ..DE_CERCA
 };
 
 /// La del Valle en el regreso: la misma cámara detrás del narrador, sobre
@@ -111,6 +125,8 @@ const EL_VALLE_DESPUES: Lente = Lente {
     de_pie: 1.26,
     con_relieve: false,
     se_gira: false,
+    abre: ABRE,
+    lejos: 1.0,
 };
 
 impl Lente {
@@ -122,6 +138,8 @@ impl Lente {
             de_pie: (tumbada * 1.5).min(DE_PIE),
             con_relieve: false,
             se_gira: false,
+            abre: ABRE,
+            lejos: 1.0,
         }
     }
 }
@@ -263,10 +281,11 @@ const TUMBADA_DEL_CIRCULO_2: f32 = 0.6;
 /// regreso (y en la meseta cuando el narrador ya ha vuelto), en tercera
 /// persona, detrás de él y con el mundo levantado.
 fn toca(circulo: u8, hoja: usize) -> Option<Lente> {
-    if hoja == crate::hojas::REGRESO
-        || (circulo >= crate::circulos::ULTIMO && hoja == crate::hojas::MESETA)
-    {
+    if hoja == crate::hojas::REGRESO {
         return Some(DE_CERCA);
+    }
+    if circulo >= crate::circulos::ULTIMO && hoja == crate::hojas::MESETA {
+        return Some(A_RAS);
     }
     match circulo {
         1 => Some(Lente::de_teatrillo(TUMBADA_DEL_CIRCULO_1)),
@@ -300,7 +319,8 @@ fn hondura(mapa: &Mapa) -> (usize, usize, Vec<u8>) {
     for j in 0..ny {
         for i in 0..nx {
             let (x, y) = (ox + (i as f32 + 0.5) * CELDA, oy + (j as f32 + 0.5) * CELDA);
-            if !mapa.caminable(x, y) {
+            // El corro del patio no se pisa, pero sus piedras son dibujos.
+            if !mapa.caminable(x, y) && !crate::brote::en_el_corro((x, y)) {
                 hondo[en(i, j)] = u8::MAX;
             }
         }
@@ -569,6 +589,26 @@ fn siguiente_distancia(ahora: f32) -> f32 {
     DISTANCIAS[(cual + 1) % DISTANCIAS.len()]
 }
 
+/// Lo que la cámara no se acerca a cada borde de la hoja, para que no se
+/// vea dónde acaba el papel: a los lados, al norte y al sur, en px.
+const DEL_BORDE: (f32, f32, f32) = (190.0, 210.0, 90.0);
+
+/// El punto que sigue la cámara, sin salirse de lo pintado.
+fn dentro_de_la_hoja(mapa: &Mapa, sigue: Vec2, lejos: f32) -> Vec2 {
+    let (ox, oy) = mapa.origen();
+    let (w, h) = (mapa.datos.tamano.0 as f32, mapa.datos.tamano.1 as f32);
+    let (lado, norte, sur) = DEL_BORDE;
+    let (x, y) = a_px(mapa, sigue);
+    let entre = |v: f32, de: f32, hasta: f32| v.clamp(de.min(hasta), hasta.max(de));
+    a_mundo(
+        mapa,
+        (
+            entre(x, ox + lado * lejos, ox + w - lado * lejos),
+            entre(y, oy + norte * lejos, oy + h - sur * lejos),
+        ),
+    )
+}
+
 /// Baja la cámara detrás del narrador, o la devuelve a lo alto.
 fn colocar_la_camara(
     time: Res<Time>,
@@ -593,9 +633,13 @@ fn colocar_la_camara(
         }
         return;
     };
-    if !en_perspectiva {
+    let abre_ahora = match &*proyeccion {
+        Projection::Perspective(p) => p.fov,
+        _ => 0.0,
+    };
+    if !en_perspectiva || abre_ahora != lente.abre {
         *proyeccion = Projection::Perspective(PerspectiveProjection {
-            fov: ABRE,
+            fov: lente.abre,
             near: 4.0,
             far: 9000.0,
             ..default()
@@ -617,7 +661,8 @@ fn colocar_la_camara(
     } else {
         DISTANCIAS[0]
     };
-    let lejos = tercera.lejos.ir(pedido, k(PRISA_DE_LO_DEMAS * 1.6)) * DISTANCIA;
+    let veces = tercera.lejos.ir(pedido, k(PRISA_DE_LO_DEMAS * 1.6));
+    let lejos = veces * lente.lejos * DISTANCIA;
     // Quien pidió menos movimiento no tiene una cámara que se adelanta.
     let meta = if lente.se_gira && figura.paso().is_some() && !movimiento.reducido {
         figura.rumbo() * POR_DELANTE
@@ -627,8 +672,14 @@ fn colocar_la_camara(
     let delante = tercera.delante;
     tercera.delante = delante + (meta - delante) * k(PRISA_DE_LO_DEMAS);
     // De cerca se mira más a su altura; de lejos, más por delante.
-    let por_delante = Vec2::from_angle(giro).rotate(MIRA.truncate()) * (lejos / DISTANCIA);
-    let mira = (n.translation.truncate() + tercera.delante + por_delante).extend(MIRA.z);
+    let por_delante = Vec2::from_angle(giro).rotate(MIRA.truncate()) * veces;
+    let sigue = n.translation.truncate() + tercera.delante;
+    let sigue = if lente.con_relieve {
+        dentro_de_la_hoja(&mapa.0, sigue, veces)
+    } else {
+        sigue
+    };
+    let mira = (sigue + por_delante).extend(MIRA.z);
     let atras = Vec2::from_angle(giro).rotate(Vec2::NEG_Y) * tumbada.sin();
     let ojo = mira + atras.extend(tumbada.cos()) * lejos;
     *c = Transform::from_translation(ojo).looking_at(mira, Vec3::Z);
@@ -707,7 +758,7 @@ mod tests {
     #[test]
     fn solo_el_regreso_se_mira_en_tercera_persona() {
         assert_eq!(toca(6, crate::hojas::REGRESO), Some(DE_CERCA));
-        assert_eq!(toca(6, crate::hojas::MESETA), Some(DE_CERCA));
+        assert_eq!(toca(6, crate::hojas::MESETA), Some(A_RAS));
         assert_eq!(toca(3, crate::hojas::MESETA), None);
         // En el Valle de siempre, la misma cámara sin levantar el papel.
         let valle = toca(6, crate::hojas::VALLE).unwrap();
@@ -748,8 +799,8 @@ mod tests {
             let mut levantadas = 0;
             for j in 0..ny {
                 for i in 0..nx {
-                    let pisa = mapa
-                        .caminable(ox + (i as f32 + 0.5) * CELDA, oy + (j as f32 + 0.5) * CELDA);
+                    let px = (ox + (i as f32 + 0.5) * CELDA, oy + (j as f32 + 0.5) * CELDA);
+                    let pisa = mapa.caminable(px.0, px.1) || crate::brote::en_el_corro(px);
                     let d = hondo[j * nx + i];
                     assert_eq!(pisa, d == 0, "celda {i},{j}");
                     assert!(d <= CELDAS_DE_TOPE);
@@ -825,16 +876,43 @@ mod tests {
         let libre = a.deja_tumbar(px(1000.0, 520.0), 0.0, TUMBADA);
         assert_eq!(libre, TUMBADA);
         // Justo detrás de una casa de la hoja, sí: sube, sin llegar a plomo.
-        let detras = a.deja_tumbar(px(1015.0, 780.0), 0.0, TUMBADA);
-        assert!(detras < TUMBADA && detras >= TUMBADA_MINIMA, "{detras}");
-        // Y con ella subida, la vista le pasa por encima a todo.
-        let mut lejos = CELDA;
-        while lejos < TAPA_HASTA && detras > TUMBADA_MINIMA {
-            let (x, y) = px(1015.0, 780.0);
-            let tapa = a.en((x, y + lejos));
-            assert!(tapa <= SE_LE_VE_DESDE + lejos / detras.tan() + 1e-2);
-            lejos += CELDA / 2.0;
+        let (w, h) = mapa.datos.tamano;
+        let detras_de_una_casa: Vec<(f32, f32)> = (0..h / 8)
+            .flat_map(|j| (0..w / 8).map(move |i| (i as f32 * 8.0 + 4.0, j as f32 * 8.0 + 4.0)))
+            .map(|(x, y)| px(x, y))
+            .filter(|&(x, y)| mapa.caminable(x, y) && a.en((x, y + 30.0)) > 45.0)
+            .collect();
+        assert!(detras_de_una_casa.len() > 20);
+        for (x, y) in detras_de_una_casa {
+            let detras = a.deja_tumbar((x, y), 0.0, TUMBADA);
+            assert!(detras < TUMBADA && detras >= TUMBADA_MINIMA, "{detras}");
+            // Y con ella subida, la vista le pasa por encima a todo.
+            let mut lejos = CELDA;
+            while lejos < TAPA_HASTA && detras > TUMBADA_MINIMA {
+                let tapa = a.en((x, y + lejos));
+                assert!(tapa <= SE_LE_VE_DESDE + lejos / detras.tan() + 1e-2);
+                lejos += CELDA / 2.0;
+            }
         }
+    }
+
+    #[test]
+    fn la_camara_no_ensena_donde_acaba_el_papel() {
+        let hojas = Hojas::nuevas(crate::valle::cargar_mapa());
+        let mapa = &hojas.mapas()[crate::hojas::REGRESO];
+        let sigue = |x, y| {
+            let p = a_mundo(mapa, hojas.px(crate::hojas::REGRESO, (x, y)));
+            let (x, y) = a_px(mapa, dentro_de_la_hoja(mapa, p, 1.0));
+            let o = mapa.origen();
+            (x - o.0, y - o.1)
+        };
+        let cerca =
+            |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 0.1 && (a.1 - b.1).abs() < 0.1;
+        // En medio sigue al narrador; en una esquina se queda dentro.
+        assert!(cerca(sigue(900.0, 600.0), (900.0, 600.0)));
+        assert!(cerca(sigue(20.0, 20.0), (DEL_BORDE.0, DEL_BORDE.1)));
+        let (x, y) = sigue(2040.0, 1270.0);
+        assert!(x < 2040.0 - 150.0 && y < 1270.0 - 50.0);
     }
 
     #[test]

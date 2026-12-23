@@ -19,13 +19,15 @@
     // Y el hecho desde el que hay cordel con el que medir.
     cordel: "un_nudo_nuevo",
     // Dónde se hace cada cosa, en px de la hoja del regreso, y a qué
-    // distancia: el brote (se riega por el lado de la calle), la piedra que
-    // se aparta, el cordel tendido y el banco contra el muro.
-    sitio: (880, 584),
-    piedra: (846, 628),
+    // distancia: el brote y los radios de su corro de piedras (se riega
+    // desde cualquier lado), delante de la piedra que se aparta, el cordel
+    // tendido y el banco contra el muro.
+    sitio: (860, 560),
+    corro: (84, 50),
+    piedra: (786, 622),
     tendido: (1010, 612),
     banco: (990, 430),
-    alcance: 64,
+    alcance: 52,
     // El agua de la tierra va de 0 a 1000.
     agua_al_sembrar: 520,
     // Por debajo, la tierra está seca; por encima, encharcada.

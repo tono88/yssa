@@ -34,6 +34,8 @@ pub struct Brote {
     /// Dónde se hace cada cosa, en px de la hoja: el brote, la piedra que se
     /// aparta, el cordel tendido y el banco contra el muro.
     pub sitio: (i32, i32),
+    /// Los radios del corro de piedras: ahí dentro no se pisa.
+    pub corro: (i32, i32),
     pub piedra: (i32, i32),
     pub tendido: (i32, i32),
     pub banco: (i32, i32),
@@ -313,7 +315,8 @@ impl Brote {
     /// Dónde se hace un cuidado, en px de la hoja.
     pub fn sitio_de(&self, cuidado: Cuidado) -> (f32, f32) {
         let (x, y) = match cuidado {
-            Cuidado::Regar => self.sitio,
+            // Delante del corro, del lado de la calle.
+            Cuidado::Regar => (self.sitio.0, self.sitio.1 + self.corro.1 + 20),
             Cuidado::Piedra => self.piedra,
             Cuidado::Medir => self.tendido,
             Cuidado::Esperar => self.banco,
@@ -332,12 +335,24 @@ impl Brote {
             let (x, y) = self.sitio_de(c);
             (local.0 - x).hypot(local.1 - y)
         };
+        // Se riega desde cualquier lado del corro; lo demás tiene su sitio,
+        // y va antes.
+        let junto_al_corro = {
+            let (cx, cy) = (self.sitio.0 as f32, self.sitio.1 as f32);
+            let (rx, ry) = (self.corro.0 as f32, self.corro.1 as f32);
+            let de = |holgura: f32| {
+                ((local.0 - cx) / (rx + holgura)).hypot((local.1 - cy) / (ry + holgura))
+            };
+            de(self.alcance as f32 * 0.8) <= 1.0
+        };
         self.cuidados(partida)
             .into_iter()
+            .filter(|c| *c != Cuidado::Regar)
             .map(|c| (c, lejos(c)))
             .filter(|(_, d)| *d <= self.alcance as f32)
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(c, _)| c)
+            .or_else(|| (junto_al_corro && self.sembrado(&partida.mundo)).then_some(Cuidado::Regar))
     }
 
     /// Los nudos que tiene el cordel: los de antes y uno por cada sábado

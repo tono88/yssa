@@ -136,7 +136,14 @@ En el regreso (y en la meseta, ya de vuelta) el mapa no se mira desde arriba:
 perspectiva. El escenario es la misma hoja pintada: lo que en el plano no se
 pisa se levanta del papel con su pintura (una pared corta y un tejado bajo), y
 la gente, las matas y lo que se lleva en la mano se ponen de pie. Las reglas no
-cambian. `?tercera=1` lo fuerza en cualquier hoja, para probar.
+cambian. La cámara es de quien juega: `Z` y `X` (o arrastrar) la giran, `V` (o la
+rueda) la acerca y la aleja, y se queda donde se deja; sola, únicamente sube si un
+tejado tapa al narrador y no enseña dónde acaba el papel. `?tercera=1` lo fuerza en
+cualquier hoja, para probar.
+
+En la meseta la cámara va más baja, para que se vea la Cinta (`cinta.rs`), y del
+regreso se sigue a pie al Valle por la calle de abajo. `regreso.rs` dice quién vive
+doscientos veinte años después: solo Leira y Elin; las casas son ya de otros.
 
 ### Cada círculo, desde otra altura
 
@@ -204,6 +211,11 @@ abre la agenda (`yssa_core::agenda`, `agenda.rs`,
 `assets/progresion/agenda.ron`), con las semanas hasta el ensayo como tablero,
 las citas del guion en su día y el trabajo del sótano contado por horas. Desde
 ella se va a cada sitio pagando el camino. Para probar: `?circulo=2`.
+
+El círculo 6 se juega como paseo en tercera persona con un brote que cuidar
+(`yssa_core::brote`, `brote.rs`, `assets/progresion/brote.ron`): se riega, se
+aparta una piedra para que drene, se mide los sábados con el cordel y se espera en
+el banco; cada cosa se hace con F donde está. `window.yssa_brote` dice cómo va.
 
 Junto al reloj, mientras quede un sitio de abajo sin pisar, se lee «Por bajar:
 la grieta, al oriente»: así se encuentra la parte de trepar y saltar.
