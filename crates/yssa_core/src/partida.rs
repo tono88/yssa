@@ -373,6 +373,11 @@ impl Partida {
         let Some(zona) = self.mundo.zona.as_deref() else {
             return Vec::new();
         };
+        self.al_alcance_en(zona)
+    }
+
+    /// Lo mismo, si se estuviera en esa zona.
+    pub fn al_alcance_en(&self, zona: &str) -> Vec<&str> {
         let mut a_mano: Vec<&Descubrimiento> = self
             .guion
             .descubrimientos
