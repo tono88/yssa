@@ -31,6 +31,10 @@ pub struct Casa {
     pub de: Vec<String>,
     /// Lo que se puede mirar de cerca.
     pub cosas: Vec<Cosa>,
+    /// Lo que el guion pone en la zona de la casa pero se hace en la calle
+    /// (ids de descubrimientos): dentro no se ofrece.
+    #[serde(default)]
+    pub en_la_calle: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -111,6 +115,12 @@ impl Casas {
 
     pub fn casa(&self, id: &str) -> Option<&Casa> {
         self.casas.iter().find(|c| c.id == id)
+    }
+
+    /// ¿Es `que` algo que en la zona de `casa` se hace fuera, en la calle?
+    pub fn es_de_la_calle(&self, casa: &str, que: &str) -> bool {
+        self.casa(casa)
+            .is_some_and(|c| c.en_la_calle.iter().any(|d| d == que))
     }
 
     /// Mira una cosa de cerca: la primera vez devuelve lo que se anota.
@@ -414,6 +424,30 @@ mod tests {
                 assert!(!vetadas.contains(&palabra), "«{palabra}» en: {t}");
             }
         }
+    }
+
+    #[test]
+    fn lo_de_la_calle_existe_en_el_guion_de_esa_zona() {
+        let casas = casas();
+        let guion =
+            crate::guion::leer(include_str!("../../../assets/guion/circulo_0.ron")).unwrap();
+        for casa in &casas.casas {
+            for que in &casa.en_la_calle {
+                assert!(
+                    guion
+                        .descubrimientos
+                        .iter()
+                        .any(|d| d.id == *que && d.zona == casa.id),
+                    "{que} no es un descubrimiento de {}",
+                    casa.id
+                );
+                assert!(casas.es_de_la_calle(&casa.id, que));
+            }
+        }
+        // El portón de Edda se arregla en la calle; contar sillas, en la cocina.
+        assert!(casas.es_de_la_calle("casa_edda", "porton"));
+        assert!(!casas.es_de_la_calle("casa_edda", "conto_sillas"));
+        assert!(!casas.es_de_la_calle("casa_orla", "porton"));
     }
 
     #[test]

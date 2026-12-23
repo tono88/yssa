@@ -1749,10 +1749,19 @@ fn rodeo(libre: &impl Fn(Vec2) -> bool, p: Vec2, avance: Vec2) -> Option<Vec2> {
 
 /// Lo que el narrador puede mirar ahora mismo. Un rincón del mapa pide,
 /// además de estar en su zona, acercarse a él.
-fn a_mano<'a>(partida: &'a Partida, mapa: &Mapa, (x, y): (f32, f32)) -> Option<&'a str> {
+/// `dentro` son las casas cuando se está bajo techo: lo que en la zona de
+/// una casa se hace en la calle (su portón) no se ofrece en la cocina.
+fn a_mano<'a>(
+    partida: &'a Partida,
+    mapa: &Mapa,
+    (x, y): (f32, f32),
+    dentro: Option<&yssa_core::casas::Casas>,
+) -> Option<&'a str> {
+    let zona = partida.mundo.zona.as_deref().unwrap_or_default();
     partida
         .al_alcance()
         .into_iter()
+        .filter(|id| !dentro.is_some_and(|casas| casas.es_de_la_calle(zona, id)))
         .find(|id| mapa.rincon(id).is_none() || mapa.alcanza_rincon(id, x, y))
 }
 
@@ -1766,6 +1775,7 @@ fn explorar(
     mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
     perfil: Res<crate::grieta::Perfil>,
+    (hojas, interiores): (Res<crate::hojas::Hojas>, Res<crate::interiores::Interiores>),
 ) {
     if *vista != Vista::Valle
         || leyendo_balance(&vista, &paneles)
@@ -1783,7 +1793,8 @@ fn explorar(
     if perfil.boca_cerca(aqui) {
         return;
     }
-    let Some(id) = a_mano(&juego.partida, &mapa.0, aqui).map(str::to_owned) else {
+    let dentro = hojas.bajo_techo().then_some(&interiores.casas);
+    let Some(id) = a_mano(&juego.partida, &mapa.0, aqui, dentro).map(str::to_owned) else {
         return;
     };
     let que = juego
@@ -4103,7 +4114,12 @@ fn pintar_interfaz(
                 nombre_de_lo_de_abajo(region),
                 s.replace("E  mirar de cerca     ", "")
             );
-        } else if let Some(id) = a_mano(p, mapa, aqui) {
+        } else if let Some(id) = a_mano(
+            p,
+            mapa,
+            aqui,
+            hojas.bajo_techo().then_some(&interiores.casas),
+        ) {
             let que = match mapa.rincon(id) {
                 Some(r) => r.nombre.clone(),
                 None => p
@@ -4765,7 +4781,7 @@ mod tests {
         let clavo = mapa.rincon("clavo").unwrap().pos;
         assert!(p.al_alcance().contains(&"clavo"));
         // Desde la otra punta del salón no se ofrece ningún rincón.
-        let lejos = a_mano(&p, &mapa, (clavo.0 + 900.0, clavo.1));
+        let lejos = a_mano(&p, &mapa, (clavo.0 + 900.0, clavo.1), None);
         assert!(lejos.is_none_or(|id| mapa.rincon(id).is_none()));
         // Al lado, sí.
         let cerca = (clavo.0 + 40.0, clavo.1);

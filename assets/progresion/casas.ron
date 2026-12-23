@@ -14,7 +14,7 @@ Casas(
             ],
         ),
         Casa(
-            id: "casa_edda", nombre: "La cocina de Edda", de: ["edda"],
+            id: "casa_edda", nombre: "La cocina de Edda", de: ["edda"], en_la_calle: ["porton"],
             cosas: [
                 Cosa(id: "mesa", que: "La mesa del domingo. El mantel no tiene una arruga."),
                 Cosa(id: "fogon", que: "La olla grande. Edda cocina para más gente de la que viene."),
