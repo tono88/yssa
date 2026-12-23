@@ -1856,26 +1856,8 @@ fn hacer_lo_de_cada_dia(
         .single()
         .map(|t| a_px(&mapa.0, t.translation.truncate()))
         .unwrap_or_default();
-    // En una casa o en un puesto, primero lo que se trata con su gente.
-    if let Some(trato) = crate::interiores::a_mano(&juego.partida, &interiores) {
-        let sucesos = crate::interiores::hacer(
-            &trato,
-            &interiores,
-            &mut juego.partida,
-            &mut bitacora,
-            &mut dialogo,
-        );
-        contar(
-            &juego.partida,
-            &mapa.0,
-            sucesos,
-            &mut bitacora,
-            &mut dialogo,
-            Some(&mut paneles),
-        );
-        return;
-    }
-    // Delante del banco de una casa, lo que en él se hace.
+    // Delante del banco de una casa, lo que en él se hace: quien se ha
+    // acercado al banco viene a eso, haya quien haya en la casa.
     if let Some(receta) =
         crate::interiores::en_el_banco(&juego.partida, &interiores, &oficio.0, &vida.0, aqui)
     {
@@ -1897,6 +1879,25 @@ fn hacer_lo_de_cada_dia(
                 Some(&mut paneles),
             );
         }
+        return;
+    }
+    // Si no, en una casa o en un puesto, lo que se trata con su gente.
+    if let Some(trato) = crate::interiores::a_mano(&juego.partida, &interiores) {
+        let sucesos = crate::interiores::hacer(
+            &trato,
+            &interiores,
+            &mut juego.partida,
+            &mut bitacora,
+            &mut dialogo,
+        );
+        contar(
+            &juego.partida,
+            &mapa.0,
+            sucesos,
+            &mut bitacora,
+            &mut dialogo,
+            Some(&mut paneles),
+        );
         return;
     }
     if let Some(faena) = crate::oficio::a_mano(&juego.partida, &oficio.0, aqui) {
@@ -4164,12 +4165,12 @@ fn pintar_interfaz(
         // Lo de cada día: lo que hay delante (una mata, un bancal) y, si
         // no, un quehacer, un rato con alguien, su historia.
         if !perfil.activo && dialogo.vacio() {
-            if let Some(trato) = crate::interiores::a_mano(p, &interiores) {
-                s = format!("F  {}\n{s}", interiores.casas.accion(&trato));
-            } else if let Some(receta) =
+            if let Some(receta) =
                 crate::interiores::en_el_banco(p, &interiores, &oficio.0, &vida.0, aqui)
             {
                 s = format!("F  Hacer {} aquí\n{s}", receta.nombre.to_lowercase());
+            } else if let Some(trato) = crate::interiores::a_mano(p, &interiores) {
+                s = format!("F  {}\n{s}", interiores.casas.accion(&trato));
             } else if let Some(faena) = crate::oficio::a_mano(p, &oficio.0, aqui) {
                 s = format!("F  {}\n{s}", oficio.0.accion(&faena));
             } else if let Some(oferta) = crate::vida::a_mano(p, &vida.0, &rutinas.0) {
