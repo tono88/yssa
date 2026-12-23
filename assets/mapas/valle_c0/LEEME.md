@@ -66,7 +66,7 @@ Los nombres que ve el jugador nunca nombran el objeto humano (nudo, clavo, botó
 
 A ras de mapa el Valle no se ve plano. `tools/arte/relieve.py <carpeta de trabajo> <destino>` vuelve a pintar el mapa con `mapa.py`, pero levanta lo que tiene altura y lo deja aparte:
 
-- `suelo.png`: el suelo con luz del noroeste, sombras arrojadas, la piedra del mirador con su cantil y la pared de las grietas. Va encima de `fondo_borde.png`, que sigue siendo la hoja plana que se ve al subir la mirada.
+- `suelo.png`: el suelo con luz del noroeste, las sombras del terreno (las de las casas las tiende el juego y giran con la hora: `relieve.rs`, `mover_el_sol`), la piedra del mirador con su cantil y la pared de las grietas. Va encima de `fondo_borde.png`, que sigue siendo la hoja plana que se ve al subir la mirada.
 - `volumenes.png` y `volumenes.ron`: lo que está de pie (casas, puestos, el carro, los pilares, los troncos y las matas) y dónde va cada pieza. `orden` es la `y` con la que se compara quien pasa: quien pisa más al sur va delante. Las piezas con `tapa` se aclaran cuando el narrador queda detrás.
 
 La piedra del mirador levanta a quien se sube (`yssa_core::relieve::alza_en`, la misma cuesta que `altura_de_la_piedra` en `relieve.py`: si cambia una, cambia la otra).

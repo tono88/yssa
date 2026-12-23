@@ -23,12 +23,14 @@ mod persona;
 mod relieve;
 mod reloj;
 mod reposo;
+mod rostros;
 mod sonido;
 mod teclas;
 mod terraza;
 mod valle;
 mod vecindario;
 mod viajero;
+mod vida;
 
 use bevy::prelude::*;
 
@@ -76,6 +78,8 @@ fn main() {
         reposo::ReposoPlugin,
         relieve::RelievePlugin,
         vecindario::VecindarioPlugin,
+        vida::VidaPlugin,
+        rostros::RostrosPlugin,
         interfaz::InterfazPlugin,
         guardado::GuardadoPlugin,
         sonido::SonidoPlugin,

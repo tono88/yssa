@@ -133,6 +133,9 @@ def iluminar(fondo, g, casas):
     pend = gx * -LUZ[0] + gy * -LUZ[1]
     luz = np.tanh(pend * 1.5)
     # Sombras echadas: se camina hacia la luz mirando si algo tapa el sol.
+    # Solo las del terreno: las de las casas las pone el juego, que las
+    # mueve con la hora del día.
+    con = z
     sombra = np.zeros_like(z)
     for paso in range(2, 92, 3):
         dx, dy = int(round(LUZ[0] * paso)), int(round(LUZ[1] * paso))

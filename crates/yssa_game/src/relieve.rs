@@ -6,10 +6,11 @@
 //! que es lo que se ve desde arriba.
 
 use bevy::asset::RenderAssetUsages;
+use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::sprite::Anchor;
-use yssa_core::relieve::{Volumenes, alza_en};
+use yssa_core::relieve::{Sol, Volumenes, alza_en, sol, tinte, velo};
 
 use crate::camara::Altura;
 use crate::valle::{
@@ -29,6 +30,16 @@ pub const Z_FRANJA: f32 = 2.7;
 const Z_HUMO: f32 = 2.5;
 /// Las sombras, respecto a quien las da.
 const Z_SOMBRA: f32 = -0.6;
+/// Las sombras de las casas: sobre el suelo y debajo de todo lo que pisa.
+const Z_SOMBRAS_DE_CASAS: f32 = 0.3;
+/// El velo del cielo, por encima de la luz; y las lumbres, por encima del velo.
+const Z_VELO: f32 = 2.75;
+const Z_LUMBRE: f32 = 2.8;
+/// Lo oscuras que llegan a ser las sombras de las casas.
+const FUERZA_SOMBRA_DE_CASA: f32 = 0.30;
+/// De lo que mide el dibujo de una casa, lo que cuenta como alto para su
+/// sombra: el resto es tejado visto desde arriba.
+const ALTO_QUE_DA_SOMBRA: f32 = 0.75;
 
 /// Lo que queda de una casa cuando el narrador está detrás.
 const CASA_ACLARADA: f32 = 0.32;
@@ -98,6 +109,37 @@ impl Mancha {
 
 pub const FUERZA_SOMBRA: f32 = 0.55;
 
+/// La luz de ahora mismo: de dónde viene el sol y cuánto alumbra.
+#[derive(Resource, Clone, Copy)]
+pub struct LuzDelDia {
+    pub sol: Sol,
+    /// 0 de día, 1 en plena noche.
+    pub noche: f32,
+}
+
+impl Default for LuzDelDia {
+    fn default() -> Self {
+        LuzDelDia {
+            sol: sol(12.0),
+            noche: 0.0,
+        }
+    }
+}
+
+impl LuzDelDia {
+    /// La sombra de alguien de pie, a esta hora: hacia dónde se corre (en px
+    /// del mundo), cuánto se estira y cuánto se ve (de noche queda un resto,
+    /// para que nadie flote).
+    pub fn sombra_de_pie(&self) -> (f32, f32, f32) {
+        let de_lado = self.sol.sombra.0;
+        (
+            de_lado * 13.0,
+            1.0 + 0.55 * de_lado.abs(),
+            0.35 + 0.65 * self.sol.fuerza,
+        )
+    }
+}
+
 pub const SOMBRA_Y: f32 = -1.0;
 
 #[derive(Component)]
@@ -130,6 +172,26 @@ fn guardar_la_hoja(
 #[derive(Component)]
 struct Suelo;
 
+/// Las sombras de todas las casas, en una sola malla que gira con el sol.
+#[derive(Component)]
+struct SombrasDeCasas {
+    /// La hora (en minutos del día) con la que se tendió la malla.
+    tendida: Option<u32>,
+}
+
+/// El color del cielo sobre el Valle: nada de día, ámbar al caer la luz,
+/// azul de noche.
+#[derive(Component)]
+struct Velo;
+
+/// Una capa que es luz de sol sobre el mapa: de noche no está.
+#[derive(Component)]
+pub struct DeSol;
+
+/// La luz de una casa habitada, que se enciende al anochecer.
+#[derive(Component)]
+struct Lumbre;
+
 /// Algo que está de pie en el mapa (el índice de su puesto).
 #[derive(Component)]
 struct DePie(usize);
@@ -148,6 +210,8 @@ fn levantar(
     mapa: Res<MapaDelValle>,
     relieve: Res<Relieve>,
     mancha: Res<Mancha>,
+    mut mallas: ResMut<Assets<Mesh>>,
+    mut colores: ResMut<Assets<ColorMaterial>>,
 ) {
     let mapa = &mapa.0;
     let tamano = Vec2::new(mapa.datos.tamano.0 as f32, mapa.datos.tamano.1 as f32);
@@ -163,6 +227,41 @@ fn levantar(
         DelMapa,
     ));
     let atlas: Handle<Image> = assets.load("mapas/valle_c0/volumenes.png");
+    commands.spawn((
+        // Empieza con un triángulo sin área: una malla vacía no se admite.
+        Mesh2d(
+            mallas.add(
+                Mesh::new(
+                    PrimitiveTopology::TriangleList,
+                    RenderAssetUsages::default(),
+                )
+                .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0, 0.0, 0.0]; 3])
+                .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; 3])
+                .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0, 0.0]; 3])
+                .with_inserted_indices(Indices::U32(vec![0, 1, 2])),
+            ),
+        ),
+        MeshMaterial2d(colores.add(ColorMaterial {
+            color: Color::srgba(0.23, 0.17, 0.33, 0.0),
+            texture: Some(atlas.clone()),
+            ..default()
+        })),
+        Transform::from_xyz(0.0, 0.0, Z_SOMBRAS_DE_CASAS),
+        Visibility::Hidden,
+        SombrasDeCasas { tendida: None },
+        DelMapa,
+    ));
+    commands.spawn((
+        Sprite {
+            color: Color::NONE,
+            custom_size: Some(tamano * 1.5),
+            ..default()
+        },
+        Transform::from_xyz(0.0, 0.0, Z_VELO),
+        SeDesvanece(0.0),
+        Velo,
+        DelMapa,
+    ));
     for (i, p) in relieve.0.puestos.iter().enumerate() {
         let pieza = &relieve.0.piezas[p.pieza];
         let (x, y, ancho, alto) = pieza.rect;
@@ -185,6 +284,22 @@ fn levantar(
             DelMapa,
         ));
         let Some((dx, dy)) = p.humo else { continue };
+        // Donde hay humo vive alguien: de noche, luz en la puerta.
+        commands.spawn((
+            Sprite {
+                image: mancha.0.clone(),
+                color: Color::srgba(1.0, 0.80, 0.46, 0.0),
+                custom_size: Some(Vec2::new(104.0, 72.0)),
+                ..default()
+            },
+            // En mitad de la fachada, que cae por debajo de lo que pisa.
+            Transform::from_translation(
+                (sitio - Vec2::Y * (alto - pieza.ancla.1) * pieza.escala * 0.5).extend(Z_LUMBRE),
+            ),
+            SeDesvanece(0.0),
+            Lumbre,
+            DelMapa,
+        ));
         for k in 0..BOCANADAS {
             commands.spawn((
                 Sprite {
@@ -203,6 +318,191 @@ fn levantar(
             ));
         }
     }
+}
+
+/// Las cuatro esquinas de la sombra de un puesto, en px del mundo, y las
+/// de su recorte en el atlas (en px): la silueta de la casa, tumbada en el
+/// suelo desde la línea que pisa hacia donde no da el sol.
+fn sombra_de_un_puesto(
+    relieve: &Volumenes,
+    i: usize,
+    sitio: Vec2,
+    sol: &Sol,
+) -> ([Vec2; 4], [Vec2; 4]) {
+    let puesto = &relieve.puestos[i];
+    let pieza = &relieve.piezas[puesto.pieza];
+    let (x, y, ancho, alto) = pieza.rect;
+    let (x, y, ancho, alto) = (x as f32, y as f32, ancho as f32, alto as f32);
+    let recorte = [
+        Vec2::new(x, y),
+        Vec2::new(x + ancho, y),
+        Vec2::new(x + ancho, y + alto),
+        Vec2::new(x, y + alto),
+    ];
+    let esquinas = recorte.map(|p| {
+        // Respecto a lo que pisa, con la y hacia arriba.
+        let de_lado = (p.x - x - pieza.ancla.0) * pieza.escala;
+        let alto = (y + pieza.ancla.1 - p.y) * pieza.escala * ALTO_QUE_DA_SOMBRA;
+        sitio + Vec2::new(de_lado + alto * sol.sombra.0, -alto * sol.sombra.1)
+    });
+    (esquinas, recorte)
+}
+
+/// El sol de esta hora, y con él las sombras de las casas, el color del
+/// cielo y las lumbres.
+fn mover_el_sol(
+    juego: Res<crate::valle::Juego>,
+    mapa: Res<MapaDelValle>,
+    relieve: Res<Relieve>,
+    altura: Res<Altura>,
+    imagenes: Res<Assets<Image>>,
+    mut luz: ResMut<LuzDelDia>,
+    mut mallas: ResMut<Assets<Mesh>>,
+    mut colores: ResMut<Assets<ColorMaterial>>,
+    mut sombras: Query<(
+        &Mesh2d,
+        &MeshMaterial2d<ColorMaterial>,
+        &mut SombrasDeCasas,
+        &mut Visibility,
+    )>,
+    mut camara: Query<&mut Camera, With<CamaraValle>>,
+    mut velos: Query<(&mut Sprite, &mut SeDesvanece), (With<Velo>, Without<Lumbre>)>,
+    mut lumbres: Query<&mut SeDesvanece, (With<Lumbre>, Without<Velo>)>,
+    (mut pintados, gente, mut tenido): (
+        Query<
+            (
+                &mut Sprite,
+                Option<&ChildOf>,
+                Has<DeSol>,
+                AnyOf<(
+                    &Suelo,
+                    &DePie,
+                    &Copas,
+                    &HojaPintada,
+                    &DeSol,
+                    &crate::valle::Etiquetas,
+                    &ChildOf,
+                )>,
+            ),
+            (
+                Without<Velo>,
+                Without<Lumbre>,
+                Without<Sombra>,
+                Without<Humo>,
+            ),
+        >,
+        Query<(), Or<(With<Narrador>, With<crate::vecindario::Personaje>)>>,
+        Local<Option<[u8; 3]>>,
+    ),
+) {
+    let (h, m) = juego.partida.instante_visible().hora;
+    let minuto = h as u32 * 60 + m as u32;
+    let hora = minuto as f32 / 60.0;
+    let (color, tapa) = velo(hora);
+    *luz = LuzDelDia {
+        sol: sol(hora),
+        noche: 1.0 - sol(hora).fuerza,
+    };
+    for (mut sprite, mut ver) in &mut velos {
+        let color = Color::srgba(color[0], color[1], color[2], sprite.color.alpha());
+        if sprite.color != color {
+            sprite.color = color;
+        }
+        if ver.0 != tapa {
+            ver.0 = tapa;
+        }
+    }
+    // Todo lo del mapa toma el color de la hora; lo que es luz de sol,
+    // además, se apaga con él. Solo se repinta cuando el color cambia.
+    let color = tinte(hora);
+    let en_bytes = color.map(|c| (c * 255.0) as u8);
+    // El papel de más allá de la orilla también anochece.
+    if let Ok(mut camara) = camara.single_mut()
+        && let ClearColorConfig::Custom(papel) = camara.clear_color
+    {
+        let base = crate::valle::PAPEL_MAPA.to_srgba();
+        let quiere = Color::srgb(
+            base.red * color[0],
+            base.green * color[1],
+            base.blue * color[2],
+        );
+        if papel != quiere {
+            camara.clear_color = ClearColorConfig::Custom(quiere);
+        }
+    }
+    if *tenido != Some(en_bytes) {
+        *tenido = Some(en_bytes);
+        let sol = luz.sol.fuerza;
+        for (mut sprite, de, de_sol, _) in &mut pintados {
+            // Las capas del mapa y los dibujos de la gente; nada más.
+            if de.is_some_and(|de| !gente.contains(de.parent())) {
+                continue;
+            }
+            let alfa = sprite.color.alpha();
+            sprite.color = if de_sol {
+                Color::srgba(sol, sol, sol, alfa)
+            } else {
+                Color::srgba(color[0], color[1], color[2], alfa)
+            };
+        }
+    }
+    let lumbre = 0.62 * luz.noche;
+    for mut ver in &mut lumbres {
+        if ver.0 != lumbre {
+            ver.0 = lumbre;
+        }
+    }
+    let Ok((malla, material, mut sombras, mut visible)) = sombras.single_mut() else {
+        return;
+    };
+    // A ras de mapa y con sol; al subir la mirada se van con el relieve.
+    let a_ras = (1.0 - altura.s * 4.0).clamp(0.0, 1.0);
+    let alfa = FUERZA_SOMBRA_DE_CASA * luz.sol.fuerza * a_ras;
+    visible.set_if_neq(if alfa > 0.0 {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    });
+    if colores
+        .get(&material.0)
+        .is_some_and(|m| m.color.alpha() != alfa)
+        && let Some(mut m) = colores.get_mut(&material.0)
+    {
+        m.color.set_alpha(alfa);
+    }
+    if alfa <= 0.0 || sombras.tendida == Some(minuto) {
+        return;
+    }
+    // El recorte se mide contra el atlas: hasta que no llega, no hay malla.
+    let Some(atlas) = colores
+        .get(&material.0)
+        .and_then(|m| m.texture.as_ref())
+        .and_then(|t| imagenes.get(t))
+        .map(|i| i.size().as_vec2())
+    else {
+        return;
+    };
+    let Some(mut malla) = mallas.get_mut(&malla.0) else {
+        return;
+    };
+    let cuantos = relieve.0.puestos.len();
+    let mut puntos = Vec::with_capacity(cuantos * 4);
+    let mut uvs = Vec::with_capacity(cuantos * 4);
+    let mut caras = Vec::with_capacity(cuantos * 6);
+    for (i, puesto) in relieve.0.puestos.iter().enumerate() {
+        let sitio = a_mundo(&mapa.0, puesto.sitio);
+        let (esquinas, recorte) = sombra_de_un_puesto(&relieve.0, i, sitio, &luz.sol);
+        let base = puntos.len() as u32;
+        puntos.extend(esquinas.map(|p| [p.x, p.y, 0.0]));
+        uvs.extend(recorte.map(|p| [p.x / atlas.x, p.y / atlas.y]));
+        caras.extend([base, base + 2, base + 1, base, base + 3, base + 2]);
+    }
+    let normales = vec![[0.0, 0.0, 1.0]; puntos.len()];
+    malla.insert_attribute(Mesh::ATTRIBUTE_POSITION, puntos);
+    malla.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normales);
+    malla.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+    malla.insert_indices(Indices::U32(caras));
+    sombras.tendida = Some(minuto);
 }
 
 /// Dónde va, cuánto mide y cuánto se ve una bocanada en su viaje (0 a 1).
@@ -264,6 +564,7 @@ fn aclarar_lo_que_tapa(
 /// El narrador tapa y es tapado según dónde pisa, y sube con la piedra.
 fn asentar_al_narrador(
     mapa: Res<MapaDelValle>,
+    luz: Res<LuzDelDia>,
     mut narrador: Query<(Entity, &mut Transform), With<Narrador>>,
     mut dibujos: Query<
         (&ChildOf, &mut Transform, Has<DibujoNarrador>, Has<Sombra>),
@@ -276,9 +577,14 @@ fn asentar_al_narrador(
     let aqui = a_px(&mapa.0, n.translation.truncate());
     n.translation.z = z_de_pie(aqui.1);
     let alza = alza_en(aqui);
+    let (corrida, estirada, _) = luz.sombra_de_pie();
     for (de, mut tr, de_la_hoja, sombra) in &mut dibujos {
         if de.parent() != quien {
             continue;
+        }
+        if sombra && (tr.translation.x != corrida || tr.scale.x != estirada) {
+            tr.translation.x = corrida;
+            tr.scale.x = estirada;
         }
         let y = alza
             + if de_la_hoja {
@@ -322,11 +628,13 @@ impl Plugin for RelievePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Relieve>()
             .init_resource::<Mancha>()
+            .init_resource::<LuzDelDia>()
             .add_systems(Startup, levantar)
             .add_systems(
                 Update,
                 (
                     guardar_la_hoja,
+                    mover_el_sol,
                     echar_humo,
                     aclarar_lo_que_tapa,
                     asentar_al_narrador,

@@ -48,13 +48,22 @@ Empiezas en el mapa del Valle, un lunes a las siete. El reloj corre siempre.
 
 - `WASD` o flechas: caminar. Las escenas ocurren por estar en un lugar a una hora.
 - `E`: explorar lo que hay en la zona (algunos sitios sirven para sentarse y dejar pasar el tiempo).
-- `Tab`: el cuaderno con las fichas reunidas. `Enter`: pasar una línea o cerrar el balance.
+- `F`: lo de cada día. Un quehacer del narrador (apuntar la luz en casa, el banco del taller, el pan,
+  el comedor, la plaza, el lindero), quedarse un rato con quien tengas al lado o, si es su día y su
+  hora, el momento que toca de su historia. Cuesta su rato y no da fichas: lo que crece es lo que el
+  narrador sabe de la gente y lo que ya hace de memoria.
+- `Tab`: el cuaderno. `A` `D` pasan de hoja: «Fichas», «Gente» (dónde anda cada cual y por dónde va
+  su historia) y «Costumbres». `Enter`: pasar una línea o cerrar el balance.
 - `Q` en el mirador o en el salón: acoplarse y mirar a los árboles. Mientras miras, el
   Valle sigue corriendo. Acoplado: `0`, `1`, `2` cambian de círculo, `3` es una vista
   previa de los rostros, `←` `→` ajuste fino, `Espacio` detiene el reloj mientras
   miras y `Q` vuelve al mapa.
 - `Esc`: pausa, con el volumen y «reducir movimiento». También se pausa sola si la
   ventana pierde el foco.
+
+El día se ve: las sombras giran de la mañana a la tarde, al caer la luz todo se entibia y de noche
+el Valle se queda azul, con luz en las casas donde vive alguien. La gente sigue su rutina según el día
+y la hora (`assets/progresion/rutinas.ron`).
 
 Los avisos llegan al margen con su plazo. Si llegas al lugar a tiempo, ocurre la
 escena; si no, pasa sin ti. Al cerrar la semana aparece el balance.

@@ -18,6 +18,7 @@ pub mod reloj;
 pub mod reposo;
 pub mod rutina;
 pub mod trapo;
+pub mod vida;
 
 pub use circulo::{Circulo, Parametros};
 pub use reloj::RelojDoble;

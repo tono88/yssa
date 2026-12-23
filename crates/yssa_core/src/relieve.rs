@@ -96,6 +96,93 @@ pub fn alza_en((x, y): (f32, f32)) -> f32 {
     ALTO * k * k * (3.0 - 2.0 * k)
 }
 
+/// La luz del día sobre el Valle: hacia dónde caen las sombras y cuánto
+/// se ven.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sol {
+    /// Lo que se corre la sombra por cada px de alto de lo que la echa, en
+    /// px del mapa (x a la derecha, y hacia abajo).
+    pub sombra: (f32, f32),
+    /// 0 de noche, 1 a pleno día.
+    pub fuerza: f32,
+}
+
+const AMANECE: f32 = 6.0;
+const ANOCHECE: f32 = 20.0;
+
+/// La luz entra por oriente y se va por poniente: por la mañana las sombras
+/// caen largas hacia el poniente, a mediodía son cortas y por la tarde se
+/// alargan hacia el oriente.
+pub fn sol(hora: f32) -> Sol {
+    let t = ((hora - AMANECE) / (ANOCHECE - AMANECE)).clamp(0.0, 1.0);
+    let de_lado = -(std::f32::consts::PI * t).cos();
+    let largo = 0.15 + 0.50 * de_lado.abs().powf(1.5);
+    let asoma = |h: f32| (h / 1.2).clamp(0.0, 1.0);
+    Sol {
+        sombra: (de_lado * largo, 0.34),
+        fuerza: asoma(hora - AMANECE).min(asoma(ANOCHECE - hora)),
+    }
+}
+
+/// De qué color se ve todo a cada hora: lo que multiplica al color de
+/// cada cosa. De día, nada; al caer la luz, cálido; de noche, azul oscuro.
+pub fn tinte(hora: f32) -> [f32; 3] {
+    const NOCHE: [f32; 3] = [0.36, 0.42, 0.72];
+    const TARDE: [f32; 3] = [1.0, 0.90, 0.80];
+    const DIA: [f32; 3] = [1.0, 1.0, 1.0];
+    let paradas = [
+        (0.0, NOCHE),
+        (5.0, NOCHE),
+        (6.5, TARDE),
+        (8.0, DIA),
+        (17.0, DIA),
+        (19.0, TARDE),
+        (20.5, NOCHE),
+        (24.0, NOCHE),
+    ];
+    let hora = hora.clamp(0.0, 24.0);
+    for par in paradas.windows(2) {
+        let ((h0, c0), (h1, c1)) = (par[0], par[1]);
+        if hora <= h1 {
+            let k = ((hora - h0) / (h1 - h0)).clamp(0.0, 1.0);
+            return [0, 1, 2].map(|i| c0[i] + (c1[i] - c0[i]) * k);
+        }
+    }
+    NOCHE
+}
+
+/// El velo del cielo a cada hora: color y cuánto tapa. Un poco de ámbar al
+/// amanecer y al caer la luz, un resto de azul de noche; de día, nada.
+pub fn velo(hora: f32) -> ([f32; 3], f32) {
+    const NOCHE: ([f32; 3], f32) = ([0.06, 0.08, 0.26], 0.16);
+    const AMBAR: ([f32; 3], f32) = ([1.0, 0.62, 0.34], 0.13);
+    const DIA: ([f32; 3], f32) = ([1.0, 0.90, 0.70], 0.0);
+    // (hora, color): entre dos, se mezcla.
+    let paradas = [
+        (0.0, NOCHE),
+        (5.0, NOCHE),
+        (6.5, AMBAR),
+        (8.5, DIA),
+        (16.5, DIA),
+        (19.0, AMBAR),
+        (20.5, NOCHE),
+        (24.0, NOCHE),
+    ];
+    let hora = hora.clamp(0.0, 24.0);
+    for par in paradas.windows(2) {
+        let ((h0, (c0, a0)), (h1, (c1, a1))) = (par[0], par[1]);
+        if hora <= h1 {
+            let k = ((hora - h0) / (h1 - h0)).clamp(0.0, 1.0);
+            let m = |a: f32, b: f32| a + (b - a) * k;
+            return (
+                [m(c0[0], c1[0]), m(c0[1], c1[1]), m(c0[2], c1[2])],
+                m(a0, a1),
+            );
+        }
+    }
+    NOCHE
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -135,6 +222,43 @@ mod tests {
             let a = alza_en((x as f32, 1500.0));
             assert!(a >= antes && a - antes < 1.5);
             antes = a;
+        }
+    }
+
+    #[test]
+    fn las_sombras_giran_con_el_dia_y_de_noche_no_hay() {
+        let (manana, mediodia, tarde) = (sol(8.0), sol(13.0), sol(18.0));
+        assert!(manana.sombra.0 < -0.25, "por la mañana caen al poniente");
+        assert!(tarde.sombra.0 > 0.25, "por la tarde, al oriente");
+        assert!(mediodia.sombra.0.abs() < 0.05 && mediodia.fuerza == 1.0);
+        assert_eq!(sol(3.0).fuerza, 0.0);
+        assert_eq!(sol(22.0).fuerza, 0.0);
+        // Sin saltos de una hora a la siguiente.
+        let mut antes = sol(0.0);
+        for m in 1..=24 * 60 {
+            let ahora = sol(m as f32 / 60.0);
+            assert!((ahora.sombra.0 - antes.sombra.0).abs() < 0.01);
+            assert!((ahora.fuerza - antes.fuerza).abs() < 0.02);
+            antes = ahora;
+        }
+    }
+
+    #[test]
+    fn de_dia_no_hay_velo_y_de_noche_si() {
+        assert_eq!(velo(12.0).1, 0.0);
+        assert!(velo(23.0).1 > 0.1 && velo(2.0).1 > 0.1);
+        assert_eq!(tinte(12.0), [1.0, 1.0, 1.0]);
+        assert!(
+            tinte(23.0)[0] < 0.5 && tinte(23.0)[2] > tinte(23.0)[0],
+            "de noche, azul"
+        );
+        assert!(tinte(19.0)[0] > tinte(19.0)[2], "al caer la luz, cálido");
+        assert!(velo(19.0).0[0] > velo(23.0).0[0], "al caer la luz, ámbar");
+        let mut antes = velo(0.0).1;
+        for m in 1..=24 * 60 {
+            let ahora = velo(m as f32 / 60.0).1;
+            assert!((ahora - antes).abs() < 0.01);
+            antes = ahora;
         }
     }
 }

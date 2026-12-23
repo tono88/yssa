@@ -61,33 +61,39 @@ impl Rutinas {
         ron::from_str(texto)
     }
 
-    /// Dónde está `quien` ahora. `None` si no tiene rutina. Los tramos de
-    /// temporada no cuentan mientras el juego no tenga temporadas.
-    pub fn paradero(&self, quien: &str, mundo: &Mundo, llave: &Llave) -> Option<Paradero<'_>> {
+    /// Lo que le toca hacer ahora a `quien`, si su rutina dice algo: el
+    /// tramo y su lugar en la lista. Los tramos de temporada no cuentan
+    /// mientras el juego no tenga temporadas.
+    pub fn tramo(&self, quien: &str, mundo: &Mundo, llave: &Llave) -> Option<(usize, &Tramo)> {
         let r = self.personajes.iter().find(|r| r.quien == quien)?;
         let ahora = mundo.instante?;
-        let hora = ahora.hora;
+        if ahora.hora.0 < SE_LEVANTAN {
+            return None;
+        }
+        r.tramos.iter().enumerate().find(|(_, t)| {
+            t.temporadas.is_empty()
+                && t.dias.contains(&ahora.dia)
+                && ahora.hora >= t.desde
+                && ahora.hora < t.hasta
+                && t.si.se_cumple(mundo, llave)
+        })
+    }
+
+    /// Dónde está `quien` ahora. `None` si no tiene rutina.
+    pub fn paradero(&self, quien: &str, mundo: &Mundo, llave: &Llave) -> Option<Paradero<'_>> {
+        let r = self.personajes.iter().find(|r| r.quien == quien)?;
+        let hora = mundo.instante?.hora;
         if hora.0 < SE_LEVANTAN {
             return Some(Paradero::Dentro(&r.casa));
         }
-        let zona = r
-            .tramos
-            .iter()
-            .filter(|t| t.temporadas.is_empty())
-            .find(|t| {
-                t.dias.contains(&ahora.dia)
-                    && hora >= t.desde
-                    && hora < t.hasta
-                    && t.si.se_cumple(mundo, llave)
-            })
-            .map_or(r.casa.as_str(), |t| t.zona.as_str());
-        Some(
-            if zona == FUERA || (zona == r.casa && hora.0 >= SE_RECOGEN) {
-                Paradero::Dentro(&r.casa)
-            } else {
-                Paradero::Zona(zona)
-            },
-        )
+        // Quien no tiene nada que hacer está en su casa, y de noche, dentro.
+        // Lo que la rutina dice expresamente se ve, sea la hora que sea.
+        Some(match self.tramo(quien, mundo, llave) {
+            Some((_, t)) if t.zona == FUERA => Paradero::Dentro(&r.casa),
+            Some((_, t)) => Paradero::Zona(&t.zona),
+            None if hora.0 >= SE_RECOGEN => Paradero::Dentro(&r.casa),
+            None => Paradero::Zona(&r.casa),
+        })
     }
 }
 

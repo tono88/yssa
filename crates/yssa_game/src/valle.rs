@@ -21,13 +21,20 @@ use crate::sonido::Efecto;
 
 pub struct VallePlugin;
 
+/// Cuando los papeles de la interfaz ya dicen lo de este cuadro.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct InterfazEscrita;
+
 impl Plugin for VallePlugin {
     fn build(&self, app: &mut App) {
         let guion = guion::leer(GUION_CIRCULO_0).expect("assets/guion/circulo_0.ron debe cargar");
         // El círculo empieza un lunes a las siete, en casa.
         let mut partida = Partida::nueva(guion, Mundo::default(), 7);
         // Quien prueba puede pedir otro día: lo de antes pasa sin él.
-        partida.avanzar(segundos_hasta_el_dia(parametro("dia").as_deref()));
+        partida.avanzar(segundos_hasta_el_dia(
+            parametro("dia").as_deref(),
+            parametro("hora").as_deref(),
+        ));
         app.insert_resource(Juego { partida })
             .insert_resource(MapaDelValle(cargar_mapa()))
             .insert_resource(ProgresionDelValle(
@@ -37,7 +44,7 @@ impl Plugin for VallePlugin {
             .init_resource::<Depurar>()
             .init_resource::<Mirada>()
             .init_resource::<Bitacora>()
-            .insert_resource(Cercania(1.0))
+            .insert_resource(Cercania(CERCANIA_DE_PASEO))
             .init_resource::<Dialogo>()
             .init_resource::<Paneles>()
             .add_systems(
@@ -65,7 +72,7 @@ impl Plugin for VallePlugin {
                     acercarse_a_la_gente,
                     envejecer_las_notas,
                     correr_el_reloj,
-                    explorar,
+                    (explorar, hacer_lo_de_cada_dia).chain(),
                     (
                         crate::vecindario::hacer_vida,
                         crate::vecindario::dibujar_a_la_gente,
@@ -79,7 +86,7 @@ impl Plugin for VallePlugin {
                     asomar_bajo_las_copas,
                     desvanecer_al_subir,
                     disolver_la_llanura,
-                    pintar_interfaz,
+                    pintar_interfaz.in_set(InterfazEscrita),
                     mostrar_segun_vista,
                     publicar_estado,
                 )
@@ -111,7 +118,7 @@ const SEGUNDOS_POR_LINEA: f32 = 4.5;
 /// Lo más que puede durar un paso del narrador, por lento que vaya el render.
 const PASO_MAXIMO_S: f32 = 0.5;
 
-const PAPEL_MAPA: Color = Color::srgb(0.96, 0.94, 0.90);
+pub(crate) const PAPEL_MAPA: Color = Color::srgb(0.96, 0.94, 0.90);
 const TINTA: Color = Color::srgb(0.22, 0.16, 0.12);
 
 #[cfg(test)]
@@ -194,10 +201,12 @@ pub fn parametro(nombre: &str) -> Option<String> {
 }
 
 /// Segundos del Valle que hay que dejar correr para empezar el día pedido
-/// (1 es el lunes de la semana 1) a las siete de la mañana.
-fn segundos_hasta_el_dia(pedido: Option<&str>) -> f64 {
+/// (1 es el lunes de la semana 1) a las siete de la mañana, o a la hora
+/// pedida de ese día (de las 7 a las 23).
+fn segundos_hasta_el_dia(pedido: Option<&str>, hora: Option<&str>) -> f64 {
     let dia = pedido.and_then(|d| d.parse::<u32>().ok()).unwrap_or(1);
-    (dia.clamp(1, 400) - 1) as f64 * 86_400.0
+    let hora = hora.and_then(|h| h.parse::<f64>().ok()).unwrap_or(7.0);
+    (dia.clamp(1, 400) - 1) as f64 * 86_400.0 + (hora.clamp(7.0, 23.9) - 7.0) * 3600.0
 }
 
 /// Lo que ve quien prueba desde fuera: en la web, `window.yssa_estado`
@@ -587,6 +596,22 @@ pub(crate) struct Dialogo {
 }
 
 impl Paneles {
+    pub(crate) fn hoja(&self) -> usize {
+        self.hoja
+    }
+
+    pub(crate) fn cursor(&self) -> usize {
+        self.cursor
+    }
+
+    #[cfg(test)]
+    pub(crate) fn en_la_hoja(hoja: usize) -> Paneles {
+        Paneles {
+            hoja,
+            ..Default::default()
+        }
+    }
+
     /// Lo que se oye del cuaderno: abierto, fallos y si se abre un círculo.
     pub(crate) fn oido(&self) -> (bool, u32, bool) {
         (self.cuaderno, self.fallos, self.apertura.is_some())
@@ -615,6 +640,27 @@ impl Dialogo {
         self.cola.push((quien.to_owned(), texto.to_owned()));
     }
 
+    /// Algo que se cuenta de alguien sin que sea él quien habla: el cuadro
+    /// lleva su cara, pero no su nombre.
+    pub(crate) fn contar_de(&mut self, quien: &str, texto: &str) {
+        let de = if quien.is_empty() {
+            String::new()
+        } else {
+            format!("~{quien}")
+        };
+        self.cola.push((de, texto.to_owned()));
+    }
+
+    /// De quién es la cara del cuadro que se lee ahora y con qué nombre
+    /// firma (vacío si solo se habla de él, o si es el narrador quien cuenta).
+    pub(crate) fn voz(&self) -> Option<(String, &str)> {
+        let (quien, _) = self.cola.first()?;
+        Some(match quien.strip_prefix('~') {
+            Some(de) => (de.to_lowercase(), ""),
+            None => (quien.to_lowercase(), quien.as_str()),
+        })
+    }
+
     /// Una línea que no puede esperar a que acaben las demás.
     pub(crate) fn decir_primero(&mut self, quien: &str, texto: &str) {
         self.cola.insert(0, (quien.to_owned(), texto.to_owned()));
@@ -624,7 +670,9 @@ impl Dialogo {
 #[derive(Resource, Default)]
 pub(crate) struct Paneles {
     pub(crate) cuaderno: bool,
-    /// Ficha sobre la que está el cursor del cuaderno (posición en la lista).
+    /// La hoja abierta: fichas, gente o costumbres (`vida::HOJAS`).
+    hoja: usize,
+    /// Ficha (o persona) sobre la que está el cursor del cuaderno.
     cursor: usize,
     /// El cabo en la mano: la ficha que se va a atar con la siguiente.
     cabo: Option<String>,
@@ -671,26 +719,29 @@ impl Figura {
         self.andando.then_some((self.reloj * 4.0) as u32)
     }
 
-    /// Índice del cuadro en la hoja: cada dirección tiene una fila de reposo
-    /// (2 cuadros, 2 por segundo) y otra de caminar (4 cuadros, 8 por segundo).
+    /// El cuadro de su hoja de perfil: el primero es de pie y los cuatro
+    /// siguientes, el paso (8 por segundo).
     fn cuadro(&self) -> usize {
-        let fila = self.direccion * 2 + usize::from(self.andando);
-        let (cuadros, fps) = if self.andando { (4, 8.0) } else { (2, 2.0) };
-        fila * 4 + (self.reloj * fps) as usize % cuadros
-    }
-
-    /// El cuadro con «reducir movimiento»: de pie no alterna poses.
-    fn cuadro_sin_vaiven(&self) -> usize {
         if self.andando {
-            self.cuadro()
+            1 + (self.reloj * 8.0) as usize % 4
         } else {
-            self.direccion * 2 * 4
+            0
         }
     }
 }
 
 #[derive(Component)]
 pub struct DibujoNarrador;
+
+/// El narrador de perfil en el mapa: de pie y andando.
+#[derive(Component)]
+pub struct NarradorAndando;
+
+const HOJA_DE_PERFIL: UVec2 = UVec2::new(200, 300);
+/// La misma talla que el elenco cuando anda.
+const ESCALA_DEL_PERFIL: f32 = 47.5 / 229.0;
+/// Dónde pisa el dibujo dentro de su cuadro.
+const PIES_DEL_PERFIL: f32 = 279.0;
 
 /// El narrador quieto en el mapa, respirando: uno por dirección (el orden
 /// de `Figura::direccion`).
@@ -703,7 +754,20 @@ const TARDA_EN_REPOSAR: f32 = 0.6;
 /// el narrador se queda quieto junto a alguien, para que se lean los gestos.
 #[derive(Resource)]
 pub struct Cercania(pub f32);
-const CERCANIA_JUNTO_A_ALGUIEN: f32 = 1.7;
+/// Lo cerca que va la cámara del mapa al andar: se ve la calle, no el plano.
+pub(crate) const CERCANIA_DE_PASEO: f32 = 2.2;
+/// La cercanía se mide en una ventana de este alto: en una más grande o
+/// más pequeña la cámara se ajusta para enseñar el mismo trozo de calle.
+const ALTO_DE_REFERENCIA: f32 = 720.0;
+
+/// Cuánto hay que acercar o alejar por el tamaño de la ventana.
+fn encuadre(alto_de_ventana: f32) -> f32 {
+    (alto_de_ventana / ALTO_DE_REFERENCIA).clamp(0.35, 3.0)
+}
+
+/// Mirar es la E; hacer, la F.
+const TECLA_DE_HACER: KeyCode = KeyCode::KeyF;
+const CERCANIA_JUNTO_A_ALGUIEN: f32 = 2.9;
 const JUNTO_A_ALGUIEN_PX: f32 = 120.0;
 /// Segundos sin teclas antes de acercarse; `?acercar=<s>` lo cambia para
 /// ajustarlo viendo el juego a su ritmo real.
@@ -882,7 +946,9 @@ pub(crate) struct Etiquetas;
 
 /// Opacidad de los rótulos según cuánto se ha acercado la cámara.
 fn rotulos_al_acercarse(cercania: f32) -> f32 {
-    let k = ((cercania - 1.0) / (CERCANIA_JUNTO_A_ALGUIEN - 1.0)).clamp(0.0, 1.0);
+    // De paseo ya quedan en marca de agua: el nombre del sitio lo dice el
+    // papel de arriba, y a esa distancia las letras del mapa son enormes.
+    let k = ((cercania - 1.0) / (CERCANIA_DE_PASEO - 1.0)).clamp(0.0, 1.0);
     1.0 - 0.8 * k
 }
 
@@ -935,6 +1001,7 @@ fn crear_mapa(
     commands.spawn((
         capa("luz"),
         Transform::from_xyz(0.0, 0.0, crate::relieve::Z_LUZ),
+        crate::relieve::DeSol,
         DelMapa,
     ));
     commands.spawn((
@@ -1085,7 +1152,31 @@ fn crear_mapa(
                 // Los pies del dibujo, en (32, 58) del cuadro, van en el punto
                 // que pisa el narrador.
                 Transform::from_xyz(0.0, PIES_DE_LA_HOJA, 0.0),
+                Visibility::Hidden,
                 DibujoNarrador,
+            ));
+            // De pie y al andar, su dibujo de perfil: el mismo de las
+            // grietas, que aguanta la vista de cerca.
+            n.spawn((
+                Sprite::from_atlas_image(
+                    assets.load("arte/valle/narrador_perfil/narrador_perfil_hoja_200x300.png"),
+                    TextureAtlas {
+                        layout: atlas.add(TextureAtlasLayout::from_grid(
+                            HOJA_DE_PERFIL,
+                            8,
+                            1,
+                            None,
+                            None,
+                        )),
+                        index: 0,
+                    },
+                ),
+                bevy::sprite::Anchor(Vec2::new(
+                    0.0,
+                    0.5 - PIES_DEL_PERFIL / HOJA_DE_PERFIL.y as f32,
+                )),
+                Transform::from_scale(Vec3::splat(ESCALA_DEL_PERFIL)),
+                NarradorAndando,
             ));
             // Quieto, respira y hace sus gestos mire adonde mire.
             for (direccion, vista) in crate::reposo::Vista::DEL_MAPA.into_iter().enumerate() {
@@ -1551,6 +1642,52 @@ fn explorar(
     );
 }
 
+/// La tecla de hacer: lo de cada día. Un quehacer del narrador, un rato con
+/// quien tenga al lado o el momento que toca de la historia de alguien.
+/// Cuesta su rato, como todo.
+fn hacer_lo_de_cada_dia(
+    pulsadas: Res<crate::teclas::Pulsadas>,
+    vista: Res<Vista>,
+    mapa: Res<MapaDelValle>,
+    mut juego: ResMut<Juego>,
+    mut bitacora: ResMut<Bitacora>,
+    mut dialogo: ResMut<Dialogo>,
+    mut paneles: ResMut<Paneles>,
+    perfil: Res<crate::grieta::Perfil>,
+    vida: Res<crate::vida::VidaDelValle>,
+    rutinas: Res<crate::vecindario::RutinasDelValle>,
+) {
+    if *vista != Vista::Valle
+        || leyendo_balance(&vista, &paneles)
+        || paneles.cuaderno
+        || perfil.ocupado()
+        || !dialogo.vacio()
+        || juego.partida.terminada()
+        || !pulsadas.una(TECLA_DE_HACER)
+    {
+        return;
+    }
+    let Some(oferta) = crate::vida::a_mano(&juego.partida, &vida.0, &rutinas.0) else {
+        return;
+    };
+    let sucesos = crate::vida::hacer(
+        &oferta,
+        &vida.0,
+        &rutinas.0,
+        &mut juego.partida,
+        &mut bitacora,
+        &mut dialogo,
+    );
+    contar(
+        &juego.partida,
+        &mapa.0,
+        sucesos,
+        &mut bitacora,
+        &mut dialogo,
+        Some(&mut paneles),
+    );
+}
+
 /// Lo que da mirar por una cámara: el descubrimiento del guion que lleva
 /// su mismo id, si ya está al alcance. Marca la cámara como hecha, entrega
 /// su ficha y cobra lo que el guion diga.
@@ -1841,6 +1978,10 @@ fn teclas_de_paneles(
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
+    (vida, rutinas): (
+        Res<crate::vida::VidaDelValle>,
+        Res<crate::vecindario::RutinasDelValle>,
+    ),
 ) {
     if *vista != Vista::Valle {
         return;
@@ -1875,6 +2016,29 @@ fn teclas_de_paneles(
         paneles.cursor = 0;
     }
     if !paneles.cuaderno {
+        return;
+    }
+    // A los lados se pasa de hoja: fichas, gente, costumbres.
+    let hojas = crate::vida::HOJAS.len();
+    let pasa = usize::from(pulsadas.alguna(&[KeyCode::ArrowRight, KeyCode::KeyD])) + hojas
+        - usize::from(pulsadas.alguna(&[KeyCode::ArrowLeft, KeyCode::KeyA]));
+    if pasa != hojas {
+        paneles.hoja = (paneles.hoja + pasa) % hojas;
+        paneles.cursor = 0;
+        paneles.cabo = None;
+        paneles.aviso.clear();
+    }
+    if paneles.hoja != 0 {
+        let cuantos = crate::vida::cuantos_conocidos(&juego.partida, &vida.0, &rutinas.0);
+        if paneles.hoja == 1 && cuantos > 0 {
+            paneles.cursor = paneles.cursor.min(cuantos - 1);
+            if pulsadas.alguna(&[KeyCode::ArrowDown, KeyCode::KeyS]) {
+                paneles.cursor = (paneles.cursor + 1) % cuantos;
+            }
+            if pulsadas.alguna(&[KeyCode::ArrowUp, KeyCode::KeyW]) {
+                paneles.cursor = (paneles.cursor + cuantos - 1) % cuantos;
+            }
+        }
         return;
     }
     // Con el cuaderno abierto, las teclas de andar recorren las fichas.
@@ -2194,7 +2358,7 @@ fn texto_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> String
 /// cuenta fichas ni semanas en su propio cuaderno.
 fn paginas_del_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> (String, String) {
     let fichas = fichas_del_cuaderno(p);
-    let mut s = String::new();
+    let mut s = crate::vida::pestanas(0) + "\n";
     let mut d = String::new();
     if fichas.is_empty() {
         s += "Todavía está en blanco.\nLas fichas llegan al explorar.";
@@ -2302,13 +2466,14 @@ pub fn seguir_al_narrador(
         // A ras de mapa la cámara sigue al narrador, sin enseñar más allá
         // del borde del papel, y deja dicho a la de la sala dónde está.
         let (w, h) = mapa.datos.tamano;
-        let vista = vista / cercania.0;
+        let cerca = cercania.0 * encuadre(vista.y);
+        let vista = vista / cerca;
         let margen = (Vec2::new(w as f32, h as f32) - vista).max(Vec2::ZERO) / 2.0;
         c.translation.x = n.translation.x.clamp(-margen.x, margen.x);
         c.translation.y = n.translation.y.clamp(-margen.y, margen.y);
         altura.ancla = a_sala(mapa, c.translation.truncate());
         altura.encuadre_mapa = vista.y * metros_por_px;
-        1.0 / cercania.0
+        1.0 / cerca
     } else {
         // Subiendo, las dos cámaras enseñan lo mismo: la del mapa copia el
         // encuadre de la de la sala para que el dibujo no se despegue de la mesa.
@@ -2342,26 +2507,44 @@ fn correr_la_franja_de_luz(
 pub fn animar_narrador(
     reposos: Res<crate::reposo::Reposos>,
     narrador: Query<&Figura, With<Narrador>>,
-    mut dibujo: Query<
+    dibujo: Query<&Sprite, (With<DibujoNarrador>, Without<NarradorQuieto>)>,
+    mut andando: Query<
         (&mut Sprite, &mut Visibility),
-        (With<DibujoNarrador>, Without<NarradorQuieto>),
+        (
+            With<NarradorAndando>,
+            Without<DibujoNarrador>,
+            Without<NarradorQuieto>,
+        ),
     >,
-    mut quietos: Query<(&NarradorQuieto, &mut Sprite, &mut Visibility), Without<DibujoNarrador>>,
+    mut quietos: Query<
+        (&NarradorQuieto, &mut Sprite, &mut Visibility),
+        (Without<DibujoNarrador>, Without<NarradorAndando>),
+    >,
+    mut a_la_izquierda: Local<bool>,
 ) {
-    let (Ok(figura), Ok((mut sprite, mut visible))) = (narrador.single(), dibujo.single_mut())
+    let (Ok(figura), Ok(hoja), Ok((mut sprite, mut visible))) =
+        (narrador.single(), dibujo.single(), andando.single_mut())
     else {
         return;
     };
-    if let Some(atlas) = &mut sprite.texture_atlas {
-        atlas.index = if reposos.parado() {
-            figura.cuadro_sin_vaiven()
-        } else {
-            figura.cuadro()
-        };
+    // De perfil mira hacia donde anduvo por última vez de lado.
+    match figura.direccion {
+        2 => *a_la_izquierda = true,
+        3 => *a_la_izquierda = false,
+        _ => {}
+    }
+    let cuadro = figura.cuadro();
+    if sprite.flip_x != *a_la_izquierda {
+        sprite.flip_x = *a_la_izquierda;
+    }
+    if let Some(atlas) = &mut sprite.texture_atlas
+        && atlas.index != cuadro
+    {
+        atlas.index = cuadro;
     }
     // Tras un momento quieto pasa a sus tiras de reposo, las de la dirección
-    // en que mira. Llevan la misma transparencia que el dibujo de siempre
-    // (al mirar por una cámara se desvanece).
+    // en que mira. Todos sus dibujos llevan la transparencia de la hoja de
+    // siempre (al mirar por una cámara se desvanece).
     let reposa = figura.lleva_quieto() >= TARDA_EN_REPOSAR
         && !reposos.parado()
         && quietos.iter().any(|(q, ..)| q.0 == figura.direccion);
@@ -2372,15 +2555,13 @@ pub fn animar_narrador(
             Visibility::Hidden
         }
     };
-    if *visible != ver(!reposa) {
-        *visible = ver(!reposa);
+    visible.set_if_neq(ver(!reposa));
+    let alfa = hoja.color.alpha();
+    if sprite.color.alpha() != alfa {
+        sprite.color.set_alpha(alfa);
     }
-    let alfa = sprite.color.alpha();
     for (q, mut s, mut v) in &mut quietos {
-        let quiere = ver(reposa && q.0 == figura.direccion);
-        if *v != quiere {
-            *v = quiere;
-        }
+        v.set_if_neq(ver(reposa && q.0 == figura.direccion));
         if s.color.alpha() != alfa {
             s.color.set_alpha(alfa);
         }
@@ -2427,7 +2608,7 @@ fn meta_de_cercania(junto_a_alguien: bool, movimiento_reducido: bool) -> f32 {
     if junto_a_alguien && !movimiento_reducido {
         CERCANIA_JUNTO_A_ALGUIEN
     } else {
-        1.0
+        CERCANIA_DE_PASEO
     }
 }
 
@@ -2550,18 +2731,27 @@ struct FilasDeAyuda;
 /// Lo que hace E aquí, escrito junto al narrador: no depende de que la
 /// barra de ayuda esté desplegada.
 #[derive(Component)]
-struct AvisoDeAccion(Entity);
+struct AvisoDeAccion {
+    /// La letra de cada renglón (mirar y hacer) y el renglón entero.
+    renglones: [(Entity, Entity); 2],
+}
 
-/// La acción de E que hay que avisar junto al narrador, si la hay. En el
-/// mapa «mirar de cerca» es la de siempre y no se avisa.
-fn accion_de_e(tira: &str, de_perfil: bool) -> Option<&str> {
-    pares_de_ayuda(tira)
-        .into_iter()
-        .flatten()
-        .find_map(|(tecla, accion)| {
-            let es_e = tecla.is_some_and(|t| t == "E" || t.starts_with("E "));
-            (es_e && (de_perfil || accion != "mirar de cerca")).then_some(accion)
+/// Lo que hay que avisar junto al narrador: lo que hace la E, si no es el
+/// «mirar de cerca» de siempre en el mapa, y lo que hace la F.
+fn acciones_a_mano(tira: &str, de_perfil: bool) -> [Option<&str>; 2] {
+    let pares: Vec<_> = pares_de_ayuda(tira).into_iter().flatten().collect();
+    let de = |letra: &str| {
+        pares.iter().find_map(|(tecla, accion)| {
+            let es = tecla.is_some_and(|t| t == letra || t.starts_with(&format!("{letra} ")));
+            (es && (de_perfil || *accion != "mirar de cerca")).then_some(*accion)
         })
+    };
+    [de("E"), de("F")]
+}
+
+#[cfg(test)]
+fn accion_de_e(tira: &str, de_perfil: bool) -> Option<&str> {
+    acciones_a_mano(tira, de_perfil)[0]
 }
 
 fn aviso_junto_al_narrador(
@@ -2574,52 +2764,70 @@ fn aviso_junto_al_narrador(
     narrador: Query<&GlobalTransform, With<Narrador>>,
     de_perfil: Query<&GlobalTransform, With<crate::grieta::NarradorDePerfil>>,
     mut aviso: Query<(&mut Node, &mut Visibility, &AvisoDeAccion)>,
+    mut renglones: Query<&mut Node, Without<AvisoDeAccion>>,
     mut letras: Query<&mut Text>,
 ) {
     let Ok((mut nodo, mut visible, aviso)) = aviso.single_mut() else {
         return;
     };
-    let accion = pedida
+    let se_puede = *vista == Vista::Valle
+        && !perfil.en_camara
+        && !paneles.cuaderno
+        && paneles.balances.is_empty()
+        && paneles.apertura.is_none()
+        && dialogo.cola.is_empty();
+    let acciones = pedida
         .single()
         .ok()
-        .and_then(|p| accion_de_e(&p.0, perfil.activo))
-        .filter(|_| {
-            *vista == Vista::Valle
-                && !perfil.en_camara
-                && !paneles.cuaderno
-                && paneles.balances.is_empty()
-                && paneles.apertura.is_none()
-                && dialogo.cola.is_empty()
-        });
+        .filter(|_| se_puede)
+        .map(|p| acciones_a_mano(&p.0, perfil.activo))
+        .unwrap_or_default();
     // Sobre la cabeza de quien se ve: el narrador de perfil o el del mapa.
-    let sitio = accion.and_then(|_| {
-        let (cabeza, alto) = if perfil.activo {
-            (de_perfil.single().ok()?.translation(), 86.0)
-        } else {
-            (narrador.single().ok()?.translation(), 44.0)
-        };
-        let (c, gt) = camara.single().ok()?;
-        c.world_to_viewport(gt, cabeza + Vec3::Y * alto).ok()
-    });
-    let (Some(accion), Some(sitio)) = (accion, sitio) else {
-        if *visible != Visibility::Hidden {
-            *visible = Visibility::Hidden;
-        }
+    let sitio = acciones
+        .iter()
+        .any(Option::is_some)
+        .then_some(())
+        .and_then(|_| {
+            let (cabeza, alto) = if perfil.activo {
+                (de_perfil.single().ok()?.translation(), 86.0)
+            } else {
+                (narrador.single().ok()?.translation(), 58.0)
+            };
+            let (c, gt) = camara.single().ok()?;
+            c.world_to_viewport(gt, cabeza + Vec3::Y * alto).ok()
+        });
+    let Some(sitio) = sitio else {
+        visible.set_if_neq(Visibility::Hidden);
         return;
     };
-    if let Ok(mut t) = letras.get_mut(aviso.0)
-        && t.0 != accion
-    {
-        t.0 = accion.to_owned();
+    let mut cuantos = 0.0;
+    for (accion, (letra, renglon)) in acciones.iter().zip(aviso.renglones) {
+        let quiere = if accion.is_some() {
+            cuantos += 1.0;
+            Display::Flex
+        } else {
+            Display::None
+        };
+        if let Ok(mut r) = renglones.get_mut(renglon)
+            && r.display != quiere
+        {
+            r.display = quiere;
+        }
+        if let (Some(accion), Ok(mut t)) = (accion, letras.get_mut(letra))
+            && t.0 != *accion
+        {
+            t.0 = (*accion).to_owned();
+        }
     }
-    let (izquierda, arriba) = (Val::Px(sitio.x - 28.0), Val::Px(sitio.y - 30.0));
+    let (izquierda, arriba) = (
+        Val::Px(sitio.x - 28.0),
+        Val::Px(sitio.y - 8.0 - 26.0 * cuantos),
+    );
     if nodo.left != izquierda || nodo.top != arriba {
         nodo.left = izquierda;
         nodo.top = arriba;
     }
-    if *visible != Visibility::Inherited {
-        *visible = Visibility::Inherited;
-    }
+    visible.set_if_neq(Visibility::Inherited);
 }
 
 /// La esquina con «?» que queda cuando la barra de ayuda se recoge.
@@ -2913,21 +3121,15 @@ fn crear_interfaz(
         (26.0, 22.0),
     );
     commands.entity(margen).insert(TextoMargen);
-    let dialogo = papel(
-        &mut commands,
-        "globo_dialogo",
-        Node {
-            left: Val::Percent(18.0),
-            right: Val::Percent(18.0),
-            bottom: Val::Px(84.0),
-            flex_direction: FlexDirection::Column,
-            ..default()
-        },
-        Letra::Normal,
-        20.0,
-        (28.0, 16.0),
-    );
-    // El nombre de quien habla va aparte, encima, con la letra a mano.
+    // El globo: al costado, la cara de quien habla; al lado, su nombre
+    // (con la letra a mano) y lo que dice.
+    let dicho = commands
+        .spawn((
+            Text::new(""),
+            piezas.letra(&assets, Letra::Normal, 20.0),
+            TextColor(piezas.tinta()),
+        ))
+        .id();
     let nombre = commands
         .spawn((
             Text::new(""),
@@ -2935,10 +3137,36 @@ fn crear_interfaz(
             TextColor(piezas.mano()),
         ))
         .id();
+    let retrato = commands.spawn(crate::rostros::hueco()).id();
+    let columna = commands
+        .spawn(Node {
+            flex_direction: FlexDirection::Column,
+            flex_shrink: 1.0,
+            min_width: Val::Px(0.0),
+            ..default()
+        })
+        .add_children(&[nombre, dicho])
+        .id();
     commands
-        .entity(dialogo)
-        .insert_children(1, &[nombre])
-        .insert((TextoDialogo, NombreDelGlobo(nombre)));
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                padding: UiRect::axes(Val::Px(28.0), Val::Px(16.0)),
+                left: Val::Percent(18.0),
+                right: Val::Percent(18.0),
+                bottom: Val::Px(84.0),
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(16.0),
+                ..default()
+            },
+            Escrito(dicho),
+            SoloValle,
+            TextoDialogo,
+            NombreDelGlobo(nombre),
+        ))
+        .with_child(piezas.fondo(&assets, "globo_dialogo"))
+        .add_children(&[retrato, columna]);
     // La barra de ayuda: cada tecla en su pastilla y la acción en cursiva.
     // Se monta sola cuando cambia lo que hay que decir (`montar_la_ayuda`).
     let filas = commands
@@ -3003,45 +3231,57 @@ fn crear_interfaz(
         ))
         .with_child(piezas.fondo(&assets, "ayuda_recogida"))
         .add_child(pastilla);
-    // El aviso de E junto al narrador: la tecla en su pastilla y la acción.
-    let accion = commands
-        .spawn((
-            Text::new(""),
-            piezas.letra(&assets, Letra::Cursiva, 15.0),
-            TextColor(piezas.tinta()),
-        ))
-        .id();
-    let tecla_e = commands
-        .spawn((
-            Text::new("E"),
-            piezas.letra(&assets, Letra::Normal, 14.0),
-            TextColor(piezas.tinta()),
-        ))
-        .id();
-    let pastilla_e = commands
-        .spawn(Node {
-            padding: UiRect::axes(Val::Px(9.0), Val::Px(3.0)),
-            ..default()
-        })
-        .with_child(piezas.fondo(&assets, "pastilla_tecla"))
-        .add_child(tecla_e)
-        .id();
+    // El aviso junto al narrador: en cada renglón, la tecla en su pastilla
+    // y lo que hace (E mira, F hace).
+    let renglones = ["E", "F"].map(|tecla| {
+        let accion = commands
+            .spawn((
+                Text::new(""),
+                piezas.letra(&assets, Letra::Cursiva, 15.0),
+                TextColor(piezas.tinta()),
+            ))
+            .id();
+        let letra = commands
+            .spawn((
+                Text::new(tecla),
+                piezas.letra(&assets, Letra::Normal, 14.0),
+                TextColor(piezas.tinta()),
+            ))
+            .id();
+        let pastilla = commands
+            .spawn(Node {
+                padding: UiRect::axes(Val::Px(9.0), Val::Px(3.0)),
+                ..default()
+            })
+            .with_child(piezas.fondo(&assets, "pastilla_tecla"))
+            .add_child(letra)
+            .id();
+        let renglon = commands
+            .spawn(Node {
+                column_gap: Val::Px(7.0),
+                align_items: AlignItems::Center,
+                display: Display::None,
+                ..default()
+            })
+            .add_children(&[pastilla, accion])
+            .id();
+        (accion, renglon)
+    });
     commands
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
                 padding: UiRect::axes(Val::Px(12.0), Val::Px(6.0)),
-                column_gap: Val::Px(7.0),
-                align_items: AlignItems::Center,
+                flex_direction: FlexDirection::Column,
+                row_gap: Val::Px(4.0),
                 ..default()
             },
             Visibility::Hidden,
-            AvisoDeAccion(accion),
+            AvisoDeAccion { renglones },
             SoloValle,
         ))
         .with_child(piezas.fondo(&assets, "barra_ayuda"))
-        .add_child(pastilla_e)
-        .add_child(accion);
+        .add_children(&[renglones[0].1, renglones[1].1]);
     let central = papel(
         &mut commands,
         "panel_pausa",
@@ -3294,19 +3534,34 @@ fn texto_balance(b: &Balance, partida: &Partida, mapa: &Mapa) -> String {
 }
 
 const ANCHO_GLOBO: f32 = 440.0;
+/// El sitio que hay que dejarle por arriba a un globo con cara.
+const ALTO_DEL_GLOBO: f32 = 190.0;
+/// Lo que ensancha el globo la cara de quien habla.
+const ANCHO_DE_LA_CARA: f32 = 126.0;
 
 /// Dónde va el globo: sobre la cabeza de quien habla (los pies, en px de
 /// pantalla desde arriba a la izquierda, y cuánto se acercó la cámara) o, si no hay a quién anclarlo,
 /// centrado al pie de la pantalla.
-fn lugar_del_globo(pies: Option<Vec2>, pantalla: Vec2, cercania: f32) -> (Val, Val, Val, Val) {
-    match pies {
-        Some(p) => {
-            let x =
-                (p.x - ANCHO_GLOBO / 2.0).clamp(16.0, (pantalla.x - ANCHO_GLOBO - 16.0).max(16.0));
-            // Por encima de la cabeza, sin salirse por arriba.
-            let abajo = (pantalla.y - p.y + CUADRO_PX as f32 * cercania + 10.0)
-                .clamp(60.0, (pantalla.y - 120.0).max(60.0));
-            (Val::Px(x), Val::Auto, Val::Px(ANCHO_GLOBO), Val::Px(abajo))
+fn lugar_del_globo(
+    pies: Option<Vec2>,
+    pantalla: Vec2,
+    cercania: f32,
+    ancho: f32,
+) -> (Val, Val, Val, Val) {
+    // Por encima de la cabeza; si ahí no cabe (quien habla está muy arriba
+    // en la pantalla), al pie, como lo que no tiene a quién anclarse.
+    let sobre_la_cabeza = pies
+        .map(|p| (p, pantalla.y - p.y + CUADRO_PX as f32 * cercania + 10.0))
+        .filter(|(_, abajo)| *abajo <= pantalla.y - ALTO_DEL_GLOBO);
+    match sobre_la_cabeza {
+        Some((p, abajo)) => {
+            let x = (p.x - ancho / 2.0).clamp(16.0, (pantalla.x - ancho - 16.0).max(16.0));
+            (
+                Val::Px(x),
+                Val::Auto,
+                Val::Px(ancho),
+                Val::Px(abajo.max(60.0)),
+            )
         }
         None => (
             Val::Percent(18.0),
@@ -3377,9 +3632,11 @@ fn pintar_interfaz(
     progresion: Res<ProgresionDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
     gente: Query<(&crate::vecindario::Personaje, &Transform)>,
-    (camara, cercania): (
+    (camara, cercania, vida, rutinas): (
         Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
         Res<Cercania>,
+        Res<crate::vida::VidaDelValle>,
+        Res<crate::vecindario::RutinasDelValle>,
     ),
     ventana: Query<&Window>,
     mut textos: ParamSet<(
@@ -3483,7 +3740,12 @@ fn pintar_interfaz(
     if let Ok((escrito, nombre_del_globo, mut v, mut nodo)) = textos.p2().single_mut() {
         // Los globos no se montan sobre el balance ni sobre el cuaderno.
         *v = ver(!dialogo.cola.is_empty() && paneles.balances.is_empty() && !paneles.cuaderno);
-        let (izquierda, derecha, ancho, mut abajo) = lugar_del_globo(ancla, pantalla, cercania.0);
+        let con_cara = dialogo
+            .voz()
+            .is_some_and(|(q, _)| crate::rostros::CON_ROSTRO.contains(&q.as_str()));
+        let ancho = ANCHO_GLOBO + if con_cara { ANCHO_DE_LA_CARA } else { 0.0 };
+        let (izquierda, derecha, ancho, mut abajo) =
+            lugar_del_globo(ancla, pantalla, cercania.0 * encuadre(pantalla.y), ancho);
         // De perfil el suelo y los pies están abajo: el globo va arriba.
         if perfil.activo && ancla.is_none() {
             abajo = Val::Px(pantalla.y * 0.66);
@@ -3500,10 +3762,11 @@ fn pintar_interfaz(
             {
                 t.0 = texto.clone();
             }
+            let firma = quien.strip_prefix('~').map_or(quien.as_str(), |_| "");
             if let Ok(mut t) = letras.get_mut(nombre_del_globo.0)
-                && t.0 != *quien
+                && t.0 != firma
             {
-                t.0 = quien.clone();
+                t.0 = firma.to_owned();
             }
         }
     }
@@ -3558,14 +3821,24 @@ fn pintar_interfaz(
             };
             s = format!("E  {que}\n{s}");
         }
+        // Lo de cada día: un quehacer, un rato con alguien, su historia.
+        if !perfil.activo
+            && dialogo.vacio()
+            && let Some(oferta) = crate::vida::a_mano(p, &vida.0, &rutinas.0)
+        {
+            s = format!("F  {}\n{s}", vida.0.accion(&oferta, &p.mundo));
+        }
         // Con el cuaderno abierto, la barra dice cómo se usa.
         if paneles.cuaderno {
-            s = if fichas_del_cuaderno(p).is_empty() {
-                String::from("Tab  cerrar")
-            } else {
-                String::from(
-                    "W S  elegir     Enter  tomar un cabo y atarlo     L  llevar a la vista     Tab  cerrar",
-                )
+            s = match paneles.hoja {
+                0 if fichas_del_cuaderno(p).is_empty() => {
+                    String::from("A D  pasar hoja     Tab  cerrar")
+                }
+                0 => String::from(
+                    "W S  elegir     Enter  tomar un cabo y atarlo     L  llevar a la vista     A D  pasar hoja     Tab  cerrar",
+                ),
+                1 => String::from("W S  elegir     A D  pasar hoja     Tab  cerrar"),
+                _ => String::from("A D  pasar hoja     Tab  cerrar"),
             };
         } else if !perfil.en_camara {
             s += "     Esc  pausa     ?  recoger";
@@ -3602,7 +3875,11 @@ fn pintar_interfaz(
         *v = ver(abierto);
     }
     if abierto {
-        let (izquierda, derecha) = paginas_del_cuaderno(p, &paneles, &bitacora);
+        let (izquierda, derecha) = if paneles.hoja == 0 {
+            paginas_del_cuaderno(p, &paneles, &bitacora)
+        } else {
+            crate::vida::paginas(p, &vida.0, &rutinas.0, mapa, &paneles)
+        };
         for (mut t, pagina) in &mut paginas {
             let texto = if pagina.0 == 0 { &izquierda } else { &derecha };
             if t.0 != *texto {
@@ -3729,7 +4006,9 @@ mod tests {
     fn los_rotulos_del_mapa_se_atenuan_al_acercarse() {
         assert_eq!(rotulos_al_acercarse(1.0), 1.0);
         assert!(rotulos_al_acercarse(CERCANIA_JUNTO_A_ALGUIEN) < 0.25);
-        assert!(rotulos_al_acercarse(1.3) < 1.0);
+        // De paseo se leen todavía, sin tapar la calle.
+        assert!(rotulos_al_acercarse(CERCANIA_DE_PASEO) < 0.25);
+        assert!(rotulos_al_acercarse(1.5) < 1.0);
     }
 
     #[test]
@@ -4085,27 +4364,22 @@ mod tests {
     }
 
     #[test]
-    fn la_figura_elige_su_fila_de_la_hoja() {
-        // Los índices son los de assets/arte/sprites/personajes_64.ron.
+    fn la_figura_elige_su_cuadro_de_la_hoja() {
+        // De pie, el primer cuadro; andando, los cuatro del paso.
         let mut f = Figura::default();
-        assert_eq!(f.cuadro(), 0); // reposo_abajo
-        // Con «reducir movimiento», de pie no alterna entre sus dos poses.
+        assert_eq!(f.cuadro(), 0);
         f.reloj = 0.6;
-        assert_eq!(f.cuadro(), 1);
-        assert_eq!(f.cuadro_sin_vaiven(), 0);
+        assert_eq!(f.cuadro(), 0);
         f.reloj = 0.0;
         assert_eq!(meta_de_cercania(true, false), CERCANIA_JUNTO_A_ALGUIEN);
-        assert_eq!(meta_de_cercania(true, true), 1.0);
-        assert_eq!(meta_de_cercania(false, false), 1.0);
+        assert_eq!(meta_de_cercania(true, true), CERCANIA_DE_PASEO);
+        assert_eq!(meta_de_cercania(false, false), CERCANIA_DE_PASEO);
         f.andando = true;
-        assert_eq!(f.cuadro(), 4); // caminar_abajo
-        f.direccion = 3;
+        assert_eq!(f.cuadro(), 1);
         f.reloj = 0.3; // tercer cuadro a 8 por segundo
-        assert_eq!(f.cuadro(), 28 + 2); // caminar_derecha
-        f.andando = false;
-        f.direccion = 2;
-        assert_eq!(f.cuadro(), 16); // reposo_izquierda
-        assert!((f.cuadro() as u32) < FILAS_HOJA * 4);
+        assert_eq!(f.cuadro(), 3);
+        f.reloj = 0.5;
+        assert_eq!(f.cuadro(), 1);
     }
 
     #[test]
@@ -4272,15 +4546,22 @@ mod tests {
     #[test]
     fn el_globo_va_sobre_quien_habla_y_no_se_sale() {
         let pantalla = Vec2::new(1280.0, 800.0);
-        let (x, _, ancho, abajo) = lugar_del_globo(Some(Vec2::new(640.0, 400.0)), pantalla, 1.0);
+        let (x, _, ancho, abajo) =
+            lugar_del_globo(Some(Vec2::new(640.0, 400.0)), pantalla, 1.0, ANCHO_GLOBO);
         assert_eq!(x, Val::Px(640.0 - ANCHO_GLOBO / 2.0));
         assert_eq!(ancho, Val::Px(ANCHO_GLOBO));
         assert_eq!(abajo, Val::Px(400.0 + 64.0 + 10.0));
-        // Pegado al borde derecho y arriba del todo, sigue dentro.
-        let (x, _, _, abajo) = lugar_del_globo(Some(Vec2::new(1275.0, 5.0)), pantalla, 1.0);
+        // Pegado al borde derecho, sigue dentro.
+        let (x, ..) = lugar_del_globo(Some(Vec2::new(1275.0, 400.0)), pantalla, 1.0, ANCHO_GLOBO);
         assert_eq!(x, Val::Px(1280.0 - ANCHO_GLOBO - 16.0));
-        assert_eq!(abajo, Val::Px(800.0 - 120.0));
-        assert_eq!(lugar_del_globo(None, pantalla, 1.0).0, Val::Percent(18.0));
+        // Si quien habla está arriba del todo, encima no cabe: va al pie.
+        let (x, _, _, abajo) =
+            lugar_del_globo(Some(Vec2::new(640.0, 150.0)), pantalla, 2.2, ANCHO_GLOBO);
+        assert_eq!((x, abajo), (Val::Percent(18.0), Val::Px(84.0)));
+        assert_eq!(
+            lugar_del_globo(None, pantalla, 1.0, ANCHO_GLOBO).0,
+            Val::Percent(18.0)
+        );
     }
 
     #[test]

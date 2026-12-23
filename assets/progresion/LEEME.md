@@ -45,3 +45,28 @@ El mirador no es una cámara: es un punto de observación del Valle 2D, con el v
 Al final de `valle.ron`, `orden_querido` lista con `Antes(habilidad, abre)` qué saber o instrumento debe tenerse antes de que se abra una región, una puerta o una cámara. El motor lo comprueba (`cargo test -p yssa_core progresion`): si alguien borra un `Tiene` por descuido, la prueba falla. La lista es del guion: cuando cambie un requisito del diseño, se cambia aquí en el mismo commit.
 
 `requisitos_queridos` hace lo mismo para lo que no es habilidad: `Pide(abre, cond)` dice que una puerta o una cámara debe seguir pidiendo esa ficha (`TieneFicha`), ese hecho (`Hizo`, `NoHizo`) o ese círculo (`Circulo`), sola o dentro de un `Todas`. La comprobación es literal, sin simular el alcance.
+
+## La vida de cada día (`vida.ron`)
+
+Lo lee `yssa_core::vida` y se juega con la tecla `F`. Nada de aquí da fichas ni marca hechos del guion:
+solo cuesta tiempo. El narrador no cambia; lo que crece es lo que sabe de los demás y lo que ya hace
+de memoria. Lo que se lleva hecho va en las `claves` del mundo (prefijos `c_`, `q_`, `h_`, `hd_`, `t_`,
+`td_`, `v_`, `p_`), así que viaja con la partida guardada.
+
+- **Costumbre**: `id, nombre, grados` (tres: veces que hacen falta y lo que el narrador anota al llegar).
+  Una costumbre con grado cuesta menos rato.
+- **Quehacer**: `id, costumbre, zona, dias, desde, hasta, accion` (lo que dice el aviso), `texto, minutos, si`.
+  Una vez al día cada uno.
+- **Hilo**: la historia de alguien, `id, de, titulo, cierre` y tres `pasos` en orden. Cada **Paso**
+  (`dias, desde, hasta, zona, accion, texto, minutos, pista`) cae dentro de un tramo de la rutina de esa
+  persona en `rutinas.ron` (hay una prueba que lo comprueba): solo se puede vivir ese día, a esa hora y
+  con esa persona al lado, y como mucho un paso de cada historia por día. La `pista` es lo que el
+  cuaderno dice del paso que falta: cuándo y dónde, sin cifras.
+- **Acompañar**: sin datos propios. Junto a alguien que está en un tramo de su rutina, `F` cuenta la
+  frase `hace` de ese tramo, cuesta media hora y sube el trato con esa persona (de vista, de saludo,
+  de confianza), una vez al día. El trato no es el `Vinculo` del guion y no lo toca.
+- Al ver a alguien quieto en lo suyo, el cuaderno apunta ese tramo en la hoja de «Gente».
+
+Los textos de `vida.ron` son propuesta de programación, hechos a partir de las frases de las rutinas:
+faltan el repaso de guion y el visto bueno de la autora. Ninguno lleva cifras ni nombra la sala
+(otra prueba lo vigila).

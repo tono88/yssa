@@ -228,6 +228,15 @@ pub struct Personaje {
     sobremesa: f32,
 }
 
+impl Personaje {
+    /// ¿Está ya, quieto y a la vista, donde su rutina lo tiene?
+    pub(crate) fn en_lo_suyo(&self) -> bool {
+        matches!(self.motivo, Some(Motivo::Rutina(_)))
+            && !self.cuerpo.anda
+            && self.cuerpo.presencia >= 1.0
+    }
+}
+
 /// El dibujo de quien anda.
 #[derive(Component)]
 pub struct Andando;
@@ -416,7 +425,7 @@ pub fn hacer_vida(
     let hablan: Vec<String> = dialogo
         .cola
         .iter()
-        .map(|(quien, _)| quien.to_lowercase())
+        .map(|(quien, _)| quien.trim_start_matches('~').to_lowercase())
         .collect();
     let escena = elenco_en_escena(&juego.partida, mapa, &hablan, aqui);
     let dt = time.delta_secs().min(0.25);
@@ -527,6 +536,7 @@ pub fn hacer_vida(
 pub fn dibujar_a_la_gente(
     mapa: Res<MapaDelValle>,
     dialogo: Res<Dialogo>,
+    luz: Res<crate::relieve::LuzDelDia>,
     mut gente: Query<(&Personaje, &mut Transform, &mut Visibility, &Children)>,
     mut dibujos: Query<
         (
@@ -552,6 +562,7 @@ pub fn dibujar_a_la_gente(
             Visibility::Hidden
         }
     };
+    let (corrida, estirada, se_ve) = luz.sombra_de_pie();
     for (p, mut tr, mut visible, hijos) in &mut gente {
         let cuerpo = &p.cuerpo;
         visible.set_if_neq(ver(cuerpo.presencia > 0.0));
@@ -562,8 +573,12 @@ pub fn dibujar_a_la_gente(
         let alza = alza_en(cuerpo.pos);
         for hijo in hijos.iter() {
             if let Ok((mut sprite, mut t)) = sombras.get_mut(hijo) {
-                sprite.color.set_alpha(FUERZA_SOMBRA * cuerpo.presencia);
+                sprite
+                    .color
+                    .set_alpha(FUERZA_SOMBRA * cuerpo.presencia * se_ve);
                 t.translation.y = alza + SOMBRA_Y;
+                t.translation.x = corrida;
+                t.scale.x = estirada;
                 continue;
             }
             let Ok((mut sprite, mut t, mut v, reposo, andando)) = dibujos.get_mut(hijo) else {
