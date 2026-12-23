@@ -155,6 +155,16 @@ pub(crate) fn juego_de_prueba() -> Juego {
     }
 }
 
+/// Lo mismo, llegando de nuevas a otro círculo.
+#[cfg(test)]
+pub(crate) fn juego_de_circulo(circulo: u8) -> Juego {
+    let mundo = crate::circulos::mundo_de_prueba(circulo);
+    let guion = crate::circulos::guion_de(mundo.circulo_abierto, &mundo);
+    Juego {
+        partida: Partida::nueva(guion, mundo, 7),
+    }
+}
+
 pub(crate) fn cargar_mapa() -> Mapa {
     let datos = mapa::leer_zonas(ZONAS_RON).expect("zonas.ron debe cargar");
     let rincones = mapa::leer_rincones(RINCONES_RON).expect("rincones.ron debe cargar");
@@ -631,6 +641,20 @@ impl Paneles {
 
     pub(crate) fn cursor(&self) -> usize {
         self.cursor
+    }
+
+    pub(crate) fn poner_cursor(&mut self, cursor: usize) {
+        self.cursor = cursor;
+    }
+
+    /// Abre el cuaderno por una hoja a la que no se llega pasando hojas
+    /// (el banco de medir).
+    pub(crate) fn abrir_por(&mut self, hoja: usize) {
+        self.cuaderno = true;
+        self.hoja = hoja;
+        self.cursor = 0;
+        self.cabo = None;
+        self.aviso.clear();
     }
 
     #[cfg(test)]
@@ -1774,6 +1798,8 @@ fn a_mano<'a>(
         .al_alcance()
         .into_iter()
         .filter(|id| !dentro.is_some_and(|casas| casas.es_de_la_calle(zona, id)))
+        // Lo que se mide en el banco del laboratorio no se hace de una tecla.
+        .filter(|id| !crate::banco::es_del_banco(id))
         .find(|id| mapa.rincon(id).is_none() || mapa.alcanza_rincon(id, x, y))
 }
 
@@ -1832,7 +1858,7 @@ fn explorar(
 /// La tecla de hacer: lo de cada día. Un quehacer del narrador, un rato con
 /// quien tenga al lado o el momento que toca de la historia de alguien.
 /// Cuesta su rato, como todo.
-fn hacer_lo_de_cada_dia(
+pub(crate) fn hacer_lo_de_cada_dia(
     pulsadas: Res<crate::teclas::Pulsadas>,
     vista: Res<Vista>,
     mapa: Res<MapaDelValle>,
@@ -1863,6 +1889,11 @@ fn hacer_lo_de_cada_dia(
         .single()
         .map(|t| a_px(&mapa.0, t.translation.truncate()))
         .unwrap_or_default();
+    // En el laboratorio, el banco de medir: se abre como una hoja más.
+    if crate::banco::a_mano(&juego.partida) {
+        paneles.abrir_por(crate::banco::HOJA);
+        return;
+    }
     // Delante del banco de una casa, lo que en él se hace: quien se ha
     // acercado al banco viene a eso, haya quien haya en la casa.
     if let Some(receta) =
@@ -2279,8 +2310,24 @@ fn teclas_de_paneles(
         paneles.aviso.clear();
         // Se abre por la ficha más nueva.
         paneles.cursor = 0;
+        // Al banco de medir no se llega con Tab: hay que estar delante.
+        if paneles.hoja == crate::banco::HOJA {
+            paneles.hoja = 0;
+        }
     }
     if !paneles.cuaderno {
+        return;
+    }
+    if paneles.hoja == crate::banco::HOJA {
+        // En el banco no se pasa de hoja: arriba y abajo, lo que hacer.
+        let cuantas = crate::banco::cuantas(&juego.partida).max(1);
+        paneles.cursor = paneles.cursor.min(cuantas - 1);
+        if pulsadas.alguna(&[KeyCode::ArrowDown, KeyCode::KeyS]) {
+            paneles.cursor = (paneles.cursor + 1) % cuantas;
+        }
+        if pulsadas.alguna(&[KeyCode::ArrowUp, KeyCode::KeyW]) {
+            paneles.cursor = (paneles.cursor + cuantas - 1) % cuantas;
+        }
         return;
     }
     // A los lados se pasa de hoja: fichas, gente, costumbres.
@@ -2990,7 +3037,7 @@ fn cuadro_del_centro(hora: u32, minuto: u32) -> usize {
 }
 /// El cuaderno abierto, con sus dos páginas (0 izquierda, 1 derecha).
 #[derive(Component)]
-struct Cuaderno;
+pub(crate) struct Cuaderno;
 #[derive(Component)]
 struct Pagina(usize);
 /// La letra con el nombre de quien habla, encima del globo.
@@ -3644,7 +3691,7 @@ const RELOJ_PX: f32 = 162.0;
 /// A qué altura de la línea cae la base de la letra a mano (Caveat).
 const LINEA_BASE: f32 = 0.76;
 /// Ancho del cuaderno abierto en pantalla.
-const CUADERNO_PX: f32 = 1060.0;
+pub(crate) const CUADERNO_PX: f32 = 1060.0;
 
 /// Dónde cae cada día en el anillo del reloj: el lunes arriba y los demás
 /// en el sentido de las agujas (vector unitario, y hacia abajo).
@@ -3967,7 +4014,7 @@ fn pintar_interfaz(
     terraza: Res<crate::terraza::Terraza>,
     progresion: Res<ProgresionDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
-    (vida, rutinas, oficio, cielo, espera, hojas, interiores): (
+    (vida, rutinas, oficio, cielo, espera, hojas, interiores, banco): (
         Res<crate::vida::VidaDelValle>,
         Res<crate::vecindario::RutinasDelValle>,
         Res<crate::oficio::OficioDelValle>,
@@ -3975,6 +4022,7 @@ fn pintar_interfaz(
         Res<crate::esperar::Espera>,
         Res<crate::hojas::Hojas>,
         Res<crate::interiores::Interiores>,
+        Res<crate::banco::Banco>,
     ),
     ventana: Query<&Window>,
     mut textos: ParamSet<(
@@ -4174,7 +4222,9 @@ fn pintar_interfaz(
         // Lo de cada día: lo que hay delante (una mata, un bancal) y, si
         // no, un quehacer, un rato con alguien, su historia.
         if !perfil.activo && dialogo.vacio() {
-            if let Some(receta) =
+            if crate::banco::a_mano(p) {
+                s = format!("F  Ponerte al banco de medir\n{s}");
+            } else if let Some(receta) =
                 crate::interiores::en_el_banco(p, &interiores, &oficio.0, &vida.0, aqui)
             {
                 s = format!("F  Hacer {} aquí\n{s}", receta.nombre.to_lowercase());
@@ -4222,6 +4272,9 @@ fn pintar_interfaz(
                 crate::oficio::HOJA => {
                     String::from("W S  elegir     F  hacerlo     A D  pasar hoja     Tab  cerrar")
                 }
+                crate::banco::HOJA => {
+                    String::from("W S  elegir     F  hacerlo     Tab  dejar el banco")
+                }
                 _ => String::from("A D  pasar hoja     Tab  cerrar"),
             };
         } else if !perfil.en_camara {
@@ -4266,6 +4319,8 @@ fn pintar_interfaz(
             crate::oficio::paginas(p, &oficio.0, &vida.0, mapa, &paneles)
         } else if paneles.hoja == crate::interiores::HOJA {
             crate::interiores::paginas(p, &interiores, &oficio.0)
+        } else if paneles.hoja == crate::banco::HOJA {
+            crate::banco::paginas(p, &paneles, &banco)
         } else {
             crate::vida::paginas(p, &vida.0, &rutinas.0, mapa, &paneles)
         };

@@ -8,6 +8,7 @@ pub mod circulo;
 pub mod clima;
 pub mod guion;
 pub mod interfaz;
+pub mod laboratorio;
 pub mod luz;
 pub mod mapa;
 pub mod mundo;

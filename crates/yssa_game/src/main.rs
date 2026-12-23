@@ -11,6 +11,7 @@
 mod andar;
 mod atajos;
 mod auditorio;
+mod banco;
 mod boveda;
 mod camara;
 #[cfg(not(target_arch = "wasm32"))]
@@ -90,6 +91,7 @@ fn main() {
         hojas::HojasPlugin,
         clima::ClimaPlugin,
         esperar::EsperarPlugin,
+        banco::BancoPlugin,
         vegetacion::VegetacionPlugin,
     ));
     app.add_plugins((

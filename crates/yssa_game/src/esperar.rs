@@ -43,6 +43,9 @@ enum Hasta {
     Dormir,
     LaLuz,
     SuHora(String),
+    /// Junto al banco de medir, hasta la hora que toca; con lo que se
+    /// apunta al llegar.
+    ElBanco(&'static str),
 }
 
 #[derive(Resource)]
@@ -53,6 +56,9 @@ pub struct Espera {
     hasta: Option<(u64, Hasta)>,
     /// Cuántas citas había abiertas al empezar: una nueva la corta.
     citas: usize,
+    /// Segundos en que las teclas todavía no la cortan: la que la pidió
+    /// sigue apretada.
+    sin_cortar: f32,
 }
 
 impl Default for Espera {
@@ -61,6 +67,7 @@ impl Default for Espera {
             factor: 1.0,
             hasta: None,
             citas: 0,
+            sin_cortar: 0.0,
         }
     }
 }
@@ -81,6 +88,13 @@ impl Espera {
         matches!(self.hasta, Some((_, Hasta::Dormir)))
     }
 
+    /// Quedarse junto al banco de medir hasta ese minuto del círculo.
+    pub(crate) fn velar(&mut self, fin: u64, citas: usize, al_llegar: &'static str) {
+        self.hasta = Some((fin, Hasta::ElBanco(al_llegar)));
+        self.citas = citas;
+        self.sin_cortar = 0.5;
+    }
+
     pub(crate) fn corriendo(&self) -> bool {
         self.factor > 1.5
     }
@@ -91,6 +105,7 @@ impl Espera {
             Some((_, Hasta::Dormir)) => Some("Duermes"),
             Some((_, Hasta::LaLuz)) => Some("Esperas a que cambie la luz"),
             Some((_, Hasta::SuHora(_))) => Some("Esperas a su hora"),
+            Some((_, Hasta::ElBanco(_))) => Some("Te quedas junto al banco"),
             None if self.corriendo() => Some("Dejas pasar el rato"),
             None => None,
         }
@@ -202,14 +217,17 @@ fn esperar(
         espera.hasta = None;
     } else if let Some((fin, hasta)) = espera.hasta.clone() {
         // Corre solo: lo corta llegar, que alguien lo pida o moverse.
-        let cortado = teclado.any_pressed(TECLAS_QUE_CORTAN)
-            || pulsadas.alguna(&[TECLA_DE_PASAR_EL_RATO, TECLA_DE_LA_LUZ])
+        espera.sin_cortar = (espera.sin_cortar - time.delta_secs()).max(0.0);
+        let cortado = (espera.sin_cortar <= 0.0
+            && (teclado.any_pressed(TECLAS_QUE_CORTAN)
+                || pulsadas.alguna(&[TECLA_DE_PASAR_EL_RATO, TECLA_DE_LA_LUZ])))
             || citas > espera.citas;
         if total >= fin {
             bitacora.anotar(match hasta {
                 Hasta::Dormir => "Vuelve la luz.".into(),
                 Hasta::LaLuz => "Ya cambió la luz.".into(),
                 Hasta::SuHora(quien) => format!("Es la hora de {}.", nombre(&quien)),
+                Hasta::ElBanco(nota) => nota.into(),
             });
             espera.hasta = None;
         } else if cortado {

@@ -118,6 +118,32 @@ el visto bueno de la autora.
   puerta al mapa que solo se abre desde dentro). Una vez abiertos quedan en las `claves` (`at_`) y se
   usan en los dos sentidos.
 
+## El banco de medir (`laboratorio.ron`)
+
+El círculo 1 jugado como juego de laboratorio. Lo leen `yssa_core::laboratorio`
+y `banco.rs`. En el laboratorio, con el reloj viejo ya pedido (`abre`), la tecla
+de hacer abre el banco como una hoja del cuaderno: a la izquierda los dos
+relojes gemelos y la regla de la diferencia, a la derecha lo que se puede hacer.
+
+- Una `Pieza` entra al recinto y su gemela queda fuera. Dentro atrasa
+  `atraso_por_dia` segundos al día; la diferencia solo dice algo cuando pasa de
+  `se_va_solo`. Sacarla antes da una lectura que no vale y hay que empezar de
+  cero. La de cuerda (`cuerda_min`) se para si no se le da cuerda a tiempo, y la
+  primera vez el guion lo cobra (`al_pararse`).
+- Un `Cambio` es una causa posible: se cambia, se deja correr y, si atrasa lo
+  mismo que sin tocar nada, queda descartada. Varias a la vez se descartan
+  juntas. Sin una lectura clara de esa pieza sin tocar nada (o `base_sabida`)
+  no hay con qué comparar.
+- Nada de aquí inventa hechos: cada pieza y cada cambio `cumple` un
+  `Descubrimiento` del guion, que solo se ofrece cuando el guion lo ofrece y ya
+  no sale con la tecla de mirar. Una prueba exige que todos existan en
+  `circulo_1.ron` y en la zona del banco.
+- Lo que corre se guarda en las `claves` (`lab_pieza`, `lab_desde`,
+  `lab_cuerda`, `lab_cambios`; lo ya sabido en `lab_base_<pieza>` y
+  `lab_no_<cambio>`).
+
+Los textos son propuesta de programación, pendientes de guion.
+
 ## Las casas por dentro (`casas.ron`)
 
 Lo leen `yssa_core::casas` y `interiores.rs`. Nada de aquí da fichas ni marca

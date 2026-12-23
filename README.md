@@ -192,6 +192,13 @@ Los encargos tienen hoja propia en el cuaderno, «Encargos»: a la izquierda lo
 pedido y sin llevar, a la derecha lo ya llevado. En una ventana más pequeña que 1280×720 la interfaz se encoge con ella
 (`valle::escala_de_interfaz`).
 
+El círculo 1 se juega como juego de laboratorio: en el laboratorio del
+instituto, F abre el banco de medir (`yssa_core::laboratorio`, `banco.rs`,
+`assets/progresion/laboratorio.ron`). Se mete una pieza en el recinto con su
+gemela fuera, se le da cuerda cada día, se decide cuándo sacarla y comparar, y
+se descartan causas cambiando una cosa cada vez. Para probar:
+`?circulo=1&inicio=laboratorio`.
+
 Junto al reloj, mientras quede un sitio de abajo sin pisar, se lee «Por bajar:
 la grieta, al oriente»: así se encuentra la parte de trepar y saltar.
 
