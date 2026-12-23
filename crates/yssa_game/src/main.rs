@@ -20,6 +20,7 @@ mod capturas;
 mod cel;
 mod circulos;
 mod clima;
+mod contemplar;
 mod esperar;
 mod galerias;
 mod gestos;
@@ -94,6 +95,7 @@ fn main() {
         esperar::EsperarPlugin,
         banco::BancoPlugin,
         agenda::AgendaPlugin,
+        contemplar::ContemplarPlugin,
         vegetacion::VegetacionPlugin,
     ));
     app.add_plugins((

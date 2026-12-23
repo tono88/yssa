@@ -1806,6 +1806,8 @@ fn a_mano<'a>(
         .filter(|id| !crate::banco::es_del_banco(id))
         // Ni lo que la agenda del ensayo cuenta por horas.
         .filter(|id| !crate::agenda::es_tarea(id))
+        // Ni lo que se mira por la cubierta de la cápsula.
+        .filter(|id| !crate::contemplar::es_de_la_cubierta(partida, id))
         .find(|id| mapa.rincon(id).is_none() || mapa.alcanza_rincon(id, x, y))
 }
 
@@ -4244,6 +4246,8 @@ fn pintar_interfaz(
         if !perfil.activo && dialogo.vacio() {
             if crate::banco::a_mano(p) {
                 s = format!("F  Ponerte al banco de medir\n{s}");
+            } else if crate::contemplar::a_mano(p) {
+                s = format!("F  Mirar por la cubierta\n{s}");
             } else if let Some(receta) =
                 crate::interiores::en_el_banco(p, &interiores, &oficio.0, &vida.0, aqui)
             {
