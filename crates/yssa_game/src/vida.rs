@@ -125,7 +125,7 @@ fn fijarse(
 }
 
 /// El nombre de un sitio como se escribe en mitad de una frase.
-fn lugar(mapa: &Mapa, zona: &str) -> String {
+pub(crate) fn lugar(mapa: &Mapa, zona: &str) -> String {
     let n = mapa.nombre_de_zona(zona);
     // «Casa de Edda · fondo» → «casa de Edda, fondo».
     let n = n.replace(" · ", ", ");
@@ -137,7 +137,7 @@ fn lugar(mapa: &Mapa, zona: &str) -> String {
 }
 
 /// Las hojas del cuaderno, por orden.
-pub(crate) const HOJAS: [&str; 3] = ["Fichas", "Gente", "Costumbres"];
+pub(crate) const HOJAS: [&str; 4] = ["Fichas", "Gente", "Costumbres", "Oficio"];
 
 /// La tira de arriba del cuaderno: en qué hoja se está.
 pub(crate) fn pestanas(hoja: usize) -> String {

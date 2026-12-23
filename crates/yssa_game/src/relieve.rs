@@ -169,6 +169,11 @@ fn guardar_la_hoja(
     }
 }
 
+/// Algo del mapa que toma el color de la hora, como las casas: las matas,
+/// los bancales, un portón.
+#[derive(Component)]
+pub struct SeTine;
+
 #[derive(Component)]
 struct Suelo;
 
@@ -381,6 +386,7 @@ fn mover_el_sol(
                     &HojaPintada,
                     &DeSol,
                     &crate::valle::Etiquetas,
+                    &SeTine,
                     &ChildOf,
                 )>,
             ),
@@ -433,9 +439,10 @@ fn mover_el_sol(
     if *tenido != Some(en_bytes) {
         *tenido = Some(en_bytes);
         let sol = luz.sol.fuerza;
-        for (mut sprite, de, de_sol, _) in &mut pintados {
-            // Las capas del mapa y los dibujos de la gente; nada más.
-            if de.is_some_and(|de| !gente.contains(de.parent())) {
+        for (mut sprite, de, de_sol, (.., propio, _)) in &mut pintados {
+            // Las capas del mapa, lo que se marca a sí mismo y los dibujos
+            // de la gente; nada más.
+            if propio.is_none() && de.is_some_and(|de| !gente.contains(de.parent())) {
                 continue;
             }
             let alfa = sprite.color.alpha();

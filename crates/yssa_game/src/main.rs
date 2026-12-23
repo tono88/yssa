@@ -8,6 +8,7 @@
 //! - `←` / `→`: ajuste fino entre círculos.
 //! - `Espacio`: pausar el reloj.
 
+mod atajos;
 mod auditorio;
 mod boveda;
 mod camara;
@@ -19,6 +20,7 @@ mod grieta;
 mod guardado;
 mod hud;
 mod interfaz;
+mod oficio;
 mod persona;
 mod relieve;
 mod reloj;
@@ -79,6 +81,8 @@ fn main() {
         relieve::RelievePlugin,
         vecindario::VecindarioPlugin,
         vida::VidaPlugin,
+        oficio::OficioPlugin,
+        atajos::AtajosPlugin,
         rostros::RostrosPlugin,
         interfaz::InterfazPlugin,
         guardado::GuardadoPlugin,

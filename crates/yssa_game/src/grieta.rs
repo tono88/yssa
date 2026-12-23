@@ -54,11 +54,15 @@ pub const GALERIAS: usize = 1;
 
 /// A qué distancia de la boca, en px del mapa, se puede bajar por ella.
 const CERCA_DE_LA_BOCA: f32 = 72.0;
+/// La zancada: cualquiera de las dos mayúsculas, o la K para quien juega
+/// con una mano en las flechas.
+pub const TECLAS_DE_ZANCADA: [KeyCode; 3] =
+    [KeyCode::ShiftLeft, KeyCode::ShiftRight, KeyCode::KeyK];
 /// Lo que dura la aguada de papel que cambia de vista, en segundos.
 const AGUADA_S: f32 = 0.8;
 /// Cuánto se acerca la cámara abajo: el narrador tiene que leerse bien.
 const ACERCAMIENTO: f32 = 1.5;
-const LEJOS_DEL_MAPA: Vec2 = Vec2::new(40_000.0, 0.0);
+pub(crate) const LEJOS_DEL_MAPA: Vec2 = Vec2::new(40_000.0, 0.0);
 const PAPEL_GRIETA: Color = Color::srgb(0.941, 0.910, 0.843);
 
 /// Los cuadros de la hoja de perfil de arte, en su orden.
@@ -114,6 +118,14 @@ pub struct Perfil {
     /// Tras un percance (empaparse) no se anda hasta soltar las teclas: así
     /// la tecla mantenida no vuelve a meter al narrador donde estaba.
     pub hasta_soltar: bool,
+    /// Lo que E hace aquí con un atajo (argolla, canaleta, portón).
+    pub pista_de_atajo: Option<&'static str>,
+    /// Al acabar la aguada en curso no se aparece en la boca, sino en esta
+    /// región y en este sitio: se viene por un paso o por una salida.
+    pub llegada: Option<(usize, (f32, f32))>,
+    /// Qué argollas de la región tienen ya cuerda: si cambia, se rehace el
+    /// nivel.
+    atadas: Vec<bool>,
 }
 
 impl Perfil {
@@ -146,6 +158,9 @@ impl Perfil {
             cambio: None,
             pista_de_region: None,
             hasta_soltar: false,
+            pista_de_atajo: None,
+            llegada: None,
+            atadas: Vec::new(),
         }
     }
 
@@ -166,14 +181,41 @@ impl Perfil {
     }
 
     /// Cambia de región de perfil (antes de bajar por su boca).
-    fn ir_a(&mut self, cual: usize) {
+    pub(crate) fn ir_a(&mut self, cual: usize) {
         if cual != self.cual {
             self.cual = cual;
+            self.atadas.clear();
             self.escenario = self.todos[cual].clone();
             self.nivel = self.escenario.nivel_para(self.sabe, self.rehecha);
             self.ultimo_firme = None;
             self.cayo_desde = None;
         }
+    }
+
+    /// El puesto de una región de perfil, por su id del mundo.
+    pub fn cual_es(&self, region: &str) -> Option<usize> {
+        self.todos.iter().position(|e| e.region == region)
+    }
+
+    /// Cuántas regiones de perfil hay.
+    pub fn cuantas(&self) -> usize {
+        self.todos.len()
+    }
+
+    /// Empieza la aguada que lleva a otro sitio de perfil (o al mismo).
+    pub fn pasar_a(&mut self, cual: usize, sitio: (f32, f32)) {
+        self.llegada = Some((cual, sitio));
+        self.cambio = Some((0.0, true));
+    }
+
+    /// En plena aguada: no se toca nada hasta que acabe.
+    pub fn ocupado_cambiando(&self) -> bool {
+        self.cambio.is_some()
+    }
+
+    /// Empieza la aguada de vuelta al mapa.
+    pub fn salir_al_mapa(&mut self) {
+        self.cambio = Some((0.0, false));
     }
 
     /// Los datos de una región, esté o no en curso.
@@ -321,7 +363,7 @@ pub struct Pisadas {
 
 /// Lo que pinta la grieta: todo cuelga de aquí y se oculta al salir.
 #[derive(Component)]
-struct Escena;
+pub(crate) struct Escena;
 /// Lo que solo se pinta en una región de perfil (su puesto en la lista).
 #[derive(Component)]
 pub struct DeRegion(pub usize);
@@ -858,7 +900,13 @@ fn aguada(
     // A media aguada, con la pantalla cubierta, se cambia de vista.
     if antes < AGUADA_S / 2.0 && t >= AGUADA_S / 2.0 {
         perfil.activo = destino;
-        if destino {
+        if let Some((cual, (x, y))) = perfil.llegada.take().filter(|_| destino) {
+            // Por un paso o una salida se llega de pie, al otro lado.
+            perfil.ir_a(cual);
+            perfil.llevar_a(x, y);
+            perfil.ha_bajado = true;
+            perfil.empieza_en_la_camara = false;
+        } else if destino {
             // Se aparece ya agarrado a la cuerda de la boca.
             let (x, y) = perfil.escenario.entrada;
             perfil.cuerpo = Cuerpo {
@@ -911,11 +959,25 @@ fn mover(
             .is_none_or(|o| juego.partida.mundo.habilidades.contains(o));
     // Quien vuelve de la cámara encuentra la pasarela rehecha.
     let rehecha = terraza.visitada();
-    if (sabe, rehecha) != (perfil.sabe, perfil.rehecha) {
+    let claves = &juego.partida.mundo.claves;
+    let tendida = |id: &str| claves.contains_key(&format!("at_{id}"));
+    let atadas: Vec<bool> = perfil
+        .escenario
+        .argollas
+        .iter()
+        .map(|a| tendida(&a.id))
+        .collect();
+    if (sabe, rehecha) != (perfil.sabe, perfil.rehecha) || atadas != perfil.atadas {
         perfil.sabe = sabe;
         perfil.rehecha = rehecha;
         perfil.nivel = perfil.escenario.nivel_para(sabe, rehecha);
+        let cuerdas = perfil.escenario.tendidas(&tendida);
+        perfil.nivel.cuerdas.extend(cuerdas);
+        perfil.atadas = atadas;
     }
+    // Lo aprendido fuera vale aquí dentro: la zancada y el apoyo.
+    let saberes = &juego.partida.mundo.habilidades;
+    let todo = depurar.0 || crate::valle::parametro("saberes").is_some();
     let eje = |menos: [KeyCode; 2], mas: [KeyCode; 2]| {
         f32::from(u8::from(teclado.any_pressed(mas)))
             - f32::from(u8::from(teclado.any_pressed(menos)))
@@ -933,6 +995,10 @@ fn mover(
             [KeyCode::KeyW, KeyCode::ArrowUp],
         ),
         saltar: pulsadas.una(KeyCode::Space),
+        suelta: !teclado.pressed(KeyCode::Space),
+        zancada: pulsadas.alguna(&TECLAS_DE_ZANCADA),
+        sabe_zancada: todo || saberes.contains("zancada"),
+        sabe_apoyo: todo || saberes.contains("apoyo"),
     };
     let dt = time.delta_secs().min(0.1);
     let p = &mut *perfil;

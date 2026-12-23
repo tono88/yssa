@@ -126,6 +126,17 @@ pub(crate) fn guion_del_circulo() -> guion::Guion {
     guion::leer(GUION_CIRCULO_0).expect("assets/guion/circulo_0.ron debe cargar")
 }
 
+#[cfg(test)]
+pub(crate) fn juego_de_prueba() -> Juego {
+    Juego {
+        partida: Partida::nueva(
+            guion::leer(GUION_CIRCULO_0).unwrap(),
+            Mundo::default(),
+            7,
+        ),
+    }
+}
+
 pub(crate) fn cargar_mapa() -> Mapa {
     let datos = mapa::leer_zonas(ZONAS_RON).expect("zonas.ron debe cargar");
     let rincones = mapa::leer_rincones(RINCONES_RON).expect("rincones.ron debe cargar");
@@ -766,7 +777,7 @@ fn encuadre(alto_de_ventana: f32) -> f32 {
 }
 
 /// Mirar es la E; hacer, la F.
-const TECLA_DE_HACER: KeyCode = KeyCode::KeyF;
+pub(crate) const TECLA_DE_HACER: KeyCode = KeyCode::KeyF;
 const CERCANIA_JUNTO_A_ALGUIEN: f32 = 2.9;
 const JUNTO_A_ALGUIEN_PX: f32 = 120.0;
 /// Segundos sin teclas antes de acercarse; `?acercar=<s>` lo cambia para
@@ -1656,6 +1667,8 @@ fn hacer_lo_de_cada_dia(
     perfil: Res<crate::grieta::Perfil>,
     vida: Res<crate::vida::VidaDelValle>,
     rutinas: Res<crate::vecindario::RutinasDelValle>,
+    oficio: Res<crate::oficio::OficioDelValle>,
+    narrador: Query<&Transform, With<Narrador>>,
 ) {
     if *vista != Vista::Valle
         || leyendo_balance(&vista, &paneles)
@@ -1665,6 +1678,31 @@ fn hacer_lo_de_cada_dia(
         || juego.partida.terminada()
         || !pulsadas.una(TECLA_DE_HACER)
     {
+        return;
+    }
+    // Lo que hay justo delante (una mata, un bancal) va antes que lo del
+    // sitio entero.
+    let aqui = narrador
+        .single()
+        .map(|t| a_px(&mapa.0, t.translation.truncate()))
+        .unwrap_or_default();
+    if let Some(faena) = crate::oficio::a_mano(&juego.partida, &oficio.0, aqui) {
+        let sucesos = crate::oficio::hacer(
+            &faena,
+            &oficio.0,
+            &vida.0,
+            &mut juego.partida,
+            &mut bitacora,
+            &mut dialogo,
+        );
+        contar(
+            &juego.partida,
+            &mapa.0,
+            sucesos,
+            &mut bitacora,
+            &mut dialogo,
+            Some(&mut paneles),
+        );
         return;
     }
     let Some(oferta) = crate::vida::a_mano(&juego.partida, &vida.0, &rutinas.0) else {
@@ -1978,9 +2016,10 @@ fn teclas_de_paneles(
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
-    (vida, rutinas): (
+    (vida, rutinas, oficio): (
         Res<crate::vida::VidaDelValle>,
         Res<crate::vecindario::RutinasDelValle>,
+        Res<crate::oficio::OficioDelValle>,
     ),
 ) {
     if *vista != Vista::Valle {
@@ -2029,8 +2068,12 @@ fn teclas_de_paneles(
         paneles.aviso.clear();
     }
     if paneles.hoja != 0 {
-        let cuantos = crate::vida::cuantos_conocidos(&juego.partida, &vida.0, &rutinas.0);
-        if paneles.hoja == 1 && cuantos > 0 {
+        let cuantos = if paneles.hoja == crate::oficio::HOJA {
+            oficio.0.recetas.len()
+        } else {
+            crate::vida::cuantos_conocidos(&juego.partida, &vida.0, &rutinas.0)
+        };
+        if (paneles.hoja == 1 || paneles.hoja == crate::oficio::HOJA) && cuantos > 0 {
             paneles.cursor = paneles.cursor.min(cuantos - 1);
             if pulsadas.alguna(&[KeyCode::ArrowDown, KeyCode::KeyS]) {
                 paneles.cursor = (paneles.cursor + 1) % cuantos;
@@ -3632,11 +3675,12 @@ fn pintar_interfaz(
     progresion: Res<ProgresionDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
     gente: Query<(&crate::vecindario::Personaje, &Transform)>,
-    (camara, cercania, vida, rutinas): (
+    (camara, cercania, vida, rutinas, oficio): (
         Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
         Res<Cercania>,
         Res<crate::vida::VidaDelValle>,
         Res<crate::vecindario::RutinasDelValle>,
+        Res<crate::oficio::OficioDelValle>,
     ),
     ventana: Query<&Window>,
     mut textos: ParamSet<(
@@ -3783,7 +3827,9 @@ fn pintar_interfaz(
         }
         if perfil.activo {
             s = String::from("A D  andar     W S  cuerdas     Espacio  saltar     ");
-            s += if let Some(pista) = perfil.pista_de_region {
+            s += if let Some(pista) = perfil.pista_de_atajo {
+                pista
+            } else if let Some(pista) = perfil.pista_de_region {
                 pista
             } else if perfil.secreto_a_mano().is_some() {
                 "E  mirar de cerca"
@@ -3802,6 +3848,8 @@ fn pintar_interfaz(
             } else {
                 "La cámara está al otro lado, abajo"
             };
+        } else if let Some((_, _, que)) = crate::atajos::porton_a_mano(&perfil, &juego, aqui) {
+            s = format!("E  {que}\n{}", s.replace("E  mirar de cerca     ", ""));
         } else if perfil.boca_cerca(aqui) {
             // Un solo aviso de E: junto a la boca, E es bajar.
             s = format!(
@@ -3821,12 +3869,14 @@ fn pintar_interfaz(
             };
             s = format!("E  {que}\n{s}");
         }
-        // Lo de cada día: un quehacer, un rato con alguien, su historia.
-        if !perfil.activo
-            && dialogo.vacio()
-            && let Some(oferta) = crate::vida::a_mano(p, &vida.0, &rutinas.0)
-        {
-            s = format!("F  {}\n{s}", vida.0.accion(&oferta, &p.mundo));
+        // Lo de cada día: lo que hay delante (una mata, un bancal) y, si
+        // no, un quehacer, un rato con alguien, su historia.
+        if !perfil.activo && dialogo.vacio() {
+            if let Some(faena) = crate::oficio::a_mano(p, &oficio.0, aqui) {
+                s = format!("F  {}\n{s}", oficio.0.accion(&faena));
+            } else if let Some(oferta) = crate::vida::a_mano(p, &vida.0, &rutinas.0) {
+                s = format!("F  {}\n{s}", vida.0.accion(&oferta, &p.mundo));
+            }
         }
         // Con el cuaderno abierto, la barra dice cómo se usa.
         if paneles.cuaderno {
@@ -3838,6 +3888,9 @@ fn pintar_interfaz(
                     "W S  elegir     Enter  tomar un cabo y atarlo     L  llevar a la vista     A D  pasar hoja     Tab  cerrar",
                 ),
                 1 => String::from("W S  elegir     A D  pasar hoja     Tab  cerrar"),
+                crate::oficio::HOJA => {
+                    String::from("W S  elegir     F  hacerlo     A D  pasar hoja     Tab  cerrar")
+                }
                 _ => String::from("A D  pasar hoja     Tab  cerrar"),
             };
         } else if !perfil.en_camara {
@@ -3877,6 +3930,8 @@ fn pintar_interfaz(
     if abierto {
         let (izquierda, derecha) = if paneles.hoja == 0 {
             paginas_del_cuaderno(p, &paneles, &bitacora)
+        } else if paneles.hoja == crate::oficio::HOJA {
+            crate::oficio::paginas(p, &oficio.0, &vida.0, mapa, &paneles)
         } else {
             crate::vida::paginas(p, &vida.0, &rutinas.0, mapa, &paneles)
         };

@@ -118,6 +118,28 @@ pub fn goteo_el_dia(dia: u32) -> bool {
     (0..24).any(|h| humedad(dia as u64 * 1440 + h * 60) > 0.68)
 }
 
+/// Lo que se espera de mañana, para quien ya sabe leer el aire: una frase
+/// corta para el cuaderno.
+pub fn manana(instante: Instante) -> &'static str {
+    let dia = dia_de(instante) as u64 + 1;
+    let de_dia = (6..21).map(|h| {
+        let segundos = (dia * 1440 + h * 60) as f64 * 60.0;
+        clima(Instante::desde_segundos(segundos)).tiempo
+    });
+    let cuantas = |t: Tiempo| de_dia.clone().filter(|x| *x == t).count();
+    if cuantas(Tiempo::Alta) > 0 {
+        "Mañana viene condensación alta."
+    } else if cuantas(Tiempo::Gotea) >= 3 {
+        "Mañana gotea."
+    } else if cuantas(Tiempo::Aire) >= 4 {
+        "Mañana corre aire."
+    } else if cuantas(Tiempo::Seco) >= 8 {
+        "Mañana, aire seco."
+    } else {
+        "Mañana, nada que contar."
+    }
+}
+
 impl Tiempo {
     /// Si moja.
     pub fn gotea(self) -> bool {
@@ -210,6 +232,21 @@ mod tests {
         assert_eq!(clima(i), clima(i));
         assert_eq!(minutos_de(i), 3 * 1440 + 450);
         assert_eq!(dia_de(i), 3);
+    }
+
+    #[test]
+    fn lo_de_manana_se_dice_de_varias_maneras() {
+        let dichos: std::collections::HashSet<&str> = (0..56)
+            .map(|d| manana(Instante::desde_segundos(d as f64 * 86_400.0)))
+            .collect();
+        assert!(dichos.len() >= 4, "{dichos:?}");
+        // Si dice que gotea, mañana riega.
+        for d in 0..56u32 {
+            let dicho = manana(Instante::desde_segundos(d as f64 * 86_400.0 + 3600.0));
+            if dicho.contains("gotea") || dicho.contains("alta") {
+                assert!(goteo_el_dia(d + 1), "día {d}: {dicho}");
+            }
+        }
     }
 
     #[test]
