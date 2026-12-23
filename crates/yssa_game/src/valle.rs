@@ -2962,6 +2962,8 @@ struct AvisoDeAccion {
 
 /// Lo que suele ocupar el aviso de E y F, para centrarlo al pie.
 const ANCHO_DEL_AVISO: f32 = 260.0;
+/// Lo más ancho que se escribe lo que hace una tecla antes de partirlo.
+const ANCHO_DEL_TEXTO_DEL_AVISO: f32 = 520.0;
 
 /// Lo que hay que avisar junto al narrador: lo que hace la E, si no es el
 /// «mirar de cerca» de siempre en el mapa, y lo que hace la F.
@@ -3472,6 +3474,11 @@ fn crear_interfaz(
                 Text::new(""),
                 piezas.letra(&assets, Letra::Cursiva, 15.0),
                 TextColor(piezas.tinta()),
+                // Lo largo se parte en renglones: no se sale de la pantalla.
+                Node {
+                    max_width: Val::Px(ANCHO_DEL_TEXTO_DEL_AVISO),
+                    ..default()
+                },
             ))
             .id();
         let letra = commands
