@@ -443,7 +443,7 @@ fn sonar(
             suena.0 += (quiere - suena.0).clamp(-paso, paso);
             if let Some(mut sink) = sink {
                 sink.set_volume(Volume::Linear(
-                    suena.0 * lineal(TONADA_DB) * volumen.cuanto(),
+                    suena.0 * lineal(TONADA_DB) * volumen.de_la_musica(),
                 ));
             }
             if suena.0 <= 0.0 && quiere <= 0.0 {

@@ -331,6 +331,7 @@ fn con_el_mundo(
 fn avisar_de_que_esta_listo(
     assets: Res<AssetServer>,
     piezas: Res<crate::interfaz::Piezas>,
+    mut portada: ResMut<crate::portada::Portada>,
     mut esperando: Local<Option<Vec<UntypedHandle>>>,
     mut hecho: Local<bool>,
 ) {
@@ -348,6 +349,9 @@ fn avisar_de_que_esta_listo(
             })
             .collect();
         v.push(piezas.imagen(&assets, "panel_pausa").untyped());
+        if portada.activa() {
+            v.extend(crate::portada::imagenes(&assets).map(Handle::untyped));
+        }
         v
     });
     let pendiente = esperando.iter().any(|h| {
@@ -358,6 +362,7 @@ fn avisar_de_que_esta_listo(
         return;
     }
     *hecho = true;
+    portada.lista = true;
     #[cfg(target_arch = "wasm32")]
     if let Some(w) = web_sys::window() {
         let _ = js_sys::Reflect::set(&w, &"yssa_listo".into(), &true.into());
@@ -1751,8 +1756,16 @@ fn correr_el_reloj(
     mut bitacora: ResMut<Bitacora>,
     mut dialogo: ResMut<Dialogo>,
     mut paneles: ResMut<Paneles>,
-    (perfil, espera): (Res<crate::grieta::Perfil>, Res<crate::esperar::Espera>),
+    (perfil, espera, portada): (
+        Res<crate::grieta::Perfil>,
+        Res<crate::esperar::Espera>,
+        Res<crate::portada::Portada>,
+    ),
 ) {
+    // Mientras se llega al Valle, el aire se mueve pero los días no pasan.
+    if portada.activa() {
+        return;
+    }
     // Dentro de una cámara de grieta el tiempo lo lleva ella (`terraza`).
     if perfil.en_camara {
         return;
@@ -2383,10 +2396,12 @@ fn pasar_dialogo(
     vista: Res<Vista>,
     paneles: Res<Paneles>,
     perfil: Res<crate::grieta::Perfil>,
+    portada: Res<crate::portada::Portada>,
     mut dialogo: ResMut<Dialogo>,
 ) {
-    // Acoplado no se ven globos: lo que se dijo espera a la vuelta.
-    if *vista != Vista::Valle {
+    // Acoplado no se ven globos: lo que se dijo espera a la vuelta. En la
+    // portada, tampoco.
+    if *vista != Vista::Valle || portada.activa() {
         return;
     }
     // Con la apertura o un balance delante nadie lee globos: lo que se
@@ -2963,7 +2978,7 @@ pub fn seguir_al_narrador(
     mapa: Res<MapaDelValle>,
     ventana: Query<&Window>,
     t: Res<Transicion>,
-    cercania: Res<Cercania>,
+    (cercania, portada): (Res<Cercania>, Res<crate::portada::Portada>),
     mut altura: ResMut<Altura>,
     narrador: Query<&Transform, (With<Narrador>, Without<CamaraValle>)>,
     mut camara: Query<(&mut Transform, &mut Projection), With<CamaraValle>>,
@@ -2981,7 +2996,7 @@ pub fn seguir_al_narrador(
         // A ras de mapa la cámara sigue al narrador, sin enseñar más allá
         // del borde del papel, y deja dicho a la de la sala dónde está.
         let (w, h) = mapa.datos.tamano;
-        let cerca = cercania.0 * encuadre(vista.y);
+        let cerca = cercania.0 * encuadre(vista.y) * portada.acercamiento();
         let vista = vista / cerca;
         let margen = (Vec2::new(w as f32, h as f32) - vista).max(Vec2::ZERO) / 2.0;
         // Cada hoja tiene su sitio en el mundo: la cámara no sale de la suya.
@@ -3135,7 +3150,14 @@ fn meta_de_cercania(junto_a_alguien: bool, movimiento_reducido: bool) -> f32 {
 }
 
 /// Las notas al margen se retiran solas al cabo de un rato.
-fn envejecer_las_notas(time: Res<Time>, mut bitacora: ResMut<Bitacora>) {
+fn envejecer_las_notas(
+    time: Res<Time>,
+    portada: Res<crate::portada::Portada>,
+    mut bitacora: ResMut<Bitacora>,
+) {
+    if portada.activa() {
+        return;
+    }
     bitacora.edad += time.delta_secs();
 }
 
@@ -4673,7 +4695,7 @@ fn mostrar_segun_vista(
         (With<CamaraValle>, Without<crate::camara::CamaraNarrador>),
     >,
     mut camara_3d: Query<(Entity, &mut Camera), With<crate::camara::CamaraNarrador>>,
-    perfil: Res<crate::grieta::Perfil>,
+    (perfil, portada): (Res<crate::grieta::Perfil>, Res<crate::portada::Portada>),
     mut solo_valle: Query<
         (
             &mut Node,
@@ -4695,8 +4717,9 @@ fn mostrar_segun_vista(
     // la sala. Entre medias pintan las dos: la sala debajo y el mapa encima,
     // sin borrar, encogiéndose sobre la mesa.
     let (mapa_activo, sala_activa) = (altura.s < 1.0, altura.s > 0.0);
-    if c2.is_active != mapa_activo {
-        c2.is_active = mapa_activo;
+    let pinta = mapa_activo && !portada.tapa_el_mapa();
+    if c2.is_active != pinta {
+        c2.is_active = pinta;
     }
     if c3.is_active != sala_activa {
         c3.is_active = sala_activa;
@@ -4714,8 +4737,14 @@ fn mostrar_segun_vista(
     ) {
         c2.clear_color = fondo;
     }
-    // La interfaz se dibuja sobre la cámara que pinta encima.
-    if interfaz_en_valle != mapa_activo {
+    // La interfaz se dibuja sobre la cámara que pinta encima. En la portada no
+    // se dibuja: se la queda una cámara apagada (`portada::Limbo`).
+    if portada.activa() {
+        if interfaz_en_valle {
+            commands.entity(valle).remove::<IsDefaultUiCamera>();
+        }
+        commands.entity(sala).remove::<IsDefaultUiCamera>();
+    } else if interfaz_en_valle != mapa_activo {
         let (activa, otra) = if mapa_activo {
             (valle, sala)
         } else {
