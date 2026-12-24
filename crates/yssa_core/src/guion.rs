@@ -182,7 +182,7 @@ pub struct Linea {
 
 /// Señas de que una frase de una acotación le habla a quien hace el juego
 /// (la cámara, la interfaz, el jugador) y no cuenta lo que se ve en el mundo.
-const DE_DIRECCION: [&str; 24] = [
+const DE_DIRECCION: [&str; 28] = [
     "jugador",
     "vista 3d",
     " 2d",
@@ -207,6 +207,11 @@ const DE_DIRECCION: [&str; 24] = [
     "reloj de la sala",
     "la misma toma",
     "fantasmas cerca",
+    // Lo que se anota de un final para quien lo escribe.
+    "final «",
+    "la cinta existe;",
+    "no hay derrota total",
+    "después se ofrece",
 ];
 
 impl Linea {
@@ -219,12 +224,17 @@ impl Linea {
         let se_ve: Vec<&str> = acotacion
             .split_inclusive(". ")
             .map(str::trim)
+            // Que sea la última imagen lo sabe quien la pone, no quien la ve.
+            .map(|frase| frase.strip_prefix("Última imagen: ").unwrap_or(frase))
             .filter(|frase| {
                 let f = frase.to_lowercase();
                 !f.contains('`') && !DE_DIRECCION.iter().any(|d| f.contains(d))
             })
             .collect();
-        (!se_ve.is_empty()).then(|| se_ve.join(" "))
+        let se_ve = se_ve.join(" ");
+        let mut letras = se_ve.chars();
+        let primera = letras.next()?;
+        Some(primera.to_uppercase().chain(letras).collect())
     }
 }
 
@@ -913,6 +923,13 @@ mod tests {
             )
             .ambiente(),
             None
+        );
+        // De un final se lee lo que se ve, no lo que se anota de él.
+        assert_eq!(
+            con_acotacion("La Cinta existe; Ada se queda sin planos. Última imagen: una mujer mayor, en el taller.")
+                .ambiente()
+                .as_deref(),
+            Some("Una mujer mayor, en el taller.")
         );
         // Una cámara que está en el mundo sí se cuenta.
         assert!(

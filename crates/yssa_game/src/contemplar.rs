@@ -577,6 +577,8 @@ enum Imagen {
     /// Todavía de espaldas, sin haber mirado nada.
     DeEspaldas,
     Copas,
+    /// El reloj de pared que alguien pone en la mano a quien volvió antes.
+    Reloj,
     Despedida,
 }
 
@@ -723,6 +725,7 @@ impl Cubierta {
             Some((i, _)) => {
                 let modo = &contemplacion().miradas[*i].modo;
                 match (quien.as_str(), modo) {
+                    ("noa", Modo::Decision { .. }) => Imagen::Reloj,
                     ("nora", _) => Imagen::Habla("nora"),
                     ("ada", Modo::Escuchar { .. }) => Imagen::Habla("ada_sentada"),
                     ("ada", _) => Imagen::Habla("ada"),
@@ -1555,7 +1558,7 @@ fn dibujar_comillas(l: &mut Lienzo, m: &Mira) {
     let y = 260.0;
     l.escribir("Acoplamiento temporal", v(600.0, y), 900.0, 84.0, A_MANO);
     // Borradas, dejan la goma.
-    for (i, (que, x)) in [("«", 268.0), ("»", 932.0)].into_iter().enumerate() {
+    for (i, (que, x)) in [("«", 256.0), ("»", 952.0)].into_iter().enumerate() {
         if m.paso as usize > i {
             l.tinte(
                 "trazo",
@@ -1568,6 +1571,16 @@ fn dibujar_comillas(l: &mut Lienzo, m: &Mira) {
             l.escribir(que, v(x, y), 120.0, 84.0, A_MANO);
         }
     }
+}
+
+/// Dónde se pinta el reloj de pared: la hora del silencio y el de Noa.
+const RELOJ: Vec2 = Vec2::new(600.0, 270.0);
+
+/// Una aguja del reloj de pared, con el giro contado desde las doce.
+fn aguja(l: &mut Lienzo, giro: f32, largo: f32, grueso: f32) {
+    let giro = giro - PI / 2.0;
+    let en = RELOJ + Vec2::from_angle(giro) * largo / 2.0;
+    l.tinte("", en, v(largo, grueso), giro, TINTA);
 }
 
 fn dibujar_silencio(l: &mut Lienzo, m: &Mira, anios: u32, aire: Aire) {
@@ -1587,12 +1600,7 @@ fn dibujar_silencio(l: &mut Lienzo, m: &Mira, anios: u32, aire: Aire) {
     }
     el_valle(l, 0.0, None, aire);
     l.velo(OSCURO.with_alpha(0.62));
-    let centro = v(600.0, 270.0);
-    l.pieza("esfera", centro, Vec2::splat(300.0), 0.0, 0.92);
-    let aguja = |l: &mut Lienzo, giro: f32, largo: f32, grueso: f32| {
-        let en = centro + Vec2::from_angle(giro - PI / 2.0) * largo / 2.0;
-        l.tinte("", en, v(largo, grueso), giro - PI / 2.0, TINTA);
-    };
+    l.pieza("esfera", RELOJ, Vec2::splat(300.0), 0.0, 0.92);
     // Los seis minutos de dentro, y el segundero.
     aguja(l, m.parte * TAU * 0.1, 96.0, 6.0);
     aguja(l, m.parte * TAU * 6.0, 118.0, 2.0);
@@ -1853,6 +1861,24 @@ fn pintar(c: &Cubierta, p: &Partida, dialogo: &Dialogo, vivo: bool) -> Lienzo {
             let lejos = 1.18 - 0.14 * suave(c.desde_la_imagen / 26.0);
             l.pieza("copas_verdes", LAMINA / 2.0, LAMINA * lejos, 0.0, 1.0);
         }
+        Imagen::Reloj => {
+            el_valle(&mut l, 0.0, None, aire);
+            l.velo(Color::srgb(0.30, 0.20, 0.12).with_alpha(0.55));
+            let entra = suave(c.desde_la_imagen / 1.4);
+            let late = 0.30 + 0.05 * aire.vaiven(4.0, 0.0);
+            let calido = Color::srgb(1.0, 0.86, 0.58).with_alpha(late * entra);
+            l.tinte("luz", RELOJ, Vec2::splat(640.0), 0.0, calido);
+            l.pieza("esfera", RELOJ, Vec2::splat(300.0), 0.0, entra);
+            // No atrasa: cada segundo, un paso.
+            let segundos = if aire.vivo {
+                c.desde_la_imagen.floor()
+            } else {
+                0.0
+            };
+            aguja(&mut l, TAU * 0.86, 74.0, 8.0 * entra);
+            aguja(&mut l, TAU * (0.31 + segundos / 3600.0), 104.0, 6.0 * entra);
+            aguja(&mut l, TAU * segundos / 60.0, 118.0, 2.0 * entra);
+        }
         Imagen::Despedida => {
             // Al volverse árboles dejan de parpadear, y el gesto se queda a
             // mitad.
@@ -1931,11 +1957,15 @@ fn la_mesa(l: &mut Lienzo, c: &Cubierta, p: &Partida, leyendo: bool) {
         if m.cierre.is_some() {
             return;
         }
+        // Lo que no tiene vuelta se avisa entero, aunque ocupe dos líneas.
+        let decide = renglon
+            .mirada()
+            .is_some_and(|m| matches!(m.modo, Modo::Decision { .. }));
         l.rotular(
             lo_que_se_busca(*renglon, m, p),
             v(156.0, 616.0),
             980.0,
-            32.0,
+            if decide { 25.0 } else { 32.0 },
             Letra::Mano,
             A_MANO,
         );

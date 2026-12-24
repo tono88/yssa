@@ -449,6 +449,20 @@ impl Agenda {
             .min((self.jornada as u64 * 60).saturating_sub(self.trabajado_hoy(partida)))
     }
 
+    /// Los minutos que faltan para poder volver al trabajo: nada, si hoy
+    /// todavía cabe algo.
+    pub fn hasta_la_jornada(&self, partida: &Partida) -> u64 {
+        if self.cabe_hoy(partida, 0) > 0 {
+            return 0;
+        }
+        let (del_dia, empieza) = (ahora(partida) % DIA, self.de_hora as u64 * 60);
+        if del_dia < empieza {
+            empieza - del_dia
+        } else {
+            empieza + DIA - del_dia
+        }
+    }
+
     /// Si esa tarea se puede seguir aquí y ahora.
     pub fn a_mano(&self, partida: &Partida, tarea: usize) -> bool {
         self.tareas
@@ -756,11 +770,23 @@ mod tests {
     }
 
     #[test]
+    fn quien_ya_trabajo_su_jornada_espera_a_la_siguiente() {
+        let (a, mut p) = (agenda(), circulo_2());
+        assert_eq!(a.hasta_la_jornada(&p), 0);
+        // De las siete de la mañana a las diez de la noche.
+        p.avanzar(15.0 * 3600.0);
+        assert_eq!(a.cabe_hoy(&p, 0), 0);
+        assert_eq!(a.hasta_la_jornada(&p), 8 * 60);
+        p.avanzar(8.0 * 3600.0);
+        assert_eq!(a.hasta_la_jornada(&p), 0);
+    }
+
+    #[test]
     fn por_donde_sigue_no_manda_a_esperar_al_dia_del_ensayo() {
         let (a, mut p) = (agenda(), circulo_2());
         // La llave del círculo está en la meseta, detrás del ensayo; antes
         // hay que preparar el viaje en el sótano.
-        assert_eq!(p.pista(), Some(Pista::Lugar("meseta")));
+        assert_eq!(p.pista(), None);
         assert_eq!(a.cabo(&p), Some(Pista::Lugar("sotano")));
         // Pasado el ensayo, vuelve a mandar la llave.
         p.mundo.hechos.insert(a.plazo.clone());

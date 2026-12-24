@@ -1013,6 +1013,14 @@ impl Matriz {
         }
     }
 
+    /// Si a una acción le faltan todavía palabras suyas: sin sus signos, la
+    /// propuesta no se puede decir.
+    pub fn falta_aprender(&self, partida: &Partida, accion: &str) -> bool {
+        let me_falta = |id: &str| self.signo(id).is_none_or(|s| !self.fijo(partida, s));
+        accion == self.proteger
+            && (me_falta(&self.signo_de_proteger) || me_falta(&self.signo_de_estudiar))
+    }
+
     /// Los signos vistos que aún no se saben, en el orden en que se enseñaron.
     pub fn por_anotar(&self, partida: &Partida) -> Vec<usize> {
         let mut signos = Vec::new();
@@ -1511,11 +1519,7 @@ impl Matriz {
         {
             texto = format!("{texto}\nO bien: {}", d.que);
         }
-        // Sin sus signos, la propuesta no se puede decir todavía.
-        let me_falta = |id: &str| self.signo(id).is_none_or(|s| !self.fijo(partida, s));
-        if accion == &self.proteger
-            && (me_falta(&self.signo_de_proteger) || me_falta(&self.signo_de_estudiar))
-        {
+        if self.falta_aprender(partida, accion) {
             return Some(
                 "Nora y Ada discuten qué hacer con nosotros. Tengo algo que proponer, y todavía no sé leer las palabras que usan. Primero, eso."
                     .to_owned(),
@@ -2182,6 +2186,9 @@ mod tests {
     fn la_propuesta_se_dice_con_sus_signos_y_el_orden_decide() {
         let m = matriz();
         let base = hasta_la_propuesta(&m);
+        let sin_aprender = Partida::nueva(base.guion.clone(), Default::default(), 7);
+        assert!(m.falta_aprender(&sin_aprender, "propuesta_proteger_primero"));
+        assert!(!m.falta_aprender(&base, "propuesta_proteger_primero"));
         let (proteger, estudiar) = (signo(&m, "proteger"), signo(&m, "estudiar"));
         let (no, tocar) = (signo(&m, "no"), signo(&m, "tocar"));
         assert!(base.al_alcance().contains(&"propuesta_proteger_primero"));
