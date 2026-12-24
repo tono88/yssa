@@ -2624,7 +2624,10 @@ fn lo_de_arriba(p: &Partida) -> String {
     } else {
         c.paso(p).unwrap_or_default()
     };
-    let mut s = format!("{}\n» {paso}", c.meta);
+    let mut s = c.meta.clone();
+    if !paso.is_empty() {
+        s += &format!("\n» {paso}");
+    }
     if !hizo(p, "miro_la_abertura") && !hizo(p, "reviso_la_consola") {
         s += "\nDonde hay un punto, hay algo que mirar.";
     }
