@@ -28,6 +28,10 @@ pub const CUERPO: f32 = 0.05;
 /// A partir de aquí el borde está cerca: se avisa.
 pub const ORILLA: f32 = 0.78;
 
+/// Entre estas dos distancias se va frenando el paso que va hacia fuera.
+const FRENA_DESDE: f32 = 0.72;
+const FRENA_DEL_TODO: f32 = 0.86;
+
 const PASO: f32 = 0.82;
 const PASO_QUIETO: f32 = 0.27;
 /// Lo que tarda en coger y en soltar el paso (más, más seco).
@@ -394,7 +398,16 @@ impl Roce {
 
     fn andar(&mut self, dt: f32, mando: Mando) {
         let d = mando.hacia;
-        let d = if largo(d) > 1.0 { unidad(d) } else { d };
+        let mut d = if largo(d) > 1.0 { unidad(d) } else { d };
+        // Nadie se sale por su propio pie: cerca del borde, lo que en el paso
+        // tira hacia fuera se apaga. De ahí solo sacan los empujones y la
+        // inercia.
+        let f = unidad(self.p);
+        let hacia_fuera = escalar(d, f).max(0.0);
+        let freno =
+            ((largo(self.p) - FRENA_DESDE) / (FRENA_DEL_TODO - FRENA_DESDE)).clamp(0.0, 1.0);
+        d.0 -= f.0 * hacia_fuera * freno;
+        d.1 -= f.1 * hacia_fuera * freno;
         let paso = if mando.quieto { PASO_QUIETO } else { PASO };
         let agarre = if self.aturdido > 0.0 {
             AGARRE_EMPUJADO
@@ -404,7 +417,6 @@ impl Roce {
         let k = 1.0 - (-agarre * dt).exp();
         self.v.0 += (d.0 * paso - self.v.0) * k;
         self.v.1 += (d.1 * paso - self.v.1) * k;
-        let f = unidad(self.p);
         let deriva = self.deriva() * (largo(self.p) * 4.0).min(1.0);
         self.p.0 += (self.v.0 + f.0 * deriva) * dt;
         self.p.1 += (self.v.1 + f.1 * deriva) * dt;
@@ -845,6 +857,26 @@ mod tests {
             r.avanzar(CUADRO, Mando::default());
         }
         assert!(r.fin.is_none() && (0.25..0.7).contains(&r.p.0), "{:?}", r.p);
+    }
+
+    #[test]
+    fn andar_hacia_el_borde_no_basta_para_salirse() {
+        // Quien prueba las teclas deja una apretada: que no pierda por eso.
+        for hacia in [(1.0, 0.0), (0.0, -1.0), (-0.7, 0.7)] {
+            let mut r = Roce::nuevo(Elemento::Polvo, 0, 0.0, 3);
+            let m = Mando {
+                hacia,
+                quieto: false,
+            };
+            for _ in 0..180 {
+                r.cuerpos.clear();
+                r.esperas = [99.0; 2];
+                r.avanzar(CUADRO, m);
+            }
+            assert!(r.fin.is_none(), "{hacia:?} a los {} s", r.t);
+            // Pero ahí la inercia se lo va llevando.
+            assert!(r.en_la_orilla() > 0.3, "{:?}", r.p);
+        }
     }
 
     #[test]
