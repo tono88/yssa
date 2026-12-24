@@ -83,8 +83,23 @@ fn paso(p: &Partida) -> Option<Paso<'_>> {
     let paso = objetivos().siguiente(p, &|zona| crate::puertas::lo_que_abre(p, zona));
     match paso {
         Some(Paso::Releer(_)) | None if crate::regreso::es(p) => crate::regreso::hacia_el_final(p),
+        // Lo que lleva horas, con la jornada ya hecha, espera a la siguiente.
+        Some(Paso::Hacer {
+            id,
+            lugar,
+            espera: 0,
+        }) if se_trabaja(p, id) => Some(Paso::Hacer {
+            id,
+            lugar,
+            espera: crate::agenda::agenda().hasta_la_jornada(p),
+        }),
         paso => paso,
     }
+}
+
+/// Si es trabajo por horas, de los que lleva la agenda.
+fn se_trabaja(p: &Partida, id: &str) -> bool {
+    crate::agenda::es_tarea(id) && crate::agenda::se_lleva(p)
 }
 
 fn cita(p: &Partida, ficha: &str) -> String {
@@ -117,8 +132,13 @@ fn que_hacer(p: &Partida, paso: &Paso) -> String {
                 .dice(id, *espera)
                 .unwrap_or("Ve y mira de cerca (E)");
             // Lo que lleva horas se hace desde la agenda.
-            if *espera == 0 && crate::agenda::es_tarea(id) && crate::agenda::se_lleva(p) {
+            if crate::matriz::matriz().falta_aprender(p, id) {
+                "Aprende antes las palabras que usan ellas: pide ejemplos, apunta y díselas"
+                    .to_owned()
+            } else if se_trabaja(p, id) && *espera == 0 {
                 format!("{frase}. Lleva horas: hazlo desde la agenda (C)")
+            } else if se_trabaja(p, id) {
+                format!("Con sueño no se toca esto. Descansa, y luego: {frase}")
             } else {
                 frase.to_owned()
             }
@@ -834,6 +854,22 @@ mod tests {
         assert_eq!(a.donde.as_deref(), Some("Borde poniente"));
         assert_eq!(a.destino, None);
         assert!(se_puede_esperar(&p, &a));
+    }
+
+    #[test]
+    fn con_la_jornada_hecha_se_manda_a_descansar() {
+        let hojas = Hojas::nuevas(crate::valle::cargar_mapa());
+        let mut p = partida(2);
+        let a = describe(&p, &hojas);
+        assert!(a.que.contains("(C)") && a.cuando.is_none(), "{a:?}");
+        p.avanzar(15.0 * 3600.0);
+        let a = describe(&p, &hojas);
+        assert!(a.que.contains("Descansa"), "{a:?}");
+        assert!(
+            a.cuando.as_deref().is_some_and(|c| c.starts_with("Mañana")),
+            "{a:?}"
+        );
+        assert!(a.destino.is_none() && se_puede_esperar(&p, &a));
     }
 
     #[test]
