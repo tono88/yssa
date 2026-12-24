@@ -101,6 +101,8 @@ struct Paso {
     sale: (f32, f32),
     /// Lo que se anota al acercarse.
     dice: &'static str,
+    /// Por dónde se dice que se va.
+    por: &'static str,
     /// La puerta de `assets/progresion/valle.ron` que lo abre, si la hay.
     puerta: Option<&'static str>,
     /// En qué círculos existe.
@@ -129,6 +131,7 @@ const PASOS: [Paso; 8] = [
         a: PONIENTE,
         sale: (1950.0, 648.0),
         dice: "El puente de tablones. Al otro lado, el borde poniente.",
+        por: "por el puente de tablones, junto a la carpintería",
         puerta: Some("puente_de_la_carpinteria"),
         desde: 0,
         hasta: 2,
@@ -141,6 +144,7 @@ const PASOS: [Paso; 8] = [
         a: VALLE,
         sale: (96.0, 2108.0),
         dice: "El puente de tablones, de vuelta al Valle.",
+        por: "por el puente de tablones",
         puerta: None,
         desde: 0,
         hasta: 2,
@@ -153,6 +157,7 @@ const PASOS: [Paso; 8] = [
         a: MESETA,
         sale: (310.0, 660.0),
         dice: "El montacargas sube a la meseta.",
+        por: "por el montacargas del instituto",
         puerta: Some("montacargas"),
         desde: 0,
         hasta: 2,
@@ -165,6 +170,7 @@ const PASOS: [Paso; 8] = [
         a: VALLE,
         sale: (708.0, 1962.0),
         dice: "El montacargas baja al instituto.",
+        por: "por el montacargas",
         puerta: None,
         desde: 0,
         hasta: 2,
@@ -177,6 +183,7 @@ const PASOS: [Paso; 8] = [
         a: REGRESO,
         sale: (96.0, 258.0),
         dice: "Por aquí se baja al Valle.",
+        por: "por el camino que baja",
         puerta: None,
         desde: ULTIMO,
         hasta: ULTIMO,
@@ -189,6 +196,7 @@ const PASOS: [Paso; 8] = [
         a: MESETA,
         sale: (310.0, 660.0),
         dice: "Por aquí se sube a la meseta.",
+        por: "por el camino que sube",
         puerta: None,
         desde: ULTIMO,
         hasta: ULTIMO,
@@ -203,6 +211,7 @@ const PASOS: [Paso; 8] = [
         a: VALLE,
         sale: (204.0, 2108.0),
         dice: "La calle sigue hacia donde estuvo la carpintería.",
+        por: "por la calle de la carpintería",
         puerta: None,
         desde: ULTIMO,
         hasta: ULTIMO,
@@ -215,6 +224,7 @@ const PASOS: [Paso; 8] = [
         a: REGRESO,
         sale: (1930.0, 731.0),
         dice: "Por aquí se va a tu patio.",
+        por: "por la calle de tu patio",
         puerta: None,
         desde: ULTIMO,
         hasta: ULTIMO,
@@ -349,6 +359,25 @@ impl Hojas {
         })
     }
 
+    /// Hacia dónde andar para llegar a una zona desde la hoja en que se
+    /// está: a ella misma o al paso que lleva a la suya, que se nombra.
+    /// Bajo techo no se sabe.
+    pub(crate) fn camino_a(
+        &self,
+        zona: &str,
+        circulo: u8,
+    ) -> Option<((f32, f32), Option<&'static str>)> {
+        if self.bajo_techo() {
+            return None;
+        }
+        let (hoja, centro) = self.sitio_de(zona)?;
+        if hoja == self.actual {
+            return Some((centro, None));
+        }
+        let paso = self.salida_hacia(circulo, zona)?;
+        Some((self.px(paso.de, paso.en), Some(paso.por)))
+    }
+
     /// Dónde aparecer para estar en una zona al aire libre: un punto suyo
     /// que se pise y que quede lejos de cualquier paso a otra hoja. Quien
     /// llega por la agenda no se sube sin querer al montacargas.
@@ -391,6 +420,11 @@ impl Hojas {
     /// Por dónde se sale de esta hoja hacia la de una zona: el sitio que se
     /// pisa, en px del juego. `None` si la zona es de aquí o no se llega.
     pub(crate) fn paso_hacia(&self, circulo: u8, zona: &str) -> Option<(f32, f32)> {
+        self.salida_hacia(circulo, zona)
+            .map(|p| self.px(p.de, p.en))
+    }
+
+    fn salida_hacia(&self, circulo: u8, zona: &str) -> Option<&'static Paso> {
         let (meta, _) = self.sitio_de(zona)?;
         // De la hoja de la zona hacia atrás, hasta dar con esta.
         let mut vistas = vec![meta];
@@ -398,7 +432,7 @@ impl Hojas {
         while let Some(&hoja) = vistas.get(i) {
             for p in PASOS.iter().filter(|p| p.a == hoja && p.existe(circulo)) {
                 if p.de == self.actual && meta != self.actual {
-                    return Some(self.px(p.de, p.en));
+                    return Some(p);
                 }
                 if !vistas.contains(&p.de) {
                     vistas.push(p.de);

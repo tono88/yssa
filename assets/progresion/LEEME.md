@@ -230,6 +230,24 @@ En los círculos 3 a 5, la acción que dispara ella sola una `rama` del guion
 que primero dice lo que es y solo la segunda vez lo hace. No hay lista que
 mantener: sale de las `ramas` de cada `circulo_N.ron`.
 
+## El objetivo (`objetivos.ron`)
+
+Lo que quien juega lee en todo momento: para qué está en el círculo y qué toca ahora. Lo lee
+`yssa_core::objetivo` y lo pinta `objetivo.rs`. **Qué** paso toca no se escribe aquí: sale solo del
+guion. Aquí solo están las palabras.
+
+- **Meta** (una por círculo): `meta` empieza por un verbo y cabe en un renglón (48 letras); `porque`,
+  en la voz del narrador; `como`, con qué se juega y con qué teclas.
+- `pasos`: por el `id` de la escena, el descubrimiento, la relectura o el aviso del guion. Qué hacer,
+  sin contar qué va a pasar y sin decir el sitio ni el día (los pone el juego).
+- `esperas`: lo que se lee de ese mismo `id` mientras no llega su día.
+- `sin_fecha`: avisos que nadie sabe cuándo llegan; en vez del día se lee «Te enterarás cuando pase».
+- `antes`: lo que conviene hacer antes de algo que cierra el paso.
+
+Si un sistema nuevo cumple un hecho del guion, el paso ya sale: basta con que su frase diga la tecla.
+Las pruebas de `objetivo.rs` y `alcance.rs` avisan si a un `id` le falta frase, si lleva cifras o si
+siguiendo el objetivo no se llega al final. Todas las frases son propuesta, pendiente de guion.
+
 ## El brote (`brote.ron`)
 
 El círculo 6 jugado como un paseo en tercera persona con algo que cuidar. Lo

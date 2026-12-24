@@ -69,12 +69,31 @@ pub(crate) fn final_alcanzado(mundo: &Mundo) -> Option<&'static str> {
         .map(|(_, nombre)| *nombre)
 }
 
-/// La portada de un círculo que empieza.
-fn portada(g: &Guion) -> String {
-    format!(
-        "{}\n\n{}\n\nLo que llevas en el cuaderno viene contigo.\n\nEnter  seguir",
-        g.titulo, g.pregunta
-    )
+/// La portada de un círculo que empieza: para qué se está en él y con qué
+/// se juega, antes de dar el primer paso.
+pub(crate) fn portada(g: &Guion) -> String {
+    let mut s = format!("{}\n\n{}\n\n", g.titulo, g.pregunta);
+    if let Some(m) = crate::objetivo::objetivos().meta(g.circulo) {
+        s += &format!(
+            "{}\n\nTu meta: {}.\n{}\n\n",
+            m.porque,
+            en_minuscula(&m.meta),
+            m.como
+        );
+    }
+    if g.circulo > 0 {
+        s += "Lo que llevas en el cuaderno viene contigo.\n\n";
+    }
+    s + "Enter  seguir"
+}
+
+/// La primera letra, en minúscula: para seguir una frase.
+fn en_minuscula(texto: &str) -> String {
+    let mut letras = texto.chars();
+    letras
+        .next()
+        .map(|c| c.to_lowercase().chain(letras).collect())
+        .unwrap_or_default()
 }
 
 /// Lo que se lee al llegar a un final.
@@ -162,6 +181,7 @@ fn seguir_la_trama(
         trama.en_el_final = false;
         let mundo = mundo_de_otro_ciclo(&juego.partida.mundo);
         juego.partida = Partida::nueva(guion_de(0, &mundo), mundo, 7);
+        crate::objetivo::dar_por_vista(&mut juego.partida);
         trama.colocar = Some(Colocar::EnCasa);
         bitacora.retomar(Vec::new());
         paneles.leer_a_pantalla_limpia(OTRO_CICLO.to_string());
@@ -179,7 +199,8 @@ fn seguir_la_trama(
     let p = &juego.partida;
     if p.abrio_el_siguiente() && p.guion.circulo < ULTIMO {
         let siguiente = p.guion.circulo + 1;
-        let nueva = p.clone().pasar_a(leer(siguiente));
+        let mut nueva = p.clone().pasar_a(leer(siguiente));
+        crate::objetivo::dar_por_vista(&mut nueva);
         paneles.leer_a_pantalla_limpia(portada(&nueva.guion));
         juego.partida = nueva;
         trama.colocar = match siguiente {

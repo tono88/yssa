@@ -36,6 +36,7 @@ mod hud;
 mod interfaz;
 mod interiores;
 mod matriz;
+mod objetivo;
 mod oficio;
 mod persona;
 mod planos;
@@ -113,6 +114,7 @@ fn main() {
         contemplar::ContemplarPlugin,
         brote::BrotePlugin,
         cinta::CintaPlugin,
+        objetivo::ObjetivoPlugin,
     ));
     app.add_plugins((
         cel::CelPlugin,

@@ -70,11 +70,6 @@ pub(crate) fn se_lleva(partida: &Partida) -> bool {
     agenda().abierta(partida) && !crate::hojas::encerrado(partida)
 }
 
-/// Por dónde seguir, contando con lo que la agenda sabe de fechas.
-pub(crate) fn cabo(partida: &Partida) -> Option<yssa_core::pista::Pista<'_>> {
-    agenda().cabo(partida)
-}
-
 /// Si esa acción del guion lleva horas y no se hace de una tecla.
 pub(crate) fn es_tarea(accion: &str) -> bool {
     agenda().es_tarea(accion)

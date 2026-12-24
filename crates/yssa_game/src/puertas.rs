@@ -6,6 +6,7 @@
 use std::ops::RangeInclusive;
 use std::sync::LazyLock;
 
+use yssa_core::guion::Cond;
 use yssa_core::partida::Partida;
 use yssa_core::progresion::{self, Progresion};
 
@@ -43,24 +44,30 @@ const CIERRAN: [Cierra; 3] = [
     },
 ];
 
-fn cierra(partida: &Partida, zona: &str, solo_a_pie: bool) -> Option<&'static str> {
+fn cierra(partida: &Partida, zona: &str, solo_a_pie: bool) -> Option<&'static progresion::Puerta> {
     let c = CIERRAN.iter().find(|c| {
         c.zonas.contains(&zona)
             && c.circulos.contains(&partida.guion.circulo)
             && (c.a_pie || !solo_a_pie)
     })?;
     let (_, p) = PROGRESION.puerta(c.puerta)?;
-    (!p.abre.se_cumple(&partida.mundo, &partida.guion.llave)).then_some(p.cerrada_dice.as_str())
+    (!p.abre.se_cumple(&partida.mundo, &partida.guion.llave)).then_some(p)
 }
 
 /// Lo que se lee si a una zona todavía no se puede llegar.
+#[cfg(test)]
 pub(crate) fn cerrada(partida: &Partida, zona: &str) -> Option<&'static str> {
-    cierra(partida, zona, false)
+    cierra(partida, zona, false).map(|p| p.cerrada_dice.as_str())
+}
+
+/// Lo que falta para que se abra el paso a una zona, si está cerrada.
+pub(crate) fn lo_que_abre(partida: &Partida, zona: &str) -> Option<&'static Cond> {
+    cierra(partida, zona, false).map(|p| &p.abre)
 }
 
 /// Lo que se lee al llegar andando a un sitio que aún está cerrado.
 pub(crate) fn no_se_entra(partida: &Partida, zona: &str) -> Option<&'static str> {
-    cierra(partida, zona, true)
+    cierra(partida, zona, true).map(|p| p.cerrada_dice.as_str())
 }
 
 #[cfg(test)]

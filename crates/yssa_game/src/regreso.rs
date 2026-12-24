@@ -11,8 +11,8 @@
 
 use yssa_core::guion::Dia;
 use yssa_core::mapa::Mapa;
+use yssa_core::objetivo::Paso;
 use yssa_core::partida::Partida;
-use yssa_core::pista::Pista;
 
 use crate::circulos::ULTIMO;
 use crate::hojas::{MESETA, REGRESO, VALLE};
@@ -88,23 +88,15 @@ pub(crate) fn donde_estan(partida: &Partida) -> Vec<(&'static str, usize, (f32, 
     estan
 }
 
-/// Por dónde seguir cuando el cuaderno ya está completo: hacia el final que
-/// le toca a esta partida, según lo que se mandó desde dentro.
-pub(crate) fn cabo(partida: &Partida) -> Option<Pista<'_>> {
-    let de_siempre = crate::agenda::cabo(partida);
-    if !es(partida) {
-        return de_siempre;
-    }
-    // Quien podía releer una ficha a lápiz ya no está: esa pista no lleva a nadie.
-    if de_siempre.is_some() && !matches!(de_siempre, Some(Pista::Releer(..))) {
-        return de_siempre;
-    }
+/// Hacia el final que le toca a esta partida, según lo que se mandó desde
+/// dentro. Quien podía releer una ficha a lápiz ya no está: por ahí no se va.
+pub(crate) fn hacia_el_final(partida: &Partida) -> Option<Paso<'_>> {
     let hasta = if partida.mundo.hechos.contains("transfirio_todo") {
         "final_el_silencio_de_las_cosas"
     } else {
         "final_sin_pulsos"
     };
-    partida.paso_hacia(hasta).map(Pista::Lugar)
+    partida.siguiente_hacia(hasta, &|_| None)
 }
 
 #[cfg(test)]
