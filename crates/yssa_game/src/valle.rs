@@ -1075,7 +1075,7 @@ pub fn gente_del_valle(
 }
 
 /// Dónde se encuentra a cada cual cuando el guion no dice otra cosa.
-fn donde_suele_estar(quien: &str) -> Option<&'static str> {
+pub(crate) fn donde_suele_estar(quien: &str) -> Option<&'static str> {
     Some(match quien {
         "emil" => "mirador",
         "ilse" => "archivo",
@@ -2582,13 +2582,9 @@ fn pista_de_relectura(p: &Partida, mapa: &Mapa, ficha: &str) -> String {
         .iter()
         .find(|r| r.ficha == ficha && !p.mundo.hechos.contains(&r.id));
     if let Some(r) = pendiente.filter(|r| !r.pista.is_empty()) {
-        // Emil solo sube al mirador de mediodía en adelante.
-        let cuando = if r.con == "emil" {
-            " De mediodía en adelante."
-        } else {
-            ""
-        };
-        return format!("La llevas a la vista. {}{cuando}", r.pista);
+        // Con la ficha a la vista esa persona espera en su sitio a cualquier
+        // hora (`elenco_en_escena`): no hay hora que decir.
+        return format!("La llevas a la vista. {}", r.pista);
     }
     match pendiente.map(|r| r.cuando.zona_pedida().or_else(|| donde_suele_estar(&r.con))) {
         Some(Some(zona)) => format!(
