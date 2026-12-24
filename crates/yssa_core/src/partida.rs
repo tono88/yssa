@@ -395,6 +395,8 @@ impl Partida {
             // Lo que empieza diciendo que es de noche se hace de noche.
             .filter(|d| !d.que.starts_with("De noche") || a_su_hora(&d.que, hora))
             .collect();
+        // Y al mercado se va cuando hay mercado.
+        a_mano.retain(|d| !d.que.starts_with("El mercado") || (7..19).contains(&hora));
         a_mano.sort_by_key(|d| (self.es_un_final(&d.id), es_asiento(&d.efectos)));
         a_mano.into_iter().map(|d| d.id.as_str()).collect()
     }

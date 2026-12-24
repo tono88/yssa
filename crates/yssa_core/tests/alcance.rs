@@ -312,7 +312,7 @@ fn las_acotaciones_que_se_leen_no_dirigen_el_juego() {
     }
     // Casi todas cuentan el mundo: las que se callan enteras son pocas.
     assert!(leidas > 200, "{leidas}");
-    assert!((1..=20).contains(&calladas), "{calladas}");
+    assert!((1..=25).contains(&calladas), "{calladas}");
 }
 
 fn objetivos() -> Objetivos {

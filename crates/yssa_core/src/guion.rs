@@ -182,7 +182,7 @@ pub struct Linea {
 
 /// Señas de que una frase de una acotación le habla a quien hace el juego
 /// (la cámara, la interfaz, el jugador) y no cuenta lo que se ve en el mundo.
-const DE_DIRECCION: [&str; 28] = [
+const DE_DIRECCION: [&str; 32] = [
     "jugador",
     "vista 3d",
     " 2d",
@@ -212,6 +212,19 @@ const DE_DIRECCION: [&str; 28] = [
     "la cinta existe;",
     "no hay derrota total",
     "después se ofrece",
+    // Cuándo vale una línea lo decide el guion, no quien la lee.
+    "solo si ",
+    "si joel ya lo sabía",
+    "la promesa sigue en pie",
+    "se ve al narrador como",
+];
+
+/// Lo que en una frase que sí se lee sobra para quien juega.
+const SOBRA: [(&str, &str); 3] = [
+    // Que sea la última imagen lo sabe quien la pone, no quien la ve.
+    ("Última imagen: ", ""),
+    ("Insectos lejos: ", ""),
+    (", fuera del encuadre", ""),
 ];
 
 impl Linea {
@@ -221,17 +234,24 @@ impl Linea {
     /// El guion no se toca: aquí solo se decide qué se escribe en pantalla.
     pub fn ambiente(&self) -> Option<String> {
         let acotacion = self.acotacion.as_deref()?;
-        let se_ve: Vec<&str> = acotacion
-            .split_inclusive(". ")
-            .map(str::trim)
-            // Que sea la última imagen lo sabe quien la pone, no quien la ve.
-            .map(|frase| frase.strip_prefix("Última imagen: ").unwrap_or(frase))
-            .filter(|frase| {
+        let mut se_ve = String::new();
+        // Una cita puede traer puntos dentro: mientras no se cierra, lo que
+        // sigue corre la suerte de la frase que la abrió.
+        let (mut abiertas, mut callada) = (0, false);
+        for frase in acotacion.split_inclusive(". ") {
+            if abiertas == 0 {
                 let f = frase.to_lowercase();
-                !f.contains('`') && !DE_DIRECCION.iter().any(|d| f.contains(d))
-            })
-            .collect();
-        let se_ve = se_ve.join(" ");
+                callada = f.contains('`') || DE_DIRECCION.iter().any(|d| f.contains(d));
+            }
+            abiertas += frase.matches('«').count() as i32 - frase.matches('»').count() as i32;
+            if !callada {
+                se_ve += frase;
+            }
+        }
+        for (sobra, queda) in SOBRA {
+            se_ve = se_ve.replace(sobra, queda);
+        }
+        let se_ve = se_ve.trim();
         let mut letras = se_ve.chars();
         let primera = letras.next()?;
         Some(primera.to_uppercase().chain(letras).collect())
@@ -982,6 +1002,26 @@ mod tests {
         let mut sin = con_acotacion("x");
         sin.acotacion = None;
         assert_eq!(sin.ambiente(), None);
+        // Una cita con puntos dentro no se queda a medias.
+        assert_eq!(
+            con_acotacion(
+                "Final «Uno». Después se ofrece otro, con la frase: «Vuelve. Pero no tú»."
+            )
+            .ambiente(),
+            None
+        );
+        assert_eq!(
+            con_acotacion("Señala hacia arriba, fuera del encuadre.")
+                .ambiente()
+                .as_deref(),
+            Some("Señala hacia arriba.")
+        );
+        assert_eq!(
+            con_acotacion("Insectos lejos: en la pared, el Valle es un enjambre.")
+                .ambiente()
+                .as_deref(),
+            Some("En la pared, el Valle es un enjambre.")
+        );
     }
 
     const MUESTRA: &str = r#"
