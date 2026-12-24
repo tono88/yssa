@@ -27,6 +27,7 @@ mod clima;
 mod contemplar;
 mod desvios;
 mod esperar;
+mod fauna;
 mod galerias;
 mod gente_de_despues;
 mod gestos;
@@ -119,6 +120,7 @@ fn main() {
         cinta::CintaPlugin,
         gente_de_despues::GenteDeDespuesPlugin,
         objetivo::ObjetivoPlugin,
+        fauna::FaunaPlugin,
     ));
     app.add_plugins((
         cel::CelPlugin,

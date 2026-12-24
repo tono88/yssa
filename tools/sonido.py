@@ -245,6 +245,47 @@ def apertura():
     return sala(s, 1.6, 0.35)
 
 
+def silbo(hz, hasta, largo):
+    """Una sílaba de pájaro: un tono fino que resbala."""
+    x = t(largo)
+    fase = np.cumsum(hz + (hasta - hz) * (x / largo) ** 1.4) / HZ
+    return (np.sin(2 * np.pi * fase) + 0.18 * np.sin(4 * np.pi * fase)) * np.sin(np.pi * x / largo) ** 1.3
+
+
+def trino():
+    """Dos o tres sílabas y un remate, cada vez otras; lejos, entre casas."""
+    s = silencio(1.3)
+    en = 0.02
+    base = nota(17 + int(AZAR.integers(0, 4)))
+    for i in range(int(AZAR.integers(2, 5))):
+        largo = 0.05 + 0.07 * AZAR.random()
+        poner(s, silbo(base * (1 + 0.25 * AZAR.random()), base * (0.85 + 0.35 * AZAR.random()), largo), en, 0.8)
+        en += largo + 0.03 + 0.06 * AZAR.random()
+    poner(s, silbo(base * 1.2, base * 0.9, 0.17), en, 1.0)
+    return sala(s, 0.7, 0.35)
+
+
+def aleteo():
+    """Un bando pequeño que se levanta: aire batido, cada vez más lejos."""
+    s = silencio(0.95)
+    for i in range(13):
+        k = i / 13
+        d = 0.05
+        poner(s, ruido(d, 2, 350, 2600) * golpe(d, 0.012, 0.014), 0.01 + 0.85 * k**0.92 + 0.012 * AZAR.random(), (1 - k) ** 1.2)
+    return s
+
+
+def croar():
+    """Una rana: dos golpes ásperos de garganta."""
+    s = silencio(0.6)
+    for en, hz in ((0.0, 176), (0.24, 158)):
+        x = t(0.18)
+        garganta = np.sign(np.sin(2 * np.pi * 31 * x)) * 0.5 + 0.5
+        voz = sum(np.sin(2 * np.pi * hz * n * x) / n**0.8 for n in range(1, 8))
+        poner(s, voz * garganta * np.sin(np.pi * x / 0.18) ** 0.7, en, 0.7)
+    return sala(s, 0.4, 0.25)
+
+
 def boton():
     return lamina(nota(5), 0.18, 0.2)
 
@@ -517,6 +558,7 @@ SONIDOS = {
     "musica_4": lambda: musica(4), "musica_5": lambda: musica(5),
     "murmullo_1": murmullo, "murmullo_2": murmullo, "murmullo_3": murmullo, "murmullo_4": murmullo,
     "musica_de_la_plaza": tocan,
+    "trino_1": trino, "trino_2": trino, "trino_3": trino, "aleteo": aleteo, "croar": croar,
 }  # fmt: skip
 
 
