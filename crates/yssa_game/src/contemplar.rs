@@ -402,7 +402,7 @@ impl Mira {
                 }
             }
             Some(Modo::Escuchar { segundos }) => {
-                if self.quieto > 0.0 && self.quieto > 2.0 {
+                if self.quieto > 2.0 {
                     self.aviso = "";
                 }
                 // Lo ya oído se pierde despacio: soltar vuelve a acercarla.
@@ -2340,9 +2340,12 @@ fn mirar_por_la_cubierta(
     }
     let teclas = pulsadas.todas();
     let deja_pasar = if dialogo.vacio() {
-        teclas.into_iter().fold(false, |pasa, t| {
-            cubierta.tecla(t, &mut juego.partida) || pasa
-        })
+        // Todas le llegan a la cubierta, aunque alguna ya haya pasado.
+        let mut pasa = false;
+        for t in teclas {
+            pasa |= cubierta.tecla(t, &mut juego.partida);
+        }
+        pasa
     } else {
         // Aquí no hay prisa: cada línea espera a quien la lee.
         dialogo.esperar();

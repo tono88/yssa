@@ -390,6 +390,8 @@ impl Partida {
             .filter(|d| es_asiento(&d.efectos) || !self.mundo.hechos.contains(&d.id))
             .filter(|d| d.requiere.se_cumple(&self.mundo, &self.guion.llave))
             .filter(|d| !es_asiento(&d.efectos) || a_su_hora(&d.que, hora))
+            // Lo que empieza diciendo que es de noche se hace de noche.
+            .filter(|d| !d.que.starts_with("De noche") || a_su_hora(&d.que, hora))
             .collect();
         a_mano.sort_by_key(|d| (self.es_un_final(&d.id), es_asiento(&d.efectos)));
         a_mano.into_iter().map(|d| d.id.as_str()).collect()
