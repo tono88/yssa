@@ -5,7 +5,8 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use yssa_core::guion::{self, Efecto, Guion, Mundo};
+use yssa_core::guion::{self, Cond, Efecto, Guion, Mundo};
+use yssa_core::objetivo::{Objetivos, Paso};
 use yssa_core::partida::Partida;
 
 fn circulo_0() -> Guion {
@@ -284,4 +285,194 @@ fn las_acotaciones_que_se_leen_no_dirigen_el_juego() {
     // Casi todas cuentan el mundo: las que se callan enteras son pocas.
     assert!(leidas > 200, "{leidas}");
     assert!((1..=20).contains(&calladas), "{calladas}");
+}
+
+fn objetivos() -> Objetivos {
+    let ruta = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/progresion/objetivos.ron"
+    );
+    Objetivos::leer(&std::fs::read_to_string(ruta).unwrap()).unwrap()
+}
+
+/// Lo que cierra cada sitio, como en `puertas.rs`.
+fn puerta(circulo: u8, zona: &str) -> Option<Cond> {
+    let hizo = |h: &str| Cond::Hizo(h.into());
+    match (zona, circulo) {
+        ("mirador", 0) => Some(hizo("ev_emil_se_acerca")),
+        ("borde_poniente", 0..=2) => Some(Cond::Tiene("madera_y_espera".into())),
+        ("meseta" | "capsula", 0..=2) => Some(Cond::Todas(vec![
+            hizo("firma_de_mara"),
+            hizo("tres_condiciones"),
+        ])),
+        _ => None,
+    }
+}
+
+/// Juega haciendo solo lo que dice el objetivo en pantalla, y nada más.
+/// Devuelve los pasos que se leyeron, con lo que se esperó en cada uno.
+fn jugar_con_el_objetivo(p: &mut Partida, objetivos: &Objetivos) -> Vec<(String, u64)> {
+    let mut leidos: Vec<(String, u64)> = Vec::new();
+    let circulo = p.guion.circulo;
+    let (mirador, puente, montacargas) = (
+        puerta(circulo, "mirador"),
+        puerta(circulo, "borde_poniente"),
+        puerta(circulo, "meseta"),
+    );
+    for _ in 0..400 {
+        let acabo = p.mundo.hechos.iter().any(|h| h.starts_with("final_"));
+        if p.abrio_el_siguiente() || acabo {
+            return leidos;
+        }
+        let paso = objetivos.siguiente(p, &|z| match z {
+            "mirador" => mirador.as_ref(),
+            "borde_poniente" => puente.as_ref(),
+            "meseta" | "capsula" => montacargas.as_ref(),
+            _ => None,
+        });
+        match paso {
+            None => panic!("círculo {circulo}: sin objetivo tras {leidos:#?}"),
+            Some(Paso::Atar(f)) => {
+                let f = f.to_owned();
+                leidos.push((format!("atar {f}"), 0));
+                let pareja = (p.mundo.fichas.iter())
+                    .find(|o| p.guion.se_pueden_atar(&f, o))
+                    .cloned()
+                    .expect("dice que se puede atar y no hay con quién");
+                p.atar(&f, &pareja);
+            }
+            Some(Paso::Releer(r)) => {
+                let (id, ficha) = (r.id.clone(), r.ficha.clone());
+                let zona = r.cuando.zona_pedida().map(str::to_owned);
+                assert!(objetivos.dice(&id, 0).is_some(), "«{id}» no tiene frase");
+                leidos.push((id, 0));
+                p.llevar(Some(&ficha));
+                p.mover_a(zona.as_deref());
+                let cerca = cerca_en(p, zona.as_deref().unwrap_or(""));
+                p.acercarse(cerca);
+            }
+            Some(Paso::Hacer { id, lugar, espera }) => {
+                let (id, lugar) = (id.to_owned(), lugar.to_owned());
+                assert!(
+                    leidos.last() != Some(&(id.clone(), espera)),
+                    "círculo {circulo}: «{id}» en {lugar} no se cumple haciéndolo"
+                );
+                assert!(
+                    objetivos.dice(&id, espera).is_some(),
+                    "«{id}» no tiene frase"
+                );
+                leidos.push((id.clone(), espera));
+                if espera > 0 {
+                    p.mover_a(None);
+                    p.avanzar(espera as f64 * 60.0);
+                    continue;
+                }
+                p.mover_a(Some(&lugar));
+                // Con quien haga falta delante: el juego los pone ahí.
+                let mut cerca = cerca_en(p, &lugar);
+                cerca.extend(
+                    [
+                        "ari", "clara", "edda", "emil", "ilse", "ivo", "joel", "mara", "niko",
+                        "vera",
+                    ]
+                    .map(String::from),
+                );
+                p.acercarse(cerca);
+                p.explorar(&id);
+                p.avanzar(60.0);
+                // Quedarse quieto, solo si con hacerlo no bastó: en la
+                // cápsula también decide.
+                if !p.mundo.hechos.contains(&id) {
+                    p.mundo.quieto_segundos = 120.0;
+                    p.avanzar(60.0);
+                    p.explorar(&id);
+                    p.mundo.quieto_segundos = 0.0;
+                }
+            }
+        }
+    }
+    panic!("círculo {circulo}: el objetivo da vueltas: {leidos:#?}");
+}
+
+/// Quien solo sigue el objetivo llega de la primera mañana al final.
+#[test]
+fn siguiendo_el_objetivo_se_llega_al_final() {
+    let objetivos = objetivos();
+    let mut p = Partida::nueva(circulo(0), Mundo::default(), 7);
+    for n in 0..=6u8 {
+        if n > 0 {
+            p = p.pasar_a(circulo(n));
+        }
+        let leidos = jugar_con_el_objetivo(&mut p, &objetivos);
+        assert!(n == 6 || p.abrio_el_siguiente(), "círculo {n}: {leidos:#?}");
+    }
+    assert!(p.mundo.hechos.contains("final_el_silencio_de_las_cosas"));
+}
+
+/// También quien va a su aire tiene siempre un objetivo con palabras: se
+/// juega sin orden, visitando sitios al azar, y se mira qué se leería.
+#[test]
+fn quien_va_a_su_aire_tambien_tiene_objetivo() {
+    let objetivos = objetivos();
+    let mut mudos = BTreeSet::new();
+    let mut sin_nada = BTreeSet::new();
+    for semilla in 0..12u64 {
+        let mut azar = semilla * 7919 + 1;
+        let mut al = |n: usize| {
+            azar = azar
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (azar >> 33) as usize % n
+        };
+        for n in 0..=6u8 {
+            let mundo = Mundo {
+                circulo_abierto: n,
+                ..Mundo::default()
+            };
+            let mut p = Partida::nueva(circulo(n), mundo, 7);
+            let zonas: Vec<String> = (p.guion.escenas.iter().map(|e| e.lugar.clone()))
+                .chain(p.guion.descubrimientos.iter().map(|d| d.zona.clone()))
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect();
+            for _ in 0..60 {
+                if p.abrio_el_siguiente() || p.terminada() || p.guion.semanas == 0 {
+                    break;
+                }
+                let zona = zonas[al(zonas.len())].clone();
+                p.mover_a(Some(&zona));
+                p.acercarse(cerca_en(&p, &zona));
+                p.avanzar((1 + al(9)) as f64 * 3600.0);
+                let a_mano: Vec<String> = p.al_alcance().iter().map(|s| s.to_string()).collect();
+                if !a_mano.is_empty() {
+                    p.explorar(&a_mano[al(a_mano.len())]);
+                }
+                if p.mundo.hechos.iter().any(|h| h.starts_with("final_")) {
+                    break;
+                }
+                let puertas = ["mirador", "borde_poniente", "meseta"].map(|z| (z, puerta(n, z)));
+                match objetivos.siguiente(&p, &|z| {
+                    let z = if z == "capsula" { "meseta" } else { z };
+                    puertas.iter().find(|(q, _)| *q == z)?.1.as_ref()
+                }) {
+                    Some(Paso::Hacer { id, espera, .. })
+                        if objetivos.dice(id, espera).is_none() =>
+                    {
+                        mudos.insert(format!("{n} {id}"));
+                    }
+                    Some(Paso::Releer(r)) if objetivos.dice(&r.id, 0).is_none() => {
+                        mudos.insert(format!("{n} {}", r.id));
+                    }
+                    None => {
+                        sin_nada.insert(format!("{n} s{semilla} sem{}", p.instante().semana));
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    assert!(
+        mudos.is_empty() && sin_nada.is_empty(),
+        "{mudos:#?} {sin_nada:#?}"
+    );
 }

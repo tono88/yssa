@@ -59,6 +59,7 @@ Empiezas en el mapa del Valle, un lunes a las siete. El reloj corre siempre.
   luz puede esperar con `G` al próximo cambio de luz en cualquier sitio, y quien se trata de saludo con
   alguien puede esperar a su hora con `T` desde la hoja «Gente». Cualquier tecla de andar lo corta, y
   también que alguien hable o te espere.
+- `O`: si a lo que toca le falta un día, dejar que llegue.
 - `Tab`: el cuaderno. `A` `D` pasan de hoja: «Fichas», «Gente» (dónde anda cada cual y por dónde va
   su historia), «Costumbres» y «Oficio» (lo que llevas, cómo va la franja y lo que sabes hacer: con
   `W` `S` se elige y con `F` se hace, en su sitio). `Enter`: pasar una línea o cerrar el balance.
@@ -161,13 +162,24 @@ aviso de `E` y `F` sale en ese mismo sitio cuando nadie habla, y las notas, arri
 a la derecha. Quien habla murmura en su tono (`sonido.rs`, `murmurar`): no dice
 palabras.
 
-### Por dónde seguir
+### Por dónde seguir: la meta y el paso de ahora
 
-Junto al reloj, debajo del nombre del sitio, se lee siempre un renglón con el cabo
-que falta y hacia dónde queda («Cabo suelto: Archivo, al sur»). Lo saca
-`yssa_core::pista`: busca la primera ficha de la llave que aún no se tiene y baja por
-lo que pide cada paso del guion hasta dar con uno que ya se puede dar. No dice qué
-va a pasar, solo dónde. Con todas las fichas, manda al cuaderno.
+Al empezar cada círculo, una portada dice para qué se está en él (la meta), por qué
+le importa al narrador y con qué se juega. Se cierra con `Enter` y no vuelve a salir.
+
+Junto al reloj, debajo del nombre del sitio, hay siempre un papel con la meta, lo que
+toca hacer ahora, dónde y hacia dónde queda. Si a lo que toca le falta un día, se lee
+cuál, y con `O` se deja que llegue: el tiempo corre solo hasta entonces, y lo corta
+andar o que alguien te espere. Una hoja encarnada señala el sitio en el mapa y, si
+queda fuera de la vista, asoma por el borde con su nombre. El cuaderno empieza por lo
+mismo.
+
+El paso lo saca `yssa_core::objetivo` del guion: parte de la llave del círculo (o de lo
+que lo cierra) y baja por lo que pide cada cosa, con sus fechas, sus puertas y sus
+relecturas, hasta dar con algo que se pueda hacer. Las palabras están en
+`assets/progresion/objetivos.ron`. La prueba `siguiendo_el_objetivo_se_llega_al_final`
+juega los siete círculos haciendo solo lo que dice. En la web, el objetivo de cada
+momento se lee en `window.yssa_objetivo`.
 
 ### Las casas, por dentro
 

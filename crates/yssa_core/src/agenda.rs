@@ -760,7 +760,7 @@ mod tests {
         let (a, mut p) = (agenda(), circulo_2());
         // La llave del círculo está en la meseta, detrás del ensayo; antes
         // hay que preparar el viaje en el sótano.
-        assert_eq!(p.pista(), Some(Pista::Lugar("meseta")));
+        assert_eq!(p.pista(), None);
         assert_eq!(a.cabo(&p), Some(Pista::Lugar("sotano")));
         // Pasado el ensayo, vuelve a mandar la llave.
         p.mundo.hechos.insert(a.plazo.clone());

@@ -2732,18 +2732,11 @@ fn paginas_del_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> 
     let fichas = fichas_del_cuaderno(p);
     let mut s = crate::vida::pestanas(0) + "\n";
     let mut d = String::new();
+    // Arriba de todo, para qué se está aquí y qué toca.
+    s += &crate::objetivo::cabecera(p);
     if fichas.is_empty() {
-        s += "Todavía está en blanco.\nLas fichas llegan al explorar.";
+        s += "\nTodavía está en blanco.\nLas fichas llegan al explorar.";
     } else {
-        if let Some(objetivo) = p.objetivo() {
-            s += &format!("{objetivo}\n");
-        } else {
-            match p.cabos_que_faltan() {
-                0 => {}
-                1 => s += "Falta un cabo.\n",
-                _ => s += "Faltan cabos.\n",
-            }
-        }
         let ficha = |id: &str| p.guion.fichas.iter().find(|f| f.id == id);
         if let Some(cabo) = paneles.cabo.as_deref().and_then(ficha) {
             s += &format!(
@@ -3057,6 +3050,9 @@ pub(crate) fn desvanecer_al_subir(
 
 #[derive(Component)]
 struct TextoReloj;
+/// La columna junto al reloj: el papel del sitio y, debajo, el del objetivo.
+#[derive(Component)]
+pub(crate) struct ColumnaDelSitio;
 #[derive(Component)]
 struct TextoMargen;
 #[derive(Component)]
@@ -3358,7 +3354,7 @@ fn montar_la_ayuda(
 }
 /// Interfaz que solo se ve en el mapa.
 #[derive(Component)]
-struct SoloValle;
+pub(crate) struct SoloValle;
 /// Interfaz que solo se ve acoplado.
 #[derive(Component)]
 pub struct SoloAcoplado;
@@ -3487,20 +3483,40 @@ fn crear_interfaz(
             ));
         });
 
+    let ancho_del_sitio = Node {
+        max_width: Val::Px(330.0),
+        ..default()
+    };
     let reloj = papel(
         &mut commands,
         "rotulo_zona",
-        Node {
-            left: Val::Px(18.0 + lado + 6.0),
-            top: Val::Px(26.0),
-            max_width: Val::Px(330.0),
-            ..default()
-        },
+        ancho_del_sitio.clone(),
         Letra::Mano,
         21.0,
         (16.0, 8.0),
     );
-    commands.entity(reloj).insert(TextoReloj);
+    // En columna: lo que haya debajo baja cuando este crece.
+    commands.entity(reloj).insert((
+        TextoReloj,
+        Node {
+            padding: UiRect::axes(Val::Px(16.0), Val::Px(8.0)),
+            ..ancho_del_sitio
+        },
+    ));
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(18.0 + lado + 6.0),
+                top: Val::Px(20.0),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::FlexStart,
+                row_gap: Val::Px(6.0),
+                ..default()
+            },
+            ColumnaDelSitio,
+        ))
+        .add_child(reloj);
     let margen = papel(
         &mut commands,
         "nota_margen",
@@ -3824,7 +3840,7 @@ fn texto_pasado(minutos: u32) -> &'static str {
     }
 }
 
-fn recortar(texto: &str, max: usize) -> String {
+pub(crate) fn recortar(texto: &str, max: usize) -> String {
     if texto.chars().count() <= max {
         texto.to_owned()
     } else {
@@ -3858,7 +3874,7 @@ fn rumbo(mapa: &Mapa, desde: (f32, f32), zona: &str) -> Option<&'static str> {
 }
 
 /// Hacia dónde queda un punto del mapa, dicho como lo diría alguien del Valle.
-fn rumbo_a(desde: (f32, f32), (x, y): (f32, f32)) -> &'static str {
+pub(crate) fn rumbo_a(desde: (f32, f32), (x, y): (f32, f32)) -> &'static str {
     let (dx, dy) = (x - desde.0, y - desde.1);
     if dx.hypot(dy) < 220.0 {
         "aquí cerca"
@@ -3885,7 +3901,7 @@ fn nombre_de_lo_de_abajo(region: &str) -> &'static str {
 
 /// Mientras quede un sitio de abajo sin pisar, el reloj dice dónde está su
 /// boca: la parte de trepar y saltar no se encuentra sola.
-fn texto_de_lo_de_abajo(
+pub(crate) fn texto_de_lo_de_abajo(
     p: &Partida,
     perfil: &crate::grieta::Perfil,
     aqui: (f32, f32),
@@ -3904,7 +3920,7 @@ fn texto_de_lo_de_abajo(
         ""
     };
     Some(format!(
-        "Por bajar: {}, {}{marcado}",
+        "bajar a {}, {}{marcado}",
         nombre_de_lo_de_abajo(region),
         rumbo_a(aqui, boca)
     ))
@@ -3917,43 +3933,6 @@ fn a_la_vista(que: &str) -> String {
         Some((antes, _)) => antes.to_owned(),
         None => que.to_owned(),
     }
-}
-
-/// Los sitios del guion que no son un punto del mapa: valen en cualquier parte.
-const SITIOS_SIN_SITIO: [&str; 3] = ["mapa", "cualquiera", "sala"];
-
-/// Por dónde seguir, en un renglón: el sitio del cabo que falta y hacia
-/// dónde queda. Lo dice el narrador, sin cifras y sin contar qué va a pasar.
-fn texto_del_cabo(p: &Partida, mapa: &Mapa, aqui: (f32, f32), con_rumbo: bool) -> Option<String> {
-    use yssa_core::pista::Pista;
-    let hacia = |zona: &str| {
-        let nombre = mapa.nombre_de_zona(zona);
-        if SITIOS_SIN_SITIO.contains(&zona) || nombre == zona {
-            return "por aquí cerca".to_owned();
-        }
-        if p.mundo.zona.as_deref() == Some(zona) {
-            return "aquí mismo".to_owned();
-        }
-        match rumbo(mapa, aqui, zona).filter(|_| con_rumbo) {
-            Some(r) => format!("{nombre}, {r}"),
-            None => nombre.to_owned(),
-        }
-    };
-    Some(match crate::agenda::cabo(p)? {
-        // Si a ese sitio aún no se llega, lo que falta es abrirlo.
-        Pista::Lugar(zona) => match crate::puertas::cerrada(p, zona) {
-            Some(dice) => format!("Cabo suelto: {dice}"),
-            None => format!("Cabo suelto: {}", hacia(zona)),
-        },
-        Pista::Releer(_, Some(zona)) => format!(
-            "Cabo suelto: una ficha a lápiz, que alguien la relea. {}",
-            hacia(zona)
-        ),
-        Pista::Releer(_, None) => {
-            "Cabo suelto: una ficha a lápiz. Llévala a quien la entienda (Tab)".to_owned()
-        }
-        Pista::Atar => "Cabo suelto: atar las fichas en el cuaderno (Tab)".to_owned(),
-    })
 }
 
 /// El cierre de la semana, contado como lo contaría alguien de la casa: sin
@@ -4170,10 +4149,6 @@ fn pintar_interfaz(
                 texto_plazo(quedan as u32)
             );
         }
-        // Y por dónde seguir, para que nadie se quede sin saber adónde ir.
-        if let Some(cabo) = texto_del_cabo(p, mapa, aqui, con_rumbo) {
-            s += &format!("\n{cabo}");
-        }
         // A la puerta de una casa: se entra pisando el felpudo.
         if hojas.en_el_valle()
             && !perfil.activo
@@ -4181,13 +4156,6 @@ fn pintar_interfaz(
                 crate::interiores::puerta_a_mano(&interiores, mapa, aqui)
         {
             s += &format!("\nSe entra: {nombre}");
-        }
-        // Y por dónde se baja, mientras no se haya bajado.
-        if hojas.en_el_valle()
-            && !perfil.activo
-            && let Some(abajo) = texto_de_lo_de_abajo(p, &perfil, aqui)
-        {
-            s += &format!("\n{abajo}");
         }
         *v = ver(!paneles.cuaderno);
         t.0 = s;
@@ -4223,7 +4191,7 @@ fn pintar_interfaz(
         .unwrap_or(Vec2::new(1280.0, 800.0));
     if let Ok((escrito, nombre_del_globo, mut v, mut nodo)) = textos.p2().single_mut() {
         // Los globos no se montan sobre el balance ni sobre el cuaderno.
-        *v = ver(!dialogo.cola.is_empty() && paneles.balances.is_empty() && !paneles.cuaderno);
+        *v = ver(!dialogo.cola.is_empty() && !paneles.a_pantalla_limpia() && !paneles.cuaderno);
         let (izquierda, ancho, abajo) = lugar_del_globo(pantalla);
         if nodo.left != izquierda || nodo.width != ancho || nodo.bottom != abajo {
             nodo.left = izquierda;
@@ -5159,30 +5127,6 @@ mod tests {
             assert_eq!((ancho, alto), (200 * columnas, 300 * filas), "{ruta}");
             assert!(!ELENCO_CON_REPOSO.contains(&quien));
         }
-    }
-
-    #[test]
-    fn junto_al_reloj_se_lee_por_donde_seguir() {
-        let mapa = cargar_mapa();
-        let mut p = Partida::nueva(guion_del_circulo(), Mundo::default(), 7);
-        let aqui = salida(&mapa);
-        // Al empezar, el cabo lleva a un sitio con nombre y con rumbo.
-        let cabo = texto_del_cabo(&p, &mapa, aqui, true).expect("sin cabo al empezar");
-        // Bajo techo se dice el sitio, pero no hacia dónde queda.
-        let dentro = texto_del_cabo(&p, &mapa, aqui, false).unwrap();
-        assert!(!dentro.contains(", al "), "{dentro}");
-        assert!(cabo.starts_with("Cabo suelto: "), "{cabo}");
-        assert!(cabo.contains(", al "), "{cabo}");
-        // Sin identificadores del guion a la vista.
-        assert!(!cabo.contains('_'), "{cabo}");
-        // Con las fichas en la mano, lo que falta es el cuaderno.
-        let llave = p.guion.llave.clone();
-        for f in llave.fichas_valle.iter().chain(&llave.fichas_sala) {
-            p.mundo.fichas.insert(f.clone());
-        }
-        p.mundo.a_lapiz.clear();
-        let cabo = texto_del_cabo(&p, &mapa, aqui, true).unwrap();
-        assert!(cabo.contains("cuaderno"), "{cabo}");
     }
 
     #[test]

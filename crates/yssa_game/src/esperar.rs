@@ -35,6 +35,9 @@ const CORRIENDO_SOLO: f32 = 45.0;
 const TRABAJANDO: f32 = 20.0;
 /// Dejando que lleguen los días: unos segundos cada uno, no más.
 const DIAS_ENTEROS: f32 = 120.0;
+/// Si faltan semanas, más: cada semana de más por delante suma otro tanto,
+/// hasta este tope.
+const VECES_DIAS_ENTEROS: f32 = 6.0;
 /// La gente no anda más deprisa que esto, corra lo que corra el reloj.
 const PRISA_DE_LA_GENTE: f32 = 6.0;
 /// La casa donde duerme el narrador.
@@ -294,7 +297,9 @@ fn esperar(
             let faltan = (fin - total) as f32;
             let tope = match hasta {
                 Hasta::Faena => TRABAJANDO,
-                Hasta::ElDia => DIAS_ENTEROS,
+                Hasta::ElDia => {
+                    DIAS_ENTEROS * (1.0 + faltan / (7.0 * 1440.0)).min(VECES_DIAS_ENTEROS)
+                }
                 _ => CORRIENDO_SOLO,
             };
             meta = tope.min(2.0 + faltan / 6.0);

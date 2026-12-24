@@ -32,6 +32,7 @@ mod hud;
 mod interfaz;
 mod interiores;
 mod matriz;
+mod objetivo;
 mod oficio;
 mod persona;
 mod planos;
@@ -101,6 +102,7 @@ fn main() {
         matriz::MatrizPlugin,
         desvios::DesviosPlugin,
         agenda::AgendaPlugin,
+        objetivo::ObjetivoPlugin,
         vegetacion::VegetacionPlugin,
     ));
     app.add_plugins((
