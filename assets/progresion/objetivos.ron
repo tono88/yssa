@@ -37,7 +37,7 @@
             circulo: 3,
             meta: "Que alguien de fuera te vea y conteste",
             porque: "Los vi levantarse. No eran árboles. Si uno solo mira hacia abajo, sabrá que en el Valle vive gente.",
-            como: "Mueve la mirada (WASD) y mira de cerca (E). Cada cosa que haces son días en el Valle.",
+            como: "Mueve la mirada (WASD o flechas) y mira de cerca lo que quede en el centro (E). Cada cosa que haces son días en el Valle.",
         ),
         Meta(
             circulo: 4,
