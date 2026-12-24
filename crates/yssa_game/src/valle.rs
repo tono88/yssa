@@ -3903,6 +3903,11 @@ fn hacia_donde(
     aqui: (f32, f32),
     zona: &str,
 ) -> Option<&'static str> {
+    // De la cápsula se sale por donde entran los cables: la meseta la rodea y,
+    // sin decirlo, quien despierta dentro no ve por dónde.
+    if zona == "meseta" && hojas.is_some_and(|h| h.dentro_de_la_capsula(aqui)) {
+        return Some("al poniente");
+    }
     rumbo(mapa, aqui, zona).or_else(|| {
         let paso = hojas?.paso_hacia(p.guion.circulo, zona)?;
         Some(rumbo_a(aqui, paso))
