@@ -15,10 +15,12 @@ mod auditorio;
 mod banco;
 mod banderas;
 mod boveda;
+mod brote;
 mod camara;
 #[cfg(not(target_arch = "wasm32"))]
 mod capturas;
 mod cel;
+mod cinta;
 mod circulos;
 mod clima;
 mod contemplar;
@@ -37,6 +39,7 @@ mod oficio;
 mod persona;
 mod planos;
 mod puertas;
+mod regreso;
 mod relieve;
 mod reloj;
 mod reposo;
@@ -105,6 +108,7 @@ fn main() {
         contemplar::ContemplarPlugin,
         vegetacion::VegetacionPlugin,
     ));
+    app.add_plugins((brote::BrotePlugin, cinta::CintaPlugin));
     app.add_plugins((
         cel::CelPlugin,
         grieta::GrietaPlugin,

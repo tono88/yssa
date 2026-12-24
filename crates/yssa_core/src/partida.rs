@@ -203,6 +203,9 @@ impl Partida {
         mundo.en_la_mano = None;
         mundo.quieto_segundos = 0.0;
         mundo.cerca.clear();
+        // En ningún sitio todavía: si el círculo empieza donde acabó el
+        // otro, hay que llegar para que empiece lo que espera a que llegues.
+        mundo.zona = None;
         Partida::nueva(siguiente, mundo, 7)
     }
 
@@ -378,6 +381,7 @@ impl Partida {
 
     /// Lo mismo, si se estuviera en esa zona.
     pub fn al_alcance_en(&self, zona: &str) -> Vec<&str> {
+        let hora = self.instante().hora.0;
         let mut a_mano: Vec<&Descubrimiento> = self
             .guion
             .descubrimientos
@@ -385,6 +389,7 @@ impl Partida {
             .filter(|d| d.zona == zona)
             .filter(|d| es_asiento(&d.efectos) || !self.mundo.hechos.contains(&d.id))
             .filter(|d| d.requiere.se_cumple(&self.mundo, &self.guion.llave))
+            .filter(|d| !es_asiento(&d.efectos) || a_su_hora(&d.que, hora))
             .collect();
         a_mano.sort_by_key(|d| (self.es_un_final(&d.id), es_asiento(&d.efectos)));
         a_mano.into_iter().map(|d| d.id.as_str()).collect()
@@ -824,6 +829,22 @@ fn lo_que_dura(que: &str, (h, m): (u8, u8)) -> u64 {
     }
 }
 
+/// Si un asiento se ofrece a esta hora: el que promete una mañana no se
+/// ofrece a las once de la noche.
+fn a_su_hora(que: &str, hora: u8) -> bool {
+    if que.contains("día entero") {
+        true
+    } else if que.contains("noche") {
+        !(6..17).contains(&hora)
+    } else if que.contains("la mañana") {
+        (5..12).contains(&hora)
+    } else if que.contains("la tarde") {
+        (12..19).contains(&hora)
+    } else {
+        true
+    }
+}
+
 /// Qué cambió entre dos estados, ordenado por nombre.
 fn diferencias(antes: &HashMap<String, i32>, ahora: &HashMap<String, i32>) -> Vec<(String, i32)> {
     let mut d: BTreeMap<&str, i32> = BTreeMap::new();
@@ -1105,6 +1126,17 @@ mod tests {
         ));
         let i = p.instante();
         assert_eq!((i.dia, i.hora), (Dia::Sabado, (8, 0)));
+    }
+
+    #[test]
+    fn un_asiento_se_ofrece_a_su_hora() {
+        let manana = "Sentarse deja pasar la mañana.";
+        assert!(a_su_hora(manana, 8) && !a_su_hora(manana, 23));
+        let tarde = "Sentarse deja pasar la tarde.";
+        assert!(a_su_hora(tarde, 13) && !a_su_hora(tarde, 9));
+        let noche = "Quedarse a dormir aquí esta noche.";
+        assert!(a_su_hora(noche, 22) && a_su_hora(noche, 2) && !a_su_hora(noche, 10));
+        assert!(a_su_hora("La silla de más.", 3));
     }
 
     #[test]

@@ -195,8 +195,10 @@ pub struct CirculosPlugin;
 impl Plugin for CirculosPlugin {
     fn build(&self, app: &mut App) {
         // Quien pide el último círculo para probarlo empieza donde empieza:
-        // en la cápsula, recién vuelta.
-        let pedido: Option<u8> = crate::valle::parametro("circulo").and_then(|c| c.parse().ok());
+        // en la cápsula, recién vuelta; salvo que pida además un sitio.
+        let pedido: Option<u8> = crate::valle::parametro("circulo")
+            .filter(|_| crate::valle::inicio_pedido().is_none())
+            .and_then(|c| c.parse().ok());
         app.insert_resource(Trama {
             en_el_final: false,
             colocar: pedido

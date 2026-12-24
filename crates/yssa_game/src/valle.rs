@@ -55,6 +55,11 @@ impl Plugin for VallePlugin {
             };
             partida.mundo.claves.insert(clave, cuanto);
         }
+        // O dar por ocurridos hechos del guion (`?hechos=un_nudo_nuevo`), para
+        // empezar en mitad de un círculo.
+        for hecho in parametro("hechos").iter().flat_map(|h| h.split(',')) {
+            partida.mundo.hechos.insert(hecho.trim().to_owned());
+        }
         app.insert_resource(Juego { partida })
             .insert_resource(MapaDelValle(cargar_mapa()))
             .insert_resource(ProgresionDelValle(
@@ -952,6 +957,9 @@ pub(crate) fn elenco_en_escena(
     let mut escena: Vec<(String, (f32, f32))> = Vec::new();
     // Quien habla va primero: se acerca al narrador, aunque estuviera
     // esperando en otra parte. Las escenas se oyen de cerca.
+    // En el regreso solo están los de ahora: a los de antes se los lee.
+    let anda_por_el_valle =
+        |quien: &str| anda_por_el_valle(quien) && crate::regreso::vive(partida, quien);
     for quien in hablan {
         if !anda_por_el_valle(quien) || escena.iter().any(|(q, _)| q == quien) {
             continue;
@@ -961,6 +969,12 @@ pub(crate) fn elenco_en_escena(
             quien.clone(),
             mapa.caminable_cerca(narrador.0 + lado, narrador.1),
         ));
+    }
+    for (quien, hoja, local) in crate::regreso::donde_estan(partida) {
+        let aqui = crate::hojas::a_px_del_juego(hoja, local);
+        if mapa.contiene(aqui.0, aqui.1) && !escena.iter().any(|(q, _)| q == quien) {
+            escena.push((quien.to_owned(), aqui));
+        }
     }
     for (e, _) in partida.eventos_abiertos() {
         let Some(quien) = e.aviso.as_ref().map(|l| l.quien.as_str()) else {
@@ -979,6 +993,7 @@ pub(crate) fn elenco_en_escena(
     // Emil sube al mirador todas las tardes: de 12 a 24 se le encuentra ahí.
     let hora = partida.instante_visible().hora.0;
     if hora >= 12
+        && anda_por_el_valle("emil")
         && !escena.iter().any(|(q, _)| q == "emil")
         && let Some((cx, cy)) = centro_de(mapa, "mirador")
     {
@@ -988,6 +1003,7 @@ pub(crate) fn elenco_en_escena(
     // que anda el narrador, a un par de pasos de su centro.
     for quien in crate::hojas::presentes_sin_dibujo(partida, &ELENCO_CON_REPOSO) {
         if !ELENCO_SOLO_DE_PERFIL.contains(&quien.as_str())
+            || !anda_por_el_valle(&quien)
             || escena.iter().any(|(q, _)| *q == quien)
         {
             continue;
@@ -1034,6 +1050,7 @@ pub fn gente_del_valle(
     let escena = elenco_en_escena(partida, mapa, &[], narrador);
     ELENCO
         .iter()
+        .filter(|(quien, _)| crate::regreso::vive(partida, quien))
         .filter_map(|(quien, _)| {
             escena
                 .iter()
@@ -1531,6 +1548,7 @@ fn caminar(
     mut dialogo: ResMut<Dialogo>,
     perfil: Res<crate::grieta::Perfil>,
     mut hojas: ResMut<crate::hojas::Hojas>,
+    tercera: Res<crate::tercera::Tercera>,
     mut narrador: Query<(&mut Transform, &mut Figura), With<Narrador>>,
 ) {
     // Con el cuaderno abierto, las teclas de andar recorren las fichas; y
@@ -1560,6 +1578,12 @@ fn caminar(
     if teclado.any_pressed([KeyCode::KeyD, KeyCode::ArrowRight]) {
         d.x += 1.0;
     }
+    if hojas.sin_soltar() {
+        if d == Vec2::ZERO {
+            hojas.solto();
+        }
+        d = Vec2::ZERO;
+    }
     let quieto = d == Vec2::ZERO;
     figura.reloj += time.delta_secs();
     if figura.andando == quieto {
@@ -1571,7 +1595,8 @@ fn caminar(
         }
     }
     if !quieto {
-        figura.rumbo = d.normalize();
+        // Con la cámara girada, arriba es lo que ella tiene delante.
+        figura.rumbo = tercera.rumbo(d.normalize());
         figura
             .mirada
             .girar((d.x, d.y), GIRA_EN_S, time.delta_secs());
@@ -1930,6 +1955,11 @@ pub(crate) fn hacer_lo_de_cada_dia(
         .single()
         .map(|t| a_px(&mapa.0, t.translation.truncate()))
         .unwrap_or_default();
+    // En el regreso no queda nada de lo de cada día de antes: lo que se
+    // cuida es el brote, y lo hace él (`brote::cuidar`).
+    if crate::regreso::es(&juego.partida) {
+        return;
+    }
     // En el laboratorio, el banco de medir: se abre como una hoja más.
     if crate::banco::a_mano(&juego.partida) {
         paneles.abrir_por(crate::banco::HOJA);
@@ -3864,6 +3894,21 @@ fn rumbo(mapa: &Mapa, desde: (f32, f32), zona: &str) -> Option<&'static str> {
     Some(rumbo_a(desde, hasta))
 }
 
+/// Hacia dónde queda una zona de esta hoja o, si es de otra, el paso por el
+/// que se sale hacia ella.
+fn hacia_donde(
+    p: &Partida,
+    mapa: &Mapa,
+    hojas: Option<&crate::hojas::Hojas>,
+    aqui: (f32, f32),
+    zona: &str,
+) -> Option<&'static str> {
+    rumbo(mapa, aqui, zona).or_else(|| {
+        let paso = hojas?.paso_hacia(p.guion.circulo, zona)?;
+        Some(rumbo_a(aqui, paso))
+    })
+}
+
 /// Hacia dónde queda un punto del mapa, dicho como lo diría alguien del Valle.
 fn rumbo_a(desde: (f32, f32), (x, y): (f32, f32)) -> &'static str {
     let (dx, dy) = (x - desde.0, y - desde.1);
@@ -3931,7 +3976,13 @@ const SITIOS_SIN_SITIO: [&str; 3] = ["mapa", "cualquiera", "sala"];
 
 /// Por dónde seguir, en un renglón: el sitio del cabo que falta y hacia
 /// dónde queda. Lo dice el narrador, sin cifras y sin contar qué va a pasar.
-fn texto_del_cabo(p: &Partida, mapa: &Mapa, aqui: (f32, f32), con_rumbo: bool) -> Option<String> {
+fn texto_del_cabo(
+    p: &Partida,
+    mapa: &Mapa,
+    aqui: (f32, f32),
+    con_rumbo: bool,
+    hojas: Option<&crate::hojas::Hojas>,
+) -> Option<String> {
     use yssa_core::pista::Pista;
     let hacia = |zona: &str| {
         let nombre = mapa.nombre_de_zona(zona);
@@ -3941,12 +3992,12 @@ fn texto_del_cabo(p: &Partida, mapa: &Mapa, aqui: (f32, f32), con_rumbo: bool) -
         if p.mundo.zona.as_deref() == Some(zona) {
             return "aquí mismo".to_owned();
         }
-        match rumbo(mapa, aqui, zona).filter(|_| con_rumbo) {
+        match hacia_donde(p, mapa, hojas, aqui, zona).filter(|_| con_rumbo) {
             Some(r) => format!("{nombre}, {r}"),
             None => nombre.to_owned(),
         }
     };
-    Some(match crate::agenda::cabo(p)? {
+    Some(match crate::regreso::cabo(p)? {
         // Si a ese sitio aún no se llega, lo que falta es abrirlo.
         Pista::Lugar(zona) => match crate::puertas::cerrada(p, zona) {
             Some(dice) => format!("Cabo suelto: {dice}"),
@@ -4102,7 +4153,7 @@ fn pintar_interfaz(
     terraza: Res<crate::terraza::Terraza>,
     progresion: Res<ProgresionDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
-    (vida, rutinas, oficio, cielo, espera, hojas, interiores, banco, luces, tablero): (
+    (vida, rutinas, oficio, cielo, espera, hojas, interiores, banco, luces, tablero, tercera): (
         Res<crate::vida::VidaDelValle>,
         Res<crate::vecindario::RutinasDelValle>,
         Res<crate::oficio::OficioDelValle>,
@@ -4113,6 +4164,7 @@ fn pintar_interfaz(
         Res<crate::banco::Banco>,
         Res<crate::matriz::Luces>,
         Res<crate::agenda::Tablero>,
+        Res<crate::tercera::Tercera>,
     ),
     ventana: Query<&Window>,
     mut textos: ParamSet<(
@@ -4167,7 +4219,7 @@ fn pintar_interfaz(
             s += &format!("\n{pasa}…");
         }
         for (e, quedan) in p.eventos_abiertos() {
-            let hacia = rumbo(mapa, aqui, &e.lugar)
+            let hacia = hacia_donde(p, mapa, Some(&hojas), aqui, &e.lugar)
                 .filter(|_| con_rumbo)
                 .map(|r| format!(", {r}"))
                 .unwrap_or_default();
@@ -4178,12 +4230,13 @@ fn pintar_interfaz(
             );
         }
         // Y por dónde seguir, para que nadie se quede sin saber adónde ir.
-        if let Some(cabo) = texto_del_cabo(p, mapa, aqui, con_rumbo) {
+        if let Some(cabo) = texto_del_cabo(p, mapa, aqui, con_rumbo, Some(&hojas)) {
             s += &format!("\n{cabo}");
         }
         // A la puerta de una casa: se entra pisando el felpudo.
         if hojas.en_el_valle()
             && !perfil.activo
+            && !crate::regreso::es(p)
             && let Some((_, nombre, _, _)) =
                 crate::interiores::puerta_a_mano(&interiores, mapa, aqui)
         {
@@ -4192,6 +4245,7 @@ fn pintar_interfaz(
         // Y por dónde se baja, mientras no se haya bajado.
         if hojas.en_el_valle()
             && !perfil.activo
+            && !crate::regreso::es(p)
             && let Some(abajo) = texto_de_lo_de_abajo(p, &perfil, aqui)
         {
             s += &format!("\n{abajo}");
@@ -4326,7 +4380,11 @@ fn pintar_interfaz(
         // Lo de cada día: lo que hay delante (una mata, un bancal) y, si
         // no, un quehacer, un rato con alguien, su historia.
         if !perfil.activo && dialogo.vacio() {
-            if crate::banco::a_mano(p) {
+            if crate::regreso::es(p) {
+                if let Some(que) = crate::brote::en_la_barra(p, mapa, aqui) {
+                    s = format!("{que}\n{s}");
+                }
+            } else if crate::banco::a_mano(p) {
                 s = format!("F  Ponerte al banco de medir\n{s}");
             } else if crate::contemplar::a_mano(p) {
                 s = format!("F  Mirar por la cubierta\n{s}");
@@ -4395,6 +4453,10 @@ fn pintar_interfaz(
                 s += "     C  agenda";
             }
             s += "     Esc  pausa     ?  recoger";
+            // En su renglón: la barra ya va llena.
+            if tercera.se_gira() {
+                s += &format!("\n{}", crate::tercera::AYUDA);
+            }
         }
         if pedida.0 != s {
             pedida.0 = s;
@@ -5176,9 +5238,9 @@ mod tests {
         let mut p = Partida::nueva(guion_del_circulo(), Mundo::default(), 7);
         let aqui = salida(&mapa);
         // Al empezar, el cabo lleva a un sitio con nombre y con rumbo.
-        let cabo = texto_del_cabo(&p, &mapa, aqui, true).expect("sin cabo al empezar");
+        let cabo = texto_del_cabo(&p, &mapa, aqui, true, None).expect("sin cabo al empezar");
         // Bajo techo se dice el sitio, pero no hacia dónde queda.
-        let dentro = texto_del_cabo(&p, &mapa, aqui, false).unwrap();
+        let dentro = texto_del_cabo(&p, &mapa, aqui, false, None).unwrap();
         assert!(!dentro.contains(", al "), "{dentro}");
         assert!(cabo.starts_with("Cabo suelto: "), "{cabo}");
         assert!(cabo.contains(", al "), "{cabo}");
@@ -5190,7 +5252,7 @@ mod tests {
             p.mundo.fichas.insert(f.clone());
         }
         p.mundo.a_lapiz.clear();
-        let cabo = texto_del_cabo(&p, &mapa, aqui, true).unwrap();
+        let cabo = texto_del_cabo(&p, &mapa, aqui, true, None).unwrap();
         assert!(cabo.contains("cuaderno"), "{cabo}");
     }
 
