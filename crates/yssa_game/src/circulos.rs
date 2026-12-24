@@ -112,10 +112,13 @@ fn pagina_del_final(nombre: &str, p: &Partida, se_puede_volver: bool) -> String 
     };
     s += "\n¿Y si fuéramos árboles?\n\nEnter  otro ciclo";
     if se_puede_volver {
-        s += "     R  volver al momento de decidir";
+        s += VOLVER;
     }
     s
 }
+
+/// La otra salida de un final temprano, junto a la de empezar otro ciclo.
+const VOLVER: &str = "     R  volver al momento de decidir";
 
 /// La portada del ciclo que empieza después de un final.
 const OTRO_CICLO: &str = "Otro ciclo\n\n«Vuelve todo. Pero no tú.»\n\nEl Valle empieza de nuevo, un lunes, en casa.\n\nEnter  seguir";
@@ -190,9 +193,9 @@ fn paso_algo(antes: &Partida, ahora: &Partida) -> bool {
 
 /// Aparta una copia de la partida mientras aún se puede acabar antes de
 /// tiempo: en la cápsula cerrada, desde el círculo 2 hasta que se vuelve.
-fn apartar_lo_de_antes(juego: Res<Juego>, mut trama: ResMut<Trama>) {
+fn apartar_lo_de_antes(juego: Res<Juego>, paneles: Res<Paneles>, mut trama: ResMut<Trama>) {
     let p = &juego.partida;
-    if trama.en_el_final || final_alcanzado(&p.mundo).is_some() {
+    if trama.en_el_final || paneles.a_pantalla_limpia() || final_alcanzado(&p.mundo).is_some() {
         return;
     }
     if !crate::hojas::encerrado(p) {
@@ -216,13 +219,23 @@ fn seguir_la_trama(
     mut paneles: ResMut<Paneles>,
     mut bitacora: ResMut<Bitacora>,
 ) {
-    if trama.en_el_final
+    // Quien pasa el final de largo a fuerza de Enter aún puede volver
+    // mientras lee la portada del otro ciclo.
+    let recien_empezado = trama
+        .antes
+        .as_ref()
+        .is_some_and(|a| a.guion.circulo > juego.partida.guion.circulo);
+    if (trama.en_el_final || recien_empezado)
+        && paneles.a_pantalla_limpia()
         && pulsadas.una(KeyCode::KeyR)
         && let Some(antes) = trama.antes.take()
     {
         // De vuelta a justo antes de decidir, con la decisión por tomar.
         juego.partida = *antes;
         juego.partida.mundo.quieto_segundos = 0.0;
+        if recien_empezado {
+            trama.colocar = Some(Colocar::EnLaCapsula);
+        }
         trama.en_el_final = false;
         paneles.pasar_pagina();
         return;
@@ -233,13 +246,13 @@ fn seguir_la_trama(
     if trama.en_el_final {
         // Se leyó el final: todo vuelve a empezar.
         trama.en_el_final = false;
-        trama.antes = None;
         let mundo = mundo_de_otro_ciclo(&juego.partida.mundo);
         juego.partida = Partida::nueva(guion_de(0, &mundo), mundo, 7);
         crate::objetivo::dar_por_vista(&mut juego.partida);
         trama.colocar = Some(Colocar::EnCasa);
         bitacora.retomar(Vec::new());
-        paneles.leer_a_pantalla_limpia(OTRO_CICLO.to_string());
+        let volver = trama.antes.as_ref().map_or("", |_| VOLVER);
+        paneles.leer_a_pantalla_limpia(format!("{OTRO_CICLO}{volver}"));
         return;
     }
     // Las últimas líneas se leen antes de pasar página.
@@ -455,6 +468,24 @@ mod tests {
             app.world_mut()
                 .resource_mut::<Paneles>()
                 .leer_a_pantalla_limpia(texto);
+            app.world_mut()
+                .resource_mut::<crate::teclas::Pulsadas>()
+                .pulsar(KeyCode::KeyR);
+            app.update();
+            assert_eq!(hechos(&app), antes, "{accion}");
+            // Y también desde la portada del otro ciclo, si se pasó de largo.
+            app.world_mut()
+                .resource_mut::<crate::teclas::Pulsadas>()
+                .vaciar();
+            app.update();
+            app.world_mut()
+                .resource_mut::<Juego>()
+                .partida
+                .hacer(accion);
+            app.update();
+            pagina(&mut app).expect("el final");
+            app.update();
+            assert_eq!(app.world().resource::<Juego>().partida.guion.circulo, 0);
             app.world_mut()
                 .resource_mut::<crate::teclas::Pulsadas>()
                 .pulsar(KeyCode::KeyR);
