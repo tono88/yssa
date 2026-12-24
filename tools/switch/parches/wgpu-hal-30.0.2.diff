@@ -1,0 +1,131 @@
+--- x/Cargo.toml
++++ x/Cargo.toml
+@@ -335,7 +335,12 @@
+ optional = true
+ default-features = false
+ 
+-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.khronos-egl]
++[target.'cfg(target_os = "horizon")'.dependencies.khronos-egl]
++version = "6"
++features = ["static", "no-pkg-config"]
++optional = true
++
++[target.'cfg(not(any(target_arch = "wasm32", target_os = "horizon")))'.dependencies.khronos-egl]
+ version = "6"
+ features = ["dynamic"]
+ optional = true
+--- x/build.rs
++++ x/build.rs
+@@ -8,6 +8,8 @@
+         webgl: { all(target_arch = "wasm32", not(target_os = "emscripten"), gles) },
+         Emscripten: { all(target_os = "emscripten", gles) },
+         dx12: { all(target_os = "windows", feature = "dx12") },
++        // EGL va enlazado con el programa, no en una biblioteca aparte.
++        egl_static: { any(all(target_os = "emscripten", gles), all(target_os = "horizon", gles)) },
+         gles: { all(feature = "gles") },
+         // Within the GL ES backend, use `std` and be Send + Sync only if we are using a target
+         // that, among the ones where the GL ES backend is supported, has `std`.
+@@ -22,7 +24,7 @@
+             )
+         ) },
+         metal: { all(target_vendor = "apple", feature = "metal") },
+-        vulkan: { all(not(target_arch = "wasm32"), feature = "vulkan") },
++        vulkan: { all(not(target_arch = "wasm32"), not(target_os = "horizon"), feature = "vulkan") },
+         drm: { all(
+             feature = "drm",
+             any(target_os = "linux", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd")
+--- x/src/gles/egl.rs
++++ x/src/gles/egl.rs
+@@ -7,7 +7,8 @@
+ use parking_lot::{MappedMutexGuard, Mutex, MutexGuard, RwLock};
+ 
+ /// The amount of time to wait while trying to obtain a lock to the adapter context
+-const CONTEXT_LOCK_TIMEOUT_SECS: u64 = 6;
++// En la consola, compilar los sombreados de golpe puede tardar bastante más.
++const CONTEXT_LOCK_TIMEOUT_SECS: u64 = if cfg!(target_os = "horizon") { 180 } else { 6 };
+ 
+ const EGL_CONTEXT_FLAGS_KHR: i32 = 0x30FC;
+ const EGL_CONTEXT_OPENGL_DEBUG_BIT_KHR: i32 = 0x0001;
+@@ -23,10 +24,10 @@
+ const EGL_GL_COLORSPACE_KHR: u32 = 0x309D;
+ const EGL_GL_COLORSPACE_SRGB_KHR: u32 = 0x3089;
+ 
+-#[cfg(not(Emscripten))]
++#[cfg(not(egl_static))]
+ type EglInstance = khronos_egl::DynamicInstance<khronos_egl::EGL1_4>;
+ 
+-#[cfg(Emscripten)]
++#[cfg(egl_static)]
+ type EglInstance = khronos_egl::Instance<khronos_egl::Static>;
+ 
+ type EglLabel = *const ffi::c_void;
+@@ -146,7 +147,9 @@
+                 }
+                 // Android emulator can't natively present either.
+                 let tier_threshold =
+-                    if cfg!(target_os = "android") || cfg!(windows) || cfg!(target_env = "ohos") {
++                    if cfg!(any(target_os = "android", target_os = "horizon"))
++                        || cfg!(windows)
++                        || cfg!(target_env = "ohos") {
+                         1
+                     } else {
+                         2
+@@ -725,11 +728,11 @@
+         use raw_window_handle::RawDisplayHandle as Rdh;
+ 
+         profiling::scope!("Init OpenGL (EGL) Backend");
+-        #[cfg(Emscripten)]
++        #[cfg(egl_static)]
+         let egl_result: Result<EglInstance, khronos_egl::Error> =
+             Ok(khronos_egl::Instance::new(khronos_egl::Static));
+ 
+-        #[cfg(not(Emscripten))]
++        #[cfg(not(egl_static))]
+         let egl_result = if cfg!(windows) {
+             unsafe {
+                 khronos_egl::DynamicInstance::<khronos_egl::EGL1_4>::load_required_from_filename(
+@@ -760,10 +763,10 @@
+             client_ext_str.split_whitespace().collect::<Vec<_>>()
+         );
+ 
+-        #[cfg(not(Emscripten))]
++        #[cfg(not(egl_static))]
+         let egl1_5 = egl.upcast::<khronos_egl::EGL1_5>();
+ 
+-        #[cfg(Emscripten)]
++        #[cfg(egl_static)]
+         let egl1_5: Option<&Arc<EglInstance>> = Some(&egl);
+ 
+         let (display, wsi_kind) = match (desc.display.map(|d| d.as_raw()), egl1_5) {
+@@ -843,7 +846,9 @@
+                 .map_err(instance_err("failed to get XCB display"))?;
+                 (display, WindowKind::X11)
+             }
+-            x if client_ext_str.contains("EGL_MESA_platform_surfaceless") => {
++            x if !cfg!(target_os = "horizon")
++                && client_ext_str.contains("EGL_MESA_platform_surfaceless") =>
++            {
+                 log::debug!(
+                     "No (or unknown) windowing system ({x:?}) present. Using surfaceless platform"
+                 );
+@@ -1309,6 +1314,7 @@
+                     if cfg!(any(
+                         target_os = "android",
+                         target_os = "macos",
++                        target_os = "horizon",
+                         target_env = "ohos"
+                     )) || cfg!(windows)
+                         || self.wsi.kind == WindowKind::AngleX11
+@@ -1333,10 +1339,10 @@
+                 }
+                 attributes.push(khronos_egl::ATTRIB_NONE as i32);
+ 
+-                #[cfg(not(Emscripten))]
++                #[cfg(not(egl_static))]
+                 let egl1_5 = self.egl.instance.upcast::<khronos_egl::EGL1_5>();
+ 
+-                #[cfg(Emscripten)]
++                #[cfg(egl_static)]
+                 let egl1_5: Option<&Arc<EglInstance>> = Some(&self.egl.instance);
+ 
+                 // Careful, we can still be in 1.4 version even if `upcast` succeeds
