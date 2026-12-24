@@ -419,6 +419,8 @@ fn a_lo_suyo(
         && !perfil.ocupado()
         && !perfil.en_camara
         && !partida.terminada()
+        // Quien está quieto porque la historia se lo pide, a lo suyo está.
+        && !partida.la_quietud_lleva_a_algo()
         // Con una cita a punto de pasarse no se le quita el tiempo a nadie.
         && partida
             .eventos_abiertos()
@@ -510,6 +512,11 @@ fn vigilar(
             }
         }
         Fase::Ronda(r) => {
+            if p.la_quietud_lleva_a_algo() {
+                // Al silencio que pide la historia no lo interrumpe nada.
+                e.fase = Fase::Nada;
+                return;
+            }
             // Mientras se lee o se habla, espera donde está.
             if !libre && !a_cubierto {
                 return;
@@ -1416,6 +1423,45 @@ mod tests {
         let mut p = Paneles::default();
         p.abrir_por(0);
         assert!(!libre(&p, &Dialogo::default()));
+    }
+
+    #[test]
+    fn a_quien_calla_porque_la_historia_lo_pide_no_le_sale_nada() {
+        let perfil = crate::grieta::Perfil::nuevo();
+        // El final sin pulsos, la casa de madera y la hora del silencio.
+        for (circulo, zona, hechos) in [
+            (
+                6,
+                "patio_del_viajero",
+                &["un_nudo_nuevo", "llego_un_sabado"][..],
+            ),
+            (6, "cobertizo", &["caja_de_guerreros"][..]),
+            (1, "taller_arno", &["consejo"][..]),
+        ] {
+            let mut p = crate::valle::juego_de_circulo(circulo).partida;
+            p.mundo.zona = Some(zona.into());
+            let sale = |p: &Partida| {
+                a_lo_suyo(
+                    p,
+                    &Vista::Valle,
+                    &Paneles::default(),
+                    &Dialogo::default(),
+                    &perfil,
+                )
+            };
+            p.mundo.quieto_segundos = 3.0;
+            assert!(sale(&p), "{zona}: aún no pide nada");
+            p.mundo
+                .hechos
+                .extend(hechos.iter().map(|h| (*h).to_owned()));
+            for quieto in [0.1, 3.0, 14.0, 20.0] {
+                p.mundo.quieto_segundos = quieto;
+                assert!(!sale(&p), "{zona} a los {quieto} s");
+            }
+            // Andando, en cambio, la tensión sigue.
+            p.mundo.quieto_segundos = 0.0;
+            assert!(sale(&p), "{zona}: andando");
+        }
     }
 
     #[test]
