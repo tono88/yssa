@@ -851,7 +851,11 @@ mod tests {
         // en el objetivo, también a primera hora de la mañana.
         let hojas = Hojas::nuevas(crate::valle::cargar_mapa());
         let mapa = &hojas.mapas()[crate::hojas::VALLE];
-        for (circulo, id) in [(0, "rel_algo_muy_largo"), (2, "rel_una_lampara_de_mas")] {
+        for (circulo, id) in [
+            (0, "rel_algo_muy_largo"),
+            (1, "rel_la_hora_de_quien"),
+            (2, "rel_una_lampara_de_mas"),
+        ] {
             let mut p = partida(circulo);
             let r = p
                 .guion

@@ -999,14 +999,17 @@ pub(crate) fn elenco_en_escena(
         let hueco = escena.len() as f32 * 44.0;
         escena.push((quien.to_owned(), mapa.caminable_cerca(cx + hueco, cy)));
     }
-    // Emil sube al mirador todas las tardes: de 12 a 24 se le encuentra ahí.
-    let hora = partida.instante_visible().hora.0;
-    if hora >= 12
-        && anda_por_el_valle("emil")
-        && !escena.iter().any(|(q, _)| q == "emil")
-        && let Some((cx, cy)) = centro_de(mapa, "mirador")
-    {
-        escena.push(("emil".into(), mapa.caminable_cerca(cx + 52.0, cy)));
+    // A quien solo falta para que empiece una escena de aquí se le ve venir,
+    // aunque su rutina lo tenga en otra parte.
+    for quien in crate::hojas::solo_falta_que_venga(partida) {
+        if !anda_por_el_valle(quien) || escena.iter().any(|(q, _)| q == quien) {
+            continue;
+        }
+        let zona = partida.mundo.zona.as_deref();
+        if let Some((cx, cy)) = zona.and_then(|z| centro_de(mapa, z)) {
+            let hueco = 40.0 + escena.len() as f32 * 44.0;
+            escena.push((quien.to_owned(), mapa.caminable_cerca(cx + hueco, cy)));
+        }
     }
     // Quien no lleva rutina está donde el guion lo pide: en la zona en la
     // que anda el narrador, a un par de pasos de su centro.
@@ -1042,6 +1045,16 @@ pub(crate) fn elenco_en_escena(
             let hueco = escena.len() as f32 * 44.0;
             escena.push((r.con.clone(), mapa.caminable_cerca(cx + hueco, cy)));
         }
+    }
+    // Emil sube al mirador todas las tardes: de 12 a 24 se le encuentra ahí,
+    // si nadie lo espera en otra parte.
+    let hora = partida.instante_visible().hora.0;
+    if hora >= 12
+        && anda_por_el_valle("emil")
+        && !escena.iter().any(|(q, _)| q == "emil")
+        && let Some((cx, cy)) = centro_de(mapa, "mirador")
+    {
+        escena.push(("emil".into(), mapa.caminable_cerca(cx + 52.0, cy)));
     }
     escena
 }
@@ -5252,6 +5265,78 @@ mod tests {
             .and_then(|z| z.forma.centro())
             .unwrap();
         assert!((centro.0 - x).hypot(centro.1 - y) < 400.0);
+    }
+
+    /// Cada escena de los círculos con el Valle vivo que pide a alguien
+    /// cerca: cuando ya solo falta esa persona, está ahí. Mara no tiene el
+    /// sótano en su rutina, ni Emil la plaza de noche.
+    #[test]
+    fn a_quien_espera_una_escena_se_le_encuentra_alli() {
+        let hojas = crate::hojas::Hojas::nuevas(cargar_mapa());
+        let mut vistas = Vec::new();
+        for circulo in 0..=2 {
+            let g = crate::circulos::guion_de(circulo, &Default::default());
+            for e in &g.escenas {
+                let pide = e.cuando.pide_cerca();
+                if pide.is_empty() {
+                    continue;
+                }
+                let mut p = Partida::nueva(g.clone(), Default::default(), 23);
+                p.mundo.circulo_abierto = circulo;
+                cumplir(&mut p.mundo, &e.cuando);
+                let zona = e.cuando.zona_pedida().unwrap_or(&e.lugar).to_owned();
+                p.mundo.zona = Some(zona.clone());
+                let (hoja, centro) = hojas.sitio_de(&zona).unwrap();
+                let mapa = &hojas.mapas()[hoja];
+                let escena = elenco_en_escena(&p, mapa, &[], centro);
+                for quien in pide {
+                    if !anda_por_el_valle(quien) {
+                        continue;
+                    }
+                    let (_, (x, y)) = escena
+                        .iter()
+                        .find(|(q, _)| q == quien)
+                        .unwrap_or_else(|| panic!("{}: falta {quien}", e.id));
+                    assert!(
+                        (x - centro.0).hypot(y - centro.1) < CERCA_PX,
+                        "{}: {quien} queda lejos",
+                        e.id
+                    );
+                    vistas.push(e.id.clone());
+                }
+            }
+        }
+        for id in ["fracaso_de_escala", "fiesta_emil"] {
+            assert!(vistas.iter().any(|v| v == id), "{id}");
+        }
+    }
+
+    /// Da por cumplido todo lo que pide una condición, menos la compañía.
+    fn cumplir(mundo: &mut yssa_core::guion::Mundo, cond: &yssa_core::guion::Cond) {
+        use yssa_core::guion::Cond;
+        match cond {
+            Cond::Todas(v) => v.iter().for_each(|c| cumplir(mundo, c)),
+            Cond::Cuando(c) => cumplir(mundo, c),
+            Cond::Hizo(h) => {
+                mundo.hechos.insert(h.clone());
+            }
+            Cond::TieneFicha(f) => {
+                mundo.fichas.insert(f.clone());
+            }
+            Cond::Tiene(h) => {
+                mundo.habilidades.insert(h.clone());
+            }
+            Cond::Momento {
+                semana, dia, desde, ..
+            } => {
+                mundo.instante = Some(yssa_core::guion::Instante {
+                    semana: *semana,
+                    dia: *dia,
+                    hora: *desde,
+                });
+            }
+            _ => {}
+        }
     }
 
     #[test]
