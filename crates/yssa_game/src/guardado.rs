@@ -103,7 +103,16 @@ pub struct Guardado {
 /// Los tramos sueltos llevan cada uno la suya.
 fn ranura(pedido: impl Fn(&str) -> Option<String>) -> Option<String> {
     if [
-        "dia", "hora", "inicio", "perfil", "gente", "circulo", "llevo", "hechos", "fichas",
+        "dia",
+        "hora",
+        "inicio",
+        "perfil",
+        "gente",
+        "circulo",
+        "llevo",
+        "hechos",
+        "fichas",
+        "encuentro",
     ]
     .iter()
     .any(|p| pedido(p).is_some())
@@ -326,6 +335,7 @@ const RANURA_DE_OPCIONES: &str = "opciones";
 pub struct Opciones {
     pub reducir_movimiento: Option<bool>,
     pub volumen: Option<u8>,
+    pub amenazas: Option<u8>,
 }
 
 pub fn opciones() -> Opciones {
@@ -339,9 +349,10 @@ pub fn opciones() -> Opciones {
 fn guardar_las_opciones(
     movimiento: Res<Movimiento>,
     volumen: Res<Volumen>,
-    mut antes: Local<Option<(bool, u8)>>,
+    tension: Res<crate::inercia::Tension>,
+    mut antes: Local<Option<(bool, u8, u8)>>,
 ) {
-    let ahora = (movimiento.reducido, volumen.paso());
+    let ahora = (movimiento.reducido, volumen.paso(), *tension as u8);
     let Some(previo) = antes.replace(ahora) else {
         return;
     };
@@ -354,6 +365,9 @@ fn guardar_las_opciones(
     }
     if previo.1 != ahora.1 {
         o.volumen = Some(ahora.1);
+    }
+    if previo.2 != ahora.2 {
+        o.amenazas = Some(ahora.2);
     }
     if let Ok(texto) = ron::to_string(&o) {
         let _ = almacen::escribir(RANURA_DE_OPCIONES, &texto);

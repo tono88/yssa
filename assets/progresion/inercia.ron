@@ -1,0 +1,114 @@
+// Lo que en cada círculo no reconoce al narrador, porque lleva otra hora.
+// Lo leen `yssa_core::inercia` y `inercia.rs`. Ver LEEME.md, «La inercia».
+//
+// El Valle (círculo 0) no tiene: es su casa y su hora.
+//
+// Textos: propuesta de programación, pendientes de guion. Sin cifras, y sin
+// contar lo que el guion todavía no ha contado (hasta el círculo 3,
+// «árboles»). El narrador no cambia: lo que cambia es si lo ven.
+(
+    amenazas: [
+        Amenaza(
+            circulo: 1,
+            elemento: Polvo,
+            nombre: "El polvo que brilla",
+            porque: "El sedimento no está muerto del todo. Guarda la hora de los árboles, y en esa hora yo todavía estoy donde estaba antes.",
+            como: "Va a donde estabas. Llévalo detrás y deja que te pase cerca sin tocarte.",
+            viene: "Algo se levanta del suelo y sigue mis pasos, un poco tarde.",
+            tras: ["dos_relojes", "ocho_por_ciento", "fracaso_de_escala"],
+            reconoce: [
+                "Se posó a mi lado. No me buscaba a mí. Buscaba dónde había estado.",
+                "Esta vez giró antes de llegar. Alguna parte de él ya sabe que me muevo.",
+                "Me rodeó sin tocarme, como el agua a una piedra. Ya tengo un sitio en su hora.",
+            ],
+            fuera: "Cuando me lo sacudí de la ropa, la luz ya estaba en otro sitio.",
+            minutos: 90,
+            dias: 0,
+        ),
+        Amenaza(
+            circulo: 2,
+            elemento: Onda,
+            nombre: "La onda larga",
+            porque: "Las curvas de Emil no son solo un dibujo. Cruzan el salón de lado a lado, y arrastran lo que se mueve cuando ellas pasan.",
+            como: "Cuando te alcance la onda, quédate quieto (Espacio). De lo que cae sobre ti, apártate.",
+            viene: "El suelo sube y baja, muy despacio. Viene una onda larga.",
+            tras: ["factor_millon", "firma_de_mara", "tres_condiciones"],
+            reconoce: [
+                "Me pasó por encima y no me movió. Hay que quedarse quieto para que te cuente entre lo que está.",
+                "Pude contar las subidas. No era ruido: tenía un orden.",
+                "La esperé parado, y pasó como pasa alguien que te conoce. Emil dirá que es una casualidad.",
+            ],
+            fuera: "Me llevó un buen trecho sin que me diera cuenta. Volver a donde estaba costó un rato largo.",
+            minutos: 90,
+            dias: 0,
+        ),
+        Amenaza(
+            circulo: 3,
+            elemento: Enjambre,
+            nombre: "Los que pasan deprisa",
+            porque: "Son los míos. Cruzan la estación, cambian de turno, se casan. A esta hora yo soy un mueble, y ellos una raya.",
+            como: "Se ve una línea donde van a pasar. Apártate lo justo: que pasen cerca.",
+            viene: "Algo se agita alrededor de la cápsula, como polvo con prisa.",
+            tras: ["mensajes_desordenados", "nadie_la_vio", "me_vio"],
+            reconoce: [
+                "Uno se detuvo. Para él habrá sido una tarde entera delante de mi asiento.",
+                "Dejaron un pasillo a mi alrededor. Alguien les habrá dicho que aquí hay una persona.",
+                "Pasan sin rozarme. Debe de haber padres que les enseñan a sus hijos por dónde no se corre.",
+            ],
+            fuera: "Me perdí entre ellos. Cuando volví a encontrar el asiento, abajo habían pasado días.",
+            minutos: 0,
+            dias: 11,
+        ),
+        Amenaza(
+            circulo: 4,
+            elemento: Manga,
+            nombre: "Lo que pasa por encima",
+            porque: "Una manga, el borde de un cuaderno. Nadie lo hace con mala intención. Se apoyan en su mesa, y en su mesa estoy yo.",
+            como: "Primero llega la sombra. Busca el pliegue y deja que la tela pase por los lados.",
+            viene: "Se va la luz de un lado de la cubierta. Algo muy grande se está acercando.",
+            tras: ["familia", "nora_y_la_herida", "la_cinta_amarilla"],
+            reconoce: [
+                "La tela se levantó un poco antes de llegar. Quizá fue el aire.",
+                "Ada recogió la manga con la otra mano. Lo hizo sin mirar, como quien cuida una taza llena.",
+                "Se inclinan de otra manera. Antes de apoyarse, miran.",
+            ],
+            fuera: "La cápsula se corrió con la tela. Hasta que la enderecé, abajo pasaron días.",
+            minutos: 0,
+            dias: 11,
+        ),
+        Amenaza(
+            circulo: 5,
+            elemento: Circulos,
+            nombre: "Los círculos sin borde",
+            porque: "Dibujé uno, y otro más grande, por pura inercia. No paran. Cada uno me deja fuera del siguiente.",
+            como: "Crecen desde el centro y todos están abiertos por algún lado. Ponte donde se abren.",
+            viene: "La libreta sigue dibujando sola. Los círculos se salen de la hoja.",
+            tras: ["verde", "pariente_lejano", "el_limite_de_los_radios"],
+            reconoce: [
+                "Lo dejé pasar por donde estaba abierto. Un círculo también es una puerta.",
+                "Dejé de contar cuántos quedaban. Entonces fueron más despacio.",
+                "No tienen borde, y aun así quepo. Eso no lo dice ninguna ecuación.",
+            ],
+            fuera: "Me quedé en el margen de la hoja, mirándolos crecer. Abajo pasaron días.",
+            minutos: 0,
+            dias: 11,
+        ),
+        Amenaza(
+            circulo: 6,
+            elemento: Luz,
+            nombre: "La luz que vigila",
+            porque: "La pusieron para cuidar la meseta, y busca a quien no está en su lista. Yo salí de la lista antes de que nacieran quienes la escribieron.",
+            como: "Empuja a quien se escabulle. Entra en la luz y quédate quieto (Espacio) hasta que te lea.",
+            viene: "Una luz roja recorre el suelo. Pasa por todos y sigue. Luego vuelve.",
+            tras: ["el_archivo", "se_fue_el_viajero_escena", "un_nudo_nuevo"],
+            reconoce: [
+                "Se quedó un momento sobre mí. Después siguió. Alguien habrá apuntado un nombre.",
+                "Llevo toda la vida mirando sin que me miren. No es tan difícil estarse quieto.",
+                "Dejé que me viera entero. La luz se apagó sola, como en una casa cuando ya han llegado todos.",
+            ],
+            fuera: "Me escondí hasta que se fue. Nadie me perseguía, y aun así se me hizo tarde.",
+            minutos: 90,
+            dias: 0,
+        ),
+    ],
+)

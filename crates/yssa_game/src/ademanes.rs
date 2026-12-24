@@ -844,6 +844,7 @@ impl Plugin for AdemanesPlugin {
                 intercalar
                     .after(crate::teclas::leer)
                     .after(crate::interfaz::atender_pausa)
+                    .after(crate::inercia::llevar)
                     .run_if(resource_exists::<crate::hojas::Hojas>),
             )
             .add_systems(

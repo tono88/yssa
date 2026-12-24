@@ -191,23 +191,23 @@ fn paso_algo(antes: &Partida, ahora: &Partida) -> bool {
     cuanto(antes) != cuanto(ahora) || !aprendio_lo_mismo(antes, ahora)
 }
 
-/// Si las dos partidas saben lo mismo de la matriz de luces: las palabras,
-/// los ejemplos vistos y lo apuntado, que no son hechos ni fichas y también
-/// cuestan días.
+/// Si las dos partidas saben lo mismo de la matriz de luces (las palabras,
+/// los ejemplos vistos y lo apuntado) y las reconoce lo mismo de la inercia:
+/// no son hechos ni fichas y también cuestan días.
 fn aprendio_lo_mismo(una: &Partida, otra: &Partida) -> bool {
-    let de_la_matriz = |p: &'_ Partida| {
+    let de_lo_aprendido = |p: &'_ Partida| {
         p.mundo
             .claves
             .iter()
-            .filter(|(k, _)| k.starts_with("mat_"))
+            .filter(|(k, _)| k.starts_with("mat_") || k.starts_with("in_"))
             .count()
     };
-    de_la_matriz(una) == de_la_matriz(otra)
+    de_lo_aprendido(una) == de_lo_aprendido(otra)
         && otra
             .mundo
             .claves
             .iter()
-            .filter(|(k, _)| k.starts_with("mat_"))
+            .filter(|(k, _)| k.starts_with("mat_") || k.starts_with("in_"))
             .all(|(k, v)| una.mundo.claves.get(k) == Some(v))
 }
 

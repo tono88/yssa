@@ -13,6 +13,7 @@ pub mod contemplacion;
 pub mod encendido;
 pub mod fauna;
 pub mod guion;
+pub mod inercia;
 pub mod interfaz;
 pub mod laboratorio;
 pub mod luz;
