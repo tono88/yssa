@@ -26,8 +26,21 @@ mod tests {
     #[test]
     fn en_la_demo_no_se_salta_de_capitulo() {
         for p in [
-            "circulo", "inicio", "dia", "hora", "hechos", "fichas", "llevo", "perfil", "tramo",
-            "gente", "depurar", "mirado", "cel",
+            "circulo",
+            "inicio",
+            "dia",
+            "hora",
+            "hechos",
+            "fichas",
+            "llevo",
+            "perfil",
+            "tramo",
+            "gente",
+            "depurar",
+            "mirado",
+            "cel",
+            "encuentro",
+            "inercia",
         ] {
             assert!(!se_atiende(p, true), "{p}");
             assert!(se_atiende(p, false), "{p}");

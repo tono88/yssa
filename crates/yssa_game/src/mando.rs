@@ -9,7 +9,7 @@
 //! |---|---|---|
 //! | Palanca izquierda, cruceta | andar | elegir, pasar hoja |
 //! | A | mirar de cerca, hablar | seguir, aceptar |
-//! | B | saltar (de perfil) | cerrar, volver |
+//! | B | saltar (de perfil), quedarse quieto | cerrar, volver |
 //! | X | lo que no tiene vuelta | igual |
 //! | Y | hacer | llevar la ficha a la vista |
 //! | L | mirar por la cámara | dejarlo |
@@ -78,6 +78,8 @@ struct Delante {
     decision: bool,
     /// Mirando desde la mesa.
     acoplado: bool,
+    /// Ante lo que no reconoce al narrador (`inercia.rs`): B es quedarse quieto.
+    roce: bool,
     /// En una grieta o dentro de una cámara: se salta o se espera.
     abajo: bool,
 }
@@ -120,6 +122,7 @@ fn tecla_de(entrada: usize, d: &Delante) -> Option<KeyCode> {
         A => KeyE,
         B if d.portada => return None,
         B if d.pausa => Escape,
+        B if d.roce => Space,
         B if d.pagina => Enter,
         B if d.en_la_matriz => Backspace,
         B if d.cuaderno.is_some() => Tab,
@@ -167,7 +170,7 @@ fn entradas(m: &EstadoDelMando, antes: &[bool; ENTRADAS]) -> [bool; ENTRADAS] {
 /// La tecla que apretó cada entrada: al soltarla se suelta la misma, aunque
 /// mientras tanto haya cambiado lo que hay delante.
 #[derive(Resource, Default)]
-struct Apretadas {
+pub(crate) struct Apretadas {
     antes: [bool; ENTRADAS],
     teclas: [Option<KeyCode>; ENTRADAS],
 }
@@ -204,7 +207,11 @@ pub(crate) fn del_mando_al_teclado(
     mut apretadas: ResMut<Apretadas>,
     (pausa, paneles, dialogo): (Res<Pausa>, Res<Paneles>, Res<Dialogo>),
     (vista, perfil, juego): (Res<Vista>, Res<Perfil>, Res<Juego>),
-    (luces, cubierta): (Res<crate::matriz::Luces>, Res<crate::contemplar::Cubierta>),
+    (luces, cubierta, encuentro): (
+        Res<crate::matriz::Luces>,
+        Res<crate::contemplar::Cubierta>,
+        Res<crate::inercia::Encuentro>,
+    ),
     ventana: Query<Entity, With<PrimaryWindow>>,
     mut teclas: MessageWriter<KeyboardInput>,
 ) {
@@ -224,6 +231,7 @@ pub(crate) fn del_mando_al_teclado(
         cubierta: cubierta_a_la_vista,
         decision: cubierta_a_la_vista && cubierta.decidiendo(),
         acoplado: *vista == Vista::Acoplado,
+        roce: encuentro.en_curso(),
         abajo: perfil.activo || perfil.en_camara,
     };
     for (key_code, state) in apretadas.pasar(&mando, &delante) {
@@ -246,15 +254,17 @@ pub(crate) fn del_mando_al_teclado(
 
 /// El nombre del botón que hace lo de esa tecla (o grupo de teclas) en un
 /// rótulo de los de «tecla  acción».
+///
+/// Sin flechas dibujadas: las letras del juego no las tienen.
 fn boton_de(tecla: &str) -> Option<&'static str> {
     Some(match tecla {
         "WASD o flechas" | "WASD, flechas o arrastrar" | "WASD" | "W A S D" => "Palanca",
-        "W S" => "↑ ↓",
-        "A D" => "← →",
-        "W" => "↑",
-        "S" => "↓",
-        "A" => "←",
-        "D" => "→",
+        "W S" => "Arriba, abajo",
+        "A D" => "Izq., der.",
+        "W" => "Arriba",
+        "S" => "Abajo",
+        "A" => "Izq.",
+        "D" => "Der.",
         "E" | "Enter" => "A",
         "F" | "L" | "R" | "espacio" => "Y",
         "Q" => "L",
@@ -267,15 +277,16 @@ fn boton_de(tecla: &str) -> Option<&'static str> {
         "G" => "R",
         "C" => "Clic izq.",
         "?" => "Clic der.",
-        "Z X" => "Palanca der. ← →",
-        "V" => "Palanca der. ↑",
+        "Z X" => "Palanca der.",
+        "V" => "Palanca der. arriba",
         _ => return None,
     })
 }
 
 /// Las teclas nombradas dentro de una frase.
-const EN_UNA_FRASE: [(&str, &str); 12] = [
+const EN_UNA_FRASE: [(&str, &str); 13] = [
     ("(Tab)", "(−)"),
+    ("(Espacio)", "(B)"),
     ("(E)", "(A)"),
     ("(F)", "(Y)"),
     ("(L)", "(Y)"),
@@ -527,7 +538,7 @@ mod tests {
         );
         assert_eq!(
             con_botones("W S  elegir     Enter  cambiar     Esc  seguir"),
-            "↑ ↓  elegir     A  cambiar     +  seguir"
+            "Arriba, abajo  elegir     A  cambiar     +  seguir"
         );
         assert_eq!(
             con_botones("Esto no tiene vuelta.   X  hacerlo     Enter  dejarlo"),
@@ -542,6 +553,10 @@ mod tests {
             "Junta fichas (A). Átalas en el cuaderno (−)."
         );
         assert_eq!(con_botones("T  esperar a su hora"), "Y  esperar a su hora");
+        assert_eq!(
+            con_botones("Quédate quieto (Espacio).\nWASD  andar     Espacio  quedarse quieto"),
+            "Quédate quieto (B).\nPalanca  andar     B  quedarse quieto"
+        );
         // Lo que no nombra teclas se queda igual, y dos veces es como una.
         for t in ["A veces, de noche, baja.", "E", "X  hacerlo"] {
             assert_eq!(con_botones(t), t);
@@ -556,7 +571,16 @@ mod tests {
         for n in 0..=crate::circulos::ULTIMO {
             let texto = crate::circulos::portada(&crate::circulos::guion_de(n, &mundo));
             let leido = con_botones(&texto);
-            for tecla in ["Tab", "Enter", "WASD", "Esc ", "(E)", "(F)", "(L)"] {
+            for tecla in [
+                "Tab",
+                "Enter",
+                "WASD",
+                "Esc ",
+                "(E)",
+                "(F)",
+                "(Q)",
+                "(Espacio)",
+            ] {
                 assert!(!leido.contains(tecla), "{n}: {tecla}: {leido}");
             }
         }
