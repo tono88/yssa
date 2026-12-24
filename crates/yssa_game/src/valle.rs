@@ -4282,7 +4282,7 @@ fn pintar_interfaz(
             .to_owned();
         // El tiempo que hace, si hay algo que contar; abajo no se sabe.
         let tiempo = cielo.tiempo().nombre();
-        if !tiempo.is_empty() && !perfil.activo && !hojas.bajo_techo() {
+        if !tiempo.is_empty() && !perfil.activo && hojas.a_la_intemperie(p) {
             s += &format!(" · {tiempo}");
         }
         // Dentro de una casa no se sabe hacia dónde queda nada.

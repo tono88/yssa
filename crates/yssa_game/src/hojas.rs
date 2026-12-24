@@ -336,6 +336,12 @@ impl Hojas {
         self.actual == INTERIORES
     }
 
+    /// Si el narrador está donde el tiempo le toca: ni en una casa ni en la
+    /// cápsula cerrada.
+    pub(crate) fn a_la_intemperie(&self, partida: &Partida) -> bool {
+        !self.bajo_techo() && !encerrado(partida)
+    }
+
     /// Empieza el cambio a otra hoja, para aparecer en un punto suyo (en px
     /// de esa hoja). Si ya hay un cambio en marcha, no hace nada.
     pub(crate) fn ir(&mut self, a: usize, local: (f32, f32)) {
@@ -1123,6 +1129,16 @@ mod tests {
             m.zona_en(fuera.0, fuera.1).map(|z| z.id.as_str()),
             Some("meseta")
         );
+    }
+
+    #[test]
+    fn en_la_capsula_cerrada_no_gotea_ni_corre_aire() {
+        let h = hojas();
+        let g = crate::circulos::guion_de(2, &Default::default());
+        let mut p = Partida::nueva(g, Default::default(), 7);
+        assert!(h.a_la_intemperie(&p));
+        p.mundo.hechos.insert("entro_en_la_capsula".into());
+        assert!(!h.a_la_intemperie(&p));
     }
 
     #[test]

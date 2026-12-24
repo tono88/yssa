@@ -123,7 +123,7 @@ fn leer_el_cielo(
     time: Res<Time>,
     juego: Res<Juego>,
     luz: Res<LuzDelDia>,
-    (vista, perfil): (Res<Vista>, Res<Perfil>),
+    (vista, perfil, hojas): (Res<Vista>, Res<Perfil>, Res<crate::hojas::Hojas>),
     mut bitacora: ResMut<Bitacora>,
     mut cielo: ResMut<ClimaDelValle>,
 ) {
@@ -140,6 +140,7 @@ fn leer_el_cielo(
         if cielo.antes.is_some()
             && *vista == Vista::Valle
             && !perfil.en_camara
+            && hojas.a_la_intemperie(&juego.partida)
             && let Some(nota) = ahora.tiempo.al_empezar()
         {
             bitacora.anotar(nota.into());
@@ -233,6 +234,7 @@ fn mover_lo_que_flota(
     time: Res<Time>,
     cielo: Res<ClimaDelValle>,
     movimiento: Res<Movimiento>,
+    juego: Res<Juego>,
     (perfil, hojas): (Res<Perfil>, Res<crate::hojas::Hojas>),
     camara: Query<(&Transform, &Projection), With<CamaraValle>>,
     mut flota: Query<(&Flota, &mut Transform, &mut SeDesvanece), Without<CamaraValle>>,
@@ -243,8 +245,8 @@ fn mover_lo_que_flota(
     };
     let hay = cielo.hay;
     // Abajo, en una grieta, el cielo del mapa no se ve.
-    // Ni bajo techo, dentro de una casa.
-    let en_el_mapa = if perfil.activo || hojas.bajo_techo() {
+    // Ni bajo techo, dentro de una casa, ni en la cápsula cerrada.
+    let en_el_mapa = if perfil.activo || !hojas.a_la_intemperie(&juego.partida) {
         0.0
     } else {
         1.0
