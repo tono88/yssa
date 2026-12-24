@@ -17,6 +17,7 @@ mod banderas;
 mod boveda;
 mod brote;
 mod camara;
+mod capsula;
 #[cfg(not(target_arch = "wasm32"))]
 mod capturas;
 mod cel;
@@ -106,10 +107,11 @@ fn main() {
         matriz::MatrizPlugin,
         desvios::DesviosPlugin,
         agenda::AgendaPlugin,
-        contemplar::ContemplarPlugin,
         vegetacion::VegetacionPlugin,
     ));
     app.add_plugins((
+        capsula::CapsulaPlugin,
+        contemplar::ContemplarPlugin,
         brote::BrotePlugin,
         cinta::CintaPlugin,
         objetivo::ObjetivoPlugin,

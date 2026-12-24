@@ -603,13 +603,16 @@ fn pintar(
     juego: Res<Juego>,
     paneles: Res<Paneles>,
     objetivo: Res<Objetivo>,
+    perfil: Res<crate::grieta::Perfil>,
     mut papel: Query<&mut Visibility, With<PapelDelObjetivo>>,
     mut renglones: Query<(&mut Text, &mut Node, &Renglon)>,
 ) {
     let p = &juego.partida;
     if let Ok(mut v) = papel.single_mut() {
         v.set_if_neq(
-            if paneles.cuaderno || paneles.a_pantalla_limpia() || p.terminada() {
+            // En primera persona, la cápsula dice lo suyo.
+            if perfil.en_capsula || paneles.cuaderno || paneles.a_pantalla_limpia() || p.terminada()
+            {
                 Visibility::Hidden
             } else {
                 Visibility::Inherited

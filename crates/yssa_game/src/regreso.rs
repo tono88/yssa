@@ -10,6 +10,7 @@
 //! casas u ofrece los tratos de cada día lo pregunta antes.
 
 use yssa_core::guion::Dia;
+use yssa_core::mapa::Mapa;
 use yssa_core::objetivo::Paso;
 use yssa_core::partida::Partida;
 
@@ -26,6 +27,27 @@ const SU_PATIO: &str = "patio_del_viajero";
 /// Si la partida está ya en el Valle de después.
 pub(crate) fn es(partida: &Partida) -> bool {
     partida.guion.circulo >= ULTIMO
+}
+
+/// Hasta dónde llega el archivo alrededor de la bajada al sótano.
+const ARCHIVO: f32 = 60.0;
+
+/// La zona en la que cae un punto del mapa. Al volver, el archivo ocupa toda
+/// esa punta del pasillo: la boca del sótano son dos pasos, y ahí se leen las
+/// cartas; quien se movía un poco se quedaba sin ellas y sin saber por qué.
+pub(crate) fn zona_en<'a>(partida: &Partida, mapa: &'a Mapa, px: (f32, f32)) -> Option<&'a str> {
+    let zona = mapa.zona_en(px.0, px.1).map(|z| z.id.as_str());
+    if !es(partida) || zona != Some("instituto_pasillo") {
+        return zona;
+    }
+    let bajada = mapa.datos.zonas.iter().find(|z| z.id == "sotano");
+    bajada
+        .filter(|z| {
+            z.forma
+                .centro()
+                .is_some_and(|c| (c.0 - px.0).hypot(c.1 - px.1) <= ARCHIVO)
+        })
+        .map_or(zona, |z| Some(z.id.as_str()))
 }
 
 /// Si alguien puede verse en el mapa en el momento de la partida.
@@ -114,6 +136,19 @@ mod tests {
         assert_eq!(donde_estan(&p)[0].0, "elin");
         p.avanzar(86_400.0);
         assert!(donde_estan(&p).is_empty());
+    }
+
+    #[test]
+    fn el_archivo_es_toda_la_punta_del_pasillo_solo_al_volver() {
+        let hojas = crate::hojas::Hojas::nuevas(crate::valle::cargar_mapa());
+        let mapa = &hojas.mapas()[VALLE];
+        let junto = (733.0, 1976.0);
+        assert_eq!(zona_en(&en(2), mapa, junto), Some("instituto_pasillo"));
+        assert_eq!(zona_en(&en(6), mapa, junto), Some("sotano"));
+        assert_eq!(
+            zona_en(&en(6), mapa, (500.0, 1976.0)),
+            mapa.zona_en(500.0, 1976.0).map(|z| z.id.as_str())
+        );
     }
 
     #[test]

@@ -227,6 +227,13 @@ abre la agenda (`yssa_core::agenda`, `agenda.rs`,
 las citas del guion en su día y el trabajo del sótano contado por horas. Desde
 ella se va a cada sitio pagando el camino. Para probar: `?circulo=2`.
 
+El círculo 3 se juega como observación en primera persona: sentado en la
+cápsula (`yssa_core::observacion`, `capsula.rs`, `assets/progresion/capsula.ron`)
+se mueve la mirada con WASD o arrastrando y E mira de cerca lo que queda en el
+centro, con lo que cuesta dicho antes. Para probar: `?circulo=3`, y
+`?circulo=3&mirado=miro_la_abertura,reviso_la_consola` da por hechas, en orden,
+las acciones de la lista. El estado está en `window.yssa_capsula`.
+
 El círculo 4 se juega como desciframiento: en la cápsula, F abre la matriz de
 luces (`yssa_core::matriz`, `matriz.rs`, `assets/progresion/matriz.ron`). Se
 dibuja con luces para que del otro lado entiendan, y se deduce qué dicen sus

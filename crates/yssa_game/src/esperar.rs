@@ -266,6 +266,7 @@ fn esperar(
     let (del_dia, total) = ahora(partida);
     let se_puede = *vista == Vista::Valle
         && !perfil.activo
+        && !perfil.en_capsula
         && !perfil.ocupado_cambiando()
         && !reloj.en_pausa
         && dialogo.vacio()

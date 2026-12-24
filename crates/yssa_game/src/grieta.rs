@@ -83,6 +83,9 @@ pub struct Perfil {
     pub activo: bool,
     /// Dentro de la cámara de la grieta: ni se anda ni se pinta el perfil.
     pub en_camara: bool,
+    /// Dentro de la cápsula, en primera persona (`capsula`): ni se anda por
+    /// el mapa ni se hace nada en él, pero el globo y la ayuda siguen.
+    pub en_capsula: bool,
     pub cuerpo: Cuerpo,
     /// La región en la que se está o la última en la que se estuvo.
     pub escenario: Escenario,
@@ -149,6 +152,7 @@ impl Perfil {
             avisado: false,
             activo: false,
             en_camara: false,
+            en_capsula: false,
             cuerpo: Cuerpo::default(),
             escenario,
             a_la_izquierda: false,
