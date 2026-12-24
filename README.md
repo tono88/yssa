@@ -196,6 +196,7 @@ dibujo en `assets/mapas/interiores/`. Para probar: `?inicio=dentro_casa_edda`, y
 delante es una clave tal cual (`!e_pabilo_para_orla:1`, un encargo ya pedido).
 `?hechos=a,b` da por ocurridos esos hechos del guion (tampoco guarda): el brote ya
 sembrado es `?circulo=6&inicio=patio_del_viajero&hechos=sembro_entre_las_piedras`.
+`?fichas=a-b,c-d` da por ganadas y atadas esas fichas, de dos en dos.
 
 Los encargos tienen hoja propia en el cuaderno, «Encargos»: a la izquierda lo
 pedido y sin llevar, a la derecha lo ya llevado. En una ventana más pequeña que 1280×720 la interfaz se encoge con ella
