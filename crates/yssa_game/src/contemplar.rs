@@ -1558,7 +1558,7 @@ fn dibujar_comillas(l: &mut Lienzo, m: &Mira) {
     let y = 260.0;
     l.escribir("Acoplamiento temporal", v(600.0, y), 900.0, 84.0, A_MANO);
     // Borradas, dejan la goma.
-    for (i, (que, x)) in [("«", 268.0), ("»", 932.0)].into_iter().enumerate() {
+    for (i, (que, x)) in [("«", 256.0), ("»", 952.0)].into_iter().enumerate() {
         if m.paso as usize > i {
             l.tinte(
                 "trazo",
@@ -1573,6 +1573,7 @@ fn dibujar_comillas(l: &mut Lienzo, m: &Mira) {
     }
 }
 
+/// Dónde se pinta el reloj de pared: la hora del silencio y el de Noa.
 const RELOJ: Vec2 = Vec2::new(600.0, 270.0);
 
 /// Una aguja del reloj de pared, con el giro contado desde las doce.
