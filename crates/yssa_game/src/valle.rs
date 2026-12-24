@@ -618,6 +618,11 @@ impl Bitacora {
         };
     }
 
+    /// Suena el picaporte de una casa.
+    pub(crate) fn suena_la_puerta(&mut self) {
+        self.suena.push(Efecto::Puerta);
+    }
+
     /// Lo que hay que hacer oír desde la última vez.
     pub(crate) fn oido(&mut self) -> Vec<Efecto> {
         std::mem::take(&mut self.suena)
@@ -813,6 +818,16 @@ const GIRA_EN_S: f32 = 0.05;
 use crate::andar::TIEMPOS_DEL_PASO;
 
 impl Figura {
+    /// Se vuelve hacia allí, sin moverse del sitio.
+    pub(crate) fn mirar_hacia(&mut self, rumbo: Vec2) {
+        self.mirada.girar((rumbo.x, rumbo.y), 0.0, 0.0);
+    }
+
+    /// La dirección en la que mira: 0 abajo, 1 arriba, 2 izquierda, 3 derecha.
+    pub(crate) fn direccion(&self) -> usize {
+        self.mirada.de_reposo()
+    }
+
     /// Se queda mirando de frente, como al empezar (al acostarse).
     pub(crate) fn mirar_de_frente(&mut self) {
         self.mirada = crate::andar::Mirada::default();
@@ -1562,7 +1577,10 @@ fn caminar(
     mut dialogo: ResMut<Dialogo>,
     perfil: Res<crate::grieta::Perfil>,
     mut hojas: ResMut<crate::hojas::Hojas>,
-    tercera: Res<crate::tercera::Tercera>,
+    (tercera, mut ademan): (
+        Res<crate::tercera::Tercera>,
+        ResMut<crate::ademanes::Ademan>,
+    ),
     mut narrador: Query<(&mut Transform, &mut Figura), With<Narrador>>,
 ) {
     // Con el cuaderno abierto, las teclas de andar recorren las fichas; y
@@ -1603,6 +1621,15 @@ fn caminar(
         }
         d = Vec2::ZERO;
     }
+    // Con la mano en una puerta no se anda; y camino de un tablero, anda
+    // solo, por la ruta que ya se ha buscado.
+    if ademan.sujeta() {
+        d = Vec2::ZERO;
+    }
+    let guia = ademan.guia().filter(|_| d == Vec2::ZERO);
+    if let Some(falta) = guia {
+        d = falta;
+    }
     let quieto = d == Vec2::ZERO;
     figura.reloj += time.delta_secs();
     if figura.andando == quieto {
@@ -1615,7 +1642,10 @@ fn caminar(
     }
     if !quieto {
         // Con la cámara girada, arriba es lo que ella tiene delante.
-        figura.rumbo = tercera.rumbo(d.normalize());
+        figura.rumbo = match guia {
+            Some(falta) => falta.normalize_or_zero(),
+            None => tercera.rumbo(d.normalize()),
+        };
         figura
             .mirada
             .girar((d.x, d.y), GIRA_EN_S, time.delta_secs());
@@ -1631,7 +1661,11 @@ fn caminar(
         // El paso depende del tiempo, no de los cuadros: con render lento el
         // narrador anda igual de rápido, y `andar` lo trocea para no
         // atravesar nada. El tope solo evita un salto tras una pausa larga.
-        let paso = figura.rumbo * VELOCIDAD_NARRADOR * figura.brio * dt;
+        let mut paso = figura.rumbo * VELOCIDAD_NARRADOR * figura.brio * dt;
+        if let Some(falta) = guia {
+            // Hasta el punto justo, sin pasarse.
+            paso = paso.clamp_length_max(falta.length());
+        }
         let origen = tr.translation.truncate();
         let mut destino = andar(mapa, origen, paso);
         // Con la cápsula cerrada no se sale de ella.
@@ -1673,6 +1707,7 @@ fn caminar(
     if zona != juego.partida.mundo.zona.as_deref() {
         if let Some(dice) = cerrada {
             bitacora.anotar(dice.to_owned());
+            ademan.cuando_se_pare("nuca", None);
         }
         let sucesos = juego.partida.mover_a(zona);
         contar(
@@ -1849,7 +1884,7 @@ const LO_MARCA_LA_CAMARA: [&str; 1] = ["se_acabo_la_vela"];
 /// además de estar en su zona, acercarse a él.
 /// `dentro` son las casas cuando se está bajo techo: lo que en la zona de
 /// una casa se hace en la calle (su portón) no se ofrece en la cocina.
-fn a_mano<'a>(
+pub(crate) fn a_mano<'a>(
     partida: &'a Partida,
     mapa: &Mapa,
     (x, y): (f32, f32),
@@ -2994,6 +3029,7 @@ fn correr_la_franja_de_luz(
 
 pub fn animar_narrador(
     reposos: Res<crate::reposo::Reposos>,
+    ademan: Res<crate::ademanes::Ademan>,
     narrador: Query<&Figura, With<Narrador>>,
     dibujo: Query<&Sprite, (With<DibujoNarrador>, Without<NarradorQuieto>)>,
     mut andando: Query<
@@ -3030,7 +3066,8 @@ pub fn animar_narrador(
     // en que mira. Todos sus dibujos llevan la transparencia de la hoja de
     // siempre (al mirar por una cámara se desvanece).
     let mira = figura.mirada.de_reposo();
-    let reposa = figura.lleva_quieto() >= TARDA_EN_REPOSAR
+    let en_gesto = ademan.a_la_vista().is_some() && !figura.avanza;
+    let reposa = (figura.lleva_quieto() >= TARDA_EN_REPOSAR || en_gesto)
         && !reposos.parado()
         && quietos.iter().any(|(q, ..)| q.0 == mira);
     let ver = |si: bool| {

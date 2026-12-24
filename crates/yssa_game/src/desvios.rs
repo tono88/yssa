@@ -52,6 +52,11 @@ pub(crate) fn lo_de_afuera(partida: &Partida, mirando: bool) -> Option<&'static 
     }
 }
 
+/// La pregunta de lo que hay a mano, para saber si ya se ha hecho.
+pub(crate) fn pregunta_a_mano(partida: &Partida) -> Option<String> {
+    a_mano(partida).map(|d| pregunta(&d.que))
+}
+
 /// Lo que se lee antes de tomarlo.
 fn pregunta(que: &str) -> String {
     format!("{que}\n\nEsto no tiene vuelta.   X  hacerlo     Enter  dejarlo")

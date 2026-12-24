@@ -583,6 +583,11 @@ enum Imagen {
 }
 
 impl Cubierta {
+    /// Si se está mirando por ella.
+    pub(crate) fn abierta(&self) -> bool {
+        self.abierta
+    }
+
     fn a_la_vista(&self, p: &Partida, paneles: &Paneles, vista: &Vista) -> bool {
         self.abierta
             && a_mano(p)

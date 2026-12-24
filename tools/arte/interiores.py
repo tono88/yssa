@@ -51,6 +51,7 @@ PAREDES = {
 }
 MADERA, MADERA_OSCURA, MADERA_CLARA = (150, 110, 78), (112, 80, 58), (190, 150, 108)
 ROJO, AZUL, VERDE, AMARILLO = (198, 108, 88), (110, 150, 185), (128, 160, 112), (230, 196, 110)
+PAJA = (198, 164, 118)
 METAL, TELA, NEGRO = (150, 156, 160), (238, 232, 220), (60, 52, 50)
 
 
@@ -475,7 +476,7 @@ def main(destino: Path) -> None:
         # la puerta: un vano en el muro de delante y el escalón
         d.rectangle((ox + puerta - VANO // 2, oy + h, ox + puerta + VANO // 2, oy + h + MURO + FELPUDO), fill=SUELOS[suelo][1])
         d.rectangle((ox + puerta - VANO // 2 + 5, oy + h + MURO + 4, ox + puerta + VANO // 2 - 5, oy + h + MURO + FELPUDO - 6),
-                    fill=tono(ROJO, 0.9), outline=tono(ROJO, 0.65))
+                    fill=tono(PAJA, 0.94), outline=tono(PAJA, 0.8))   # la estera: se ve, sin gritar
         c = Cuarto(d, ox, oy, w, h)
         cosas, sitios = pinta(c)
         # lo que se pisa: el suelo menos los muebles, y el vano hasta el escalón

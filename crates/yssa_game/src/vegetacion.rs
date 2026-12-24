@@ -489,6 +489,13 @@ fn poner_al_dia(
     }
 }
 
+/// Si el narrador va entre matas, a las que llega con la mano.
+#[derive(Resource, Default)]
+pub(crate) struct EntreMatas(pub(crate) bool);
+
+/// Lo cerca que ha de tener una mata para rozarla, en px del mapa.
+const A_LA_MANO: f32 = 30.0;
+
 fn mecer(
     time: Res<Time>,
     clima: Res<ClimaDelValle>,
@@ -497,6 +504,7 @@ fn mecer(
     narrador: Query<&Transform, (With<Narrador>, Without<Mata>)>,
     gente: Query<&crate::vecindario::Personaje>,
     mut matas: Query<(&mut Transform, &mut Mata)>,
+    mut entre_matas: ResMut<EntreMatas>,
 ) {
     // Con el movimiento reducido las matas se quedan como las deja el aire.
     let t = if movimiento.reducido {
@@ -509,11 +517,15 @@ fn mecer(
     if let Ok(n) = narrador.single() {
         pasan.push(a_px(&mapa.0, n.translation.truncate()));
     }
+    let narrador = narrador.iter().next().and(pasan.last().copied());
+    let mut roza = false;
     let k = (time.delta_secs() * 9.0).min(1.0);
     for (mut tr, mut mata) in &mut matas {
         if mata.cede == 0.0 {
             continue;
         }
+        roza |=
+            narrador.is_some_and(|q| (mata.sitio.0 - q.0).hypot(mata.sitio.1 - q.1) <= A_LA_MANO);
         let empuje = pasan
             .iter()
             .map(|q| al_paso(mata.sitio, *q))
@@ -529,18 +541,23 @@ fn mecer(
             tr.rotation = giro;
         }
     }
+    if entre_matas.0 != roza {
+        entre_matas.0 = roza;
+    }
 }
 
 pub struct VegetacionPlugin;
 
 impl Plugin for VegetacionPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, crear).add_systems(
-            Update,
-            (poner_al_dia, mecer)
-                .chain()
-                .before(crate::valle::desvanecer_al_subir),
-        );
+        app.init_resource::<EntreMatas>()
+            .add_systems(Startup, crear)
+            .add_systems(
+                Update,
+                (poner_al_dia, mecer)
+                    .chain()
+                    .before(crate::valle::desvanecer_al_subir),
+            );
     }
 }
 

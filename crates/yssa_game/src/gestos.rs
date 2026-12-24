@@ -253,17 +253,27 @@ fn llevar_en_la_mano(
     rutinas: Res<RutinasDelValle>,
     vista: Res<Vista>,
     perfil: Res<crate::grieta::Perfil>,
-    narrador: Query<&Transform, (With<Narrador>, Without<EnLaMano>)>,
+    (ademan, reposos): (Res<crate::ademanes::Ademan>, Res<crate::reposo::Reposos>),
+    narrador: Query<(&Transform, &crate::valle::Figura), (With<Narrador>, Without<EnLaMano>)>,
     gente: Query<(&Personaje, &Transform), Without<EnLaMano>>,
     mut manos: Query<(&EnLaMano, &mut Sprite, &mut Transform, &mut Visibility)>,
 ) {
     let se_ve = *vista == Vista::Valle && !perfil.ocupado();
     // Quién lleva qué, dónde tiene los pies, cuánto ha subido y cuánto se ve.
     let mut llevan: Vec<(Objeto, Vec3, f32, f32)> = Vec::new();
-    let del_narrador = gestos
-        .narrador
-        .zip(narrador.single().ok())
-        .map(|((objeto, edad), t)| (objeto, t.translation, subida(edad), presencia(edad)));
+    let mut en_la_mano = MANO;
+    let del_narrador =
+        gestos
+            .narrador
+            .zip(narrador.single().ok())
+            .map(|((objeto, edad), (t, figura))| {
+                // Con un gesto en marcha, el objeto va donde va la mano.
+                let mano = ademan
+                    .a_la_vista()
+                    .and_then(|(gesto, s)| reposos.mano(figura.direccion(), gesto, s));
+                en_la_mano = mano.unwrap_or(MANO);
+                (objeto, t.translation, subida(edad), presencia(edad))
+            });
     if se_ve {
         let p = &juego.partida;
         for (persona, t) in &gente {
@@ -295,7 +305,8 @@ fn llevar_en_la_mano(
             atlas.index = objeto as usize;
         }
         dibujo.color.set_alpha(cuanto);
-        sitio.translation = pies + Vec3::new(MANO.x, 4.0 + (MANO.y - 4.0) * arriba, 0.02);
+        let suya = if mano.0 == 0 { en_la_mano } else { MANO };
+        sitio.translation = pies + Vec3::new(suya.x, 4.0 + (suya.y - 4.0) * arriba, 0.02);
         // Al subir crece un poco, como algo que se levanta del suelo.
         sitio.scale = Vec3::splat(ESCALA * (0.7 + 0.3 * arriba.min(1.0)));
         visible.set_if_neq(Visibility::Inherited);

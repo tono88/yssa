@@ -446,7 +446,7 @@ fn volver_al_inicio() {
 /// La pausa se abre y se cierra con Esc en el Valle (acoplado a la sala,
 /// Esc sigue siendo volver). Mientras está abierta el tiempo del juego no
 /// corre y ninguna tecla llega al mundo.
-fn atender_pausa(
+pub(crate) fn atender_pausa(
     mut pausa: ResMut<Pausa>,
     mut movimiento: ResMut<Movimiento>,
     mut pulsadas: ResMut<Pulsadas>,

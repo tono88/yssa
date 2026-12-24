@@ -95,6 +95,7 @@ pub enum Efecto {
     Trino,
     Aleteo,
     Croar,
+    Puerta,
 }
 
 /// Cómo se toca un efecto.
@@ -122,7 +123,7 @@ const fn toque(archivos: &'static [&'static str], db: f32, vaiven: f32, descanso
 
 impl Efecto {
     #[cfg(test)]
-    const TODOS: [Efecto; 26] = [
+    const TODOS: [Efecto; 27] = [
         Efecto::Paso,
         Efecto::PasoEnRoca,
         Efecto::Cuerda,
@@ -149,6 +150,7 @@ impl Efecto {
         Efecto::Trino,
         Efecto::Aleteo,
         Efecto::Croar,
+        Efecto::Puerta,
     ];
 
     /// El trabajo de cada sonido y cómo se toca.
@@ -191,6 +193,8 @@ impl Efecto {
             Efecto::Alarma => toque(&["alarma"], -7.0, 0.0, 0.2),
             Efecto::SeApoya => toque(&["se_apoya"], -1.0, 0.0, 1.0),
             Efecto::Tapa => toque(&["tapa"], -7.0, 0.04, 0.2),
+            // El picaporte de una casa, sin despertar a nadie.
+            Efecto::Puerta => toque(&["puerta"], -14.0, 0.05, 0.3),
             Efecto::VuelveLaLuz => toque(&["vuelve_la_luz"], -2.0, 0.0, 1.0),
             // Los animales: que se note que hay alguien más, y de lejos.
             Efecto::Trino => toque(&["trino_1", "trino_2", "trino_3"], -21.0, 0.07, 2.5),

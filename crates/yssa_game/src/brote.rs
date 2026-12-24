@@ -130,6 +130,21 @@ fn cuidado_a_mano(
     brote().a_mano(partida, en_la_hoja(mapa, aqui))
 }
 
+/// El gesto de lo que se puede cuidar aquí, y dónde está el brote.
+pub(crate) fn gesto_del_cuidado(
+    partida: &Partida,
+    mapa: &yssa_core::mapa::Mapa,
+    aqui: (f32, f32),
+) -> Option<(&'static str, (f32, f32))> {
+    let gesto = match cuidado_a_mano(partida, mapa, aqui)? {
+        Cuidado::Regar => "regar",
+        Cuidado::Piedra => "recoger",
+        Cuidado::Medir => "trabajar",
+        Cuidado::Esperar => return None,
+    };
+    Some((gesto, crate::hojas::a_px_del_juego(REGRESO, CORRO)))
+}
+
 /// Lo que dice la barra de ayuda: qué se ve de la tierra y qué hace la F.
 pub(crate) fn en_la_barra(
     partida: &Partida,

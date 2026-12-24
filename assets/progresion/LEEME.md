@@ -293,3 +293,23 @@ sacada de `rutinas.ron` y del guion; falta que guion los repase.
 
 Una prueba exige que toda casa tenga cuarto dibujado, que cada cosa tenga su
 sitio en `cuartos.ron` y que las materias existan en `oficio.ron`.
+
+## Los gestos del narrador (`gestos.ron`)
+
+Lo leen `yssa_core::ademanes` y `ademanes.rs`. No cambia ninguna regla: solo
+dice qué se le ve hacer.
+
+- `sitios`: `Sitio(zonas, al_llegar, quieto)`. `al_llegar` sale la primera vez
+  del día que se para allí; `quieto`, de vez en cuando y sin repetirse. Los
+  sitios sin entrada usan `donde_sea`.
+- `gotea`, `aire`, `bruma`, `seco`, `de_noche`: se suman a los del sitio al
+  aire libre.
+- `cosas`: lo que hace ante cada cosa de `casas.ron`. `costumbres`: lo que
+  hace en los quehaceres de `vida.ron`.
+- `palabras`: el gesto de lo que se mira con `E`, por cómo lo cuenta el guion.
+  Manda la primera línea que tenga una palabra del texto; si ninguna, `tocar`.
+- `puestos`: los tableros a los que camina antes de usarlos (`pisa`), hacia
+  dónde se vuelve (`mira`) y con qué gesto los toca.
+
+Una prueba exige que todo gesto nombrado esté dibujado y que a cada puesto se
+llegue andando.
