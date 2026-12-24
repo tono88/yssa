@@ -482,7 +482,7 @@ fn crear(
                     border_radius: BorderRadius::MAX,
                     ..default()
                 },
-                BackgroundColor(Color::srgba(0.973, 0.937, 0.863, 0.95)),
+                BackgroundColor(Color::srgba(0.96, 0.80, 0.45, 0.95)),
                 BorderColor::all(piezas.mano()),
             ))
             .with_child((
@@ -592,9 +592,12 @@ fn pintar(
 
 const ANCHO_DE_LA_SENAL: f32 = 220.0;
 /// Lo que se aparta del borde: a los lados, arriba y abajo.
-const BORDES: (f32, f32, f32) = (70.0, 80.0, 180.0);
+const BORDES: (f32, f32, f32) = (70.0, 80.0, 100.0);
 /// Lo que ocupan el reloj y sus papeles: ahí debajo no se vería.
 const PAPELES: Vec2 = Vec2::new(540.0, 320.0);
+
+/// Media anchura de lo que se lee al pie, en el centro, y hasta dónde sube.
+const AVISOS: (f32, f32) = (340.0, 190.0);
 
 /// Dónde se pone la señal, en px de la interfaz, y si el sitio queda fuera
 /// de la vista. `sitio` es donde cae el sitio, `medio` desde donde se mira.
@@ -630,6 +633,11 @@ fn lugar_de_la_senal(sitio: Vec2, medio: Vec2, pantalla: Vec2) -> (Vec2, bool) {
         } else {
             p.x = PAPELES.x;
         }
+    }
+    let centro = pantalla.x / 2.0;
+    if p.y > pantalla.y - AVISOS.1 && (p.x - centro).abs() < AVISOS.0 {
+        // Al pie se leen los avisos: se pone a un lado.
+        p.x = centro + AVISOS.0.copysign(hacia.x);
     }
     (p, true)
 }
