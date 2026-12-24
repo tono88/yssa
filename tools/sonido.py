@@ -327,6 +327,16 @@ def alarma():
     return sala(s, 1.0, 0.4)
 
 
+def latido():
+    """La inercia, cerca: dos golpes blandos y graves, como un reloj hondo."""
+    s = silencio(0.55)
+    x = t(0.3)
+    for en, cuanto in ((0.0, 1.0), (0.17, 0.6)):
+        poner(s, np.sin(2 * np.pi * (62 + 40 * np.exp(-x * 30)) * x) * golpe(0.3, 0.006, 0.06), en, cuanto)
+        poner(s, lamina(nota(0), 0.2, 0.1), en, 0.08 * cuanto)
+    return s
+
+
 def se_apoya():
     """Algo enorme se posa. No pesa. Tarda."""
     d = 4.2
@@ -562,7 +572,7 @@ SONIDOS = {
     "nota_1": lapiz, "nota_2": lapiz, "ficha": ficha, "aviso": aviso, "perdido": perdido,
     "pagina": pagina, "nudo": nudo, "no_encaja": no_encaja, "apertura": apertura, "boton": boton,
     "bomba": bomba, "chapuzon": chapuzon, "balsa": balsa,
-    "alarma": alarma, "se_apoya": se_apoya, "tapa": tapa, "puerta": puerta, "vuelve_la_luz": vuelve_la_luz,
+    "alarma": alarma, "latido": latido, "se_apoya": se_apoya, "tapa": tapa, "puerta": puerta, "vuelve_la_luz": vuelve_la_luz,
     "ambiente_valle": ambiente_valle, "ambiente_grieta": ambiente_grieta,
     "ambiente_galerias": ambiente_galerias, "ambiente_ellos": ambiente_ellos,
     "musica_1": lambda: musica(1), "musica_2": lambda: musica(2), "musica_3": lambda: musica(3),
