@@ -1565,6 +1565,7 @@ fn caminar(
         || paneles.cuaderno
         || perfil.ocupado()
         || hojas.cambiando()
+        || perfil.en_capsula
     {
         return;
     }
@@ -1653,7 +1654,7 @@ fn caminar(
     let zona = if hojas.mira_afuera() {
         Some("sala")
     } else {
-        mapa.zona_en(x, y).map(|z| z.id.as_str())
+        crate::regreso::zona_en(&juego.partida, mapa, (x, y))
     };
     // Un sitio cerrado no cuenta como estar en él: solo se lee por qué.
     let cerrada = zona.and_then(|z| crate::puertas::no_se_entra(&juego.partida, z));
@@ -1881,6 +1882,7 @@ fn explorar(
         || leyendo_balance(&vista, &paneles)
         || paneles.cuaderno
         || perfil.ocupado()
+        || perfil.en_capsula
         || !dialogo.vacio()
         || !pulsadas.una(KeyCode::KeyE)
     {
@@ -1950,6 +1952,7 @@ pub(crate) fn hacer_lo_de_cada_dia(
         || leyendo_balance(&vista, &paneles)
         || paneles.cuaderno
         || perfil.ocupado()
+        || perfil.en_capsula
         || !dialogo.vacio()
         || juego.partida.terminada()
         || !pulsadas.una(TECLA_DE_HACER)
@@ -2394,7 +2397,14 @@ fn teclas_de_paneles(
         // Se abre por la ficha más nueva.
         paneles.cursor = 0;
         // Al banco de medir no se llega con Tab: hay que estar delante.
-        if [crate::banco::HOJA, crate::matriz::HOJA, crate::agenda::HOJA].contains(&paneles.hoja) {
+        if [
+            crate::banco::HOJA,
+            crate::matriz::HOJA,
+            crate::agenda::HOJA,
+            crate::capsula::HOJA,
+        ]
+        .contains(&paneles.hoja)
+        {
             paneles.hoja = 0;
         }
     }
@@ -2414,6 +2424,18 @@ fn teclas_de_paneles(
         }
         if pulsadas.alguna(&[KeyCode::ArrowUp, KeyCode::KeyW]) {
             paneles.cursor = (paneles.cursor + cuantas - 1) % cuantas;
+        }
+        return;
+    }
+    if paneles.hoja == crate::capsula::HOJA {
+        // Los mensajes de la baliza: arriba y abajo, cuál se ata.
+        let cuantos = crate::capsula::cuantos(&juego.partida).max(1);
+        paneles.cursor = paneles.cursor.min(cuantos - 1);
+        if pulsadas.alguna(&[KeyCode::ArrowDown, KeyCode::KeyS]) {
+            paneles.cursor = (paneles.cursor + 1) % cuantos;
+        }
+        if pulsadas.alguna(&[KeyCode::ArrowUp, KeyCode::KeyW]) {
+            paneles.cursor = (paneles.cursor + cuantos - 1) % cuantos;
         }
         return;
     }
@@ -4165,7 +4187,20 @@ fn pintar_interfaz(
     terraza: Res<crate::terraza::Terraza>,
     progresion: Res<ProgresionDelValle>,
     narrador: Query<&Transform, With<Narrador>>,
-    (vida, rutinas, oficio, cielo, espera, hojas, interiores, banco, luces, tablero, tercera): (
+    (
+        vida,
+        rutinas,
+        oficio,
+        cielo,
+        espera,
+        hojas,
+        interiores,
+        banco,
+        luces,
+        tablero,
+        cabina,
+        tercera,
+    ): (
         Res<crate::vida::VidaDelValle>,
         Res<crate::vecindario::RutinasDelValle>,
         Res<crate::oficio::OficioDelValle>,
@@ -4176,6 +4211,7 @@ fn pintar_interfaz(
         Res<crate::banco::Banco>,
         Res<crate::matriz::Luces>,
         Res<crate::agenda::Tablero>,
+        Res<crate::capsula::Cabina>,
         Res<crate::tercera::Tercera>,
     ),
     ventana: Query<&Window>,
@@ -4457,8 +4493,13 @@ fn pintar_interfaz(
                 crate::agenda::HOJA => {
                     String::from("A D  otro día     W S  elegir     F  ir     C  cerrar")
                 }
+                crate::capsula::HOJA => {
+                    String::from("W S  elegir     F  atarlo aquí     Tab  dejar la consola")
+                }
                 _ => String::from("A D  pasar hoja     Tab  cerrar"),
             };
+        } else if perfil.en_capsula {
+            s = crate::capsula::ayuda(&cabina, !dialogo.vacio()).into();
         } else if !perfil.en_camara {
             s = s.trim_end().to_owned();
             if crate::agenda::se_lleva(p) {
@@ -4510,6 +4551,8 @@ fn pintar_interfaz(
             crate::interiores::paginas(p, &interiores, &oficio.0)
         } else if paneles.hoja == crate::banco::HOJA {
             crate::banco::paginas(p, &paneles, &banco)
+        } else if paneles.hoja == crate::capsula::HOJA {
+            crate::capsula::paginas(p, &paneles, &cabina)
         } else if paneles.hoja == crate::matriz::HOJA {
             crate::matriz::paginas(p, &luces)
         } else if paneles.hoja == crate::agenda::HOJA {
@@ -4537,7 +4580,13 @@ fn mostrar_segun_vista(
     mut camara_3d: Query<(Entity, &mut Camera), With<crate::camara::CamaraNarrador>>,
     perfil: Res<crate::grieta::Perfil>,
     mut solo_valle: Query<
-        (&mut Node, Has<PanelCentral>, Has<Cuaderno>),
+        (
+            &mut Node,
+            Has<PanelCentral>,
+            Has<Cuaderno>,
+            Has<RelojDelValle>,
+            Has<TextoReloj>,
+        ),
         (With<SoloValle>, Without<SoloAcoplado>),
     >,
     mut solo_acoplado: Query<&mut Node, (With<SoloAcoplado>, Without<SoloValle>)>,
@@ -4558,7 +4607,7 @@ fn mostrar_segun_vista(
         c3.is_active = sala_activa;
     }
     // Dentro de una cámara de grieta, debajo pinta la cámara de la terraza.
-    let fondo = if sala_activa || perfil.en_camara {
+    let fondo = if sala_activa || perfil.en_camara || perfil.en_capsula {
         ClearColorConfig::None
     } else {
         ClearColorConfig::Custom(PAPEL_MAPA)
@@ -4582,12 +4631,14 @@ fn mostrar_segun_vista(
     }
     let en_valle = *vista == Vista::Valle;
     let mostrar = |si: bool| if si { Display::Flex } else { Display::None };
-    for (mut n, central, cuaderno) in &mut solo_valle {
+    for (mut n, central, cuaderno, reloj, hora) in &mut solo_valle {
         let central = central || cuaderno;
         // Dentro de una cámara no hay reloj ni notas: solo el cuaderno.
         // Fuera, el reloj del Valle (sin cifras) se ve siempre, también en
         // la grieta: quien entra a la cámara sabe qué día deja atrás.
-        n.display = mostrar(en_valle && (central || !perfil.en_camara));
+        // En la cápsula el calendario del Valle no va con este reloj.
+        let parado = perfil.en_capsula && (reloj || hora);
+        n.display = mostrar(en_valle && !parado && (central || !perfil.en_camara));
     }
     for mut n in &mut solo_acoplado {
         n.display = mostrar(!en_valle);

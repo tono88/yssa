@@ -16,6 +16,7 @@ pub mod luz;
 pub mod mapa;
 pub mod matriz;
 pub mod mundo;
+pub mod observacion;
 pub mod oficio;
 pub mod partida;
 pub mod percepcion;
