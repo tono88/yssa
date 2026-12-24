@@ -1648,7 +1648,7 @@ fn caminar(
     let zona = if hojas.mira_afuera() {
         Some("sala")
     } else {
-        mapa.zona_en(x, y).map(|z| z.id.as_str())
+        crate::regreso::zona_en(&juego.partida, mapa, (x, y))
     };
     // Un sitio cerrado no cuenta como estar en él: solo se lee por qué.
     let cerrada = zona.and_then(|z| crate::puertas::no_se_entra(&juego.partida, z));
