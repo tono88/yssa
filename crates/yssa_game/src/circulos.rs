@@ -188,7 +188,27 @@ fn paso_algo(antes: &Partida, ahora: &Partida) -> bool {
             m.releidas.len(),
         )
     };
-    cuanto(antes) != cuanto(ahora)
+    cuanto(antes) != cuanto(ahora) || !aprendio_lo_mismo(antes, ahora)
+}
+
+/// Si las dos partidas saben lo mismo de la matriz de luces: las palabras,
+/// los ejemplos vistos y lo apuntado, que no son hechos ni fichas y también
+/// cuestan días.
+fn aprendio_lo_mismo(una: &Partida, otra: &Partida) -> bool {
+    let de_la_matriz = |p: &'_ Partida| {
+        p.mundo
+            .claves
+            .iter()
+            .filter(|(k, _)| k.starts_with("mat_"))
+            .count()
+    };
+    de_la_matriz(una) == de_la_matriz(otra)
+        && otra
+            .mundo
+            .claves
+            .iter()
+            .filter(|(k, _)| k.starts_with("mat_"))
+            .all(|(k, v)| una.mundo.claves.get(k) == Some(v))
 }
 
 /// Aparta una copia de la partida mientras aún se puede acabar antes de
@@ -460,6 +480,24 @@ mod tests {
             app.update();
             pagina(&mut app);
             let antes = hechos(&app);
+            // Lo último que se aprende en la matriz, sin ningún hecho nuevo:
+            // la palabra confirmada y lo que se corrige en lo apuntado.
+            for (clave, valor) in [("mat_nota_no", 1), ("mat_nota_no", 2), ("mat_fijo_no", 1)] {
+                app.world_mut()
+                    .resource_mut::<Juego>()
+                    .partida
+                    .mundo
+                    .claves
+                    .insert(clave.into(), valor);
+                app.update();
+            }
+            let aprendido = |app: &App| {
+                let claves = &app.world().resource::<Juego>().partida.mundo.claves;
+                (
+                    claves.get("mat_fijo_no").copied(),
+                    claves.get("mat_nota_no").copied(),
+                )
+            };
             app.world_mut()
                 .resource_mut::<Juego>()
                 .partida
@@ -475,6 +513,7 @@ mod tests {
                 .pulsar(KeyCode::KeyR);
             app.update();
             assert_eq!(hechos(&app), antes, "{accion}");
+            assert_eq!(aprendido(&app), (Some(1), Some(2)), "{accion}");
             // Y también desde la portada del otro ciclo, si se pasó de largo.
             app.world_mut()
                 .resource_mut::<crate::teclas::Pulsadas>()
@@ -493,6 +532,7 @@ mod tests {
                 .pulsar(KeyCode::KeyR);
             app.update();
             assert_eq!(hechos(&app), antes, "{accion}");
+            assert_eq!(aprendido(&app), (Some(1), Some(2)), "{accion}");
             assert!(!app.world().resource::<Paneles>().a_pantalla_limpia());
             assert_eq!(
                 app.world().resource::<Juego>().partida.guion.circulo,
