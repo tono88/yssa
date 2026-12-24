@@ -291,6 +291,8 @@ impl Partida {
         };
         // Las semanas de más que ya se vivieron cuentan.
         p.guion.semanas = p.guion.semanas.max(g.semanas);
+        let semana = p.instante().semana;
+        p.guion.que_vuelva_lo_que_abre(&p.mundo, semana);
         p.poner_a_lapiz();
         p.mundo.instante = Some(p.instante());
         Ok(p)
@@ -479,6 +481,7 @@ impl Partida {
 
         if self.minuto.is_multiple_of(MINUTOS_POR_SEMANA) {
             self.cerrar_semana(ahora.semana.saturating_sub(1), sucesos);
+            self.guion.que_vuelva_lo_que_abre(&self.mundo, ahora.semana);
         }
         self.abrir_eventos(ahora, sucesos);
         self.reaccionar(sucesos);

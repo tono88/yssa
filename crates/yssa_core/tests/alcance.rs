@@ -183,6 +183,21 @@ fn el_circulo_1_se_abre_jugando() {
     );
 }
 
+/// La tala del círculo 1 pasa un solo jueves y da una ficha de la llave:
+/// quien no estuvo la ve el jueves siguiente, y no se queda sin círculo 2.
+#[test]
+fn quien_se_pierde_la_tala_la_ve_otro_jueves() {
+    let jueves = |semana: u64| ((semana * 7 + 3) * 24 + 9 - 7) as f64 * 3600.0;
+    let mut p = Partida::nueva(circulo(1), Mundo::default(), 7);
+    p.avanzar(jueves(7) + 24.0 * 3600.0);
+    assert!(!p.mundo.hechos.contains("tala_gesto"));
+    // También si se guardó y se retomó entre medias.
+    let mut p = Partida::retomar(circulo(1), p.guardar()).unwrap();
+    p.avanzar(6.0 * 24.0 * 3600.0);
+    p.mover_a(Some("borde_poniente"));
+    assert!(p.mundo.fichas.contains("un_gesto"), "{:?}", p.instante());
+}
+
 /// Fichas que un solo recorrido no puede reunir porque su camino excluye a
 /// otro (ramas con `NoHizo`). Cada una lleva su razón; la lista debe ser corta.
 const FICHAS_DE_RAMA: &[&str] = &[

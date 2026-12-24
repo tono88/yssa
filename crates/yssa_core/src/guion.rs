@@ -663,6 +663,47 @@ impl Cond {
     }
 }
 
+impl Cond {
+    /// Si pedía un día de una semana que ya pasó, pide ese mismo día de
+    /// cualquier semana.
+    fn que_vuelva(&mut self, ahora: u32) {
+        match self {
+            Cond::Momento {
+                semana,
+                dia,
+                desde,
+                hasta,
+            } if *semana < ahora => {
+                *self = Cond::CadaSemana {
+                    dia: *dia,
+                    desde: *desde,
+                    hasta: *hasta,
+                };
+            }
+            Cond::Todas(cs) => cs.iter_mut().for_each(|c| c.que_vuelva(ahora)),
+            _ => {}
+        }
+    }
+}
+
+impl Guion {
+    /// Quien se pierde un día no se queda sin círculo: la escena que da una
+    /// ficha de la llave y solo pasaba un día vuelve a pasar cada semana
+    /// hasta que se ve. Lo que no abre nada se pierde, como siempre.
+    pub(crate) fn que_vuelva_lo_que_abre(&mut self, mundo: &Mundo, semana: u32) {
+        let llave = &self.llave;
+        let abre = |e: &Efecto| {
+            matches!(e, Efecto::DarFicha(f) if !mundo.fichas.contains(f)
+                && (llave.fichas_valle.contains(f) || llave.fichas_sala.contains(f)))
+        };
+        for e in &mut self.escenas {
+            if !mundo.hechos.contains(&e.id) && e.efectos.iter().any(abre) {
+                e.cuando.que_vuelva(semana);
+            }
+        }
+    }
+}
+
 impl Llave {
     /// Subir de círculo exige todas las pistas del Valle y todas las de la sala.
     /// La llave no se recibe: se arma. Hace falta tener todas sus fichas,
