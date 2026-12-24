@@ -661,20 +661,8 @@ fn dibujar(
             Without<AguaAlta>,
             Without<AguaBaja>,
             Without<ManoDeLaCamara>,
-            Without<crate::grieta::PrimerPlano>,
         ),
     >,
-    mut primer_plano: Query<
-        (&mut Sprite, &ChildOf),
-        (
-            With<crate::grieta::PrimerPlano>,
-            Without<Oscuridad>,
-            Without<AguaAlta>,
-            Without<AguaBaja>,
-            Without<ManoDeLaCamara>,
-        ),
-    >,
-    grupos: Query<&DeRegion>,
 ) {
     if !perfil.activo || perfil.cual() != GALERIAS {
         return;
@@ -699,22 +687,6 @@ fn dibujar(
             paño.custom_size = Some(lado);
         }
         paño.color.set_alpha(negrura_a(c.y));
-    }
-    // El entibado de primer plano corre más que el dibujo y, cerca de los
-    // dos extremos, se pone delante del narrador, de la boca y del hueco
-    // de la cámara: allí se aclara.
-    for (mut frente, padre) in &mut primer_plano {
-        if grupos.get(padre.parent()).is_ok_and(|r| r.0 == GALERIAS) {
-            let c = &perfil.cuerpo;
-            let quiere = if c.y > 700.0 || c.x < 420.0 || c.x > 1500.0 {
-                0.25
-            } else {
-                1.0
-            };
-            let ahora = frente.color.alpha();
-            let k = (6.0 * time.delta_secs()).min(1.0);
-            frente.color.set_alpha(ahora + (quiere - ahora) * k);
-        }
     }
     let e = &perfil.escenario;
     let (Some(agua), Some(bomba), Some(balsa)) = (e.agua, e.bomba, e.balsa) else {

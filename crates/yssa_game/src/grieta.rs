@@ -28,6 +28,7 @@ impl Plugin for GrietaPlugin {
                     mover.in_set(Paso::Mover),
                     hablar_con_el_maestro,
                     dibujar.in_set(Paso::Dibujar),
+                    aclarar_el_frente,
                     dar_vida,
                     mostrar_la_region,
                 )
@@ -427,6 +428,8 @@ const TARDA_EN_REPOSAR: f32 = 0.6;
 /// El primer plano de una región, para aclararlo cuando tapa al narrador.
 #[derive(Component)]
 pub(crate) struct PrimerPlano;
+/// Lo que queda del primer plano mientras tapa a alguien.
+const FRENTE_ACLARADO: f32 = 0.25;
 /// Una capa que se mueve a otro ritmo que el plano de juego.
 #[derive(Component)]
 struct Capa(f32);
@@ -814,11 +817,13 @@ pub(crate) fn crear(
                 Transform::from_xyz(0.0, 0.0, 3.8),
                 Capa(1.12),
                 Liana,
+                PrimerPlano,
             ));
             n.spawn((
                 capa("capa_3_frente"),
                 Transform::from_xyz(0.0, 0.0, 4.0),
                 Capa(1.3),
+                PrimerPlano,
             ));
         });
 
@@ -1385,6 +1390,78 @@ fn dibujar(
     }
 }
 
+/// Los puntos del narrador que no se pueden perder de vista, en partes de su
+/// alto desde los pies: la cabeza, con sus dos lados, y el pecho.
+const NO_SE_PIERDE: [(f32, f32); 5] = [
+    (0.0, 0.92),
+    (-0.09, 0.88),
+    (0.09, 0.88),
+    (0.0, 0.8),
+    (0.0, 0.6),
+];
+
+/// Si un dibujo del tamaño de la región, corrido `desfase` px, deja al
+/// narrador detrás. `tinta` da la opacidad del dibujo en un punto suyo, con
+/// la y hacia abajo.
+fn queda_detras(
+    pies: Vec2,
+    alto: f32,
+    region: Vec2,
+    desfase: Vec2,
+    tinta: impl Fn(u32, u32) -> f32,
+) -> bool {
+    NO_SE_PIERDE.iter().any(|&(x, y)| {
+        let p = pies + Vec2::new(x, y) * alto - desfase;
+        let en_el_dibujo = Vec2::new(p.x, region.y - p.y);
+        en_el_dibujo.cmpge(Vec2::ZERO).all()
+            && en_el_dibujo.cmplt(region).all()
+            && tinta(en_el_dibujo.x as u32, en_el_dibujo.y as u32) > 0.5
+    })
+}
+
+/// La roca y el entibado del frente corren más que el dibujo y a veces se
+/// ponen delante del narrador: mientras le tapan la cabeza, se aclaran.
+fn aclarar_el_frente(
+    time: Res<Time>,
+    perfil: Res<Perfil>,
+    imagenes: Res<Assets<Image>>,
+    grupos: Query<&DeRegion>,
+    mut frentes: Query<(&mut Sprite, &Transform, &ChildOf), With<PrimerPlano>>,
+) {
+    if !perfil.activo {
+        return;
+    }
+    let e = &perfil.escenario;
+    let c = &perfil.cuerpo;
+    // En las galerías, cerca de los dos extremos, además están la boca y el
+    // hueco de la cámara, que tampoco se tapan.
+    let en_un_extremo = perfil.cual == GALERIAS && (c.y > 700.0 || c.x < 420.0 || c.x > 1500.0);
+    let k = (6.0 * time.delta_secs()).min(1.0);
+    for (mut frente, tr, padre) in &mut frentes {
+        if !grupos.get(padre.parent()).is_ok_and(|r| r.0 == perfil.cual) {
+            continue;
+        }
+        let tapa = imagenes.get(&frente.image).is_some_and(|dibujo| {
+            queda_detras(
+                Vec2::new(c.x, c.y),
+                e.andar.alto,
+                Vec2::new(e.ancho, e.alto),
+                tr.translation.truncate(),
+                |x, y| dibujo.get_color_at(x, y).map_or(0.0, |c| c.alpha()),
+            )
+        });
+        let quiere = if tapa || en_un_extremo {
+            FRENTE_ACLARADO
+        } else {
+            1.0
+        };
+        let ahora = frente.color.alpha();
+        if (quiere - ahora).abs() > 0.002 {
+            frente.color.set_alpha(ahora + (quiere - ahora) * k);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1418,6 +1495,23 @@ mod tests {
             assert!(texto.len() > 20, "{texto}");
         }
         assert_eq!(texto_del_secreto("no_existe"), None);
+    }
+
+    #[test]
+    fn el_frente_se_aclara_solo_cuando_tapa_la_cabeza() {
+        let region = Vec2::new(400.0, 300.0);
+        // Roca en los cien primeros px, solo por encima de los 150 de alto.
+        let roca = |x: u32, y: u32| if x < 100 && y < 150 { 1.0 } else { 0.0 };
+        let detras = |pies, desfase| queda_detras(pies, 95.0, region, desfase, roca);
+        // La cabeza queda a unos 180 de alto: dentro de la roca.
+        assert!(detras(Vec2::new(50.0, 95.0), Vec2::ZERO));
+        // Más allá de la roca, o por debajo de ella, no.
+        assert!(!detras(Vec2::new(200.0, 95.0), Vec2::ZERO));
+        assert!(!detras(Vec2::new(50.0, 10.0), Vec2::ZERO));
+        // Cuenta dónde está el dibujo ahora, que se mueve con la cámara.
+        assert!(detras(Vec2::new(200.0, 95.0), Vec2::new(120.0, 0.0)));
+        // Fuera del dibujo no hay nada que tape.
+        assert!(!detras(Vec2::new(-90.0, 95.0), Vec2::ZERO));
     }
 
     #[test]
