@@ -3787,6 +3787,7 @@ fn crear_interfaz(
         .spawn((
             Text::new(crate::mando::rotulo("?", "")),
             crate::mando::Pastilla,
+            TextLayout::no_wrap(),
             piezas.letra(&assets, Letra::Normal, 14.0),
             TextColor(piezas.tinta()),
         ))

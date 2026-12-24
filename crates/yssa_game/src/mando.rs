@@ -71,6 +71,8 @@ struct Delante {
     dialogo: bool,
     /// La hoja del cuaderno que está abierta.
     cuaderno: Option<usize>,
+    /// Ante el banco de medir, la matriz de luces o la agenda.
+    en_un_tablero: bool,
     /// Un papel de la matriz, del que se vuelve sin dejar la matriz.
     en_la_matriz: bool,
     /// La cubierta del círculo 5, y si pide decidir algo.
@@ -118,6 +120,8 @@ fn tecla_de(entrada: usize, d: &Delante) -> Option<KeyCode> {
         ARRIBA | 17 => KeyW,
         DERECHA | 18 => KeyD,
         ABAJO | 19 => KeyS,
+        // En el banco, la matriz y la agenda lo hace F, que también es Y.
+        A if d.en_un_tablero && !d.pausa && !d.dialogo => KeyF,
         A if leyendo => Enter,
         A => KeyE,
         B if d.portada => return None,
@@ -225,6 +229,9 @@ pub(crate) fn del_mando_al_teclado(
         pagina: paneles.a_pantalla_limpia() || juego.partida.terminada(),
         dialogo: !dialogo.vacio(),
         cuaderno: paneles.cuaderno.then(|| paneles.hoja()),
+        en_un_tablero: paneles.cuaderno
+            && [crate::banco::HOJA, crate::matriz::HOJA, crate::agenda::HOJA]
+                .contains(&paneles.hoja()),
         en_la_matriz: paneles.cuaderno
             && paneles.hoja() == crate::matriz::HOJA
             && luces.en_un_papel(),
@@ -285,7 +292,7 @@ fn boton_de(tecla: &str) -> Option<&'static str> {
 }
 
 /// Las teclas nombradas dentro de una frase.
-const EN_UNA_FRASE: [(&str, &str); 13] = [
+const EN_UNA_FRASE: [(&str, &str); 21] = [
     ("(Tab)", "(botón −)"),
     ("(Espacio)", "(B)"),
     ("(E)", "(A)"),
@@ -299,6 +306,14 @@ const EN_UNA_FRASE: [(&str, &str); 13] = [
     ("Enter para", "A para"),
     ("Enter sobre", "A sobre"),
     ("? Enter", "? A"),
+    ("pulsa F", "pulsa Y"),
+    ("pulsa Q", "pulsa L"),
+    ("tra vez E", "tra vez A"),
+    ("(T)", "(ZL)"),
+    ("otra vez T", "otra vez ZL"),
+    ("F para hacerlo", "Y para hacerlo"),
+    ("F (sin soltar)", "Y (sin soltar)"),
+    ("E o seguir subiendo", "A o seguir subiendo"),
 ];
 
 /// El mismo texto, con los botones de la consola en vez de las teclas.
@@ -552,6 +567,10 @@ mod tests {
         assert_eq!(
             con_botones("Junta fichas (E). Átalas en el cuaderno (Tab)."),
             "Junta fichas (A). Átalas en el cuaderno (botón −)."
+        );
+        assert_eq!(
+            con_botones("Con la matriz de luces: pulsa F"),
+            "Con la matriz de luces: pulsa Y"
         );
         assert_eq!(con_botones("T  esperar a su hora"), "Y  esperar a su hora");
         assert_eq!(

@@ -9,6 +9,7 @@
 
 use bevy::app::PluginGroupBuilder;
 use bevy::asset::{AssetEventSystems, RenderAssetUsages};
+use bevy::log::{DEFAULT_FILTER, LogPlugin};
 use bevy::prelude::*;
 use bevy::render::RenderPlugin;
 use bevy::render::settings::{Backends, WgpuLimits, WgpuSettings, WgpuSettingsPriority};
@@ -48,6 +49,12 @@ pub(crate) fn ajustar(plugins: PluginGroupBuilder) -> PluginGroupBuilder {
     if !como_consola() {
         return plugins;
     }
+    // En cada cuadro en 3D el motor avisa de una suposición suya sobre las
+    // texturas en capas: escribirlo en la tarjeta SD frenaría el juego.
+    let plugins = plugins.set(LogPlugin {
+        filter: format!("{DEFAULT_FILTER}wgpu_hal::gles=off,wgpu_hal::gles::egl=warn"),
+        ..default()
+    });
     plugins.set(RenderPlugin {
         render_creation: WgpuSettings {
             backends: Some(Backends::GL),
