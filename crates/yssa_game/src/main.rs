@@ -36,6 +36,7 @@ mod hojas;
 mod hud;
 mod interfaz;
 mod interiores;
+mod mancha;
 mod matriz;
 mod objetivo;
 mod oficio;
@@ -112,6 +113,7 @@ fn main() {
     ));
     app.add_plugins((
         capsula::CapsulaPlugin,
+        mancha::ManchaPlugin,
         contemplar::ContemplarPlugin,
         brote::BrotePlugin,
         cinta::CintaPlugin,
