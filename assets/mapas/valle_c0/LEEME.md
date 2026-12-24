@@ -89,3 +89,17 @@ Los dibujos salen de `tools/arte/vegetacion.py assets/arte/valle/vegetacion` (ce
 pie en (48, 122); el orden de `NOMBRES` es el mismo en el generador y en `vegetacion.rs`, y una prueba
 comprueba el tamaño de la hoja). En la misma hoja van los bancales por etapas, la pila, la caja de
 semilla, el cajón de recortes y lo que flota con el clima.
+
+## Fauna
+
+Los animales tampoco van en ningún archivo del mapa: los reparte `yssa_core::fauna` (`poblar`) a partir de
+las zonas, las flores, el agua, las lumbres y los tejados, siempre igual. Solo dan vida: no dan fichas ni
+piden nada. Cada especie tiene su hora y su tiempo; quien anda cerca los espanta y quien se queda quieto los
+ve volver. Nadie aparece ni desaparece a la vista: entran y salen por el borde o se esconden. Cada tanto
+cruza un bando muy alto, con su sombra en el suelo. El perro de tres patas va con Joel y lo espera a la
+puerta. Con «Reducir movimiento» no hay mariposas, libélulas, polillas ni bandos altos.
+
+Los dibujos y `perchas.ron` (dónde se posan en cada pieza de `volumenes.ron`) salen de
+`tools/arte/fauna.py`: si cambian las casas hay que volver a pasarlo, y una prueba avisa. El orden de
+`NOMBRES` es el mismo en el generador y en `crates/yssa_game/src/fauna.rs`. El aleteo, los trinos y el croar
+son de `tools/sonido.py`.

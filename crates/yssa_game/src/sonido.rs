@@ -25,6 +25,7 @@ impl Plugin for SonidoPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Volumen>()
             .init_resource::<Mesa>()
+            .init_resource::<QueSuene>()
             .add_systems(Startup, cargar)
             // Después de todo lo que decide el cuadro.
             .add_systems(PostUpdate, (escuchar, tocar, murmurar, ambientar).chain());
@@ -91,6 +92,9 @@ pub enum Efecto {
     SeApoya,
     Tapa,
     VuelveLaLuz,
+    Trino,
+    Aleteo,
+    Croar,
 }
 
 /// Cómo se toca un efecto.
@@ -118,7 +122,7 @@ const fn toque(archivos: &'static [&'static str], db: f32, vaiven: f32, descanso
 
 impl Efecto {
     #[cfg(test)]
-    const TODOS: [Efecto; 23] = [
+    const TODOS: [Efecto; 26] = [
         Efecto::Paso,
         Efecto::PasoEnRoca,
         Efecto::Cuerda,
@@ -142,6 +146,9 @@ impl Efecto {
         Efecto::SeApoya,
         Efecto::Tapa,
         Efecto::VuelveLaLuz,
+        Efecto::Trino,
+        Efecto::Aleteo,
+        Efecto::Croar,
     ];
 
     /// El trabajo de cada sonido y cómo se toca.
@@ -185,6 +192,10 @@ impl Efecto {
             Efecto::SeApoya => toque(&["se_apoya"], -1.0, 0.0, 1.0),
             Efecto::Tapa => toque(&["tapa"], -7.0, 0.04, 0.2),
             Efecto::VuelveLaLuz => toque(&["vuelve_la_luz"], -2.0, 0.0, 1.0),
+            // Los animales: que se note que hay alguien más, y de lejos.
+            Efecto::Trino => toque(&["trino_1", "trino_2", "trino_3"], -21.0, 0.07, 2.5),
+            Efecto::Aleteo => toque(&["aleteo"], -16.0, 0.06, 0.7),
+            Efecto::Croar => toque(&["croar"], -20.0, 0.10, 1.6),
         }
     }
 }
@@ -310,6 +321,10 @@ struct Mesa {
     /// Para no soltar los archivos entre dos toques.
     cargados: Vec<Handle<AudioSource>>,
 }
+
+/// Lo que piden que suene otras partes del juego, para el próximo cuadro.
+#[derive(Resource, Default)]
+pub(crate) struct QueSuene(pub(crate) Vec<Efecto>);
 
 fn cargar(mut commands: Commands, assets: Res<AssetServer>, mut mesa: ResMut<Mesa>) {
     let guardado = crate::guardado::opciones().volumen;
@@ -455,8 +470,10 @@ fn tocar(
     assets: Res<AssetServer>,
     volumen: Res<Volumen>,
     mut mesa: ResMut<Mesa>,
+    mut piden: ResMut<QueSuene>,
 ) {
     let ahora = time.elapsed_secs();
+    mesa.cola.append(&mut piden.0);
     for efecto in std::mem::take(&mut mesa.cola) {
         let t = efecto.ficha();
         if volumen.cuanto() == 0.0
