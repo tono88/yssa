@@ -482,6 +482,26 @@ def musica(capa):
     return sala(s, 1.8, 0.3 if capa != 2 else 0.15, vuelta=True)
 
 
+def tocan():
+    """Los viejos de la plaza (círculo 6): una flauta que da vueltas a la misma
+    tonada y un tambor de mano. Se oye solo al acercarse."""
+    s = silencio(32 * PULSO)
+    tonada = [
+        [(0, 7, 1.5), (1.5, 8, 0.5), (2, 9, 1.5), (4, 8, 1), (5, 7, 1), (6, 5, 1.8)],
+        [(0, 7, 1.5), (1.5, 8, 0.5), (2, 10, 1.5), (4, 9, 1), (5, 8, 1), (6, 7, 1.8)],
+        [(0, 10, 1), (1, 9, 1), (2, 8, 1.5), (4, 9, 1), (5, 8, 0.5), (5.5, 7, 0.5), (6, 6, 1.8)],
+        [(0, 5, 1.5), (1.5, 6, 0.5), (2, 7, 1.5), (4, 6, 1), (5, 5, 2.6)],
+    ]
+    for i, frase in enumerate(tonada):
+        for p, g, largo in frase:
+            poner(s, soplo(nota(g), largo * PULSO + 0.12), (i * 8 + p) * PULSO + 0.02 * AZAR.random(), 0.8, True)
+        for k, cuanto in ((0, 1.0), (1.5, 0.45), (3, 0.7), (4, 0.9), (5.5, 0.45), (7, 0.6)):
+            x = t(0.35)
+            piel = np.sin(2 * np.pi * (118 * x - 40 * x**2)) * golpe(0.35, 0.003, 0.08)
+            poner(s, piel, (i * 8 + k) * PULSO + 0.015 * AZAR.random(), 0.9 * cuanto, True)
+    return sala(s, 1.2, 0.18, vuelta=True)
+
+
 SONIDOS = {
     "paso_1": paso, "paso_2": paso, "paso_3": paso,
     "roca_1": roca, "roca_2": roca, "roca_3": roca,
@@ -496,6 +516,7 @@ SONIDOS = {
     "musica_1": lambda: musica(1), "musica_2": lambda: musica(2), "musica_3": lambda: musica(3),
     "musica_4": lambda: musica(4), "musica_5": lambda: musica(5),
     "murmullo_1": murmullo, "murmullo_2": murmullo, "murmullo_3": murmullo, "murmullo_4": murmullo,
+    "musica_de_la_plaza": tocan,
 }  # fmt: skip
 
 

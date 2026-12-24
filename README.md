@@ -244,6 +244,9 @@ El círculo 6 se juega como paseo en tercera persona con un brote que cuidar
 (`yssa_core::brote`, `brote.rs`, `assets/progresion/brote.ron`): se riega, se
 aparta una piedra para que drene, se mide los sábados con el cordel y se espera en
 el banco; cada cosa se hace con F donde está. `window.yssa_brote` dice cómo va.
+De día, en el mercado del sur y en la plaza hay gente de ahora (`gente_de_despues.rs`):
+ocho figuras sin nombre ni tecla, que solo están y por la tarde se van a pie a su casa.
+Sus dibujos salen de `tools/arte/gente_de_despues.py`; `window.yssa_gente` dice dónde anda cada una.
 
 Junto al reloj, mientras quede un sitio de abajo sin pisar, se lee «Por bajar:
 la grieta, al oriente»: así se encuentra la parte de trepar y saltar.
