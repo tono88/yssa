@@ -963,6 +963,10 @@ pub(crate) fn elenco_en_escena(
     narrador: (f32, f32),
 ) -> Vec<(String, (f32, f32))> {
     let mut escena: Vec<(String, (f32, f32))> = Vec::new();
+    // En la cápsula cerrada no cabe nadie más: a quien se oye, se le oye.
+    if crate::hojas::encerrado(partida) {
+        return escena;
+    }
     // Quien habla va primero: se acerca al narrador, aunque estuviera
     // esperando en otra parte. Las escenas se oyen de cerca.
     // En el regreso solo están los de ahora: a los de antes se los lee.
@@ -5365,6 +5369,9 @@ mod tests {
         for (_, (x, y)) in &escena {
             assert!((x - casa.0).hypot(y - casa.1) < CERCA_PX + 60.0);
         }
+        // Dentro de la cápsula se oye a Ari, pero no está.
+        let sola = juego_de_circulo(4).partida;
+        assert!(elenco_en_escena(&sola, &mapa, &hablan, casa).is_empty());
     }
 
     #[test]

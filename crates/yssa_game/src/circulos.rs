@@ -212,7 +212,7 @@ fn apartar_lo_de_antes(juego: Res<Juego>, paneles: Res<Paneles>, mut trama: ResM
 fn seguir_la_trama(
     pulsadas: Res<crate::teclas::Pulsadas>,
     vista: Res<Vista>,
-    dialogo: Res<Dialogo>,
+    mut dialogo: ResMut<Dialogo>,
     perfil: Res<crate::grieta::Perfil>,
     mut trama: ResMut<Trama>,
     mut juego: ResMut<Juego>,
@@ -234,6 +234,8 @@ fn seguir_la_trama(
         juego.partida = *antes;
         juego.partida.mundo.quieto_segundos = 0.0;
         if recien_empezado {
+            // Lo que ya decía el ciclo nuevo no se llega a oír.
+            dialogo.callar();
             trama.colocar = Some(Colocar::EnLaCapsula);
         }
         trama.en_el_final = false;
