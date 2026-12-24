@@ -16,6 +16,7 @@ mod auditorio;
 mod banco;
 mod banderas;
 mod boveda;
+mod brillo;
 mod brote;
 mod camara;
 mod capsula;
@@ -26,6 +27,7 @@ mod cinta;
 mod circulos;
 mod clima;
 mod contemplar;
+mod controles;
 mod desvios;
 mod encendido;
 mod esperar;
@@ -42,10 +44,12 @@ mod interfaz;
 mod interiores;
 mod mancha;
 mod matriz;
+mod menu;
 mod objetivo;
 mod oficio;
 mod persona;
 mod planos;
+mod portada;
 mod puertas;
 mod regreso;
 mod relieve;
@@ -74,7 +78,7 @@ fn main() {
             DefaultPlugins
                 .set(WindowPlugin {
                     primary_window: Some(Window {
-                        title: "¿Y si fuéramos árboles? · prototipo de cámara".into(),
+                        title: "¿Y si fuéramos árboles?".into(),
                         resolution: (1280, 800).into(),
                         // En la web, el juego ocupa el lienzo de la página.
                         canvas: Some("#yssa".into()),
@@ -143,6 +147,12 @@ fn main() {
         interfaz::InterfazPlugin,
         guardado::GuardadoPlugin,
         sonido::SonidoPlugin,
+    ));
+    app.add_plugins((
+        portada::PortadaPlugin,
+        menu::MenuPlugin,
+        brillo::BrilloPlugin,
+        controles::ControlesPlugin,
     ));
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(capturas::CapturasPlugin);
