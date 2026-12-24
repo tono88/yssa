@@ -687,7 +687,6 @@ impl Paneles {
     }
 
     /// Lo que hay a pantalla limpia, y lo da por leído.
-    #[cfg(test)]
     pub(crate) fn pasar_pagina(&mut self) -> Option<String> {
         self.apertura.take()
     }

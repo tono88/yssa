@@ -135,6 +135,9 @@ fn fecha(c: &Cond) -> Option<Fecha> {
     }
 }
 
+/// Con menos que esto no merece la pena ponerse, en minutos.
+const UN_RATO: u64 = 30;
+
 pub fn nombre_del_dia(dia: Dia) -> &'static str {
     [
         "lunes",
@@ -449,12 +452,23 @@ impl Agenda {
             .min((self.jornada as u64 * 60).saturating_sub(self.trabajado_hoy(partida)))
     }
 
-    /// Los minutos que faltan para poder volver al trabajo: nada, si hoy
-    /// todavía cabe algo.
-    pub fn hasta_la_jornada(&self, partida: &Partida) -> u64 {
-        if self.cabe_hoy(partida, 0) > 0 {
+    /// Los minutos que faltan para poder seguir la tarea que cumple algo del
+    /// guion: nada, si hoy todavía cabe. Los pocos minutos que sobran al final del
+    /// día no cuentan, salvo que basten para acabarla.
+    pub fn hasta_poder_seguir(&self, partida: &Partida, accion: &str) -> u64 {
+        let cabe = self.cabe_hoy(partida, 0);
+        let queda = self
+            .tareas
+            .iter()
+            .find(|t| t.cumple == accion)
+            .map_or(0, |t| self.queda_de(partida, t));
+        if cabe > 0 && (cabe >= UN_RATO || cabe >= queda) {
             return 0;
         }
+        self.hasta_que_abre(partida)
+    }
+
+    fn hasta_que_abre(&self, partida: &Partida) -> u64 {
         let (del_dia, empieza) = (ahora(partida) % DIA, self.de_hora as u64 * 60);
         if del_dia < empieza {
             empieza - del_dia
@@ -772,13 +786,26 @@ mod tests {
     #[test]
     fn quien_ya_trabajo_su_jornada_espera_a_la_siguiente() {
         let (a, mut p) = (agenda(), circulo_2());
-        assert_eq!(a.hasta_la_jornada(&p), 0);
+        let tarea = a.tareas[0].cumple.clone();
+        assert_eq!(a.hasta_poder_seguir(&p, &tarea), 0);
         // De las siete de la mañana a las diez de la noche.
         p.avanzar(15.0 * 3600.0);
         assert_eq!(a.cabe_hoy(&p, 0), 0);
-        assert_eq!(a.hasta_la_jornada(&p), 8 * 60);
+        assert_eq!(a.hasta_poder_seguir(&p, &tarea), 8 * 60);
         p.avanzar(8.0 * 3600.0);
-        assert_eq!(a.hasta_la_jornada(&p), 0);
+        assert_eq!(a.hasta_poder_seguir(&p, &tarea), 0);
+    }
+
+    #[test]
+    fn por_unos_minutos_no_se_manda_a_trabajar() {
+        let (a, mut p) = (agenda(), circulo_2());
+        let tarea = a.tareas[0].cumple.clone();
+        assert_eq!(a.hasta_poder_seguir(&p, &tarea), 0);
+        while a.cabe_hoy(&p, 0) > 10 {
+            p.avanzar(60.0);
+        }
+        assert!(a.cabe_hoy(&p, 0) > 0);
+        assert!(a.hasta_poder_seguir(&p, &tarea) > 8 * 60);
     }
 
     #[test]

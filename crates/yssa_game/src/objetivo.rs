@@ -91,7 +91,7 @@ fn paso(p: &Partida) -> Option<Paso<'_>> {
         }) if se_trabaja(p, id) => Some(Paso::Hacer {
             id,
             lugar,
-            espera: crate::agenda::agenda().hasta_la_jornada(p),
+            espera: crate::agenda::agenda().hasta_poder_seguir(p, id),
         }),
         paso => paso,
     }

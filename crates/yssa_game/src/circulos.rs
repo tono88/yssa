@@ -97,7 +97,7 @@ fn en_minuscula(texto: &str) -> String {
 }
 
 /// Lo que se lee al llegar a un final.
-fn pagina_del_final(nombre: &str, p: &Partida) -> String {
+fn pagina_del_final(nombre: &str, p: &Partida, se_puede_volver: bool) -> String {
     let fichas = p.mundo.fichas.len();
     let atadas = p.mundo.ataduras.len();
     let mut s = format!("Final\n«{nombre}»\n");
@@ -111,6 +111,9 @@ fn pagina_del_final(nombre: &str, p: &Partida) -> String {
         _ => "\nEl cuaderno se queda con todo lo que anotaste y con lo que ataste.\n".to_string(),
     };
     s += "\n¿Y si fuéramos árboles?\n\nEnter  otro ciclo";
+    if se_puede_volver {
+        s += "     R  volver al momento de decidir";
+    }
     s
 }
 
@@ -122,6 +125,9 @@ const OTRO_CICLO: &str = "Otro ciclo\n\n«Vuelve todo. Pero no tú.»\n\nEl Vall
 pub(crate) struct Trama {
     /// El final ya está en pantalla: al cerrarlo empieza otro ciclo.
     en_el_final: bool,
+    /// La partida tal como estaba antes de lo último que pasó en la
+    /// cápsula: si eso fue un final temprano, se puede volver a ella.
+    antes: Option<Box<Partida>>,
     /// Lo que hay que hacer con el narrador en el mapa tras un cambio.
     pub(crate) colocar: Option<Colocar>,
 }
@@ -167,7 +173,41 @@ fn mundo_de_otro_ciclo(anterior: &Mundo) -> Mundo {
     mundo
 }
 
+/// Si a la partida le ha pasado algo desde que se apartó la copia.
+fn paso_algo(antes: &Partida, ahora: &Partida) -> bool {
+    let cuanto = |p: &Partida| {
+        let m = &p.mundo;
+        (
+            p.guion.circulo,
+            m.hechos.len(),
+            m.fichas.len(),
+            m.ataduras.len(),
+            m.releidas.len(),
+        )
+    };
+    cuanto(antes) != cuanto(ahora)
+}
+
+/// Aparta una copia de la partida mientras aún se puede acabar antes de
+/// tiempo: en la cápsula cerrada, desde el círculo 2 hasta que se vuelve.
+fn apartar_lo_de_antes(juego: Res<Juego>, mut trama: ResMut<Trama>) {
+    let p = &juego.partida;
+    if trama.en_el_final || final_alcanzado(&p.mundo).is_some() {
+        return;
+    }
+    if !crate::hojas::encerrado(p) {
+        if trama.antes.is_some() {
+            trama.antes = None;
+        }
+        return;
+    }
+    if trama.antes.as_ref().is_none_or(|a| paso_algo(a, p)) {
+        trama.antes = Some(Box::new(p.clone()));
+    }
+}
+
 fn seguir_la_trama(
+    pulsadas: Res<crate::teclas::Pulsadas>,
     vista: Res<Vista>,
     dialogo: Res<Dialogo>,
     perfil: Res<crate::grieta::Perfil>,
@@ -176,12 +216,24 @@ fn seguir_la_trama(
     mut paneles: ResMut<Paneles>,
     mut bitacora: ResMut<Bitacora>,
 ) {
+    if trama.en_el_final
+        && pulsadas.una(KeyCode::KeyR)
+        && let Some(antes) = trama.antes.take()
+    {
+        // De vuelta a justo antes de decidir, con la decisión por tomar.
+        juego.partida = *antes;
+        juego.partida.mundo.quieto_segundos = 0.0;
+        trama.en_el_final = false;
+        paneles.pasar_pagina();
+        return;
+    }
     if *vista != Vista::Valle || perfil.ocupado() || paneles.a_pantalla_limpia() {
         return;
     }
     if trama.en_el_final {
         // Se leyó el final: todo vuelve a empezar.
         trama.en_el_final = false;
+        trama.antes = None;
         let mundo = mundo_de_otro_ciclo(&juego.partida.mundo);
         juego.partida = Partida::nueva(guion_de(0, &mundo), mundo, 7);
         crate::objetivo::dar_por_vista(&mut juego.partida);
@@ -196,7 +248,8 @@ fn seguir_la_trama(
     }
     if let Some(nombre) = final_alcanzado(&juego.partida.mundo) {
         trama.en_el_final = true;
-        paneles.leer_a_pantalla_limpia(pagina_del_final(nombre, &juego.partida));
+        let se_puede_volver = trama.antes.is_some();
+        paneles.leer_a_pantalla_limpia(pagina_del_final(nombre, &juego.partida, se_puede_volver));
         return;
     }
     let p = &juego.partida;
@@ -225,11 +278,12 @@ impl Plugin for CirculosPlugin {
             .and_then(|c| c.parse().ok());
         app.insert_resource(Trama {
             en_el_final: false,
+            antes: None,
             colocar: pedido
                 .filter(|c| *c >= ULTIMO)
                 .map(|_| Colocar::EnLaCapsula),
         })
-        .add_systems(Update, seguir_la_trama);
+        .add_systems(Update, (apartar_lo_de_antes, seguir_la_trama).chain());
     }
 }
 
@@ -269,7 +323,8 @@ mod tests {
             .insert_resource(Juego {
                 partida: Partida::nueva(guion_de(circulo, &mundo), mundo, 7),
             })
-            .add_systems(Update, seguir_la_trama);
+            .init_resource::<crate::teclas::Pulsadas>()
+            .add_systems(Update, (apartar_lo_de_antes, seguir_la_trama).chain());
         app
     }
 
@@ -369,6 +424,48 @@ mod tests {
             pagina(&mut app).is_none(),
             "el ciclo nuevo no se cierra solo"
         );
+    }
+
+    /// Los finales tempranos dejan volver a justo antes de tomarlos, sin
+    /// perder la partida; el del libro, no.
+    #[test]
+    fn de_un_final_temprano_se_puede_volver_a_decidir() {
+        for (circulo, accion) in [
+            (3, "volvio_en_el_proximo_paquete"),
+            (4, "propuesta_estudiar_primero"),
+            (4, "volvio_a_los_veinte_minutos"),
+            (5, "volvio_antes_del_limite"),
+        ] {
+            let mut app = juego_en(circulo);
+            app.world_mut()
+                .resource_mut::<Juego>()
+                .partida
+                .mover_a(Some("capsula"));
+            let hechos = |app: &App| app.world().resource::<Juego>().partida.mundo.hechos.clone();
+            app.update();
+            pagina(&mut app);
+            let antes = hechos(&app);
+            app.world_mut()
+                .resource_mut::<Juego>()
+                .partida
+                .hacer(accion);
+            app.update();
+            let texto = pagina(&mut app).unwrap_or_else(|| panic!("{accion}: sin final"));
+            assert!(texto.contains("R  volver"), "{texto}");
+            app.world_mut()
+                .resource_mut::<Paneles>()
+                .leer_a_pantalla_limpia(texto);
+            app.world_mut()
+                .resource_mut::<crate::teclas::Pulsadas>()
+                .pulsar(KeyCode::KeyR);
+            app.update();
+            assert_eq!(hechos(&app), antes, "{accion}");
+            assert!(!app.world().resource::<Paneles>().a_pantalla_limpia());
+            assert_eq!(
+                app.world().resource::<Juego>().partida.guion.circulo,
+                circulo
+            );
+        }
     }
 
     #[test]

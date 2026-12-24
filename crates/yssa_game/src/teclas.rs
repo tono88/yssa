@@ -35,6 +35,12 @@ impl Pulsadas {
         self.0.clone()
     }
 
+    /// Como si se acabara de pulsar esa, y solo esa.
+    #[cfg(test)]
+    pub(crate) fn pulsar(&mut self, tecla: KeyCode) {
+        self.0 = vec![tecla];
+    }
+
     /// La pausa se las queda: ninguna llega al mundo.
     pub fn vaciar(&mut self) {
         self.0.clear();
