@@ -552,6 +552,32 @@ fn echar_humo(
     }
 }
 
+/// Los puntos del narrador que no se pueden perder de vista, en partes de su
+/// alto desde los pies: la cabeza, con sus dos lados, y el pecho.
+const NO_SE_PIERDE: [(f32, f32); 5] = [
+    (0.0, 0.92),
+    (-0.09, 0.88),
+    (0.09, 0.88),
+    (0.0, 0.8),
+    (0.0, 0.6),
+];
+
+/// Si un dibujo que va delante deja al narrador detrás. `pies` es dónde pisa
+/// visto en el dibujo, desde su esquina de abajo a la izquierda; `tinta` da
+/// la opacidad en un punto, con la y hacia abajo.
+pub(crate) fn queda_detras(
+    pies: Vec2,
+    alto: f32,
+    dibujo: Vec2,
+    tinta: impl Fn(u32, u32) -> f32,
+) -> bool {
+    NO_SE_PIERDE.iter().any(|&(x, y)| {
+        let p = pies + Vec2::new(x, y) * alto;
+        let p = Vec2::new(p.x, dibujo.y - p.y);
+        p.cmpge(Vec2::ZERO).all() && p.cmplt(dibujo).all() && tinta(p.x as u32, p.y as u32) > 0.5
+    })
+}
+
 /// La casa que esconde al narrador se aclara hasta que sale de detrás.
 fn aclarar_lo_que_tapa(
     time: Res<Time>,
@@ -675,6 +701,21 @@ impl Plugin for RelievePlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lo_de_delante_solo_cuenta_si_tapa_la_cabeza_o_el_pecho() {
+        let dibujo = Vec2::new(400.0, 300.0);
+        // Roca en los cien primeros px, solo por encima de los 150 de alto.
+        let roca = |x: u32, y: u32| if x < 100 && y < 150 { 1.0 } else { 0.0 };
+        let detras = |x, y| queda_detras(Vec2::new(x, y), 95.0, dibujo, roca);
+        // La cabeza queda a unos 180 de alto: dentro de la roca.
+        assert!(detras(50.0, 95.0));
+        // Más allá de la roca, o por debajo de ella, no.
+        assert!(!detras(200.0, 95.0));
+        assert!(!detras(50.0, 10.0));
+        // Fuera del dibujo no hay nada que tape.
+        assert!(!detras(-90.0, 95.0));
+    }
 
     #[test]
     fn lo_del_sur_va_delante_y_todo_cabe_bajo_la_luz() {

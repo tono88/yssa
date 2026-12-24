@@ -3102,16 +3102,40 @@ fn envejecer_las_notas(time: Res<Time>, mut bitacora: ResMut<Bitacora>) {
     bitacora.edad += time.delta_secs();
 }
 
-/// Al pie del gran árbol la copa se aclara para no perder de vista al narrador.
+/// Lo que mide el narrador de pie en el mapa, en px.
+const ALTO_EN_EL_MAPA: f32 = 46.0;
+
+/// Al pie del gran árbol, y en cualquier sitio donde una rama le tape la
+/// cabeza, la copa se aclara para no perder de vista al narrador.
 fn asomar_bajo_las_copas(
     time: Res<Time>,
     juego: Res<Juego>,
-    mut copas: Query<&mut Sprite, With<Copas>>,
+    imagenes: Res<Assets<Image>>,
+    narrador: Query<&Transform, (With<Narrador>, Without<Copas>)>,
+    mut copas: Query<(&mut Sprite, &Transform), With<Copas>>,
 ) {
-    let Ok(mut copa) = copas.single_mut() else {
+    let Ok((mut copa, sitio)) = copas.single_mut() else {
         return;
     };
-    let debajo = juego.partida.mundo.zona.as_deref() == Some("terreno_base_arbol");
+    let tapa = || {
+        let (Ok(n), Some(dibujo), Some(tamano)) = (
+            narrador.single(),
+            imagenes.get(&copa.image),
+            copa.custom_size,
+        ) else {
+            return false;
+        };
+        // Las copas se corren y crecen un poco con la cámara.
+        let crece = sitio.scale.x;
+        let pies = (n.translation - sitio.translation).truncate() / crece + tamano / 2.0;
+        let detalle = dibujo.width() as f32 / tamano.x;
+        crate::relieve::queda_detras(pies, ALTO_EN_EL_MAPA / crece, tamano, |x, y| {
+            dibujo
+                .get_color_at((x as f32 * detalle) as u32, (y as f32 * detalle) as u32)
+                .map_or(0.0, |c| c.alpha())
+        })
+    };
+    let debajo = juego.partida.mundo.zona.as_deref() == Some("terreno_base_arbol") || tapa();
     let meta = if debajo { 0.3 } else { 1.0 };
     let alfa = copa.color.alpha();
     let k = (4.0 * time.delta_secs()).min(1.0);
