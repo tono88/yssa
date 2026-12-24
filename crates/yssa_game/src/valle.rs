@@ -1571,6 +1571,10 @@ fn caminar(
         || hojas.cambiando()
         || perfil.en_capsula
     {
+        // Quien anda en el cuaderno no está esperando: eso empieza después.
+        if *vista == Vista::Valle && paneles.cuaderno && juego.partida.mundo.quieto_segundos > 0.0 {
+            juego.partida.mundo.quieto_segundos = 0.0;
+        }
         return;
     }
     let mapa = &mapa.0;
@@ -1642,12 +1646,12 @@ fn caminar(
         tr.translation.y = destino.y;
     }
     // Esperar también es actuar: el guion puede pedir quedarse quieto.
-    let mundo = &mut juego.partida.mundo;
-    mundo.quieto_segundos = if quieto {
-        mundo.quieto_segundos + time.delta_secs()
-    } else {
-        0.0
-    };
+    // Leer lo que se dice todavía no es quedarse callado.
+    if !quieto {
+        juego.partida.mundo.quieto_segundos = 0.0;
+    } else if dialogo.cola.is_empty() {
+        juego.partida.quedarse_quieto(time.delta_secs());
+    }
 
     // Quien echa a andar deja de mirar por la cubierta.
     if !quieto && hojas.mira_afuera() {
