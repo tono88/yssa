@@ -395,6 +395,8 @@ impl Partida {
             // Lo que empieza diciendo que es de noche se hace de noche.
             .filter(|d| !d.que.starts_with("De noche") || a_su_hora(&d.que, hora))
             .collect();
+        // Y al mercado se va cuando hay mercado.
+        a_mano.retain(|d| !d.que.starts_with("El mercado") || (7..19).contains(&hora));
         a_mano.sort_by_key(|d| (self.es_un_final(&d.id), es_asiento(&d.efectos)));
         a_mano.into_iter().map(|d| d.id.as_str()).collect()
     }
@@ -407,6 +409,34 @@ impl Partida {
                     .iter()
                     .any(|x| matches!(x, Efecto::Marcar(m) if m.starts_with("final_")))
         })
+    }
+
+    /// Deja correr un rato sin hacer nada. Si quedarse quieto lleva a un
+    /// final y todavía hay otra cosa que hacer aquí, el silencio cuenta más
+    /// despacio: es una decisión, y hay que poder pensarla.
+    pub fn quedarse_quieto(&mut self, segundos: f32) {
+        let paso = if self.la_quietud_acaba_aqui() {
+            segundos / 3.0
+        } else {
+            segundos
+        };
+        self.mundo.quieto_segundos += paso;
+    }
+
+    fn la_quietud_acaba_aqui(&self) -> bool {
+        let mut finales = self.guion.escenas.iter().filter(|e| {
+            !self.mundo.hechos.contains(&e.id)
+                && self.mundo.zona.as_deref() == Some(e.lugar.as_str())
+                && e.efectos
+                    .iter()
+                    .any(|x| matches!(x, Efecto::Marcar(m) if m.starts_with("final_")))
+                && !e.cuando.se_cumple(&self.mundo, &self.guion.llave)
+        });
+        finales.any(|e| {
+            let mut quieto = self.mundo.clone();
+            quieto.quieto_segundos = f32::MAX;
+            e.cuando.se_cumple(&quieto, &self.guion.llave)
+        }) && !self.al_alcance().is_empty()
     }
 
     /// El jugador se acerca a mirar un descubrimiento que está a su alcance.
@@ -718,6 +748,8 @@ impl Partida {
         if !self.mundo.hechos.insert(escena.to_owned()) {
             return;
         }
+        // La quietud de antes ya se gastó: lo que venga detrás pide la suya.
+        self.mundo.quieto_segundos = 0.0;
         let efectos = self
             .guion
             .escenas

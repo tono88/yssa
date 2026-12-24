@@ -7,7 +7,7 @@ MapaValle(
     zonas: [
         Zona(id: "galerias_viejas", nombre: "Galerías viejas", forma: Rect(x0: 130, y0: 100, x1: 920, y1: 700), color: (166, 64, 172), nota: ""),
         Zona(id: "barrio_luz", nombre: "Barrio de la luz", forma: Elipse(cx: 1010, cy: 520, rx: 260, ry: 190), color: (104, 76, 128), nota: ""),
-        Zona(id: "casa_narrador", nombre: "Casa del narrador", forma: Elipse(cx: 430, cy: 1150, rx: 110, ry: 85), color: (170, 100, 230), nota: ""),
+        Zona(id: "casa_narrador", nombre: "Tu casa", forma: Elipse(cx: 430, cy: 1150, rx: 110, ry: 85), color: (170, 100, 230), nota: ""),
         Zona(id: "comedor_viejo_camino", nombre: "Comedor del viejo camino", forma: Elipse(cx: 620, cy: 975, rx: 90, ry: 65), color: (214, 116, 108), nota: ""),
         Zona(id: "casa_edda", nombre: "Casa de Edda", forma: Elipse(cx: 990, cy: 1340, rx: 100, ry: 70), color: (86, 104, 152), nota: ""),
         Zona(id: "casa_edda_fondo", nombre: "Casa de Edda · fondo", forma: Elipse(cx: 900, cy: 1245, rx: 76, ry: 55), color: (183, 217, 181), nota: ""),

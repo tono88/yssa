@@ -101,7 +101,10 @@ fn pagina_del_final(nombre: &str, p: &Partida) -> String {
     let fichas = p.mundo.fichas.len();
     let atadas = p.mundo.ataduras.len();
     let mut s = format!("Final\n«{nombre}»\n");
-    s += "\nNo es una derrota. Es hasta donde llegó esta vez.\n";
+    // Al final del libro no se ha quedado nada a medias.
+    if p.guion.circulo < ULTIMO {
+        s += "\nNo es una derrota. Es hasta donde llegó esta vez.\n";
+    }
     s += &match (fichas, atadas) {
         (0, _) => String::new(),
         (_, 0) => "\nEl cuaderno se queda con todo lo que anotaste.\n".to_string(),

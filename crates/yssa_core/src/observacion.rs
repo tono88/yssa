@@ -913,8 +913,9 @@ mod tests {
     fn siguiendo_solo_el_paso_que_se_ensena_se_acaba_el_circulo() {
         let c = capsula();
         let mut p = partida();
-        p.mundo.quieto_segundos = QUIETUD_S;
         for a in &c.pasos {
+            // Cada cosa pide su propia quietud: lo que pasa la gasta.
+            p.mundo.quieto_segundos = QUIETUD_S;
             if a.id == "siguio_enviando_senales" {
                 assert!(c.paso(&p).is_none(), "antes hay que atar los cabos");
                 p.atar("era_yo", "tres_y_tres");
@@ -952,8 +953,8 @@ mod tests {
         mirar(&mut p, "pantalla");
         p.mover_a(Some("sala"));
         assert!(hizo(&p, "sala_reflejo"));
-        p.mundo.quieto_segundos = QUIETUD_S;
         for _ in 0..3 {
+            p.mundo.quieto_segundos = QUIETUD_S;
             let v = c.vez(&p).unwrap().accion.clone();
             p.explorar(&v);
             assert!(hizo(&p, &v), "«{v}»");
@@ -968,6 +969,7 @@ mod tests {
             c.accion(&p, cosa("matriz")).unwrap().id,
             "repitio_antes_de_tiempo"
         );
+        p.mundo.quieto_segundos = QUIETUD_S;
         p.explorar("tres_destellos");
         assert!(hizo(&p, "algo_decidio_contestar"));
         // La matriz calla hasta que se atan los cabos en el cuaderno.

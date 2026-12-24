@@ -109,7 +109,7 @@ fn cita(p: &Partida, ficha: &str) -> String {
         .iter()
         .find(|f| f.id == ficha)
         .map_or("", |f| f.texto.as_str());
-    recortar(texto, CITA)
+    crate::valle::entre_comillas(&recortar(texto, CITA))
 }
 
 /// Qué hacer, sin decir dónde ni cuándo.
@@ -120,11 +120,11 @@ fn que_hacer(p: &Partida, paso: &Paso) -> String {
     }
     match paso {
         Paso::Atar(ficha) => format!(
-            "Abre el cuaderno (Tab) y busca con qué atar «{}»",
+            "Abre el cuaderno (Tab) y busca con qué atar {}",
             cita(p, ficha)
         ),
         Paso::Releer(r) if p.mundo.en_la_mano.as_deref() != Some(r.ficha.as_str()) => format!(
-            "Abre el cuaderno (Tab) y lleva a la vista (L) la ficha «{}»",
+            "Abre el cuaderno (Tab) y lleva a la vista (L) la ficha {}",
             cita(p, &r.ficha)
         ),
         Paso::Releer(r) => match objetivos().dice(&r.id, 0) {
@@ -154,7 +154,11 @@ fn que_hacer(p: &Partida, paso: &Paso) -> String {
 fn zona_del_paso<'a>(paso: &Paso<'a>) -> Option<&'a str> {
     match paso {
         Paso::Hacer { lugar, .. } => Some(*lugar),
-        Paso::Releer(r) => r.cuando.zona_pedida(),
+        // Si no pide sitio, quien la lee espera donde suele estar.
+        Paso::Releer(r) => r
+            .cuando
+            .zona_pedida()
+            .or_else(|| crate::valle::donde_suele_estar(&r.con)),
         Paso::Atar(_) => None,
     }
     .filter(|z| !["cualquiera", "mapa"].contains(z))
@@ -278,9 +282,9 @@ pub(crate) fn cabecera(p: &Partida) -> String {
     if let Some(paso) = paso(p) {
         s += &match paso {
             // Con el cuaderno abierto no hace falta decir cómo se abre.
-            Paso::Atar(ficha) => format!("Ahora: busca con qué atar «{}»\n", cita(p, ficha)),
+            Paso::Atar(ficha) => format!("Ahora: busca con qué atar {}\n", cita(p, ficha)),
             Paso::Releer(r) if p.mundo.en_la_mano.as_deref() != Some(r.ficha.as_str()) => format!(
-                "Ahora: lleva a la vista (L) «{}», y enséñasela a {}\n",
+                "Ahora: lleva a la vista (L) {}, y enséñasela a {}\n",
                 cita(p, &r.ficha),
                 nombre(&r.con)
             ),
@@ -839,6 +843,39 @@ mod tests {
         assert!(antes.contains("(L)") && antes.contains("(Tab)"), "{antes}");
         p.mundo.en_la_mano = Some(r.ficha.clone());
         assert_ne!(que_hacer(&p, &paso), antes);
+    }
+
+    #[test]
+    fn a_quien_relee_se_le_encuentra_donde_se_dice() {
+        // Con la ficha en la mano, esa persona está en el sitio que se lee
+        // en el objetivo, también a primera hora de la mañana.
+        let hojas = Hojas::nuevas(crate::valle::cargar_mapa());
+        let mapa = &hojas.mapas()[crate::hojas::VALLE];
+        for (circulo, id) in [
+            (0, "rel_algo_muy_largo"),
+            (1, "rel_la_hora_de_quien"),
+            (2, "rel_una_lampara_de_mas"),
+        ] {
+            let mut p = partida(circulo);
+            let r = p
+                .guion
+                .relecturas
+                .iter()
+                .find(|r| r.id == id)
+                .unwrap()
+                .clone();
+            let zona = zona_del_paso(&Paso::Releer(&r)).expect("sin sitio");
+            p.mundo.fichas.insert(r.ficha.clone());
+            p.llevar(Some(&r.ficha));
+            let lejos = mapa.centro();
+            for _ in 0..4 {
+                let escena = crate::valle::elenco_en_escena(&p, mapa, &[], lejos);
+                let (_, (x, y)) = escena.iter().find(|(q, _)| *q == r.con).expect("no está");
+                let (_, (cx, cy)) = hojas.sitio_de(zona).unwrap();
+                assert!((x - cx).hypot(y - cy) < crate::valle::CERCA_PX, "{id}");
+                p.avanzar(5.0 * 3600.0);
+            }
+        }
     }
 
     #[test]

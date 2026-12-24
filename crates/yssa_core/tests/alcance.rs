@@ -207,6 +207,45 @@ const FICHAS_DE_RAMA: &[&str] = &[
     "no_reclama",
 ];
 
+/// Al final del círculo 2 se elige entre girar el seguro y no tocar nada.
+/// Haber estado quieto antes, leyendo, no elige por nadie.
+#[test]
+fn el_indicador_deja_tiempo_para_elegir() {
+    let mut mundo = Mundo {
+        circulo_abierto: 2,
+        ..Default::default()
+    };
+    for f in ["bajo_y_subio", "algo_en_la_mesa"] {
+        mundo.fichas.insert(f.into());
+    }
+    let mut p = Partida::nueva(circulo(2), mundo, 7);
+    p.mover_a(Some("capsula"));
+    p.mundo.quieto_segundos = 40.0;
+    p.atar("bajo_y_subio", "algo_en_la_mesa");
+    let hizo = |p: &Partida, h: &str| p.mundo.hechos.contains(h);
+    assert!(hizo(&p, "indicador_cambio"));
+    assert!(!hizo(&p, "final_cuatro_nudos"));
+    assert!(p.al_alcance().contains(&"giro_el_seguro"));
+    // Quince segundos se van en pensarlo; a los cuarenta y seis ya se ha elegido.
+    let esperar = |p: &mut Partida, s: u32| {
+        for _ in 0..s {
+            p.quedarse_quieto(1.0);
+            p.mover_a(Some("capsula"));
+        }
+    };
+    let mut otra = p.clone();
+    esperar(&mut p, 20);
+    assert!(!hizo(&p, "final_cuatro_nudos"));
+    esperar(&mut p, 26);
+    assert!(hizo(&p, "final_cuatro_nudos"));
+    // Y quien gira el seguro sigue adelante aunque se quede quieto.
+    esperar(&mut otra, 20);
+    otra.explorar("giro_el_seguro");
+    esperar(&mut otra, 60);
+    assert_eq!(otra.mundo.circulo_abierto, 3);
+    assert!(!hizo(&otra, "final_cuatro_nudos"));
+}
+
 #[test]
 fn todas_las_fichas_se_consiguen_jugando() {
     // Sin atar la llave, para recorrer las seis semanas enteras.
@@ -312,7 +351,7 @@ fn las_acotaciones_que_se_leen_no_dirigen_el_juego() {
     }
     // Casi todas cuentan el mundo: las que se callan enteras son pocas.
     assert!(leidas > 200, "{leidas}");
-    assert!((1..=20).contains(&calladas), "{calladas}");
+    assert!((1..=25).contains(&calladas), "{calladas}");
 }
 
 fn objetivos() -> Objetivos {

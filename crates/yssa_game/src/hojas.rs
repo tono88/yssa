@@ -893,6 +893,32 @@ pub(crate) fn presentes_sin_dibujo(partida: &Partida, con_dibujo: &[&str]) -> Ve
     quienes
 }
 
+/// A quién espera una escena de la zona del narrador para empezar: todo lo
+/// demás que pide ya se cumple y solo falta que esa persona esté cerca. Su
+/// rutina puede no traerla nunca por aquí, así que viene ella.
+pub(crate) fn solo_falta_que_venga(partida: &Partida) -> Vec<&str> {
+    let mundo = &partida.mundo;
+    let Some(zona) = mundo.zona.as_deref() else {
+        return Vec::new();
+    };
+    let mut quienes: Vec<&str> = Vec::new();
+    for e in &partida.guion.escenas {
+        let pide = e.cuando.pide_cerca();
+        if pide.is_empty()
+            || mundo.hechos.contains(&e.id)
+            || (e.lugar != zona && e.cuando.zona_pedida() != Some(zona))
+        {
+            continue;
+        }
+        let mut con_ella = mundo.clone();
+        con_ella.cerca.extend(pide.iter().map(|q| q.to_string()));
+        if e.cuando.se_cumple(&con_ella, &partida.guion.llave) {
+            quienes.extend(pide);
+        }
+    }
+    quienes
+}
+
 pub struct HojasPlugin;
 
 impl Plugin for HojasPlugin {

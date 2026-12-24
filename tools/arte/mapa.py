@@ -410,7 +410,7 @@ tick('rincones')
 # ================= zonas (ids del guion: assets/guion/circulo_0.ron) =================
 zone('galerias_viejas', 'Galerías viejas', 'rect', [130, 100, 920, 700])
 zone('barrio_luz', 'Barrio de la luz', 'ellipse', [1010, 520, 260, 190])
-zone('casa_narrador', 'Casa del narrador', 'ellipse', [430, 1150, 110, 85])
+zone('casa_narrador', 'Tu casa', 'ellipse', [430, 1150, 110, 85])
 zone('comedor_viejo_camino', 'Comedor del viejo camino', 'ellipse', [620, 975, 90, 65])
 zone('casa_edda', 'Casa de Edda', 'ellipse', [990, 1340, 100, 70])
 zone('casa_edda_fondo', 'Casa de Edda · fondo', 'ellipse', [900, 1245, 55, 40])
