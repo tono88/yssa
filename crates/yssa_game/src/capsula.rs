@@ -29,9 +29,9 @@ use yssa_core::observacion::{
 };
 use yssa_core::partida::{Partida, Suceso};
 
-use crate::cel::{MaterialPastel, Pastel};
 use crate::grieta::Perfil;
 use crate::interfaz::{Letra, Movimiento, Pausa, Piezas};
+use crate::mancha::{Mancha, MaterialDeMancha, papel};
 use crate::valle::{Bitacora, CamaraValle, Dialogo, Juego, MapaDelValle, Paneles, Vista};
 
 const CAPSULA_RON: &str = include_str!("../../../assets/progresion/capsula.ron");
@@ -1139,7 +1139,7 @@ fn crear(
     piezas: Res<Piezas>,
     mut mallas: ResMut<Assets<Mesh>>,
     mut planos: ResMut<Assets<StandardMaterial>>,
-    mut pasteles: ResMut<Assets<MaterialPastel>>,
+    mut manchas: ResMut<Assets<MaterialDeMancha>>,
 ) {
     if !cabina.activa || cabina.creada {
         return;
@@ -1203,7 +1203,6 @@ fn crear(
     let halos_de_ella: Vec<_> = (0..6).map(|_| halo(&mut liso, calido)).collect();
     let polvo = liso(Color::srgba(0.30, 0.24, 0.20, 0.8), None, true);
     let vidrio = liso(Color::srgba(1.0, 0.98, 0.88, 0.5), None, true);
-    let canto = liso(Color::srgb(0.70, 0.60, 0.50), None, false);
     let circulo_de_luz = liso(Color::srgb(0.90, 0.83, 0.68), None, false);
     // El narrador de frente: el mismo dibujo de siempre, primera celda de
     // la segunda fila de su hoja de andar.
@@ -1227,15 +1226,20 @@ fn crear(
     if let Some(mut m) = planos.get_mut(&de_llanura) {
         m.depth_bias = -200.0;
     }
-    let chapa = pasteles.add(de_chapa());
-    let mut pastel = |r: f32, g: f32, b: f32| pasteles.add(en_pastel(Color::linear_rgb(r, g, b)));
-    let laton = pastel(0.60, 0.38, 0.12);
-    let madera = pastel(0.34, 0.21, 0.11);
-    let hierro = pastel(0.20, 0.21, 0.23);
-    let rojo = pastel(0.48, 0.07, 0.05);
-    let tela = pastel(0.42, 0.40, 0.30);
-    let corteza = pastel(0.42, 0.31, 0.23);
-    let corteza_clara = pastel(0.52, 0.40, 0.30);
+    let papel = papel(&assets);
+    let chapa = manchas.add(de_chapa(&papel));
+    let madera = manchas.add(de_caja(Color::linear_rgb(0.34, 0.21, 0.11), &papel));
+    let tela = manchas.add(de_caja(Color::linear_rgb(0.42, 0.40, 0.30), &papel));
+    // Más oscura que el casco, para que no se pierda contra él.
+    let caja_de_hierro = manchas.add(de_caja(Color::linear_rgb(0.13, 0.15, 0.17), &papel));
+    let mut mancha =
+        |r: f32, g: f32, b: f32| manchas.add(en_mancha(Color::linear_rgb(r, g, b), &papel));
+    let laton = mancha(0.60, 0.38, 0.12);
+    let hierro = mancha(0.20, 0.235, 0.22);
+    let rojo = mancha(0.48, 0.07, 0.05);
+    let canto = mancha(0.46, 0.30, 0.17);
+    let corteza = mancha(0.42, 0.31, 0.23);
+    let corteza_clara = mancha(0.52, 0.40, 0.30);
 
     let caja = |m: &mut Assets<Mesh>, x: f32, y: f32, z: f32| m.add(Cuboid::new(x, y, z));
     let bola = mallas.add(Sphere::new(1.0).mesh().ico(3).unwrap());
@@ -1253,13 +1257,13 @@ fn crear(
     let de_cara =
         |en: Vec3, ojo: Vec3| Transform::from_translation(en).looking_at(en * 2.0 - ojo, Vec3::Y);
 
-    let mut bandas: Vec<Handle<MaterialPastel>> = Vec::new();
+    let mut bandas: Vec<Handle<MaterialDeMancha>> = Vec::new();
     let arbol = |padre: &mut ChildSpawnerCommands,
                  mallas: &mut Assets<Mesh>,
-                 bandas: &mut Vec<Handle<MaterialPastel>>,
-                 pastel: &mut dyn FnMut(f32, f32, f32) -> Handle<MaterialPastel>,
+                 bandas: &mut Vec<Handle<MaterialDeMancha>>,
+                 mancha: &mut dyn FnMut(f32, f32, f32) -> Handle<MaterialDeMancha>,
                  a: Arbol,
-                 color: &Handle<MaterialPastel>| {
+                 color: &Handle<MaterialDeMancha>| {
         let Arbol {
             alto,
             grueso,
@@ -1294,7 +1298,7 @@ fn crear(
             ));
         }
         for (altura, [r, g, b]) in cuales {
-            let material = pastel(*r, *g, *b);
+            let material = mancha(*r, *g, *b);
             bandas.push(material.clone());
             let radio = grueso * (1.0 - 0.28 * altura) * 1.06;
             padre.spawn((
@@ -1326,15 +1330,16 @@ fn crear(
                 NotShadowCaster,
                 capa.clone(),
             ));
-            let mut pon = |malla: Handle<Mesh>, material: &Handle<MaterialPastel>, t: Transform| {
-                escena.spawn((
-                    Mesh3d(malla),
-                    MeshMaterial3d(material.clone()),
-                    t,
-                    NotShadowCaster,
-                    capa.clone(),
-                ));
-            };
+            let mut pon =
+                |malla: Handle<Mesh>, material: &Handle<MaterialDeMancha>, t: Transform| {
+                    escena.spawn((
+                        Mesh3d(malla),
+                        MeshMaterial3d(material.clone()),
+                        t,
+                        NotShadowCaster,
+                        capa.clone(),
+                    ));
+                };
 
             // La consola: su pantalla, inclinada hacia el asiento.
             let en = cosa("consola");
@@ -1352,7 +1357,7 @@ fn crear(
             let baliza = cosa("baliza");
             pon(
                 caja(&mut mallas, 0.26, 0.2, 0.18),
-                &hierro,
+                &caja_de_hierro,
                 de_cara(baliza - Vec3::Y * 0.12, ojo),
             );
             pon(
@@ -1400,7 +1405,7 @@ fn crear(
             // Debajo del asiento: el cuaderno de batallas y el guerrero.
             let en = cosa("bajo_el_asiento");
             let gira = Transform::from_translation(en).with_rotation(Quat::from_rotation_y(0.4));
-            pon(caja(&mut mallas, 0.34, 0.05, 0.25), &hierro, gira);
+            pon(caja(&mut mallas, 0.34, 0.05, 0.25), &caja_de_hierro, gira);
             let echado = gira
                 * Transform::from_xyz(0.02, 0.06, 0.0)
                     .with_rotation(Quat::from_rotation_z(FRAC_PI_2 - 0.15));
@@ -1477,6 +1482,16 @@ fn crear(
                 sobre(marco, 0.0, 0.0, -1.0, 78.0, 168.0),
             );
 
+            // El canto de la meseta, visto desde donde mira la cría.
+            escena.spawn((
+                Mesh3d(cuadro.clone()),
+                MeshMaterial3d(canto),
+                Transform::from_translation(ALLI + Vec3::new(0.0, -2.05, -6.0))
+                    .with_scale(Vec3::new(26.0, 6.0, 1.0)),
+                NotShadowCaster,
+                capa.clone(),
+                Parte::Meseta,
+            ));
             let mut parte = |material: &Handle<StandardMaterial>,
                              malla: &Handle<Mesh>,
                              t: Transform,
@@ -1600,13 +1615,6 @@ fn crear(
             // le da la luz y, encima, una semilla que brilla.
             let filo = ALLI + Vec3::new(0.0, 0.98, -5.95);
             parte(
-                &canto,
-                &cuadro,
-                Transform::from_translation(ALLI + Vec3::new(0.0, -2.05, -6.0))
-                    .with_scale(Vec3::new(26.0, 6.0, 1.0)),
-                Parte::Meseta,
-            );
-            parte(
                 &circulo_de_luz,
                 &cuadro,
                 Transform::from_translation(filo - Vec3::Y * 0.10)
@@ -1694,7 +1702,7 @@ fn crear(
                         a,
                         &mut mallas,
                         &mut bandas,
-                        &mut pastel,
+                        &mut mancha,
                         Arbol {
                             alto: 150.0,
                             grueso: 12.5,
@@ -1741,7 +1749,7 @@ fn crear(
                         a,
                         &mut mallas,
                         &mut bandas,
-                        &mut pastel,
+                        &mut mancha,
                         Arbol {
                             alto: 40.0,
                             grueso: 4.6,
@@ -1765,7 +1773,7 @@ fn crear(
                         a,
                         &mut mallas,
                         &mut bandas,
-                        &mut pastel,
+                        &mut mancha,
                         Arbol {
                             alto: 190.0,
                             grueso: 12.0,
@@ -1783,10 +1791,12 @@ fn crear(
     crear_letreros(&mut commands, &assets, &piezas);
 }
 
-/// La chapa del casco, por dentro.
-const CHAPA: Color = Color::linear_rgb(0.165, 0.150, 0.145);
-/// Un color de las cámaras, con la luz de la cápsula.
-fn en_pastel(color: Color) -> MaterialPastel {
+/// La chapa del casco, por dentro: el gris verdoso de la cubierta del
+/// círculo 5 (`arte/valle/contemplar/cubierta.png`).
+const CHAPA: Color = Color::linear_rgb(0.225, 0.275, 0.250);
+
+/// Un color de las cámaras, pintado, con la luz de la cápsula.
+fn en_mancha(color: Color, papel: &Handle<Image>) -> MaterialDeMancha {
     ExtendedMaterial {
         base: StandardMaterial {
             base_color: color,
@@ -1795,17 +1805,27 @@ fn en_pastel(color: Color) -> MaterialPastel {
             double_sided: true,
             ..default()
         },
-        extension: Pastel {
+        extension: Mancha {
+            ajustes: Vec4::new(2.0, 0.2, 0.8, 0.9),
             luz: LUZ,
-            ..default()
+            borde: Vec4::new(0.0, 0.35, 0.16, 0.0),
+            papel: papel.clone(),
         },
     }
 }
 
+/// Las cajas llevan el color recogido en el borde de cada cara.
+fn de_caja(color: Color, papel: &Handle<Image>) -> MaterialDeMancha {
+    let mut m = en_mancha(color, papel);
+    m.extension.borde.x = 0.5;
+    m
+}
+
 /// Dentro hay menos luz que fuera: la chapa se lava menos.
-fn de_chapa() -> MaterialPastel {
-    let mut m = en_pastel(CHAPA);
-    m.extension.ajustes = Vec4::new(2.0, 0.07, 0.6, 0.0);
+fn de_chapa(papel: &Handle<Image>) -> MaterialDeMancha {
+    let mut m = en_mancha(CHAPA, papel);
+    m.extension.ajustes = Vec4::new(2.0, 0.07, 0.45, 0.8);
+    m.extension.borde.z = 0.26;
     m
 }
 
@@ -1830,11 +1850,16 @@ fn vestir(
     >,
     troncos: Query<(&Name, &Transform)>,
     mut planos: ResMut<Assets<StandardMaterial>>,
-    mut pasteles: ResMut<Assets<MaterialPastel>>,
+    mut manchas: ResMut<Assets<MaterialDeMancha>>,
+    assets: Res<AssetServer>,
 ) {
     let Ok(escena) = escena.single() else {
         return;
     };
+    if nuevas.is_empty() {
+        return;
+    }
+    let papel = papel(&assets);
     let mut pies: Option<Vec<Vec3>> = None;
     for (malla, material, viejo, padre) in &nuevas {
         if !padres.iter_ancestors(malla).any(|e| e == escena) {
@@ -1886,10 +1911,10 @@ fn vestir(
             })));
         } else {
             // El casco trae la chapa sin tono propio: se le da el suyo.
-            e.insert(MeshMaterial3d(pasteles.add(if material.is_none() {
-                de_chapa()
+            e.insert(MeshMaterial3d(manchas.add(if material.is_none() {
+                de_chapa(&papel)
             } else {
-                en_pastel(color)
+                en_mancha(color, &papel)
             })));
         }
     }

@@ -103,9 +103,44 @@ def brillo(ruta):
     guardar(np.dstack([blanco, alfa]), ruta)
 
 
+def papel(ruta):
+    """Lo que pinta `mancha.wesl`: aguada, grano y trazo, un canal cada uno.
+
+    Se hace filtrando ruido por frecuencias, así que casa por los cuatro lados.
+    """
+    lado = 512
+    rng = np.random.default_rng(7)
+    fx = np.fft.fftfreq(lado)[None, :] * lado
+    fy = np.fft.fftfreq(lado)[:, None] * lado
+    f = np.hypot(fx, fy)
+
+    def filtrar(peso):
+        onda = np.fft.fft2(rng.standard_normal((lado, lado))) * peso
+        px = np.real(np.fft.ifft2(onda))
+        return (px - px.mean()) / px.std()
+
+    # La aguada: manchas anchas, con el pigmento recogido en sus orillas.
+    charco = filtrar(np.exp(-((f / 2.8) ** 2)) * (f > 0))
+    orilla = np.exp(-(((charco - 0.35) / 0.07) ** 2)) + np.exp(-(((charco + 0.7) / 0.06) ** 2))
+    detalle = filtrar(np.exp(-((f / 26.0) ** 2)) * (f > 4))
+    aguada = 0.5 + 0.13 * charco + 0.05 * np.sign(charco - 0.35) + 0.09 * orilla
+    aguada += 0.035 * detalle
+    # El grano: el diente del papel, fino, sin punto suelto que titile.
+    grano = 0.5 + 0.17 * filtrar(f * np.exp(-((f / 70.0) ** 2)))
+    # El trazo: rayas de lápiz en diagonal, a ratos.
+    a_lo_largo, a_lo_ancho = (fx - fy) / 2**0.5, (fx + fy) / 2**0.5
+    raya = filtrar(np.exp(-((a_lo_largo / 4.5) ** 2) - ((a_lo_ancho / 60.0) ** 2)) * (f > 14))
+    donde = np.clip(0.5 + 0.7 * filtrar(np.exp(-((f / 4.0) ** 2)) * (f > 0)), 0, 1)
+    trazo = np.clip((raya - 0.75) * 0.8, 0, 1) * donde
+    px = np.dstack([aguada, grano, trazo]) * 255
+    # A pasos de cuatro: no se nota y el archivo queda en la mitad.
+    guardar(np.round(px / 4) * 4, ruta)
+
+
 if __name__ == "__main__":
     destino = sys.argv[1]
     os.makedirs(destino, exist_ok=True)
     pared(os.path.join(destino, "pared.png"))
     llanura(os.path.join(destino, "llanura.png"))
     brillo(os.path.join(destino, "brillo.png"))
+    papel(os.path.join(destino, "papel.png"))
