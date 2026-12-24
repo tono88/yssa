@@ -4,6 +4,7 @@
 //! `cargo test` sin abrir una ventana.
 
 pub mod agenda;
+pub mod brote;
 pub mod casas;
 pub mod circulo;
 pub mod clima;

@@ -80,7 +80,11 @@ pub(crate) struct Objetivo {
 
 /// El siguiente paso del círculo en que se está.
 fn paso(p: &Partida) -> Option<Paso<'_>> {
-    objetivos().siguiente(p, &|zona| crate::puertas::lo_que_abre(p, zona))
+    let paso = objetivos().siguiente(p, &|zona| crate::puertas::lo_que_abre(p, zona));
+    match paso {
+        Some(Paso::Releer(_)) | None if crate::regreso::es(p) => crate::regreso::hacia_el_final(p),
+        paso => paso,
+    }
 }
 
 fn cita(p: &Partida, ficha: &str) -> String {
@@ -314,7 +318,9 @@ fn mirar_que_toca(
     // Mientras no llega el día, lo que hay por explorar.
     objetivo.mientras = ahora
         .as_ref()
-        .filter(|a| a.espera > UN_RATO && hojas.en_el_valle() && !perfil.activo)
+        .filter(|a| {
+            a.espera > UN_RATO && hojas.en_el_valle() && !perfil.activo && !crate::regreso::es(p)
+        })
         .and_then(|_| crate::valle::texto_de_lo_de_abajo(p, &perfil, aqui));
     if objetivo.ahora != ahora {
         publicar(p, ahora.as_ref());

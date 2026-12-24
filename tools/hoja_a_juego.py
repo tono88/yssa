@@ -8,11 +8,15 @@ Las hojas aparte tienen el mismo formato que el mapa del Valle
 `bevy/salpicaduras.png`, `bevy/etiquetas.png`, `zonas.png`, `colision.png` y
 `zonas.ron`. En la carpeta de destino quedan:
 
-- `fondo.png`: el fondo con las salpicaduras (y el brote, si la hoja lo trae)
-  ya encima, a su tamaño.
+- `fondo.png`: el fondo con las salpicaduras ya encima, a su tamaño.
 - `etiquetas.png`, tal cual.
 - `zonas.ron` y `rincones.ron` (vacío: lo que hay que mirar lo dice el guion).
 - `rejilla.bin`: como la del Valle, celdas de 8 px con (zona, caminable).
+
+La hoja del regreso también: el brote, las piedras de su corro, el cordel y la
+vela son dibujos vivos del juego (`crates/yssa_game/src/brote.rs`), así que el
+suelo se toma de `bevy/fondo_patio_vacio.png`, que es el de la lámina sin ellos,
+y el corro no se pisa.
 
 La meseta lleva un arreglo: en la lámina la cápsula es un disco macizo y su
 zona, todo el cerco. En el juego se entra en ella: el disco se pisa, se llega
@@ -35,10 +39,17 @@ CAPSULA = (1480, 640, 88)
 ESCOTILLA = (1368, 640)
 
 
+# El corro de piedras del patio del viajero, con el brote dentro: centro y
+# radios de lo que no se pisa. Las piedras las pone el juego (`brote.rs`).
+CORRO = (860, 560, 84, 50)
+
+
 def main(origen: Path, destino: Path) -> None:
     destino.mkdir(parents=True, exist_ok=True)
-    fondo = Image.open(origen / "bevy" / "fondo.png").convert("RGBA")
-    for capa in ["brote", "salpicaduras"]:
+    vacio = origen / "bevy" / "fondo_patio_vacio.png"
+    es_el_regreso = vacio.exists()
+    fondo = Image.open(vacio if es_el_regreso else origen / "bevy" / "fondo.png").convert("RGBA")
+    for capa in ["salpicaduras"]:
         ruta = origen / "bevy" / f"{capa}.png"
         if ruta.exists():
             fondo.alpha_composite(Image.open(ruta).convert("RGBA"))
@@ -87,6 +98,12 @@ def main(origen: Path, destino: Path) -> None:
         colision[(lejos > r - 14) & (lejos <= r + 10)] = False
         ex, ey = ESCOTILLA
         colision[ey - 16:ey + 16, ex - 30:cx - r + 30] = True
+
+    if es_el_regreso:
+        colision = colision.copy()
+        cx, cy, rx, ry = CORRO
+        ys, xs = np.mgrid[0:alto, 0:ancho]
+        colision[np.hypot((xs - cx) / rx, (ys - cy) / ry) <= 1] = False
 
     filas, columnas = alto // CELDA, ancho // CELDA
     rejilla = np.zeros((filas, columnas, 2), dtype=np.uint8)

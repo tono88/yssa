@@ -40,8 +40,6 @@ const DIAS_ENTEROS: f32 = 120.0;
 const VECES_DIAS_ENTEROS: f32 = 6.0;
 /// La gente no anda más deprisa que esto, corra lo que corra el reloj.
 const PRISA_DE_LA_GENTE: f32 = 6.0;
-/// La casa donde duerme el narrador.
-const SU_CASA: &str = "casa_narrador";
 /// Las horas en que cambia la luz: vuelve, está en lo alto, cae y se va.
 const CAMBIOS_DE_LUZ: [u64; 4] = [6 * 60, 12 * 60, 18 * 60, 21 * 60];
 
@@ -108,6 +106,11 @@ impl Espera {
         self.hasta = Some((fin, Hasta::ElBanco(al_llegar)));
         self.citas = citas;
         self.sin_cortar = 0.5;
+    }
+
+    /// ¿Se está esperando junto al banco?
+    pub(crate) fn velando(&self) -> bool {
+        matches!(self.hasta, Some((_, Hasta::ElBanco(_))))
     }
 
     /// Volver cada día al banco, a la hora de la cuerda, hasta ese minuto.
@@ -198,7 +201,9 @@ pub(crate) fn es_hora_de_dormir(del_dia: u64) -> bool {
 /// Lo que `G` ofrece aquí y ahora, si ofrece algo.
 pub(crate) fn lo_de_la_luz(partida: &Partida) -> Option<&'static str> {
     let (del_dia, _) = ahora(partida);
-    if partida.mundo.zona.as_deref() == Some(SU_CASA) && es_hora_de_dormir(del_dia) {
+    if partida.mundo.zona.as_deref() == Some(crate::regreso::su_casa(partida))
+        && es_hora_de_dormir(del_dia)
+    {
         Some("dormir hasta que vuelva la luz")
     } else if partida.mundo.habilidades.contains("hasta_la_luz") {
         Some("esperar a que cambie la luz")
@@ -383,7 +388,7 @@ mod tests {
         let mut juego = crate::valle::juego_de_prueba();
         let p = &mut juego.partida;
         // Lunes a las siete, en casa: ni se duerme ni se sabe esperar.
-        p.mover_a(Some(SU_CASA));
+        p.mover_a(Some("casa_narrador"));
         assert_eq!(lo_de_la_luz(p), None);
         assert_eq!(lo_del_rato(p), "dejar pasar el rato");
         p.mundo.habilidades.insert("hasta_la_luz".into());

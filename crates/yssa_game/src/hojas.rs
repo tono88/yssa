@@ -73,6 +73,16 @@ const SIN_SITIO: [(&str, &str); 3] = [
     ("cualquiera", "Donde estés"),
 ];
 
+/// Un punto de una hoja al aire libre, en los px en que se anda por el
+/// juego, para quien no tiene las hojas a mano.
+pub(crate) fn a_px_del_juego(hoja: usize, (x, y): (f32, f32)) -> (f32, f32) {
+    let o = hoja
+        .checked_sub(1)
+        .and_then(|i| APARTE.get(i))
+        .map_or((0.0, 0.0), |h| h.origen);
+    (x + o.0, y + o.1)
+}
+
 /// La cápsula, en px de la hoja de la meseta: centro y radio de lo que se
 /// pisa dentro (los mismos de `tools/hoja_a_juego.py`).
 const CAPSULA: (f32, f32, f32) = (1480.0, 640.0, 66.0);
@@ -97,7 +107,13 @@ struct Paso {
     hasta: u8,
 }
 
-const PASOS: [Paso; 6] = [
+impl Paso {
+    fn existe(&self, circulo: u8) -> bool {
+        (self.desde..=self.hasta).contains(&circulo)
+    }
+}
+
+const PASOS: [Paso; 8] = [
     Paso {
         de: VALLE,
         en: (10.0, 2108.0),
@@ -170,6 +186,32 @@ const PASOS: [Paso; 6] = [
         desde: ULTIMO,
         hasta: ULTIMO,
     },
+    // El patio está «a dos calles de donde estuvo la carpintería»: la calle
+    // de abajo sale al Valle por donde estaba el puente de tablones.
+    Paso {
+        de: REGRESO,
+        en: (2030.0, 731.0),
+        radio: 34.0,
+        a: VALLE,
+        sale: (204.0, 2108.0),
+        dice: "La calle sigue hacia donde estuvo la carpintería.",
+        por: "por la calle de la carpintería",
+        puerta: None,
+        desde: ULTIMO,
+        hasta: ULTIMO,
+    },
+    Paso {
+        de: VALLE,
+        en: (10.0, 2108.0),
+        radio: 44.0,
+        a: REGRESO,
+        sale: (1930.0, 731.0),
+        dice: "Por aquí se va a tu patio.",
+        por: "por la calle de tu patio",
+        puerta: None,
+        desde: ULTIMO,
+        hasta: ULTIMO,
+    },
 ];
 
 /// A qué distancia de un paso se anota que está ahí.
@@ -198,6 +240,9 @@ pub(crate) struct Hojas {
     anunciado: Option<usize>,
     /// Dentro de la cápsula, mirando lo de fuera en vez de los instrumentos.
     mira_afuera: bool,
+    /// Recién llegado por un paso, con las teclas de andar aún apretadas:
+    /// hasta que se sueltan no se anda, para no volverse sin querer.
+    sin_soltar: bool,
 }
 
 impl Hojas {
@@ -233,6 +278,7 @@ impl Hojas {
             pintadas: [true, false, false, false, false],
             anunciado: None,
             mira_afuera: false,
+            sin_soltar: false,
         }
     }
 
@@ -248,6 +294,15 @@ impl Hojas {
     /// En pleno lavado del papel: nadie se mueve.
     pub(crate) fn cambiando(&self) -> bool {
         self.cambio.is_some()
+    }
+
+    /// Si hay que soltar las teclas de andar antes de seguir andando.
+    pub(crate) fn sin_soltar(&self) -> bool {
+        self.sin_soltar
+    }
+
+    pub(crate) fn solto(&mut self) {
+        self.sin_soltar = false;
     }
 
     pub(crate) fn mira_afuera(&self) -> bool {
@@ -302,10 +357,8 @@ impl Hojas {
         if hoja == self.actual {
             return Some((centro, None));
         }
-        PASOS
-            .iter()
-            .find(|p| p.de == self.actual && p.a == hoja && (p.desde..=p.hasta).contains(&circulo))
-            .map(|p| (self.px(p.de, p.en), Some(p.por)))
+        let paso = self.salida_hacia(circulo, zona)?;
+        Some((self.px(paso.de, paso.en), Some(paso.por)))
     }
 
     /// Dónde aparecer para estar en una zona al aire libre: un punto suyo
@@ -345,6 +398,32 @@ impl Hojas {
                 hecho: false,
             });
         }
+    }
+
+    /// Por dónde se sale de esta hoja hacia la de una zona: el sitio que se
+    /// pisa, en px del juego. `None` si la zona es de aquí o no se llega.
+    pub(crate) fn paso_hacia(&self, circulo: u8, zona: &str) -> Option<(f32, f32)> {
+        self.salida_hacia(circulo, zona)
+            .map(|p| self.px(p.de, p.en))
+    }
+
+    fn salida_hacia(&self, circulo: u8, zona: &str) -> Option<&'static Paso> {
+        let (meta, _) = self.sitio_de(zona)?;
+        // De la hoja de la zona hacia atrás, hasta dar con esta.
+        let mut vistas = vec![meta];
+        let mut i = 0;
+        while let Some(&hoja) = vistas.get(i) {
+            for p in PASOS.iter().filter(|p| p.a == hoja && p.existe(circulo)) {
+                if p.de == self.actual && meta != self.actual {
+                    return Some(p);
+                }
+                if !vistas.contains(&p.de) {
+                    vistas.push(p.de);
+                }
+            }
+            i += 1;
+        }
+        None
     }
 
     /// Un punto de una hoja, en los px en que se anda por el juego.
@@ -396,6 +475,29 @@ pub(crate) fn encerrado(partida: &Partida) -> bool {
     }
 }
 
+/// La cápsula por dentro, vista desde arriba: tapa la meseta mientras está
+/// cerrada.
+#[derive(Component)]
+struct CapsulaPorDentro;
+
+/// Lo que mide el dibujo en el mapa: el suelo que se pisa y la pared.
+pub(crate) const LADO_DE_LA_CAPSULA: f32 = CAPSULA.2 * 880.0 / 264.0;
+
+fn cerrar_la_capsula(
+    hojas: Res<Hojas>,
+    juego: Res<Juego>,
+    mut dibujo: Query<&mut Visibility, With<CapsulaPorDentro>>,
+) {
+    let se_ve = hojas.actual == MESETA && encerrado(&juego.partida);
+    for mut v in &mut dibujo {
+        v.set_if_neq(if se_ve {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    }
+}
+
 /// Si un paso está abierto: su puerta de la progresión, si la tiene.
 fn abierto(paso: &Paso, partida: &Partida, progresion: &ProgresionDelValle) -> Result<(), String> {
     let Some(id) = paso.puerta else {
@@ -414,7 +516,7 @@ fn paso_cerca(hojas: &Hojas, circulo: u8, px: (f32, f32)) -> Option<(usize, f32)
     PASOS
         .iter()
         .enumerate()
-        .filter(|(_, p)| p.de == hojas.actual && (p.desde..=p.hasta).contains(&circulo))
+        .filter(|(_, p)| p.de == hojas.actual && p.existe(circulo))
         .map(|(i, p)| {
             let en = hojas.px(p.de, p.en);
             (i, (px.0 - en.0).hypot(px.1 - en.1))
@@ -475,6 +577,24 @@ fn preparar(
         crate::vegetacion::plantar(&mut commands, &dibujos, hoja, &oficio.0);
     }
     let mut hojas = hojas;
+    // El suelo y la pared, bajo los pies; la penumbra de alrededor, por
+    // encima de todo lo que crece y vuela en la meseta.
+    let c = a_mundo(&hojas.mapas[MESETA], hojas.capsula());
+    for (dibujo, lado, z) in [
+        ("capsula_dentro", LADO_DE_LA_CAPSULA, 0.5),
+        ("capsula_fuera", 1400.0, 9.0),
+    ] {
+        commands.spawn((
+            Sprite {
+                image: assets.load(format!("arte/valle/piezas/{dibujo}.png")),
+                custom_size: Some(Vec2::splat(lado)),
+                ..default()
+            },
+            Transform::from_translation(c.extend(z)),
+            Visibility::Hidden,
+            CapsulaPorDentro,
+        ));
+    }
     // `?inicio=<zona>` también vale para los lugares de las hojas aparte; y
     // `?inicio=dentro_<casa>`, para empezar bajo techo, junto a la puerta.
     let pedido = crate::valle::inicio_pedido();
@@ -599,6 +719,8 @@ fn cambiar_de_hoja(
             hojas.pintadas[cambio.a] = true;
             pintar(&mut commands, &assets, &hojas, cambio.a);
         }
+        // Por la puerta de una casa se sigue andando; por un paso, no.
+        hojas.sin_soltar = cambio.a != INTERIORES && hojas.actual != INTERIORES;
         hojas.actual = cambio.a;
         hojas.anunciado = None;
         mapa.0 = hojas.mapas[cambio.a].clone();
@@ -730,7 +852,9 @@ pub(crate) fn presentes_sin_dibujo(partida: &Partida, con_dibujo: &[&str]) -> Ve
         }
     }
     for r in &partida.guion.relecturas {
-        if mundo.en_la_mano.as_deref() == Some(r.ficha.as_str())
+        // En el regreso ya no está quien las iba a releer.
+        if crate::regreso::vive(partida, &r.con)
+            && mundo.en_la_mano.as_deref() == Some(r.ficha.as_str())
             && !mundo.hechos.contains(&r.id)
             && aqui(&r.cuando)
         {
@@ -758,6 +882,7 @@ impl Plugin for HojasPlugin {
                 llegar_a_un_paso,
                 cambiar_de_hoja,
                 mirar_afuera,
+                cerrar_la_capsula,
             )
                 .chain()
                 .run_if(resource_exists::<Hojas>),
@@ -790,15 +915,57 @@ mod tests {
             // Al salir no se vuelve a pasar sin querer.
             let vuelta = PASOS
                 .iter()
-                .filter(|v| v.de == p.a && v.a == p.de)
+                .filter(|v| v.de == p.a && v.a == p.de && v.existe(p.desde))
                 .map(|v| h.px(v.de, v.en))
                 .map(|v| (v.0 - sale.0).hypot(v.1 - sale.1))
                 .fold(f32::MAX, f32::min);
             assert!(vuelta > 50.0, "paso {i}: sale encima del paso de vuelta");
             // Y desde donde se sale se puede andar hasta el paso de vuelta.
-            if let Some(v) = PASOS.iter().find(|v| v.de == p.a && v.a == p.de) {
+            if let Some(v) = PASOS
+                .iter()
+                .find(|v| v.de == p.a && v.a == p.de && v.existe(p.desde))
+            {
                 assert!(h.mapas[p.a].conectados(sale, h.px(v.de, v.en)), "paso {i}");
             }
+        }
+    }
+
+    #[test]
+    fn en_el_regreso_se_llega_a_pie_a_todo_lo_del_guion() {
+        let mut h = hojas();
+        let g = crate::circulos::guion_de(ULTIMO, &Mundo::default());
+        let lugares = g
+            .descubrimientos
+            .iter()
+            .map(|d| d.zona.as_str())
+            .chain(g.escenas.iter().map(|e| e.lugar.as_str()));
+        for zona in lugares {
+            let Some((meta, _)) = h.sitio_de(zona) else {
+                assert!(SIN_SITIO.iter().any(|(id, _)| *id == zona), "{zona}");
+                continue;
+            };
+            // Desde la cápsula, de paso en paso.
+            h.actual = MESETA;
+            let mut donde = h.capsula();
+            for _ in 0..PASOS.len() {
+                let Some(en) = h.paso_hacia(ULTIMO, zona) else {
+                    break;
+                };
+                assert!(
+                    h.mapas[h.actual].conectados(donde, en),
+                    "«{zona}»: no se llega al paso de la hoja {}",
+                    h.actual
+                );
+                let (cual, lejos) = paso_cerca(&h, ULTIMO, en).unwrap();
+                assert_eq!(lejos, 0.0);
+                donde = h.px(PASOS[cual].a, PASOS[cual].sale);
+                h.actual = PASOS[cual].a;
+            }
+            assert_eq!(h.actual, meta, "«{zona}»: no hay camino");
+            let mapa = &h.mapas[meta];
+            let (x, y) = h.llegada_a(zona).unwrap().1;
+            let (x, y) = mapa.caminable_cerca(x, y);
+            assert!(mapa.conectados(donde, (x, y)), "«{zona}»: no se llega");
         }
     }
 
@@ -908,6 +1075,17 @@ mod tests {
             m.zona_en(fuera.0, fuera.1).map(|z| z.id.as_str()),
             Some("meseta")
         );
+    }
+
+    #[test]
+    fn dentro_de_la_capsula_no_crece_nada() {
+        let h = hojas();
+        let c = h.capsula();
+        let oficio = crate::oficio::OficioDelValle::default().0;
+        for p in crate::vegetacion::sembrar(&h.mapas[MESETA], &oficio) {
+            let lejos = (p.sitio.0 - c.0).hypot(p.sitio.1 - c.1);
+            assert!(lejos > LADO_DE_LA_CAPSULA / 2.0, "{} dentro", p.dibujo);
+        }
     }
 
     #[test]

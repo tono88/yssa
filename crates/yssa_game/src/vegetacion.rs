@@ -232,6 +232,10 @@ pub(crate) fn sembrar(mapa: &Mapa, oficio: &Oficio) -> Vec<Planta> {
         .chain(oficio.bancales.iter().map(|b| b.sitio))
         .chain([PILA])
         .collect();
+    // La cápsula es un aparato posado: ni dentro ni debajo de su pared.
+    let capsula = (mapa.datos.zonas.iter())
+        .find(|z| z.id == "capsula")
+        .and_then(|z| z.forma.centro());
     let mut plantas = Vec::new();
     for j in 0..(alto as f32 / PASO) as i32 {
         for i in 0..(ancho as f32 / PASO) as i32 {
@@ -255,6 +259,10 @@ pub(crate) fn sembrar(mapa: &Mapa, oficio: &Oficio) -> Vec<Planta> {
                 .map(|t| al_tramo((x, y), t[0], t[1]))
                 .fold(f32::MAX, f32::min);
             if al_camino < ORILLA_DEL_CAMINO
+                || capsula.is_some_and(|c| {
+                    (c.0 - x).hypot(c.1 - y) < crate::hojas::LADO_DE_LA_CAPSULA / 2.0 + 4.0
+                })
+                || crate::brote::se_deja_libre((x, y))
                 || mapa
                     .datos
                     .puertas

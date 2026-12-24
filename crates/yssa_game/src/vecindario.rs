@@ -478,6 +478,16 @@ pub fn hacer_vida(
     let mut cerca = std::collections::HashSet::new();
     for mut p in &mut gente {
         let p = &mut *p;
+        // En el regreso, de los de antes no queda nadie; y quien vive ahora
+        // y no hace falta aquí se va cuando no se le ve.
+        let en_escena = escena.iter().any(|(q, _)| q == p.quien);
+        if !crate::regreso::vive(&juego.partida, p.quien)
+            || (crate::regreso::es(&juego.partida) && !en_escena && ventana.is_none())
+        {
+            p.cuerpo = Caminante::default();
+            p.motivo = None;
+            continue;
+        }
         let habla = hablan.iter().any(|h| h == p.quien);
         p.sobremesa = if habla {
             TRAS_HABLAR

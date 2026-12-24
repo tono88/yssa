@@ -243,7 +243,8 @@ fn cruzar_la_puerta(
     };
     let aqui = a_px(&mapa.0, n.translation.truncate());
     let anda = figura.paso().is_some();
-    if hojas.actual() == VALLE {
+    // En el regreso son casas de otros: el narrador no entra.
+    if hojas.actual() == VALLE && !crate::regreso::es(&juego.partida) {
         let entra = puerta_a_mano(&interiores, &mapa.0, aqui).map(|(cuarto, _, hacia, desde)| {
             // En la pantalla la y sube; en el mapa, baja.
             let rumbo = Vec2::new(figura.rumbo().x, -figura.rumbo().y);
