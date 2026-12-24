@@ -390,6 +390,7 @@ struct LoQueSeVe {
 fn mirar(
     mapa: Res<MapaDelValle>,
     (vista, altura, perfil, hojas): (Res<Vista>, Res<Altura>, Res<Perfil>, Res<Hojas>),
+    juego: Res<Juego>,
     ventana: Query<&Window>,
     camara: Query<(&Transform, &Projection), With<CamaraValle>>,
     mut ve: ResMut<LoQueSeVe>,
@@ -401,7 +402,9 @@ fn mirar(
     ve.tumbada = matches!(proyeccion, Projection::Perspective(_));
     // Al subir la mirada, los animales se quedan abajo y se desvanecen.
     let a_ras = *vista == Vista::Valle && altura.s < 0.25;
-    if !a_ras || perfil.activo || perfil.en_camara || perfil.en_capsula || hojas.mira_afuera() {
+    // Con la cápsula cerrada no se ve ni se oye a nadie de fuera.
+    let encerrado = perfil.en_capsula || hojas.capsula_a_la_vista(&juego.partida);
+    if !a_ras || perfil.activo || perfil.en_camara || encerrado || hojas.mira_afuera() {
         return;
     }
     let medida = ventana

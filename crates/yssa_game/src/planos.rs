@@ -180,6 +180,8 @@ fn preparar(
                 .with_scale(Vec3::splat(0.5 + 0.25 * azar(i, 5))),
             Visibility::Hidden,
             Plano::Mata(i),
+            // De noche también se oscurecen, como lo que hay detrás.
+            crate::relieve::SeTine,
             DelMapa,
         ));
     }
