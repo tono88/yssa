@@ -311,6 +311,7 @@ pub(crate) fn dar_por_vista(p: &mut Partida) {
 fn plantear(
     vista: Res<Vista>,
     pausa: Res<Pausa>,
+    portada: Res<crate::portada::Portada>,
     perfil: Res<crate::grieta::Perfil>,
     mut juego: ResMut<Juego>,
     mut paneles: ResMut<Paneles>,
@@ -318,6 +319,8 @@ fn plantear(
     let p = &juego.partida;
     if *vista != Vista::Valle
         || pausa.abierta
+        // Hasta que se entra al Valle no se sabe qué partida es.
+        || portada.activa()
         || perfil.ocupado()
         || paneles.a_pantalla_limpia()
         || p.terminada()
@@ -801,6 +804,38 @@ mod tests {
             },
         )
         .expect("sin objetivo")
+    }
+
+    #[test]
+    fn la_hoja_del_circulo_espera_a_que_acabe_la_portada() {
+        let mut portada = crate::portada::Portada::default();
+        portada.empezar();
+        let mut app = App::new();
+        app.insert_resource(Vista::Valle)
+            .init_resource::<Pausa>()
+            .init_resource::<Paneles>()
+            .insert_resource(portada)
+            .insert_resource(crate::grieta::Perfil::nuevo())
+            .insert_resource(crate::valle::juego_de_circulo(0))
+            .add_systems(Update, plantear);
+        app.world_mut()
+            .resource_mut::<Juego>()
+            .partida
+            .mundo
+            .claves
+            .clear();
+        app.update();
+        assert!(!app.world().resource::<Paneles>().a_pantalla_limpia());
+        // Ya dentro, la hoja es la de la partida que se eligió.
+        app.insert_resource(crate::portada::Portada::default());
+        app.update();
+        let hoja = app.world_mut().resource_mut::<Paneles>().pasar_pagina();
+        assert_eq!(
+            hoja,
+            Some(crate::circulos::portada(
+                &app.world().resource::<Juego>().partida.guion
+            ))
+        );
     }
 
     #[test]
