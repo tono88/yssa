@@ -406,7 +406,10 @@ mod almacen {
     }
 
     pub fn leer(ranura: &str) -> Option<String> {
-        std::fs::read_to_string(carpeta()?.join(format!("{ranura}.ron"))).ok()
+        let carpeta = carpeta()?;
+        let de = |fin: &str| std::fs::read_to_string(carpeta.join(format!("{ranura}.{fin}"))).ok();
+        // Si se apagó entre quitar la vieja y poner la nueva (ver abajo).
+        de("ron").or_else(|| de("nuevo"))
     }
 
     pub fn escribir(ranura: &str, texto: &str) -> Result<(), String> {
@@ -420,7 +423,12 @@ mod almacen {
         std::fs::create_dir_all(carpeta)?;
         let nuevo = carpeta.join(format!("{ranura}.nuevo"));
         std::fs::write(&nuevo, texto)?;
-        std::fs::rename(nuevo, carpeta.join(format!("{ranura}.ron")))
+        let bueno = carpeta.join(format!("{ranura}.ron"));
+        // La consola no cambia el nombre encima de otro archivo.
+        if cfg!(target_os = "horizon") && bueno.exists() {
+            std::fs::remove_file(&bueno)?;
+        }
+        std::fs::rename(nuevo, bueno)
     }
 }
 

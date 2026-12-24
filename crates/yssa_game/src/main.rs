@@ -19,13 +19,15 @@ mod boveda;
 mod brote;
 mod camara;
 mod capsula;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "horizon")))]
 mod capturas;
 mod cel;
 mod cinta;
 mod circulos;
 mod clima;
+mod consola;
 mod contemplar;
+mod demo;
 mod desvios;
 mod encendido;
 mod esperar;
@@ -40,6 +42,7 @@ mod hud;
 mod interfaz;
 mod interiores;
 mod mancha;
+mod mando;
 mod matriz;
 mod objetivo;
 mod oficio;
@@ -67,14 +70,21 @@ use bevy::prelude::*;
 pub const PAPEL: Color = Color::srgb(0.93, 0.88, 0.78);
 
 fn main() {
+    #[cfg(target_os = "horizon")]
+    consola::arrancar(jugar);
+    #[cfg(not(target_os = "horizon"))]
+    jugar();
+}
+
+fn jugar() {
     let mut app = App::new();
     app.insert_resource(ClearColor(PAPEL))
         .add_plugins(
-            DefaultPlugins
+            consola::ajustar(DefaultPlugins.build())
                 .set(WindowPlugin {
                     primary_window: Some(Window {
                         title: "¿Y si fuéramos árboles? · prototipo de cámara".into(),
-                        resolution: (1280, 800).into(),
+                        resolution: consola::ventana(),
                         // En la web, el juego ocupa el lienzo de la página.
                         canvas: Some("#yssa".into()),
                         fit_canvas_to_parent: true,
@@ -142,7 +152,10 @@ fn main() {
         guardado::GuardadoPlugin,
         sonido::SonidoPlugin,
     ));
-    #[cfg(not(target_arch = "wasm32"))]
-    app.add_plugins(capturas::CapturasPlugin);
+    #[cfg(not(any(target_arch = "wasm32", target_os = "horizon")))]
+    if !demo::es() {
+        app.add_plugins(capturas::CapturasPlugin);
+    }
+    app.add_plugins((consola::ConsolaPlugin, mando::MandoPlugin));
     app.run();
 }

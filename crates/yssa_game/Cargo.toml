@@ -12,9 +12,42 @@ path = "src/main.rs"
 
 [dependencies]
 yssa_core.workspace = true
-bevy.workspace = true
+# Lo que hace falta en todas partes. Lo que habla con un escritorio o con el
+# navegador (winit, mandos, X11...) va aparte, más abajo: la consola no lo
+# tiene y lo suple `consola.rs`.
+bevy = { workspace = true, features = [
+    "2d_bevy_render",
+    "3d_bevy_render",
+    "ui_api",
+    "ui_bevy_render",
+    "default_app",
+    "scene",
+    "picking",
+    "bevy_ui_widgets",
+    "audio",
+    "std",
+    "bevy_clipboard",
+    "default_font",
+    "multi_threaded",
+    "keyboard",
+    "mouse",
+    "touch",
+    "gestures",
+    "gamepad",
+] }
 ron = "0.12"
 serde = { version = "1", features = ["derive"] }
+
+[features]
+# La demo: la historia en su orden, sin saltos entre capítulos.
+demo = []
+
+[target.'cfg(not(target_os = "horizon"))'.dependencies]
+bevy = { workspace = true, features = ["default"] }
+
+# Nintendo Switch (homebrew): ver tools/switch.
+[target.'cfg(target_os = "horizon")'.dependencies]
+raw-window-handle = "0.6"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { version = "0.3", features = ["Window", "Location", "Storage"] }

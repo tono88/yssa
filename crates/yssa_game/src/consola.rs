@@ -1,0 +1,276 @@
+//! La Nintendo Switch (homebrew): ventana, bucle, mando y cierre.
+//!
+//! Bevy no conoce la consola. Aquí está lo que en un escritorio hace winit;
+//! lo que hay que pedirle al sistema pasa por `tools/switch/puente/puente.c`.
+//!
+//! En un escritorio, `YSSA_COMO_CONSOLA=1` pone lo mismo que se ve allí: la
+//! misma ventana, los mismos límites de la tarjeta, los botones en los
+//! rótulos y un mando que se lee del archivo `YSSA_MANDO`.
+
+use bevy::app::PluginGroupBuilder;
+use bevy::prelude::*;
+use bevy::render::RenderPlugin;
+use bevy::render::settings::{Backends, WgpuLimits, WgpuSettings, WgpuSettingsPriority};
+use bevy::window::WindowResolution;
+
+/// La pantalla en la mano. En el dock la consola la amplía.
+const ANCHO: u32 = 1280;
+const ALTO: u32 = 720;
+
+/// ¿Se está probando en un escritorio como si fuera la consola?
+pub(crate) fn se_prueba() -> bool {
+    #[cfg(any(target_arch = "wasm32", target_os = "horizon"))]
+    {
+        false
+    }
+    #[cfg(not(any(target_arch = "wasm32", target_os = "horizon")))]
+    {
+        std::env::var_os("YSSA_COMO_CONSOLA").is_some_and(|v| v == "1")
+    }
+}
+
+fn como_consola() -> bool {
+    cfg!(target_os = "horizon") || se_prueba()
+}
+
+pub(crate) fn ventana() -> WindowResolution {
+    if como_consola() {
+        WindowResolution::new(ANCHO, ALTO).with_scale_factor_override(1.0)
+    } else {
+        (1280, 800).into()
+    }
+}
+
+/// El motor pide a la tarjeta lo mismo que en la web, que es donde más se ha
+/// jugado; solo las láminas pueden ser más grandes.
+pub(crate) fn ajustar(plugins: PluginGroupBuilder) -> PluginGroupBuilder {
+    if !como_consola() {
+        return plugins;
+    }
+    plugins.set(RenderPlugin {
+        render_creation: WgpuSettings {
+            backends: Some(Backends::GL),
+            priority: WgpuSettingsPriority::WebGL2,
+            limits: WgpuLimits {
+                max_texture_dimension_1d: 8192,
+                max_texture_dimension_2d: 8192,
+                ..WgpuLimits::downlevel_webgl2_defaults()
+            },
+            ..default()
+        }
+        .into(),
+        ..default()
+    })
+}
+
+pub(crate) struct ConsolaPlugin;
+
+impl Plugin for ConsolaPlugin {
+    fn build(&self, app: &mut App) {
+        #[cfg(target_os = "horizon")]
+        horizon::preparar(app);
+        #[cfg(not(any(target_arch = "wasm32", target_os = "horizon")))]
+        if se_prueba() {
+            app.add_systems(First, prueba::leer_el_mando);
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = app;
+    }
+}
+
+/// Un mando de mentira, para probar los botones sin consola.
+#[cfg(not(any(target_arch = "wasm32", target_os = "horizon")))]
+mod prueba {
+    use super::*;
+    use crate::mando::EstadoDelMando;
+
+    /// El archivo lleva cinco números: los botones (como suma de bits) y las
+    /// dos palancas, `x y x y`.
+    pub(super) fn leer_el_mando(mut mando: ResMut<EstadoDelMando>) {
+        let Some(texto) =
+            std::env::var_os("YSSA_MANDO").and_then(|r| std::fs::read_to_string(r).ok())
+        else {
+            return;
+        };
+        let mut n = texto.split_whitespace();
+        let botones = n.next().and_then(|b| b.parse().ok()).unwrap_or(0);
+        let mut eje = || n.next().and_then(|e| e.parse().ok()).unwrap_or(0.0);
+        mando.set_if_neq(EstadoDelMando {
+            botones,
+            izquierda: Vec2::new(eje(), eje()),
+            derecha: Vec2::new(eje(), eje()),
+        });
+    }
+}
+
+#[cfg(target_os = "horizon")]
+pub(crate) use horizon::arrancar;
+
+#[cfg(target_os = "horizon")]
+mod horizon {
+    use std::ffi::{c_int, c_void};
+    use std::ptr::NonNull;
+
+    use bevy::app::PluginsState;
+    use bevy::prelude::*;
+    use bevy::window::{
+        PrimaryWindow, RawHandleWrapper, RawHandleWrapperHolder, WindowFocused, WindowWrapper,
+    };
+    use raw_window_handle::{
+        DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, OhosDisplayHandle,
+        OhosNdkWindowHandle, RawDisplayHandle, RawWindowHandle, WindowHandle,
+    };
+
+    use crate::mando::EstadoDelMando;
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct Mando {
+        botones: u64,
+        izquierda: [f32; 2],
+        derecha: [f32; 2],
+    }
+
+    // El puente (tools/switch/puente/puente.c).
+    unsafe extern "C" {
+        safe fn yssa_empezar() -> c_int;
+        safe fn yssa_ventana() -> *mut c_void;
+        safe fn yssa_sigue() -> c_int;
+        safe fn yssa_con_foco() -> c_int;
+        safe fn yssa_guardar_registro();
+        safe fn yssa_salir();
+        fn yssa_mando(m: *mut Mando);
+    }
+
+    /// Cada cuántos cuadros se asegura el registro en la tarjeta.
+    const REGISTRO_CADA: u32 = 600;
+
+    /// Arranca el juego y no vuelve hasta que se cierra.
+    pub(crate) fn arrancar(jugar: fn()) {
+        if yssa_empezar() != 0 {
+            return;
+        }
+        // SAFETY: aún no hay más hilos que este.
+        unsafe {
+            std::env::set_var("BEVY_ASSET_ROOT", "romfs:");
+            std::env::set_var("YSSA_CARPETA", "sdmc:/switch/yssa");
+            std::env::set_var("NO_COLOR", "1");
+        }
+        // Si algo falla, que quede escrito y la consola vuelva a su menú, en
+        // vez de quedarse en la pantalla de error.
+        let de_fabrica = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |fallo| {
+            de_fabrica(fallo);
+            yssa_guardar_registro();
+            yssa_salir();
+        }));
+        // El hilo principal trae poca pila para montar el motor entero.
+        match std::thread::Builder::new()
+            .name("juego".into())
+            .stack_size(16 << 20)
+            .spawn(jugar)
+        {
+            Ok(hilo) => {
+                let _ = hilo.join();
+            }
+            Err(e) => eprintln!("no se pudo abrir el hilo del juego: {e}"),
+        }
+        yssa_salir();
+    }
+
+    /// La única ventana que hay, para que el motor dibuje en ella.
+    struct Pantalla(NonNull<c_void>);
+
+    // SAFETY: es un puntero fijo de libnx, que vive lo que el programa y
+    // guarda él mismo el turno entre hilos.
+    unsafe impl Send for Pantalla {}
+    // SAFETY: como arriba.
+    unsafe impl Sync for Pantalla {}
+
+    // wgpu no tiene un nombre para esta consola: se usa el de otro sistema
+    // que también da un puntero a la ventana y nada más.
+    impl HasWindowHandle for Pantalla {
+        fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+            let ventana = RawWindowHandle::OhosNdk(OhosNdkWindowHandle::new(self.0));
+            // SAFETY: el puntero vale mientras viva el programa.
+            Ok(unsafe { WindowHandle::borrow_raw(ventana) })
+        }
+    }
+
+    impl HasDisplayHandle for Pantalla {
+        fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
+            let pantalla = RawDisplayHandle::Ohos(OhosDisplayHandle::new());
+            // SAFETY: no lleva ningún puntero.
+            Ok(unsafe { DisplayHandle::borrow_raw(pantalla) })
+        }
+    }
+
+    pub(super) fn preparar(app: &mut App) {
+        let ventana = NonNull::new(yssa_ventana()).expect("la consola no da ventana");
+        let asa = RawHandleWrapper::new(&WindowWrapper::new(Pantalla(ventana)))
+            .expect("la ventana no sirve");
+        let mut primera = app
+            .world_mut()
+            .query_filtered::<(Entity, Option<&RawHandleWrapperHolder>), With<PrimaryWindow>>();
+        let (entidad, hueco) = primera
+            .single(app.world())
+            .expect("no hay ventana principal");
+        if let Some(hueco) = hueco {
+            *hueco.0.lock().expect("la ventana está ocupada") = Some(asa.clone());
+        }
+        app.world_mut().entity_mut(entidad).insert(asa);
+        app.set_runner(llevar);
+    }
+
+    /// El bucle del juego.
+    fn llevar(mut app: App) -> AppExit {
+        while app.plugins_state() == PluginsState::Adding {
+            bevy::tasks::tick_global_task_pools_on_main_thread();
+        }
+        app.finish();
+        app.cleanup();
+        yssa_guardar_registro();
+        let ventana = app
+            .world_mut()
+            .query_filtered::<Entity, With<PrimaryWindow>>()
+            .single(app.world())
+            .expect("no hay ventana principal");
+        let mut con_foco = true;
+        let mut cuadros = 0u32;
+        while yssa_sigue() != 0 {
+            let foco = yssa_con_foco() != 0;
+            if foco != con_foco {
+                con_foco = foco;
+                if let Some(mut v) = app.world_mut().get_mut::<Window>(ventana) {
+                    v.focused = foco;
+                }
+                app.world_mut().write_message(WindowFocused {
+                    window: ventana,
+                    focused: foco,
+                });
+            }
+            let mut m = Mando::default();
+            if foco {
+                // SAFETY: `m` mide lo que el puente espera.
+                unsafe { yssa_mando(&mut m) };
+            }
+            app.world_mut().insert_resource(EstadoDelMando {
+                botones: m.botones,
+                izquierda: m.izquierda.into(),
+                derecha: m.derecha.into(),
+            });
+            app.update();
+            if let Some(fin) = app.should_exit() {
+                return fin;
+            }
+            cuadros = cuadros.wrapping_add(1);
+            if cuadros == 1 {
+                info!("primer cuadro dibujado");
+            }
+            if cuadros < 5 || cuadros.is_multiple_of(REGISTRO_CADA) {
+                yssa_guardar_registro();
+            }
+        }
+        AppExit::Success
+    }
+}

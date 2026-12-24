@@ -36,6 +36,14 @@ pub(crate) fn matriz() -> &'static Matriz {
     &MATRIZ
 }
 
+impl Luces {
+    /// Con un dibujo, los sellos o el cuadro de signos delante: de ahí se
+    /// vuelve a la lista, no se deja la matriz.
+    pub(crate) fn en_un_papel(&self) -> bool {
+        self.modo != Modo::Menu
+    }
+}
+
 /// En qué se está, delante de la matriz.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Modo {

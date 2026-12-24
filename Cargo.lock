@@ -6434,6 +6434,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "js-sys",
+ "raw-window-handle",
  "ron",
  "serde",
  "web-sys",

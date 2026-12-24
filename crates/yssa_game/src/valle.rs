@@ -209,22 +209,19 @@ pub struct Depurar(pub bool);
 
 /// ¿Se puede entrar al modo de pruebas? En el escritorio, siempre. En la web
 /// solo con `?depurar=1` en la dirección, para que nadie vea los rostros en
-/// la primera semana por tocar F1 sin querer.
+/// la primera semana por tocar F1 sin querer. En la demo, nunca.
 fn pruebas_permitidas() -> bool {
-    #[cfg(target_arch = "wasm32")]
-    {
-        parametro("depurar").as_deref() == Some("1")
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        true
-    }
+    !crate::demo::es()
+        && (cfg!(not(target_arch = "wasm32")) || parametro("depurar").as_deref() == Some("1"))
 }
 
 /// Un parámetro de arranque: `?nombre=valor` en la web, `YSSA_NOMBRE` en
 /// escritorio. Sirven a quien prueba: `inicio` (zona), `dia` (día del
 /// círculo, desde 1) y `depurar`.
 pub fn parametro(nombre: &str) -> Option<String> {
+    if !crate::demo::se_atiende(nombre, crate::demo::es()) {
+        return None;
+    }
     #[cfg(target_arch = "wasm32")]
     {
         let ventana = web_sys::window()?;
@@ -3501,7 +3498,8 @@ fn montar_la_ayuda(
             if let Some(tecla) = tecla {
                 let letra = commands
                     .spawn((
-                        Text::new(tecla),
+                        Text::new(crate::mando::rotulo(tecla, accion)),
+                        crate::mando::Pastilla,
                         piezas.letra(&assets, Letra::Normal, 14.0),
                         TextColor(piezas.tinta()),
                     ))
@@ -3834,7 +3832,8 @@ fn crear_interfaz(
             .id();
         let letra = commands
             .spawn((
-                Text::new(tecla),
+                Text::new(crate::mando::rotulo(tecla, "")),
+                crate::mando::Pastilla,
                 piezas.letra(&assets, Letra::Normal, 14.0),
                 TextColor(piezas.tinta()),
             ))
