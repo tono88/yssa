@@ -307,9 +307,6 @@ mod tests {
             izquierda.contains("Apuntar la luz, empezada."),
             "{izquierda}"
         );
-        assert!(
-            derecha.contains("casa del narrador, al amanecer"),
-            "{derecha}"
-        );
+        assert!(derecha.contains("tu casa, al amanecer"), "{derecha}");
     }
 }

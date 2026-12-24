@@ -109,7 +109,7 @@ fn cita(p: &Partida, ficha: &str) -> String {
         .iter()
         .find(|f| f.id == ficha)
         .map_or("", |f| f.texto.as_str());
-    recortar(texto, CITA)
+    crate::valle::entre_comillas(&recortar(texto, CITA))
 }
 
 /// Qué hacer, sin decir dónde ni cuándo.
@@ -120,11 +120,11 @@ fn que_hacer(p: &Partida, paso: &Paso) -> String {
     }
     match paso {
         Paso::Atar(ficha) => format!(
-            "Abre el cuaderno (Tab) y busca con qué atar «{}»",
+            "Abre el cuaderno (Tab) y busca con qué atar {}",
             cita(p, ficha)
         ),
         Paso::Releer(r) if p.mundo.en_la_mano.as_deref() != Some(r.ficha.as_str()) => format!(
-            "Abre el cuaderno (Tab) y lleva a la vista (L) la ficha «{}»",
+            "Abre el cuaderno (Tab) y lleva a la vista (L) la ficha {}",
             cita(p, &r.ficha)
         ),
         Paso::Releer(r) => match objetivos().dice(&r.id, 0) {
@@ -278,9 +278,9 @@ pub(crate) fn cabecera(p: &Partida) -> String {
     if let Some(paso) = paso(p) {
         s += &match paso {
             // Con el cuaderno abierto no hace falta decir cómo se abre.
-            Paso::Atar(ficha) => format!("Ahora: busca con qué atar «{}»\n", cita(p, ficha)),
+            Paso::Atar(ficha) => format!("Ahora: busca con qué atar {}\n", cita(p, ficha)),
             Paso::Releer(r) if p.mundo.en_la_mano.as_deref() != Some(r.ficha.as_str()) => format!(
-                "Ahora: lleva a la vista (L) «{}», y enséñasela a {}\n",
+                "Ahora: lleva a la vista (L) {}, y enséñasela a {}\n",
                 cita(p, &r.ficha),
                 nombre(&r.con)
             ),

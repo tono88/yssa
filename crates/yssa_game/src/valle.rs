@@ -153,7 +153,6 @@ const SEGUNDOS_POR_LINEA: f32 = 4.5;
 const PASO_MAXIMO_S: f32 = 0.5;
 
 pub(crate) const PAPEL_MAPA: Color = Color::srgb(0.96, 0.94, 0.90);
-const TINTA: Color = Color::srgb(0.22, 0.16, 0.12);
 
 #[cfg(test)]
 pub(crate) fn guion_del_circulo() -> guion::Guion {
@@ -566,8 +565,11 @@ pub struct Juego {
 /// se anota sin más; lo que no es un dato, también, pero lo dice.
 fn nota_de_ficha(f: &guion::Ficha, otras: usize) -> String {
     let mut nota = match f.marca {
-        guion::Marca::Prueba => format!("Anoto: «{}»", f.texto),
-        guion::Marca::Literatura => format!("No es un dato. Lo anoto igual: «{}»", f.texto),
+        guion::Marca::Prueba => format!("Anoto: {}", entre_comillas(&f.texto)),
+        guion::Marca::Literatura => format!(
+            "No es un dato. Lo anoto igual: {}",
+            entre_comillas(&f.texto)
+        ),
     };
     match otras {
         0 => {}
@@ -1195,21 +1197,10 @@ fn crear_mapa(
         DelMapa,
     ));
 
-    // El mirador se tiene que encontrar: un rótulo y una marca sobre la piedra.
+    // El mirador se tiene que encontrar: una marca sobre la piedra. El nombre
+    // lo dicen la señal del objetivo y el papel del reloj.
     if let Some(centro) = centro_de(mapa, "mirador") {
         let sitio = a_mundo(mapa, centro);
-        commands.spawn((
-            Text2d::new("El mirador"),
-            TextFont {
-                font: assets.load("fuentes/Fraunces-Text-Italic.ttf").into(),
-                font_size: FontSize::Px(30.0),
-                ..default()
-            },
-            TextColor(TINTA),
-            // Por encima del rótulo pintado de la piedra, sin pisarlo.
-            Transform::from_xyz(sitio.x, sitio.y + 104.0 + alza_en(centro), 4.1),
-            DelMapa,
-        ));
         commands.spawn((
             Mesh2d(meshes.add(Annulus::new(20.0, 24.0))),
             MeshMaterial2d(colores.add(Color::srgba(0.80, 0.36, 0.20, 0.85))),
@@ -1761,7 +1752,7 @@ fn correr_el_reloj(
             } else {
                 format!("{}: ", nombre(&n.quien))
             };
-            mirada.baliza = Some((format!("{quien}«{}»", n.texto), 7.0));
+            mirada.baliza = Some((format!("{quien}{}", entre_comillas(&n.texto)), 7.0));
         }
     }
     if juego.partida.terminada() {
@@ -2219,9 +2210,9 @@ fn anotar_sucesos(partida: &Partida, mapa: &Mapa, sucesos: &[Suceso], bitacora: 
                     let plazo = texto_plazo(e.ventana_min);
                     match &e.aviso {
                         Some(l) => bitacora.anotar(format!(
-                            "{}: «{}» ({lugar}, {plazo})",
+                            "{}: {} ({lugar}, {plazo})",
                             nombre(&l.quien),
-                            l.texto
+                            entre_comillas(&l.texto)
                         )),
                         None => bitacora.anotar(format!("Te esperan en {lugar} ({plazo}).")),
                     }
@@ -2251,9 +2242,9 @@ fn anotar_sucesos(partida: &Partida, mapa: &Mapa, sucesos: &[Suceso], bitacora: 
             Suceso::Releida { relectura } => {
                 if let Some(r) = partida.guion.relecturas.iter().find(|r| r.id == *relectura) {
                     bitacora.anotar(format!(
-                        "{} la releyó. Ya no está a lápiz: es prueba.\nAl pie, con su letra: «{}»",
+                        "{} la releyó. Ya no está a lápiz: es prueba.\nAl pie, con su letra: {}",
                         nombre(&r.con),
-                        r.anotacion
+                        entre_comillas(&r.anotacion)
                     ));
                 }
             }
@@ -2566,7 +2557,7 @@ fn aviso_de_atar(sucesos: &[Suceso]) -> String {
             Suceso::NoEncajan { linea, .. } => {
                 aviso = match linea {
                     Some(l) if l.quien == "narrador" => l.texto.clone(),
-                    Some(l) => format!("{}: «{}»", nombre(&l.quien), l.texto),
+                    Some(l) => format!("{}: {}", nombre(&l.quien), entre_comillas(&l.texto)),
                     None => "No encajan. Primero los datos; después las ideas.".into(),
                 };
             }
@@ -2626,7 +2617,7 @@ fn texto_fin(p: &Partida) -> String {
         for l in &p.guion.fin_de_tramo {
             s += &match l.quien.as_str() {
                 "narrador" => format!("\n{}", l.texto),
-                quien => format!("\n{}: «{}»", nombre(quien), l.texto),
+                quien => format!("\n{}: {}", nombre(quien), entre_comillas(&l.texto)),
             };
         }
         s += "\n";
@@ -2705,7 +2696,7 @@ fn texto_apertura(p: &Partida, sucesos: &[Suceso]) -> String {
             }
             s += &match l.quien.as_str() {
                 "narrador" => format!("\n{}", l.texto),
-                quien => format!("\n{}: «{}»", nombre(quien), l.texto),
+                quien => format!("\n{}: {}", nombre(quien), entre_comillas(&l.texto)),
             };
         }
     }
@@ -2778,7 +2769,7 @@ fn ficha_entera(p: &Partida, f: &guion::Ficha) -> String {
         }
     }
     if let Some(nota) = p.mundo.releidas.get(&f.id) {
-        s += &format!("\n      al pie, con otra letra: «{nota}»");
+        s += &format!("\n      al pie, con otra letra: {}", entre_comillas(nota));
     }
     if p.mundo.en_la_mano.as_deref() == Some(f.id.as_str()) {
         s += "\n      la llevas a la vista";
@@ -2829,7 +2820,10 @@ fn paginas_del_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> 
                 let mut b = format!("\n{marca} {}", ficha_entera(p, f));
                 for otra in p.mundo.atadas_a(&f.id) {
                     if let Some(o) = ficha(otra) {
-                        b += &format!("\n      atada con «{}»", recortar(&o.texto, 70));
+                        b += &format!(
+                            "\n      atada con {}",
+                            entre_comillas(&recortar(&o.texto, 70))
+                        );
                     }
                 }
                 b
@@ -3929,6 +3923,23 @@ fn texto_pasado(minutos: u32) -> &'static str {
     }
 }
 
+/// Un texto entre comillas. Si él ya trae las suyas, no se ponen dobles: el
+/// que es todo una cita se queda como está, y el que cita algo dentro lo
+/// lleva entre comillas altas.
+pub(crate) fn entre_comillas(texto: &str) -> String {
+    let texto = texto.trim();
+    let toda = texto.starts_with('«') && texto.find('»') == Some(texto.len() - '»'.len_utf8());
+    if toda {
+        return texto.to_owned();
+    }
+    let mut dentro = texto.replace('«', "“").replace('»', "”");
+    // Una cita cortada a la mitad se cierra.
+    if dentro.matches('“').count() > dentro.matches('”').count() {
+        dentro.push('”');
+    }
+    format!("«{dentro}»")
+}
+
 pub(crate) fn recortar(texto: &str, max: usize) -> String {
     if texto.chars().count() <= max {
         texto.to_owned()
@@ -4069,8 +4080,8 @@ fn texto_balance(b: &Balance, partida: &Partida, mapa: &Mapa) -> String {
                 .iter()
                 .find(|n| &n.evento == id && !n.texto.is_empty())
             {
-                Some(n) if n.quien.is_empty() => t += &format!("«{}»\n", n.texto),
-                Some(n) => t += &format!("{}: «{}»\n", nombre(&n.quien), n.texto),
+                Some(n) if n.quien.is_empty() => t += &format!("{}\n", entre_comillas(&n.texto)),
+                Some(n) => t += &format!("{}: {}\n", nombre(&n.quien), entre_comillas(&n.texto)),
                 None => {
                     if let Some(l) = lugar(id) {
                         t += &format!("Te esperaron en {l}.\n");
@@ -4129,9 +4140,13 @@ fn texto_nota(n: &yssa_core::partida::Nota) -> String {
     let dia = nombre_dia(n.cuando.dia);
     let cuando = format!("Un {dia}");
     if n.quien.is_empty() {
-        format!("{cuando}. «{}»", n.texto)
+        format!("{cuando}. {}", entre_comillas(&n.texto))
     } else {
-        format!("{cuando}. {}: «{}»", nombre(&n.quien), n.texto)
+        format!(
+            "{cuando}. {}: {}",
+            nombre(&n.quien),
+            entre_comillas(&n.texto)
+        )
     }
 }
 
@@ -4305,7 +4320,10 @@ fn pintar_interfaz(
             if !t.0.is_empty() {
                 t.0 += "\n\n";
             }
-            t.0 += &format!("Llevas a la vista: «{}»", recortar(&f.texto, 90));
+            t.0 += &format!(
+                "Llevas a la vista: {}",
+                entre_comillas(&recortar(&f.texto, 90))
+            );
         }
     }
     // En px de la interfaz, que en ventanas pequeñas se encoge.
@@ -5482,6 +5500,14 @@ mod tests {
         assert!(t.contains("Pasaron sin ti"), "{t}");
         // El guion cierra la temporada con sus propias líneas.
         assert!(t.contains(&p.guion.fin_de_tramo[0].texto), "{t}");
+    }
+
+    #[test]
+    fn las_comillas_no_se_doblan() {
+        assert_eq!(entre_comillas("Vino otro."), "«Vino otro.»");
+        assert_eq!(entre_comillas("«Vino otro.»"), "«Vino otro.»");
+        assert_eq!(entre_comillas("Dijo «no»."), "«Dijo “no”.»");
+        assert_eq!(entre_comillas("«Uno.» «Dos…"), "«“Uno.” “Dos…”»");
     }
 
     #[test]
