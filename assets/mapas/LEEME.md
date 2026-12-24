@@ -44,3 +44,15 @@ cual y dónde está cada mueble que se mira. `tools/arte/interiores_pintados.py`
 (de arte) repinta `fondo.png` en acuarela sin tocar lo demás. Para añadir una
 casa: una entrada en `CUARTOS` de `interiores.py`, otra en `casas.ron`, y
 volver a correr los dos.
+
+## Lo encendido
+
+`encendido.ron` apunta, en px de cada hoja y sobre lo ya pintado, las luces, las
+agujas, los relojes, el vaho y los cables que se ven en marcha, y en qué círculos.
+Los ritmos (`Fijo`, `Late`, `Destello`, `Lumbre`, `Titubea`, `Corre`) están en
+`yssa_core::encendido`: ninguno da fogonazos. Para encender algo nuevo basta con
+añadir una línea. `valle_c0/ventanas.ron` dice dónde tiene los cristales cada casa;
+lo escribe `tools/arte/ventanas.py` y hay que rehacerlo si cambia `relieve.py`.
+
+Los grandes árboles no se mueven: que respiran se descubre midiendo. Lo que les
+da vida es la luz entre las hojas, su sombra y el sedimento que cae (`encendido.rs`).
