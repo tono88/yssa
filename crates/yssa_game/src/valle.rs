@@ -711,6 +711,11 @@ impl Dialogo {
         self.cola.clear();
     }
 
+    /// La línea que se lee se queda hasta que la pasen.
+    pub(crate) fn esperar(&mut self) {
+        self.restante = SEGUNDOS_POR_LINEA;
+    }
+
     /// Una línea que no viene del guion (alguien habla en una grieta).
     pub(crate) fn decir(&mut self, quien: &str, texto: &str) {
         self.cola.push((quien.to_owned(), texto.to_owned()));
@@ -1844,6 +1849,8 @@ fn a_mano<'a>(
         .filter(|id| !crate::matriz::es_de_la_matriz(id))
         // Ni lo que la agenda del ensayo cuenta por horas.
         .filter(|id| !crate::agenda::es_tarea(id))
+        // Ni lo que se mira por la cubierta de la cápsula.
+        .filter(|id| !crate::contemplar::es_de_la_cubierta(partida, id))
         // Ni lo que solo puede pasar dentro de una cámara: lo marca ella.
         .filter(|id| !LO_MARCA_LA_CAMARA.contains(id))
         .find(|id| mapa.rincon(id).is_none() || mapa.alcanza_rincon(id, x, y))
@@ -4379,6 +4386,8 @@ fn pintar_interfaz(
                 }
             } else if crate::banco::a_mano(p) {
                 s = format!("F  Ponerte al banco de medir\n{s}");
+            } else if crate::contemplar::a_mano(p) {
+                s = format!("F  Mirar por la cubierta\n{s}");
             } else if crate::matriz::a_mano(p) {
                 s = format!("F  Ponerte a la matriz de luces\n{s}");
             } else if let Some(receta) =

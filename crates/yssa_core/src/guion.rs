@@ -182,7 +182,7 @@ pub struct Linea {
 
 /// Señas de que una frase de una acotación le habla a quien hace el juego
 /// (la cámara, la interfaz, el jugador) y no cuenta lo que se ve en el mundo.
-const DE_DIRECCION: [&str; 20] = [
+const DE_DIRECCION: [&str; 24] = [
     "jugador",
     "vista 3d",
     " 2d",
@@ -203,6 +203,10 @@ const DE_DIRECCION: [&str; 20] = [
     "del mapa",
     "el narrador se ve y se mueve",
     "el narrador sigue igual",
+    "vista de irene",
+    "reloj de la sala",
+    "la misma toma",
+    "fantasmas cerca",
 ];
 
 impl Linea {
