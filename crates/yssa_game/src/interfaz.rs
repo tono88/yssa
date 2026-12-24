@@ -11,8 +11,6 @@ use bevy::ui::widget::NodeImageMode;
 use bevy::window::WindowFocused;
 use yssa_core::interfaz::{Interfaz, Pieza};
 
-use crate::inercia::Tension;
-use crate::sonido::Volumen;
 use crate::teclas::Pulsadas;
 
 pub struct InterfazPlugin;
@@ -222,25 +220,16 @@ pub enum Opcion {
     /// Portada: empezar otra. Se pregunta una vez, porque borra la anterior.
     Empezar,
     Seguir,
-    ReducirMovimiento,
-    Sonido,
-    /// Lo que no reconoce al narrador: entero, suave o nada.
-    Amenazas,
-    /// Solo en el navegador: vuelve a cargar la página, que es donde se elige
-    /// por dónde empezar.
+    /// Brillo, sonido, controles y lo demás: los papeles de `menu.rs`.
+    Opciones,
+    /// Vuelve a la pantalla de título, donde se elige la partida.
     AlInicio,
 }
 
-const EN_PAUSA: [Opcion; 5] = [
-    Opcion::Seguir,
-    Opcion::Sonido,
-    Opcion::ReducirMovimiento,
-    Opcion::Amenazas,
-    Opcion::AlInicio,
-];
+const EN_PAUSA: [Opcion; 3] = [Opcion::Seguir, Opcion::Opciones, Opcion::AlInicio];
 const EN_PORTADA: [Opcion; 2] = [Opcion::Retomar, Opcion::Empezar];
 /// Los botones que hay hechos: los que sobran se esconden.
-const BOTONES: usize = 5;
+const BOTONES: usize = 3;
 
 /// El panel que para el juego: la pausa, o la portada al volver a una
 /// partida guardada.
@@ -280,7 +269,7 @@ impl Pausa {
     fn opciones(&self) -> &'static [Opcion] {
         if self.portada {
             &EN_PORTADA
-        } else if cfg!(target_arch = "wasm32") {
+        } else if crate::portada::se_puede_volver() {
             &EN_PAUSA
         } else {
             &EN_PAUSA[..EN_PAUSA.len() - 1]
@@ -325,29 +314,19 @@ impl Pausa {
         if self.portada {
             "W S  elegir     Enter  aceptar"
         } else {
-            "W S  elegir     Enter  cambiar     Esc  seguir"
+            "W S  elegir     Enter  aceptar     Esc  seguir"
         }
     }
 }
 
-fn rotulo(
-    opcion: Opcion,
-    seguro: bool,
-    reducido: bool,
-    volumen: Volumen,
-    tension: Tension,
-) -> String {
+fn rotulo(opcion: Opcion, seguro: bool) -> &'static str {
     match opcion {
-        Opcion::Retomar => "Seguir donde lo dejé".into(),
-        Opcion::Empezar if seguro => "¿Borrar la guardada? Enter".into(),
-        Opcion::Empezar => "Empezar otra vez".into(),
-        Opcion::Seguir => "Seguir".into(),
-        Opcion::ReducirMovimiento => {
-            format!("Reducir movimiento: {}", if reducido { "sí" } else { "no" })
-        }
-        Opcion::Sonido => format!("Sonido: {}", volumen.nombre()),
-        Opcion::Amenazas => format!("Amenazas: {}", tension.nombre()),
-        Opcion::AlInicio => "Volver al inicio".into(),
+        Opcion::Retomar => "Seguir donde lo dejé",
+        Opcion::Empezar if seguro => "¿Borrar la guardada? Enter",
+        Opcion::Empezar => "Empezar otra vez",
+        Opcion::Seguir => "Seguir",
+        Opcion::Opciones => "Opciones",
+        Opcion::AlInicio => "Volver al inicio",
     }
 }
 
@@ -448,31 +427,28 @@ pub(crate) fn crear_pausa(mut commands: Commands, assets: Res<AssetServer>, piez
         });
 }
 
-/// Lo guardado sigue ahí: la portada lo ofrece al cargar.
-fn volver_al_inicio() {
-    #[cfg(target_arch = "wasm32")]
-    if let Some(ventana) = web_sys::window() {
-        let _ = ventana.location().reload();
-    }
-}
-
 /// La pausa se abre y se cierra con Esc en el Valle (acoplado a la sala,
 /// Esc sigue siendo volver). Mientras está abierta el tiempo del juego no
 /// corre y ninguna tecla llega al mundo.
 pub(crate) fn atender_pausa(
     mut pausa: ResMut<Pausa>,
-    mut movimiento: ResMut<Movimiento>,
+    mut menu: ResMut<crate::menu::Menu>,
+    portada: Res<crate::portada::Portada>,
     mut pulsadas: ResMut<Pulsadas>,
     mut teclado: ResMut<ButtonInput<KeyCode>>,
     mut tiempo: ResMut<Time<Virtual>>,
-    mut volumen: ResMut<Volumen>,
-    mut tension: ResMut<Tension>,
     mut focos: MessageReader<WindowFocused>,
     vista: Res<crate::valle::Vista>,
+    mut guardado: ResMut<crate::guardado::Guardado>,
+    mut salir: MessageWriter<AppExit>,
 ) {
     // Al cambiar de ventana el Valle no sigue corriendo a espaldas de nadie:
     // aquí el tiempo cuesta.
     let se_fue = focos.read().any(|f| !f.focused);
+    // En la portada y con un papel del menú delante, las teclas son suyas.
+    if portada.activa() || menu.abierto() {
+        return;
+    }
     if !pausa.abierta {
         if *vista == crate::valle::Vista::Valle && (se_fue || pulsadas.una(KeyCode::Escape)) {
             pausa.abierta = true;
@@ -484,10 +460,11 @@ pub(crate) fn atender_pausa(
     }
     for tecla in pulsadas.todas() {
         match pausa.tecla(tecla) {
-            Some(Opcion::ReducirMovimiento) => movimiento.reducido = !movimiento.reducido,
-            Some(Opcion::Sonido) => volumen.siguiente(),
-            Some(Opcion::Amenazas) => tension.siguiente(),
-            Some(Opcion::AlInicio) => volver_al_inicio(),
+            Some(Opcion::Opciones) => menu.abrir_opciones(),
+            Some(Opcion::AlInicio) => {
+                guardado.cuanto_antes();
+                crate::portada::volver_al_inicio(&mut salir);
+            }
             _ => {}
         }
         if !pausa.abierta {
@@ -503,9 +480,6 @@ pub(crate) fn atender_pausa(
 
 fn pintar_pausa(
     pausa: Res<Pausa>,
-    movimiento: Res<Movimiento>,
-    volumen: Res<Volumen>,
-    tension: Res<Tension>,
     piezas: Res<Piezas>,
     assets: Res<AssetServer>,
     mut panel: Query<&mut Node, (With<PanelDePausa>, Without<BotonDePausa>)>,
@@ -515,11 +489,7 @@ fn pintar_pausa(
     mut pie: Query<&mut Text, With<PieDePausa>>,
     mut textos: Query<&mut Text, (Without<TituloDePausa>, Without<PieDePausa>)>,
 ) {
-    if !pausa.is_changed()
-        && !movimiento.is_changed()
-        && !volumen.is_changed()
-        && !tension.is_changed()
-    {
+    if !pausa.is_changed() {
         return;
     }
     let mostrar = |si: bool| if si { Display::Flex } else { Display::None };
@@ -549,13 +519,7 @@ fn pintar_pausa(
                 imagen.image = piezas.imagen(&assets, pieza);
             }
             if let Ok(mut texto) = textos.get_mut(hijo) {
-                texto.0 = rotulo(
-                    opcion,
-                    pausa.seguro,
-                    movimiento.reducido,
-                    *volumen,
-                    *tension,
-                );
+                texto.0 = rotulo(opcion, pausa.seguro).into();
             }
         }
     }
@@ -573,14 +537,12 @@ mod tests {
     }
 
     #[test]
-    fn la_pausa_se_recorre_y_cambia_las_opciones_sin_cerrarse() {
+    fn la_pausa_se_recorre_y_abre_las_opciones_sin_cerrarse() {
         let mut p = abierta();
         assert_eq!(p.tecla(KeyCode::KeyS), None);
-        assert_eq!(p.tecla(KeyCode::Enter), Some(Opcion::Sonido));
+        assert_eq!(p.tecla(KeyCode::Enter), Some(Opcion::Opciones));
         assert_eq!(p.tecla(KeyCode::KeyS), None);
-        assert_eq!(p.tecla(KeyCode::Enter), Some(Opcion::ReducirMovimiento));
-        assert_eq!(p.tecla(KeyCode::KeyS), None);
-        assert_eq!(p.tecla(KeyCode::Enter), Some(Opcion::Amenazas));
+        assert_eq!(p.tecla(KeyCode::Enter), Some(Opcion::AlInicio));
         assert!(p.abierta);
         // Da la vuelta y Enter sobre «Seguir» cierra.
         assert_eq!(p.tecla(KeyCode::KeyS), None);
@@ -614,18 +576,6 @@ mod tests {
         assert!(p.elegida.is_none());
         p.tecla(KeyCode::Enter);
         assert_eq!(p.elegida, Some(Opcion::Empezar));
-    }
-
-    #[test]
-    fn el_rotulo_dice_como_esta_la_opcion() {
-        let v = Volumen::default();
-        let t = Tension::Entera;
-        assert_eq!(
-            rotulo(Opcion::ReducirMovimiento, false, true, v, t),
-            "Reducir movimiento: sí"
-        );
-        assert_eq!(rotulo(Opcion::Sonido, false, true, v, t), "Sonido: alto");
-        assert!(rotulo(Opcion::Empezar, true, true, v, t).contains("Borrar"));
     }
 
     #[test]

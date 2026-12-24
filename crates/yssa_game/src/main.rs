@@ -16,6 +16,7 @@ mod auditorio;
 mod banco;
 mod banderas;
 mod boveda;
+mod brillo;
 mod brote;
 mod camara;
 mod capsula;
@@ -27,6 +28,7 @@ mod circulos;
 mod clima;
 mod consola;
 mod contemplar;
+mod controles;
 mod demo;
 mod desvios;
 mod encendido;
@@ -45,10 +47,12 @@ mod interiores;
 mod mancha;
 mod mando;
 mod matriz;
+mod menu;
 mod objetivo;
 mod oficio;
 mod persona;
 mod planos;
+mod portada;
 mod puertas;
 mod regreso;
 mod relieve;
@@ -84,7 +88,7 @@ fn jugar() {
             consola::ajustar(DefaultPlugins.build())
                 .set(WindowPlugin {
                     primary_window: Some(Window {
-                        title: "¿Y si fuéramos árboles? · prototipo de cámara".into(),
+                        title: "¿Y si fuéramos árboles?".into(),
                         resolution: consola::ventana(),
                         // En la web, el juego ocupa el lienzo de la página.
                         canvas: Some("#yssa".into()),
@@ -159,5 +163,11 @@ fn jugar() {
         app.add_plugins(capturas::CapturasPlugin);
     }
     app.add_plugins((consola::ConsolaPlugin, mando::MandoPlugin));
+    app.add_plugins((
+        portada::PortadaPlugin,
+        menu::MenuPlugin,
+        brillo::BrilloPlugin,
+        controles::ControlesPlugin,
+    ));
     app.run();
 }

@@ -135,6 +135,11 @@ impl PartidaGuardada {
     pub fn mundo(&self) -> &Mundo {
         &self.mundo
     }
+
+    /// La semana del círculo en que se quedó, desde 1.
+    pub fn semana_en_curso(&self) -> u64 {
+        (self.segundos.max(0.0) / (7.0 * 86_400.0)) as u64 + 1
+    }
 }
 
 #[derive(Debug, Clone)]

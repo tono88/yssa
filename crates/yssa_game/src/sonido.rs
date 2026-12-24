@@ -34,34 +34,62 @@ impl Plugin for SonidoPlugin {
 
 // --- el volumen --------------------------------------------------------------
 
-/// Lo fuerte que suena el juego entero, en cuatro pasos.
+/// Lo fuerte que suena el juego: todo junto y, aparte, la música y lo demás
+/// (los pasos, los murmullos, el aire de cada sitio). De 0 a 10.
 #[derive(Resource, Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Volumen(u8);
+pub struct Volumen {
+    pub general: u8,
+    pub musica: u8,
+    pub efectos: u8,
+}
 
-const PASOS_DE_VOLUMEN: [(&str, f32); 4] =
-    [("no", 0.0), ("bajo", 0.3), ("medio", 0.6), ("alto", 1.0)];
+pub const VOLUMEN_MAS_ALTO: u8 = 10;
 
 impl Default for Volumen {
     fn default() -> Self {
-        Volumen(3)
+        Volumen {
+            general: VOLUMEN_MAS_ALTO,
+            musica: VOLUMEN_MAS_ALTO,
+            efectos: VOLUMEN_MAS_ALTO,
+        }
     }
 }
 
+/// El oído no oye en línea recta: a mitad de camino tiene que sonar a la
+/// mitad.
+fn paso_a_nivel(paso: u8) -> f32 {
+    (f32::from(paso.min(VOLUMEN_MAS_ALTO)) / f32::from(VOLUMEN_MAS_ALTO)).powf(1.6)
+}
+
 impl Volumen {
-    pub fn paso(self) -> u8 {
-        self.0
+    /// Lo que se eligió otra vez. Antes había un solo volumen, de 0 a 3.
+    fn guardado(o: &crate::guardado::Opciones) -> Volumen {
+        if let Some((general, musica, efectos)) = o.sonido {
+            return Volumen {
+                general: general.min(VOLUMEN_MAS_ALTO),
+                musica: musica.min(VOLUMEN_MAS_ALTO),
+                efectos: efectos.min(VOLUMEN_MAS_ALTO),
+            };
+        }
+        let general = match o.volumen {
+            Some(0) => 0,
+            Some(1) => 5,
+            Some(2) => 7,
+            _ => VOLUMEN_MAS_ALTO,
+        };
+        Volumen {
+            general,
+            ..Volumen::default()
+        }
     }
 
-    pub fn nombre(self) -> &'static str {
-        PASOS_DE_VOLUMEN[self.0 as usize].0
-    }
-
+    /// Para todo lo que no es música.
     pub(crate) fn cuanto(self) -> f32 {
-        PASOS_DE_VOLUMEN[self.0 as usize].1
+        paso_a_nivel(self.general) * paso_a_nivel(self.efectos)
     }
 
-    pub fn siguiente(&mut self) {
-        self.0 = (self.0 + 1) % PASOS_DE_VOLUMEN.len() as u8;
+    pub(crate) fn de_la_musica(self) -> f32 {
+        paso_a_nivel(self.general) * paso_a_nivel(self.musica)
     }
 }
 
@@ -335,10 +363,7 @@ struct Mesa {
 pub(crate) struct QueSuene(pub(crate) Vec<Efecto>);
 
 fn cargar(mut commands: Commands, assets: Res<AssetServer>, mut mesa: ResMut<Mesa>) {
-    let guardado = crate::guardado::opciones().volumen;
-    if let Some(v) = guardado.filter(|v| usize::from(*v) < PASOS_DE_VOLUMEN.len()) {
-        commands.insert_resource(Volumen(v));
-    }
+    commands.insert_resource(Volumen::guardado(&crate::guardado::opciones()));
     let efectos = EFECTOS_DE_ARRANQUE
         .iter()
         .flat_map(|e| e.ficha().archivos.iter());
@@ -590,7 +615,7 @@ fn ambientar(
     volumen: Res<Volumen>,
     vista: Res<Vista>,
     perfil: Res<Perfil>,
-    pausa: Res<Pausa>,
+    (pausa, portada): (Res<Pausa>, Res<crate::portada::Portada>),
     juego: Res<Juego>,
     mut fondos: Query<(Entity, &mut Fondo, Option<&mut AudioSink>), Without<Pista>>,
     mut pistas: Query<(&mut Pista, Option<&mut AudioSink>)>,
@@ -602,7 +627,8 @@ fn ambientar(
         perfil.en_camara || perfil.en_capsula,
         perfil.activo.then(|| perfil.cual()),
     );
-    let general = volumen.cuanto() * if pausa.abierta { EN_PAUSA } else { 1.0 };
+    let lejos = if pausa.abierta { EN_PAUSA } else { 1.0 };
+    let (general, de_musica) = (volumen.cuanto() * lejos, volumen.de_la_musica() * lejos);
     let mut suena = false;
     for (e, mut fondo, sink) in &mut fondos {
         let toca = fondo.0 == aqui;
@@ -645,7 +671,10 @@ fn ambientar(
         }
         return;
     }
-    let suenan = pistas_con(descubierto(&juego.partida.mundo));
+    // La portada y la llegada llevan la suya, más llena que la primera semana.
+    let suenan = portada
+        .pistas()
+        .unwrap_or_else(|| pistas_con(descubierto(&juego.partida.mundo)));
     let aqui_se_oye = musica_en(aqui);
     for (mut pista, sink) in &mut pistas {
         let Some(mut sink) = sink else {
@@ -659,7 +688,7 @@ fn ambientar(
             (pista.1 - paso).max(quiere)
         };
         sink.set_volume(Volume::Linear(
-            potencia_igual(pista.1) * lineal(DB_DE_MUSICA[pista.0]) * general,
+            potencia_igual(pista.1) * lineal(DB_DE_MUSICA[pista.0]) * de_musica,
         ));
     }
 }
@@ -807,14 +836,23 @@ mod tests {
     }
 
     #[test]
-    fn el_volumen_da_la_vuelta_y_se_puede_callar() {
-        let mut v = Volumen::default();
-        assert_eq!((v.nombre(), v.cuanto()), ("alto", 1.0));
-        v.siguiente();
-        assert_eq!((v.nombre(), v.cuanto()), ("no", 0.0));
-        for _ in 0..3 {
-            v.siguiente();
-        }
-        assert_eq!(v, Volumen::default());
+    fn la_musica_y_los_efectos_se_callan_por_separado() {
+        let v = Volumen::default();
+        assert_eq!((v.cuanto(), v.de_la_musica()), (1.0, 1.0));
+        let v = Volumen { musica: 0, ..v };
+        assert_eq!((v.cuanto(), v.de_la_musica()), (1.0, 0.0));
+        let v = Volumen { general: 0, ..v };
+        assert_eq!((v.cuanto(), v.de_la_musica()), (0.0, 0.0));
+    }
+
+    #[test]
+    fn el_volumen_de_antes_se_respeta() {
+        let viejas = |v| crate::guardado::Opciones {
+            volumen: v,
+            ..Default::default()
+        };
+        assert_eq!(Volumen::guardado(&viejas(None)), Volumen::default());
+        assert_eq!(Volumen::guardado(&viejas(Some(0))).cuanto(), 0.0);
+        assert_eq!(Volumen::guardado(&viejas(Some(3))).cuanto(), 1.0);
     }
 }

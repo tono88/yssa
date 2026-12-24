@@ -66,6 +66,10 @@ pub(crate) struct EstadoDelMando {
 struct Delante {
     pausa: bool,
     portada: bool,
+    /// Los papeles del menú: el título, las ranuras, las opciones.
+    menu: bool,
+    /// Los créditos y la llegada al Valle, que solo se saltan.
+    creditos: bool,
     /// Un papel a pantalla limpia: una portada, un balance, un final.
     pagina: bool,
     dialogo: bool,
@@ -115,6 +119,19 @@ fn tecla_de(entrada: usize, d: &Delante) -> Option<KeyCode> {
     const DERECHA: usize = Boton::Derecha as usize;
     const ABAJO: usize = Boton::Abajo as usize;
     let leyendo = d.pausa || d.pagina || d.dialogo || d.cuaderno.is_some() || d.decision;
+    if d.menu || d.creditos {
+        return Some(match entrada {
+            A => Enter,
+            B | MAS if !d.menu => Enter,
+            B | MAS => Escape,
+            X if d.menu => KeyX,
+            IZQUIERDA | 16 => KeyA,
+            ARRIBA | 17 => KeyW,
+            DERECHA | 18 => KeyD,
+            ABAJO | 19 => KeyS,
+            _ => return None,
+        });
+    }
     Some(match entrada {
         IZQUIERDA | 16 => KeyA,
         ARRIBA | 17 => KeyW,
@@ -210,6 +227,7 @@ pub(crate) fn del_mando_al_teclado(
     mando: Res<EstadoDelMando>,
     mut apretadas: ResMut<Apretadas>,
     (pausa, paneles, dialogo): (Res<Pausa>, Res<Paneles>, Res<Dialogo>),
+    (menu, creditos): (Res<crate::menu::Menu>, Res<crate::portada::Portada>),
     (vista, perfil, juego): (Res<Vista>, Res<Perfil>, Res<Juego>),
     (luces, cubierta, encuentro): (
         Res<crate::matriz::Luces>,
@@ -226,6 +244,8 @@ pub(crate) fn del_mando_al_teclado(
     let delante = Delante {
         pausa: pausa.abierta,
         portada: pausa.en_portada(),
+        menu: menu.abierto(),
+        creditos: creditos.activa(),
         pagina: paneles.a_pantalla_limpia() || juego.partida.terminada(),
         dialogo: !dialogo.vacio(),
         cuaderno: paneles.cuaderno.then(|| paneles.hoja()),
@@ -291,9 +311,25 @@ fn boton_de(tecla: &str) -> Option<&'static str> {
     })
 }
 
+/// Los botones, como se enseñan en «Controles»: qué hace y cuál es.
+pub(crate) const EN_CONTROLES: [(&str, &str); crate::controles::MANDOS.len()] = [
+    ("Andar", "Palanca izq."),
+    ("Mirar y hablar", "A"),
+    ("Saltar, quieto", "B"),
+    ("Hacer", "Y"),
+    ("Decidir", "X"),
+    ("Cámara", "L"),
+    ("Dormir", "R"),
+    ("Pasar el rato", "ZL"),
+    ("Zancada", "ZR"),
+    ("Cuaderno", "Menos"),
+    ("Pausa", "Más"),
+    ("Agenda", "Clic izq."),
+];
+
 /// Las teclas nombradas dentro de una frase.
 const EN_UNA_FRASE: [(&str, &str); 21] = [
-    ("(Tab)", "(botón −)"),
+    ("(Tab)", "(botón Menos)"),
     ("(Espacio)", "(B)"),
     ("(E)", "(A)"),
     ("(F)", "(Y)"),
@@ -302,7 +338,7 @@ const EN_UNA_FRASE: [(&str, &str); 21] = [
     ("(X)", "(X)"),
     ("(Q)", "(L)"),
     ("(WASD o flechas)", "(palanca)"),
-    ("con Tab", "con el botón −"),
+    ("con Tab", "con el botón Menos"),
     ("Enter para", "A para"),
     ("Enter sobre", "A sobre"),
     ("? Enter", "? A"),
@@ -335,6 +371,11 @@ pub(crate) fn con_botones(texto: &str) -> Cow<'_, str> {
                 // En la hoja «Gente», donde se elige, esa la hace Y.
                 Some(("T", accion)) if accion.starts_with("esperar a su hora") => {
                     sale.push_str("Y  ");
+                    sale.push_str(accion);
+                }
+                // Más también vuelve, pero B es lo que se busca.
+                Some(("Esc", accion)) if accion.starts_with("volver") => {
+                    sale.push_str("B  ");
                     sale.push_str(accion);
                 }
                 Some((tecla, accion)) if boton_de(tecla).is_some() => {
@@ -419,11 +460,16 @@ impl Plugin for MandoPlugin {
             .init_resource::<Apretadas>()
             .add_systems(
                 PreUpdate,
-                del_mando_al_teclado.before(bevy::input::InputSystems),
+                // Los botones ya mandan la tecla de siempre: no se cambia.
+                del_mando_al_teclado
+                    .after(crate::controles::cambiar_las_teclas)
+                    .before(bevy::input::InputSystems),
             )
             .add_systems(
                 PostUpdate,
-                nombrar_los_botones.before(bevy::ui::UiSystems::Content),
+                nombrar_los_botones
+                    .after(crate::controles::nombrar_las_teclas)
+                    .before(bevy::ui::UiSystems::Content),
             );
     }
 }
@@ -500,6 +546,26 @@ mod tests {
         );
     }
 
+    /// La palanca derecha manda la X en el círculo 6: en las ranuras, la X
+    /// borra la partida.
+    #[test]
+    fn en_el_menu_la_palanca_derecha_no_borra_nada() {
+        let menu = Delante {
+            menu: true,
+            creditos: true,
+            ..default()
+        };
+        assert!((20..ENTRADAS).all(|i| tecla_de(i, &menu).is_none()));
+        assert_eq!(tecla_de(Boton::X as usize, &menu), Some(KeyCode::KeyX));
+        let creditos = Delante {
+            menu: false,
+            ..menu
+        };
+        for b in [Boton::A, Boton::B, Boton::Mas] {
+            assert_eq!(tecla_de(b as usize, &creditos), Some(KeyCode::Enter));
+        }
+    }
+
     #[test]
     fn todo_lo_que_se_hace_con_teclas_tiene_boton() {
         use KeyCode::*;
@@ -566,7 +632,7 @@ mod tests {
         );
         assert_eq!(
             con_botones("Junta fichas (E). Átalas en el cuaderno (Tab)."),
-            "Junta fichas (A). Átalas en el cuaderno (botón −)."
+            "Junta fichas (A). Átalas en el cuaderno (botón Menos)."
         );
         assert_eq!(
             con_botones("Con la matriz de luces: pulsa F"),
@@ -576,6 +642,10 @@ mod tests {
         assert_eq!(
             con_botones("Quédate quieto (Espacio).\nWASD  andar     Espacio  quedarse quieto"),
             "Quédate quieto (B).\nPalanca  andar     B  quedarse quieto"
+        );
+        assert_eq!(
+            con_botones("W S  elegir     Enter  seguirla     X  borrarla     Esc  volver"),
+            "Arriba, abajo  elegir     A  seguirla     X  borrarla     B  volver"
         );
         // Lo que no nombra teclas se queda igual, y dos veces es como una.
         for t in ["A veces, de noche, baja.", "E", "X  hacerlo"] {

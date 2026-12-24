@@ -126,13 +126,104 @@ fn ranura(pedido: impl Fn(&str) -> Option<String>) -> Option<String> {
     })
 }
 
-fn buscar_lo_guardado(
+/// Los tres sitios donde guardar. El primero es el único que había: quien ya
+/// jugaba encuentra ahí su partida.
+pub const RANURAS: [&str; 3] = ["partida", "partida_2", "partida_3"];
+
+/// Lo que se enseña de una ranura para reconocer la partida.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EnLaRanura {
+    Vacia,
+    Guardada {
+        titulo: String,
+        detalle: String,
+    },
+    /// De otra versión, o rota: se aparta al empezar otra encima.
+    Ilegible,
+}
+
+fn contar_la_foto(foto: &Foto) -> EnLaRanura {
+    let n = foto.partida.circulo;
+    let nombre = yssa_core::Circulo::desde_indice(n.into()).map_or("El regreso", |c| c.nombre());
+    let fichas = match foto.partida.mundo().fichas.len() {
+        0 => "sin fichas todavía".to_owned(),
+        1 => "una ficha".to_owned(),
+        n => format!("{n} fichas"),
+    };
+    EnLaRanura::Guardada {
+        titulo: format!("Círculo {n} · {nombre}"),
+        detalle: format!("Semana {} · {fichas}", foto.partida.semana_en_curso()),
+    }
+}
+
+pub fn que_hay_en(ranura: usize) -> EnLaRanura {
+    match almacen::leer(RANURAS[ranura]).map(|t| leer(&t)) {
+        None => EnLaRanura::Vacia,
+        Some(Ok(foto)) => contar_la_foto(&foto),
+        Some(Err(_)) => EnLaRanura::Ilegible,
+    }
+}
+
+pub fn borrar_la_ranura(ranura: usize) {
+    if let Err(e) = almacen::borrar(RANURAS[ranura]) {
+        warn!("no se pudo borrar la partida: {e}");
+    }
+}
+
+/// Lo que cambia de las opciones guardadas, sin tocar lo demás.
+fn cambiar_las_opciones(cambio: impl FnOnce(&mut Opciones)) {
+    let mut o = opciones();
+    cambio(&mut o);
+    if let Ok(texto) = ron::to_string(&o) {
+        let _ = almacen::escribir(RANURA_DE_OPCIONES, &texto);
+    }
+}
+
+impl Guardado {
+    /// Que se guarde en este mismo cuadro: se va a cerrar la partida.
+    pub fn cuanto_antes(&mut self) {
+        self.ultima = None;
+    }
+
+    /// Desde la portada se juega en esta ranura. Dice qué toca hacer: seguir
+    /// lo que hay o empezar.
+    pub fn jugar_en(&mut self, ranura: usize) -> Opcion {
+        let nombre = RANURAS[ranura];
+        self.ranura = Some(nombre.into());
+        self.ultima = None;
+        cambiar_las_opciones(|o| o.ultima_ranura = Some(ranura as u8));
+        let Some(texto) = almacen::leer(nombre) else {
+            return Opcion::Empezar;
+        };
+        match leer(&texto) {
+            Ok(foto) => {
+                self.pendiente = Some(Box::new(foto));
+                Opcion::Retomar
+            }
+            Err(e) => {
+                warn!("no se pudo leer la partida guardada: {e}");
+                let _ = almacen::escribir(&format!("{nombre}_ilegible"), &texto);
+                Opcion::Empezar
+            }
+        }
+    }
+}
+
+pub(crate) fn buscar_lo_guardado(
     mut guardado: ResMut<Guardado>,
+    mut portada: ResMut<crate::portada::Portada>,
     mut pausa: ResMut<Pausa>,
     mut tiempo: ResMut<Time<Virtual>>,
     mut bitacora: ResMut<Bitacora>,
 ) {
     guardado.ranura = ranura(parametro);
+    // La partida de verdad empieza por la portada, y allí se elige ranura.
+    if guardado.ranura.as_deref() == Some(RANURAS[0]) && crate::portada::toca() {
+        guardado.ranura = None;
+        portada.empezar();
+        tiempo.pause();
+        return;
+    }
     let Some(ranura) = guardado.ranura.clone() else {
         return;
     };
@@ -260,7 +351,7 @@ fn toca(ultima: Option<(f32, u64)>, ahora: f32, huella: u64) -> bool {
 
 fn guardar_sola(
     time: Res<Time<Real>>,
-    pausa: Res<Pausa>,
+    (pausa, portada): (Res<Pausa>, Res<crate::portada::Portada>),
     depurar: Res<Depurar>,
     (vista, altura, paneles, dialogo): (Res<Vista>, Res<Altura>, Res<Paneles>, Res<Dialogo>),
     mapa: Res<MapaDelValle>,
@@ -282,7 +373,7 @@ fn guardar_sola(
     };
     let ahora = time.elapsed_secs();
     let huella = huella(&juego.partida, perfil.activo, galerias.visitas);
-    if pausa.en_portada() || !toca(guardado.ultima, ahora, huella) {
+    if pausa.en_portada() || portada.activa() || !toca(guardado.ultima, ahora, huella) {
         return;
     }
     // Un momento a salvo: nada a medias y nada por leer.
@@ -334,7 +425,14 @@ const RANURA_DE_OPCIONES: &str = "opciones";
 #[serde(default)]
 pub struct Opciones {
     pub reducir_movimiento: Option<bool>,
+    /// El volumen de antes, de 0 a 3: solo se lee.
     pub volumen: Option<u8>,
+    /// General, música y efectos, de 0 a 10.
+    pub sonido: Option<(u8, u8, u8)>,
+    pub brillo: Option<u8>,
+    /// Las teclas cambiadas de sitio (ver `controles.rs`).
+    pub teclas: Option<String>,
+    pub ultima_ranura: Option<u8>,
     pub amenazas: Option<u8>,
 }
 
@@ -350,28 +448,49 @@ fn guardar_las_opciones(
     movimiento: Res<Movimiento>,
     volumen: Res<Volumen>,
     tension: Res<crate::inercia::Tension>,
-    mut antes: Local<Option<(bool, u8, u8)>>,
+    brillo: Res<crate::brillo::Brillo>,
+    controles: Res<crate::controles::Controles>,
+    mut antes: Local<Option<Elegido>>,
 ) {
-    let ahora = (movimiento.reducido, volumen.paso(), *tension as u8);
-    let Some(previo) = antes.replace(ahora) else {
+    let ahora = Elegido {
+        reducido: movimiento.reducido,
+        sonido: (volumen.general, volumen.musica, volumen.efectos),
+        amenazas: *tension as u8,
+        brillo: brillo.paso(),
+        teclas: controles.escribir(),
+    };
+    let Some(previo) = antes.replace(ahora.clone()) else {
         return;
     };
     if previo == ahora {
         return;
     }
-    let mut o = opciones();
-    if previo.0 != ahora.0 {
-        o.reducir_movimiento = Some(ahora.0);
-    }
-    if previo.1 != ahora.1 {
-        o.volumen = Some(ahora.1);
-    }
-    if previo.2 != ahora.2 {
-        o.amenazas = Some(ahora.2);
-    }
-    if let Ok(texto) = ron::to_string(&o) {
-        let _ = almacen::escribir(RANURA_DE_OPCIONES, &texto);
-    }
+    cambiar_las_opciones(|o| {
+        if previo.reducido != ahora.reducido {
+            o.reducir_movimiento = Some(ahora.reducido);
+        }
+        if previo.sonido != ahora.sonido {
+            o.sonido = Some(ahora.sonido);
+        }
+        if previo.amenazas != ahora.amenazas {
+            o.amenazas = Some(ahora.amenazas);
+        }
+        if previo.brillo != ahora.brillo {
+            o.brillo = Some(ahora.brillo);
+        }
+        if previo.teclas != ahora.teclas {
+            o.teclas = Some(ahora.teclas);
+        }
+    });
+}
+
+#[derive(Clone, PartialEq)]
+struct Elegido {
+    reducido: bool,
+    sonido: (u8, u8, u8),
+    amenazas: u8,
+    brillo: u8,
+    teclas: String,
 }
 
 // --- dónde se escribe ------------------------------------------------------
@@ -391,6 +510,13 @@ mod almacen {
         navegador()
             .ok_or("el navegador no deja guardar aquí")?
             .set_item(&format!("yssa_{ranura}"), texto)
+            .map_err(|e| format!("{e:?}"))
+    }
+
+    pub fn borrar(ranura: &str) -> Result<(), String> {
+        navegador()
+            .ok_or("el navegador no deja guardar aquí")?
+            .remove_item(&format!("yssa_{ranura}"))
             .map_err(|e| format!("{e:?}"))
     }
 }
@@ -429,6 +555,13 @@ mod almacen {
     pub fn escribir(ranura: &str, texto: &str) -> Result<(), String> {
         let carpeta = carpeta().ok_or("no hay carpeta de datos del usuario")?;
         escribir_en(&carpeta, ranura, texto).map_err(|e| e.to_string())
+    }
+
+    pub fn borrar(ranura: &str) -> Result<(), String> {
+        let carpeta = carpeta().ok_or("no hay carpeta de datos del usuario")?;
+        // También la que quedó a medio cambiar de nombre: `leer` la daría.
+        let _ = std::fs::remove_file(carpeta.join(format!("{ranura}.nuevo")));
+        std::fs::remove_file(carpeta.join(format!("{ranura}.ron"))).map_err(|e| e.to_string())
     }
 
     /// Primero a un archivo aparte y luego se cambia de nombre: si el equipo
@@ -482,6 +615,17 @@ mod tests {
         // Cabe de sobra en el almacén del navegador (5 MB).
         assert!(texto.len() < 200_000, "{} bytes", texto.len());
         assert!(Partida::retomar(guion(), f.partida).is_ok());
+    }
+
+    #[test]
+    fn la_ranura_dice_por_donde_va_la_partida() {
+        assert_eq!(
+            contar_la_foto(&foto()),
+            EnLaRanura::Guardada {
+                titulo: "Círculo 0 · El Valle".into(),
+                detalle: format!("Semana 2 · {} fichas", foto().partida.mundo().fichas.len()),
+            }
+        );
     }
 
     #[test]

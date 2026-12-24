@@ -37,20 +37,21 @@ bevy = { workspace = true, features = [
 ] }
 ron = "0.12"
 # Solo para que el motor sepa dibujar con OpenGL ES, que es lo que hay en la
-# consola; en la demo de escritorio, para poder probarla igual.
-bevy_render = { version = "0.20", default-features = false, features = ["gles"], optional = true }
+# consola; en la demo de escritorio, para poder probarla igual. Con otro nombre
+# porque los macros de Bevy, si ven `bevy_render` aquí, lo buscan siempre.
+dibujo_gles = { package = "bevy_render", version = "0.20", default-features = false, features = ["gles"], optional = true }
 serde = { version = "1", features = ["derive"] }
 
 [features]
 # La demo: la historia en su orden, sin saltos entre capítulos.
-demo = ["dep:bevy_render"]
+demo = ["dep:dibujo_gles"]
 
 [target.'cfg(not(target_os = "horizon"))'.dependencies]
 bevy = { workspace = true, features = ["default"] }
 
 # Nintendo Switch (homebrew): ver tools/switch.
 [target.'cfg(target_os = "horizon")'.dependencies]
-bevy_render = { version = "0.20", default-features = false, features = ["gles"] }
+dibujo_gles = { package = "bevy_render", version = "0.20", default-features = false, features = ["gles"] }
 raw-window-handle = "0.6"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
