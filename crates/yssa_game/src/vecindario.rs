@@ -37,12 +37,12 @@ const MARGEN_ABAJO: f32 = 110.0;
 /// Entre dos personas quietas.
 const HUECO: f32 = 46.0;
 /// Hoja de caminar de perfil: ocho cuadros; del 1 al 4, los pasos.
-const HOJA_DE_ANDAR: UVec2 = UVec2::new(200, 300);
+pub(crate) const HOJA_DE_ANDAR: UVec2 = UVec2::new(200, 300);
 /// El narrador mide 229 px en su hoja de perfil y 47,5 en el mapa.
-const ESCALA_DE_ANDAR: f32 = 47.5 / 229.0;
-const PIES_DE_ANDAR: f32 = 281.0;
+pub(crate) const ESCALA_DE_ANDAR: f32 = 47.5 / 229.0;
+pub(crate) const PIES_DE_ANDAR: f32 = 281.0;
 /// Px del mapa que avanza cada cuadro del paso.
-const PX_POR_CUADRO: f32 = 15.0;
+pub(crate) const PX_POR_CUADRO: f32 = 15.0;
 /// Lo que tiene que durar un quiebro del camino para que alguien gire:
 /// los caminos van por una rejilla y tienen escalones de un paso.
 const GIRA_EN_S: f32 = 0.22;
@@ -75,7 +75,44 @@ impl Meta {
 #[derive(Debug, Clone, Copy)]
 pub struct Ventana(pub Rect);
 
+/// Hasta dónde se cuenta como visible, en px, con la cámara tumbada: más
+/// allá del horizonte no hay borde que cortar.
+const LEJANIA: f32 = 1500.0;
+
 impl Ventana {
+    /// El trozo de mapa que enseña la cámara. Tumbada detrás del narrador
+    /// enseña mucho más por delante que por detrás.
+    pub(crate) fn de_la_camara(
+        camara: &Transform,
+        proyeccion: &Projection,
+        vista: Vec2,
+        mapa: &Mapa,
+    ) -> Ventana {
+        let en_el_mapa = |p: Vec2| Vec2::from(a_px(mapa, p));
+        let centro = camara.translation.truncate();
+        let Projection::Perspective(lente) = proyeccion else {
+            let escala = match proyeccion {
+                Projection::Orthographic(o) => o.scale,
+                _ => 1.0,
+            };
+            return Ventana(Rect::from_center_size(en_el_mapa(centro), vista * escala));
+        };
+        let alto = (lente.fov / 2.0).tan();
+        let ancho = alto * vista.x / vista.y.max(1.0);
+        let mut todo = Rect::from_center_size(en_el_mapa(centro), Vec2::ZERO);
+        for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+            let rayo = camara.rotation * Vec3::new(x * ancho, y * alto, -1.0);
+            let por_el_suelo = rayo.truncate().length().max(1e-4);
+            let hasta = if rayo.z < 0.0 {
+                (-camara.translation.z / rayo.z).min(LEJANIA / por_el_suelo)
+            } else {
+                LEJANIA / por_el_suelo
+            };
+            todo = todo.union_point(en_el_mapa(centro + rayo.truncate() * hasta));
+        }
+        Ventana(todo)
+    }
+
     fn ve(&self, (x, y): (f32, f32)) -> bool {
         let r = self.0;
         x > r.min.x - MARGEN_LADO
@@ -449,16 +486,11 @@ pub fn hacer_vida(
     let a_la_vista =
         *vista == Vista::Valle && altura.s <= 0.0 && !perfil.activo && !hojas.cambiando();
     let ventana = a_la_vista.then(|| {
-        let escala = match proyeccion {
-            Projection::Orthographic(o) => o.scale,
-            _ => 1.0,
-        };
         let vista = ventana
             .single()
             .map(|v| Vec2::new(v.width(), v.height()))
             .unwrap_or(Vec2::new(1280.0, 800.0));
-        let centro = Vec2::from(a_px(mapa, c.translation.truncate()));
-        Ventana(Rect::from_center_size(centro, vista * escala))
+        Ventana::de_la_camara(c, proyeccion, vista, mapa)
     });
     let hablan: Vec<String> = dialogo
         .cola
@@ -718,6 +750,30 @@ mod tests {
     use yssa_core::guion::{Dia, Instante, Mundo};
 
     const DT: f32 = 1.0 / 60.0;
+
+    #[test]
+    fn la_camara_tumbada_ensena_mas_por_delante() {
+        let mapa = cargar_mapa();
+        let aqui = (1285.0, 2290.0);
+        let mira = a_mundo(&mapa, aqui).extend(0.0);
+        let ojo = mira + Vec3::new(0.0, -0.75, 0.67) * 470.0;
+        let camara = Transform::from_translation(ojo).looking_at(mira, Vec3::Z);
+        let lente = Projection::Perspective(PerspectiveProjection {
+            fov: 0.56,
+            ..default()
+        });
+        let v = Ventana::de_la_camara(&camara, &lente, Vec2::new(1280.0, 800.0), &mapa);
+        assert!(v.0.contains(aqui.into()));
+        let (delante, detras) = (aqui.1 - v.0.min.y, v.0.max.y - aqui.1);
+        assert!(delante > 150.0, "{delante}");
+        assert!(delante > detras * 0.5, "{delante} {detras}");
+        // Desde arriba, lo de siempre: la ventana centrada en la cámara.
+        let recta = Projection::Orthographic(OrthographicProjection::default_2d());
+        let arriba = Transform::from_translation(mira);
+        let v = Ventana::de_la_camara(&arriba, &recta, Vec2::new(1280.0, 800.0), &mapa);
+        assert!((v.0.center() - Vec2::from(aqui)).length() < 0.01);
+        assert!((v.0.width() - 1280.0).abs() < 0.01);
+    }
 
     fn ventana_en(x: f32, y: f32) -> Option<Ventana> {
         Some(Ventana(Rect::from_center_size(

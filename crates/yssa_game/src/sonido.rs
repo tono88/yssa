@@ -261,11 +261,11 @@ fn musica_en(lugar: Lugar) -> f32 {
 /// En pausa, el fondo se queda lejos.
 const EN_PAUSA: f32 = 0.35;
 
-fn ruta(archivo: &str) -> String {
+pub(crate) fn ruta(archivo: &str) -> String {
     format!("sonido/{archivo}.ogg")
 }
 
-fn lineal(db: f32) -> f32 {
+pub(crate) fn lineal(db: f32) -> f32 {
     10f32.powf(db / 20.0)
 }
 
@@ -485,7 +485,10 @@ fn tocar(
 // --- el murmullo de quien habla ------------------------------------------------
 
 /// Las frases sin palabras: se alternan para que nadie repita la misma.
-const MURMULLOS: [&str; 4] = ["murmullo_1", "murmullo_2", "murmullo_3", "murmullo_4"];
+pub(crate) const MURMULLOS: [&str; 4] = ["murmullo_1", "murmullo_2", "murmullo_3", "murmullo_4"];
+/// La flauta y el tambor de la plaza en el último círculo: los pone
+/// `gente_de_despues.rs`, según lo cerca que se esté.
+pub(crate) const TOCAN_EN_LA_PLAZA: &str = "musica_de_la_plaza";
 /// Más bajo que los pasos: acompaña a la lectura, no la tapa.
 const MURMULLO_DB: f32 = -11.0;
 
@@ -658,6 +661,7 @@ mod tests {
             .chain(LUGARES.iter().map(|l| l.archivo()))
             .chain(MUSICA)
             .chain(MURMULLOS)
+            .chain([TOCAN_EN_LA_PLAZA])
             .map(str::to_owned)
             .collect();
         assert_eq!(hay, piden);

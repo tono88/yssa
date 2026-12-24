@@ -28,6 +28,7 @@ mod contemplar;
 mod desvios;
 mod esperar;
 mod galerias;
+mod gente_de_despues;
 mod gestos;
 mod grieta;
 mod guardado;
@@ -114,6 +115,7 @@ fn main() {
         contemplar::ContemplarPlugin,
         brote::BrotePlugin,
         cinta::CintaPlugin,
+        gente_de_despues::GenteDeDespuesPlugin,
         objetivo::ObjetivoPlugin,
     ));
     app.add_plugins((

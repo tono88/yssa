@@ -208,10 +208,15 @@ impl Mirada {
     /// Si su dibujo va en espejo: de frente y de espaldas, nunca.
     pub(crate) fn en_espejo(&self, quien: &str) -> bool {
         if tiene_todas_las_vistas(quien) {
-            self.vista.tiene_lado() && self.a_la_izquierda
+            self.en_espejo_con_vistas()
         } else {
             self.a_la_izquierda
         }
+    }
+
+    /// Lo mismo, para una hoja de andar que tiene todas las vistas.
+    pub(crate) fn en_espejo_con_vistas(&self) -> bool {
+        self.vista.tiene_lado() && self.a_la_izquierda
     }
 
     /// La dirección de las tiras de reposo del mapa que mejor le va:
