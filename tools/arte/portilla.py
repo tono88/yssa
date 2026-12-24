@@ -6,6 +6,8 @@ Saca en assets/arte/3d/camaras/capsula/:
   pared: la llanura gris, la cicatriz de la máquina de corte y las terrazas
   de las grietas como grabadas con una aguja (círculo 3, «nadie_la_vio»).
 - brillo.png (128x128): un punto de luz blando, para la baliza y los brillos.
+- papel.png (512x512): lo que pinta todo lo demás desde `mancha.wesl`. No es
+  color: rojo, aguada; verde, grano; azul, trazo de lápiz. Repite en mosaico.
 
 Son dibujos provisionales de programación, pendientes de arte.
 
