@@ -72,7 +72,7 @@ Empiezas en el mapa del Valle, un lunes a las siete. El reloj corre siempre.
   Valle sigue corriendo. Acoplado: `0`, `1`, `2` cambian de círculo, `3` es una vista
   previa de los rostros, `←` `→` ajuste fino, `Espacio` detiene el reloj mientras
   miras y `Q` vuelve al mapa.
-- `Esc`: pausa, con el volumen y «reducir movimiento». También se pausa sola si la
+- `Esc`: pausa, con las opciones y la vuelta al título. También se pausa sola si la
   ventana pierde el foco.
 
 El día se ve: las sombras giran de la mañana a la tarde, al caer la luz todo se entibia y de noche
@@ -90,15 +90,27 @@ escena; si no, pasa sin ti. Al cerrar la semana aparece el balance.
 ### Guardado
 
 La partida se guarda sola, cada pocos segundos y siempre que pasa algo, en un
-momento a salvo (nunca a mitad de una cámara, de la balsa o de un diálogo). Al
-volver, el juego ofrece seguir donde lo dejaste o empezar otra vez.
+momento a salvo (nunca a mitad de una cámara, de la balsa o de un diálogo). Hay
+tres ranuras, que se eligen en el título («Partidas»); «Seguir» retoma la última.
 
-- En la web va al `localStorage` del navegador (`yssa_partida`). En escritorio, a la
+- En la web va al `localStorage` del navegador (`yssa_partida`,
+  `yssa_partida_2` y `yssa_partida_3`). En escritorio, a la
   carpeta de datos del usuario; `YSSA_CARPETA=/otra/ruta` la cambia.
 - Una partida que no se puede leer no se borra: se aparta como `partida_ilegible`.
 - Para probar: `?guardar=0` no lee ni escribe. Tampoco lo hacen `?dia`, `?inicio`,
   `?perfil`, `?gente`, `?circulo` ni el modo `F1`. `?tramo=terraza` y `?tramo=mano_ocre` guardan
   cada uno en su sitio.
+
+### Portada, opciones y llegada al Valle
+
+El juego empieza por los créditos, la dedicatoria y el título (`portada.rs`). Al
+empezar una partida, la cámara cruza los planos de `assets/arte/portada/` y baja sobre el
+mapa; `Enter` se la salta. Los planos los pinta `tools/arte/portada/portada.py`.
+
+- En «Opciones» (`menu.rs`), desde el título o la pausa: brillo, volumen general, de la
+  música y de los efectos, teclas (`controles.rs`), reducir movimiento y amenazas.
+- Para probar: `?portada=0` entra directo al Valle, como antes; `?portada=titulo` y
+  `?portada=llegada` empiezan ahí.
 
 ### De un círculo al siguiente
 
