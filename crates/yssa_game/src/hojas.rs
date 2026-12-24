@@ -786,7 +786,12 @@ fn mirar_afuera(
     mut hojas: ResMut<Hojas>,
     mut bitacora: ResMut<Bitacora>,
     narrador: Query<&Transform, With<Narrador>>,
+    perfil: Res<crate::grieta::Perfil>,
 ) {
+    // En primera persona la portilla está siempre delante (`capsula`).
+    if perfil.en_capsula {
+        return;
+    }
     if *vista != Vista::Valle || paneles.a_pantalla_limpia() || hojas.cambio.is_some() {
         return;
     }

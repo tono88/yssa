@@ -55,7 +55,7 @@ impl Volumen {
         PASOS_DE_VOLUMEN[self.0 as usize].0
     }
 
-    fn cuanto(self) -> f32 {
+    pub(crate) fn cuanto(self) -> f32 {
         PASOS_DE_VOLUMEN[self.0 as usize].1
     }
 
@@ -571,7 +571,7 @@ fn ambientar(
     let ahora = time.elapsed_secs();
     let aqui = Lugar::donde(
         *vista == Vista::Acoplado,
-        perfil.en_camara,
+        perfil.en_camara || perfil.en_capsula,
         perfil.activo.then(|| perfil.cual()),
     );
     let general = volumen.cuanto() * if pausa.abierta { EN_PAUSA } else { 1.0 };
