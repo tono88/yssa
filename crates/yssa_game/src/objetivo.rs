@@ -610,8 +610,8 @@ fn pintar(
     let p = &juego.partida;
     if let Ok(mut v) = papel.single_mut() {
         v.set_if_neq(
-            // En primera persona, la cápsula dice lo suyo.
-            if perfil.en_capsula || paneles.cuaderno || paneles.a_pantalla_limpia() || p.terminada()
+            // Dentro de la cápsula, en primera persona, lo dice ella.
+            if paneles.cuaderno || paneles.a_pantalla_limpia() || p.terminada() || perfil.en_capsula
             {
                 Visibility::Hidden
             } else {
@@ -701,6 +701,7 @@ fn senalar(
         Res<MapaDelValle>,
         Res<Objetivo>,
     ),
+    perfil: Res<crate::grieta::Perfil>,
     ventana: Query<&Window>,
     camara: Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
     narrador: Query<&GlobalTransform, With<Narrador>>,
@@ -717,6 +718,7 @@ fn senalar(
         .and_then(|a| a.destino.as_ref())
         .filter(|_| {
             *vista == Vista::Valle
+                && !perfil.en_capsula
                 && !paneles.cuaderno
                 && !paneles.a_pantalla_limpia()
                 && dialogo.vacio()

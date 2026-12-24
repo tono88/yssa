@@ -2726,7 +2726,10 @@ const FICHAS_A_LA_VISTA: usize = 4;
 /// Renglones que caben en una página del cuaderno y letras que entran, por
 /// lo bajo, en cada uno (la letra a mano no es de ancho fijo).
 const RENGLONES_DE_PAGINA: usize = 17;
-const LETRAS_POR_RENGLON: usize = 46;
+const LETRAS_POR_RENGLON: usize = 41;
+/// Lo que se enseña del cabo que se tiene en la mano: tres renglones bastan
+/// para saber cuál es, y dejan sitio a la ficha con la que se quiere atar.
+const LETRAS_DEL_CABO: usize = 3 * LETRAS_POR_RENGLON - 12;
 
 /// Cuántos renglones ocupa un texto en la página, partiendo las líneas largas.
 fn renglones(texto: &str) -> usize {
@@ -2804,16 +2807,10 @@ fn paginas_del_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> 
         s += "\nTodavía está en blanco.\nLas fichas llegan al explorar.";
     } else {
         let ficha = |id: &str| p.guion.fichas.iter().find(|f| f.id == id);
-        if let Some(cabo) = paneles.cabo.as_deref().and_then(ficha) {
-            s += &format!(
-                "\nCabo en la mano (Enter sobre otra ficha para atarlas; cada intento lleva su rato):\n~ {}\n",
-                ficha_entera(p, cabo)
-            );
-        }
         let cursor = paneles.cursor.min(fichas.len() - 1);
         // Cada ficha con lo suyo, y solo las que quepan en la página: el
         // texto no puede salirse por abajo.
-        let bloques: Vec<String> = fichas
+        let mut bloques: Vec<String> = fichas
             .iter()
             .enumerate()
             .map(|(i, f)| {
@@ -2824,7 +2821,7 @@ fn paginas_del_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> 
                     _ => "·",
                 };
                 if cabo {
-                    // Ya está entera arriba: aquí basta con señalarla.
+                    // Ya está arriba: aquí basta con señalarla.
                     return format!(
                         "\n{marca} (el cabo que tienes en la mano; Enter para soltarlo)"
                     );
@@ -2838,8 +2835,34 @@ fn paginas_del_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> 
                 b
             })
             .collect();
-        let altos: Vec<usize> = bloques.iter().map(|b| renglones(b)).collect();
+        if let Some(cabo) = paneles.cabo.as_deref().and_then(ficha) {
+            let mut entero = ficha_entera(p, cabo);
+            let titulo =
+                "\nCabo en la mano (Enter sobre otra ficha para atarlas; lleva su rato):\n~ ";
+            // La ficha con la que se quiere atar va antes: si no caben las
+            // dos enteras, del cabo se deja lo justo para saber cuál es.
+            let atar = renglones(titulo) + renglones(&bloques[cursor]) + 2;
+            if renglones(&s) + atar + renglones(&entero) > RENGLONES_DE_PAGINA {
+                // Antes que cortar nada, se aparta el objetivo: quien tiene
+                // un cabo en la mano ya sabe a qué va.
+                s = crate::vida::pestanas(0) + "\n";
+            }
+            if renglones(&s) + atar + renglones(&entero) > RENGLONES_DE_PAGINA {
+                entero = recortar(&entero, LETRAS_DEL_CABO);
+            }
+            s += &format!("{titulo}{entero}\n");
+        }
         let libres = RENGLONES_DE_PAGINA.saturating_sub(renglones(&s));
+        // Si ni la del cursor sola cabe, se corta: mejor eso que salirse.
+        let caben = libres.saturating_sub(2).max(2);
+        if renglones(&bloques[cursor]) > caben {
+            let corta = recortar(
+                bloques[cursor].trim_start(),
+                caben * LETRAS_POR_RENGLON - 12,
+            );
+            bloques[cursor] = format!("\n{corta}");
+        }
+        let altos: Vec<usize> = bloques.iter().map(|b| renglones(b)).collect();
         let (desde, hasta) = ventana_de_fichas(&altos, cursor, libres);
         if desde > 0 {
             s += "\n      (hay más arriba)";
