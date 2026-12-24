@@ -199,7 +199,7 @@ impl Apretadas {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn del_mando_al_teclado(
+pub(crate) fn del_mando_al_teclado(
     mando: Res<EstadoDelMando>,
     mut apretadas: ResMut<Apretadas>,
     (pausa, paneles, dialogo): (Res<Pausa>, Res<Paneles>, Res<Dialogo>),
