@@ -23,6 +23,7 @@ mod cel;
 mod cinta;
 mod circulos;
 mod clima;
+mod contemplar;
 mod desvios;
 mod esperar;
 mod galerias;
@@ -105,10 +106,14 @@ fn main() {
         matriz::MatrizPlugin,
         desvios::DesviosPlugin,
         agenda::AgendaPlugin,
-        objetivo::ObjetivoPlugin,
+        contemplar::ContemplarPlugin,
         vegetacion::VegetacionPlugin,
     ));
-    app.add_plugins((brote::BrotePlugin, cinta::CintaPlugin));
+    app.add_plugins((
+        brote::BrotePlugin,
+        cinta::CintaPlugin,
+        objetivo::ObjetivoPlugin,
+    ));
     app.add_plugins((
         cel::CelPlugin,
         grieta::GrietaPlugin,

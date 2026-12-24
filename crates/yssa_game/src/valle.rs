@@ -60,6 +60,13 @@ impl Plugin for VallePlugin {
         for hecho in parametro("hechos").iter().flat_map(|h| h.split(',')) {
             partida.mundo.hechos.insert(hecho.trim().to_owned());
         }
+        // `?fichas=una-otra,…`: fichas ya ganadas y atadas de dos en dos.
+        for par in parametro("fichas").iter().flat_map(|f| f.split(',')) {
+            if let Some((a, b)) = par.split_once('-') {
+                partida.mundo.fichas.extend([a.to_owned(), b.to_owned()]);
+                partida.mundo.ataduras.insert((a.to_owned(), b.to_owned()));
+            }
+        }
         app.insert_resource(Juego { partida })
             .insert_resource(MapaDelValle(cargar_mapa()))
             .insert_resource(ProgresionDelValle(
@@ -709,6 +716,11 @@ impl Dialogo {
     /// Quita lo que estuviera por decir: al retomar, la apertura ya se leyó.
     pub(crate) fn callar(&mut self) {
         self.cola.clear();
+    }
+
+    /// La línea que se lee se queda hasta que la pasen.
+    pub(crate) fn esperar(&mut self) {
+        self.restante = SEGUNDOS_POR_LINEA;
     }
 
     /// Una línea que no viene del guion (alguien habla en una grieta).
@@ -1844,6 +1856,8 @@ fn a_mano<'a>(
         .filter(|id| !crate::matriz::es_de_la_matriz(id))
         // Ni lo que la agenda del ensayo cuenta por horas.
         .filter(|id| !crate::agenda::es_tarea(id))
+        // Ni lo que se mira por la cubierta de la cápsula.
+        .filter(|id| !crate::contemplar::es_de_la_cubierta(partida, id))
         // Ni lo que solo puede pasar dentro de una cámara: lo marca ella.
         .filter(|id| !LO_MARCA_LA_CAMARA.contains(id))
         .find(|id| mapa.rincon(id).is_none() || mapa.alcanza_rincon(id, x, y))
@@ -3912,6 +3926,11 @@ fn hacia_donde(
     aqui: (f32, f32),
     zona: &str,
 ) -> Option<&'static str> {
+    // De la cápsula se sale por donde entran los cables: la meseta la rodea y,
+    // sin decirlo, quien despierta dentro no ve por dónde.
+    if zona == "meseta" && hojas.is_some_and(|h| h.dentro_de_la_capsula(aqui)) {
+        return Some("al poniente");
+    }
     rumbo(mapa, aqui, zona).or_else(|| {
         let paso = hojas?.paso_hacia(p.guion.circulo, zona)?;
         Some(rumbo_a(aqui, paso))
@@ -4340,6 +4359,8 @@ fn pintar_interfaz(
                 }
             } else if crate::banco::a_mano(p) {
                 s = format!("F  Ponerte al banco de medir\n{s}");
+            } else if crate::contemplar::a_mano(p) {
+                s = format!("F  Mirar por la cubierta\n{s}");
             } else if crate::matriz::a_mano(p) {
                 s = format!("F  Ponerte a la matriz de luces\n{s}");
             } else if let Some(receta) =

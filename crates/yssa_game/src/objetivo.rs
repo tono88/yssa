@@ -139,10 +139,28 @@ fn zona_del_paso<'a>(paso: &Paso<'a>) -> Option<&'a str> {
 /// Dónde se está, para decir hacia dónde se va.
 struct Lugar<'a> {
     hojas: &'a Hojas,
-    mapa: &'a Mapa,
     aqui: (f32, f32),
     /// Abajo, en una grieta o en las galerías.
     abajo: bool,
+}
+
+impl Lugar<'_> {
+    /// El mapa de la hoja en que se está, que sabe cómo se llaman también
+    /// los sitios de las otras.
+    fn mapa(&self) -> &Mapa {
+        &self.hojas.mapas()[self.hojas.actual()]
+    }
+}
+
+/// En la cápsula, el aparato con el que se hace, si no basta con mirar.
+fn aparato(p: &Partida, id: &str) -> Option<&'static str> {
+    if crate::contemplar::es_de_la_cubierta(p, id) {
+        Some("Por la cubierta: pulsa F")
+    } else if crate::matriz::es_de_la_matriz(id) {
+        Some("Con la matriz de luces: pulsa F")
+    } else {
+        None
+    }
 }
 
 /// Dónde se hace, dicho desde donde se está.
@@ -157,7 +175,7 @@ fn donde(p: &Partida, l: &Lugar, zona: &str, ya: bool) -> Option<String> {
     if zona == "sala" {
         return Some("Mirando por una cámara (Q)".to_owned());
     }
-    let sitio = l.mapa.nombre_de_zona(zona);
+    let sitio = l.mapa().nombre_de_zona(zona);
     if sitio == zona {
         return None;
     }
@@ -204,11 +222,13 @@ fn describir(p: &Partida, l: &Lugar) -> Option<Ahora> {
         })
         .and_then(|z| {
             let (hasta, _) = l.hojas.camino_a(z, p.guion.circulo)?;
-            Some((hasta, l.mapa.nombre_de_zona(z).to_owned()))
+            Some((hasta, l.mapa().nombre_de_zona(z).to_owned()))
         });
     Some(Ahora {
         que: que_hacer(p, &paso),
-        donde: zona.and_then(|z| donde(p, l, z, espera == 0)),
+        donde: aparato(p, &id)
+            .map(str::to_owned)
+            .or_else(|| zona.and_then(|z| donde(p, l, z, espera == 0))),
         cuando,
         espera,
         destino,
@@ -310,7 +330,6 @@ fn mirar_que_toca(
         .unwrap_or_default();
     let lugar = Lugar {
         hojas: &hojas,
-        mapa: &mapa.0,
         aqui,
         abajo: perfil.activo,
     };
@@ -321,7 +340,12 @@ fn mirar_que_toca(
         .filter(|a| {
             a.espera > UN_RATO && hojas.en_el_valle() && !perfil.activo && !crate::regreso::es(p)
         })
-        .and_then(|_| crate::valle::texto_de_lo_de_abajo(p, &perfil, aqui));
+        .map(
+            |_| match crate::valle::texto_de_lo_de_abajo(p, &perfil, aqui) {
+                Some(abajo) => format!("ver a los tuyos, o {abajo}"),
+                None => "ver a los tuyos".to_owned(),
+            },
+        );
     if objetivo.ahora != ahora {
         publicar(p, ahora.as_ref());
         objetivo.ahora = ahora;
@@ -739,7 +763,6 @@ mod tests {
             p,
             &Lugar {
                 hojas,
-                mapa,
                 aqui,
                 abajo: false,
             },
@@ -803,6 +826,7 @@ mod tests {
         let a = describe(&p, &hojas);
         assert_eq!(a.id, "tala_gesto");
         assert!(a.cuando.as_deref().is_some_and(|c| c.contains("semanas")));
+        assert_eq!(a.donde.as_deref(), Some("Borde poniente"));
         assert_eq!(a.destino, None);
         assert!(se_puede_esperar(&p, &a));
     }

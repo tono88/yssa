@@ -12,7 +12,7 @@ use yssa_core::partida::Partida;
 
 use crate::valle::{Bitacora, Dialogo, Juego, MapaDelValle, Paneles, Vista};
 
-const TECLA: KeyCode = KeyCode::KeyX;
+pub(crate) const TECLA: KeyCode = KeyCode::KeyX;
 
 /// Si esa acción abre ella sola una rama del guion.
 pub(crate) fn es_desvio(partida: &Partida, accion: &str) -> bool {
@@ -30,7 +30,12 @@ pub(crate) fn a_mano(partida: &Partida) -> Option<&Descubrimiento> {
         .al_alcance()
         .into_iter()
         // La propuesta se dice con la matriz, que ya pregunta por su cuenta.
-        .find(|id| es_desvio(partida, id) && !crate::matriz::es_de_la_matriz(id))?;
+        // Y lo del círculo 5 se decide en la cubierta, con la misma tecla.
+        .find(|id| {
+            es_desvio(partida, id)
+                && !crate::matriz::es_de_la_matriz(id)
+                && !crate::contemplar::es_de_la_cubierta(partida, id)
+        })?;
     partida.guion.descubrimientos.iter().find(|d| d.id == id)
 }
 

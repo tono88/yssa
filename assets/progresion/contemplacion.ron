@@ -1,0 +1,91 @@
+// La cubierta de la cápsula (círculo 5, «Los árboles de los otros»): el
+// círculo jugado como contemplación con mando del tiempo.
+//
+// Un solo verbo nuevo: acelerar o frenar lo que se mira. Cada cosa quieta
+// tiene un paso al que se mueve, y hay que dar con él. Hacia el final el
+// verbo se da la vuelta: a Ada se la escucha soltando el mando.
+//
+// Nada de aquí inventa hechos: cada mirada `cumple` una acción que el guion
+// ya trae (`descubrimientos` de circulo_5.ron) y solo se ofrece cuando el
+// guion la ofrece. Lo que cuesta se lee del propio guion (`dias_abajo`).
+// Los textos son propuesta de programación, pendientes de guion.
+(
+    circulo: 5,
+    zona: "capsula",
+    al_otro_lado: "sala",
+    // Los pasos del mando, del más lento al más rápido.
+    ritmos: [
+        Ritmo(nombre: "más despacio que ellos", factor: 0.1),
+        Ritmo(nombre: "a su paso", factor: 1.0),
+        Ritmo(nombre: "los minutos, de un soplo", factor: 60.0),
+        Ritmo(nombre: "las horas, de un soplo", factor: 3600.0),
+        Ritmo(nombre: "los días, de un soplo", factor: 43200.0),
+        Ritmo(nombre: "las estaciones, de un soplo", factor: 604800.0),
+    ],
+    miradas: [
+        // --- el hilo: lo que lleva a la última hora ---
+        Mirada(cumple: "la_ventana", nombre: "Lo que mira Nora", hilo: true,
+            intencion: "Sigue su mirada hasta lo que hay del otro lado del vidrio.", modo: Seguir),
+        // Aquí se aprende el mando.
+        Mirada(cumple: "miro_las_grabaciones_de_nora", nombre: "Las grabaciones de Nora", hilo: true,
+            intencion: "Hasta que lo quieto se mueva.", modo: Grabaciones(tomas: [
+                Toma(id: Brote, nombre: "un brote", se_mueve: (3, 3), mirar: 5.0),
+                Toma(id: Raiz, nombre: "una raíz", se_mueve: (4, 4), mirar: 5.0),
+                Toma(id: Planta, nombre: "una planta que alguien toca", se_mueve: (0, 1), mirar: 5.0),
+            ])),
+        Mirada(cumple: "irene_empuja_el_brote", nombre: "Irene, con su vasito", hilo: true, al_otro_lado: true,
+            intencion: "Acércalo a la lucecita. Sin pasar la cinta.", modo: Empujar),
+        Mirada(cumple: "irene_se_sube_a_la_silla", nombre: "Irene, junto a la silla", hilo: true, al_otro_lado: true,
+            intencion: "Súbete a mirar.", modo: Subir),
+        Mirada(cumple: "escucho_a_ada", nombre: "Ada, sentada frente a la cápsula", hilo: true,
+            intencion: "Suelta el mando.", modo: Escuchar(segundos: 15.0)),
+        Mirada(cumple: "tabla_de_correspondencias", nombre: "Los libros de los otros", hilo: true,
+            intencion: "Pon cada frase junto a la suya.", modo: Tabla(pares: [
+                ("Mil generaciones", "Mil años"),
+                ("una tarde que ya pasó", "el día de ayer que ya pasó"),
+                ("la hierba de una sola mañana", "la hierba que por la tarde se seca"),
+            ])),
+        Mirada(cumple: "pregunto_si_rezan", nombre: "Una pregunta para Ada", hilo: true,
+            intencion: "Cuesta varios intentos.", modo: Gesto(veces: 3, lamina: Ada, pasos: ["Hablar.", "Hablar, arriba.", "¿Tú hablas con alguien que no contesta?"])),
+        Mirada(cumple: "el_anillo_otra_vez", nombre: "El anillo de Emil, las eras de Nora", hilo: true,
+            intencion: "No son lo mismo. Busca en qué se tocan.", modo: Anillo(segundos: 3.0)),
+        Mirada(cumple: "pregunto_si_vuelven", nombre: "Una pregunta para Nora", hilo: true,
+            intencion: "La que no te atreviste a hacerle a Emil.", modo: Gesto(veces: 1, lamina: Nora, pasos: ["¿Las cosas vuelven?"])),
+        Mirada(cumple: "dibujo_circulos_hasta_el_borde", nombre: "La libreta sobre las rodillas", hilo: true,
+            intencion: "Hasta que no quepan en la hoja.", modo: Circulos(cuantos: 7)),
+        Mirada(cumple: "releyo_a_noa", nombre: "El mensaje de Noa", hilo: true,
+            intencion: "Volver a leerlo.", modo: Gesto(veces: 1, lamina: Mensaje)),
+
+        // --- lo que se puede dejar ---
+        Mirada(cumple: "quito_las_comillas", nombre: "El registro de hace meses", hilo: false,
+            intencion: "Bórralas.", modo: Comillas),
+        Mirada(cumple: "un_filosofo_en_prision", nombre: "Un fragmento más", hilo: false,
+            intencion: "Como se tiene una tarde que ya pasó.", modo: Gesto(veces: 1, lamina: Libro)),
+        Mirada(cumple: "comen_fuera_de_la_cinta", nombre: "Ellas, en la primera hilera", hilo: false,
+            intencion: "Déjalas estar.", modo: Gesto(veces: 1, lamina: Hilera)),
+        Mirada(cumple: "seis_minutos", nombre: "La hora del silencio", hilo: false,
+            intencion: "", modo: Silencio(segundos: 360.0, anios: 11, hasta: 3)),
+        Mirada(cumple: "paquete_bateria_de_mara", nombre: "Un paquete: telemetría", hilo: false,
+            intencion: "Abrirlo.", modo: Paquete),
+        Mirada(cumple: "paquete_ari_cincuenta_y_uno", nombre: "Un paquete: Ari", hilo: false,
+            intencion: "Abrirlo.", modo: Paquete),
+        Mirada(cumple: "paquete_ari_ochenta_y_dos", nombre: "Otro paquete: Ari", hilo: false,
+            intencion: "Abrirlo.", modo: Paquete),
+        Mirada(cumple: "tic_de_mara", nombre: "El tic del compartimento sellado", hilo: false,
+            intencion: "Sigue.", modo: Gesto(veces: 1, lamina: Abajo)),
+
+        // --- la última hora ---
+        Mirada(cumple: "transfirio_todo", nombre: "La consola de transferencia", hilo: true,
+            intencion: "Todo, salvo los mensajes de la baliza.", modo: Gesto(veces: 4, lamina: Todas, pasos: ["Los planos.", "Las mediciones.", "La ley de los radios.", "El mapa del Valle sobre la mesa."])),
+        Mirada(cumple: "dijo_volver", nombre: "Decírselo", hilo: true,
+            intencion: "Volver. Mi casa. Ahora.", modo: Gesto(veces: 3, lamina: Todas, pasos: ["Volver.", "Mi casa.", "Ahora."])),
+        Mirada(cumple: "respondio_tres_pausa_tres", nombre: "La matriz de luces", hilo: true,
+            intencion: "Tres. Una pausa. Tres.", modo: Destellos),
+        Mirada(cumple: "envio_la_orden", nombre: "El control de retorno", hilo: true,
+            intencion: "Una última comprobación.", modo: Decision(lamina: Todas)),
+        Mirada(cumple: "dejo_agotar_la_reserva", nombre: "El asiento", hilo: false,
+            intencion: "No tocar nada.", modo: Asiento(segundos: 60.0)),
+        Mirada(cumple: "volvio_antes_del_limite", nombre: "El control de retorno: volver ya", hilo: false,
+            intencion: "Todavía hay nombres que conoces.", modo: Decision(lamina: Abajo)),
+    ],
+)

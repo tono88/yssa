@@ -103,7 +103,7 @@ pub struct Guardado {
 /// Los tramos sueltos llevan cada uno la suya.
 fn ranura(pedido: impl Fn(&str) -> Option<String>) -> Option<String> {
     if [
-        "dia", "hora", "inicio", "perfil", "gente", "circulo", "llevo", "hechos",
+        "dia", "hora", "inicio", "perfil", "gente", "circulo", "llevo", "hechos", "fichas",
     ]
     .iter()
     .any(|p| pedido(p).is_some())

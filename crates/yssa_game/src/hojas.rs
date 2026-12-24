@@ -93,6 +93,9 @@ struct Paso {
     /// Dónde se pisa para pasar, en px de su hoja, y a qué distancia vale.
     en: (f32, f32),
     radio: f32,
+    /// Cuánto se alarga hacia arriba y hacia abajo: a la orilla de una hoja
+    /// se pasa por toda la orilla, no solo por donde acaba el camino.
+    orilla: f32,
     a: usize,
     /// Dónde se aparece al otro lado, en px de la hoja de llegada.
     sale: (f32, f32),
@@ -108,6 +111,12 @@ struct Paso {
 }
 
 impl Paso {
+    /// A qué distancia queda `px` de este paso, que se pisa en `en`.
+    fn lejos(&self, en: (f32, f32), px: (f32, f32)) -> f32 {
+        let alto = ((px.1 - en.1).abs() - self.orilla).max(0.0);
+        (px.0 - en.0).hypot(alto)
+    }
+
     fn existe(&self, circulo: u8) -> bool {
         (self.desde..=self.hasta).contains(&circulo)
     }
@@ -118,6 +127,7 @@ const PASOS: [Paso; 8] = [
         de: VALLE,
         en: (10.0, 2108.0),
         radio: 44.0,
+        orilla: 0.0,
         a: PONIENTE,
         sale: (1950.0, 648.0),
         dice: "El puente de tablones. Al otro lado, el borde poniente.",
@@ -130,6 +140,7 @@ const PASOS: [Paso; 8] = [
         de: PONIENTE,
         en: (2040.0, 648.0),
         radio: 40.0,
+        orilla: 0.0,
         a: VALLE,
         sale: (96.0, 2108.0),
         dice: "El puente de tablones, de vuelta al Valle.",
@@ -142,6 +153,7 @@ const PASOS: [Paso; 8] = [
         de: VALLE,
         en: (770.0, 1956.0),
         radio: 13.0,
+        orilla: 0.0,
         a: MESETA,
         sale: (310.0, 660.0),
         dice: "El montacargas sube a la meseta.",
@@ -154,6 +166,7 @@ const PASOS: [Paso; 8] = [
         de: MESETA,
         en: (226.0, 660.0),
         radio: 34.0,
+        orilla: 0.0,
         a: VALLE,
         sale: (708.0, 1962.0),
         dice: "El montacargas baja al instituto.",
@@ -166,6 +179,7 @@ const PASOS: [Paso; 8] = [
         de: MESETA,
         en: (226.0, 660.0),
         radio: 34.0,
+        orilla: 0.0,
         a: REGRESO,
         sale: (96.0, 258.0),
         dice: "Por aquí se baja al Valle.",
@@ -178,6 +192,7 @@ const PASOS: [Paso; 8] = [
         de: REGRESO,
         en: (18.0, 258.0),
         radio: 38.0,
+        orilla: 0.0,
         a: MESETA,
         sale: (310.0, 660.0),
         dice: "Por aquí se sube a la meseta.",
@@ -192,6 +207,7 @@ const PASOS: [Paso; 8] = [
         de: REGRESO,
         en: (2030.0, 731.0),
         radio: 34.0,
+        orilla: 200.0,
         a: VALLE,
         sale: (204.0, 2108.0),
         dice: "La calle sigue hacia donde estuvo la carpintería.",
@@ -204,6 +220,7 @@ const PASOS: [Paso; 8] = [
         de: VALLE,
         en: (10.0, 2108.0),
         radio: 44.0,
+        orilla: 0.0,
         a: REGRESO,
         sale: (1930.0, 731.0),
         dice: "Por aquí se va a tu patio.",
@@ -375,7 +392,7 @@ impl Hojas {
                 && mapa.zona_en(x, y).is_some_and(|z| z.id == zona)
                 && PASOS.iter().filter(|p| p.de == hoja).all(|p| {
                     let en = self.px(p.de, p.en);
-                    (x - en.0).hypot(y - en.1) > p.radio + HOLGURA
+                    p.lejos(en, (x, y)) > p.radio + HOLGURA
                 })
         };
         let cerca = (0..=40).flat_map(|anillo| {
@@ -519,7 +536,7 @@ fn paso_cerca(hojas: &Hojas, circulo: u8, px: (f32, f32)) -> Option<(usize, f32)
         .filter(|(_, p)| p.de == hojas.actual && p.existe(circulo))
         .map(|(i, p)| {
             let en = hojas.px(p.de, p.en);
-            (i, (px.0 - en.0).hypot(px.1 - en.1))
+            (i, p.lejos(en, px))
         })
         .min_by(|a, b| a.1.total_cmp(&b.1))
 }

@@ -8,6 +8,7 @@ pub mod brote;
 pub mod casas;
 pub mod circulo;
 pub mod clima;
+pub mod contemplacion;
 pub mod guion;
 pub mod interfaz;
 pub mod laboratorio;
