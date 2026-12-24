@@ -313,3 +313,31 @@ dice qué se le ve hacer.
 
 Una prueba exige que todo gesto nombrado esté dibujado y que a cada puesto se
 llegue andando.
+
+## La inercia (`inercia.ron`)
+
+Lo leen `yssa_core::inercia` (reglas) e `inercia.rs` (lo que se ve). En cada
+círculo, del 1 al 6, algo de allí no reconoce al narrador porque lleva otra
+hora. No es un enemigo: ni ataca ni se le vence. Lo empuja fuera de su círculo
+hasta que lo reconoce. El Valle (círculo 0) no tiene: es su casa y su hora.
+
+- `elemento`: cómo se mueve (`Polvo`, `Onda`, `Enjambre`, `Manga`, `Circulos`,
+  `Luz`). Las reglas de cada uno están en el código.
+- `nombre`, `porque`, `como`: la página que se lee antes de empezar.
+- `viene`: lo que se apunta cuando se acerca.
+- `tras`: tres hechos del guion. Cada uno que haya ocurrido trae una vuelta,
+  algo más viva que la anterior. No cumple ningún hecho ni abre nada.
+- `reconoce`: lo que se lee al acabar bien, una línea por vuelta.
+- `fuera`, `minutos`, `dias`: lo que se lee al quedarse fuera y lo que cuesta.
+  Solo cuesta tiempo: minutos del Valle o, en la cápsula, días de abajo.
+
+Claves del mundo: `in_<círculo>`, las vueltas reconocidas; `in_f_<círculo>`,
+las veces seguidas que se quedó fuera (cada una afloja la siguiente).
+
+No sale bajo techo, con un texto o un tablero abierto, durmiendo, ni cuando a
+una cita le quedan menos de tres horas. Los textos son propuestas pendientes de
+guion. Dibujos: `tools/arte/inercia.py`.
+
+Las pruebas exigen que un jugador que mira acabe reconocido en las tres vueltas
+de los seis elementos, que no hacer nada no baste y que cada hecho de `tras`
+exista en su guion.

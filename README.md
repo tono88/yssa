@@ -195,6 +195,25 @@ relecturas, hasta dar con algo que se pueda hacer. Las palabras están en
 juega los siete círculos haciendo solo lo que dice. En la web, el objetivo de cada
 momento se lee en `window.yssa_objetivo`.
 
+### Lo que no reconoce al narrador
+
+Del círculo 1 al 6, algo de allí lleva otra hora y no lo reconoce: el polvo que
+brilla, la onda larga, los que pasan deprisa, lo que pasa por encima, los
+círculos sin borde y la luz que vigila. No hay enemigos ni vida que perder. En
+los mapas se ve venir y se le puede dejar atrás; en la cápsula, se nota.
+
+Si alcanza al narrador se abre un círculo de papel. Se anda con `WASD` o las
+flechas, y `Espacio` es quedarse quieto. Cada vez que algo pasa cerca sin
+empujarlo, se encienden marcas en el borde; con todas, lo reconoce. Si lo sacan
+del círculo, se queda fuera y pierde un rato. El Valle no tiene nada de esto.
+
+En la pausa, «Amenazas» elige entre enteras, suaves y ninguna. Los datos y
+textos están en `assets/progresion/inercia.ron`.
+
+Para probar: `?encuentro=<círculo>` o `?encuentro=<círculo>.<vuelta>` empieza en
+uno (con `?circulo=` igual); `?circulo=1&hechos=dos_relojes` lo hace salir solo;
+`?inercia=0` los quita. El estado se lee en `window.yssa_inercia`.
+
 ### Las casas, por dentro
 
 A la puerta de cada casa o comercio en el que se entra hay un felpudo. Se

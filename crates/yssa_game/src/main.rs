@@ -37,6 +37,7 @@ mod grieta;
 mod guardado;
 mod hojas;
 mod hud;
+mod inercia;
 mod interfaz;
 mod interiores;
 mod mancha;
@@ -124,6 +125,7 @@ fn main() {
         gente_de_despues::GenteDeDespuesPlugin,
         objetivo::ObjetivoPlugin,
         fauna::FaunaPlugin,
+        inercia::InerciaPlugin,
     ));
     app.add_plugins((
         cel::CelPlugin,

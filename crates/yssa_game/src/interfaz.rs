@@ -11,6 +11,7 @@ use bevy::ui::widget::NodeImageMode;
 use bevy::window::WindowFocused;
 use yssa_core::interfaz::{Interfaz, Pieza};
 
+use crate::inercia::Tension;
 use crate::sonido::Volumen;
 use crate::teclas::Pulsadas;
 
@@ -221,20 +222,23 @@ pub enum Opcion {
     Seguir,
     ReducirMovimiento,
     Sonido,
+    /// Lo que no reconoce al narrador: entero, suave o nada.
+    Amenazas,
     /// Solo en el navegador: vuelve a cargar la página, que es donde se elige
     /// por dónde empezar.
     AlInicio,
 }
 
-const EN_PAUSA: [Opcion; 4] = [
+const EN_PAUSA: [Opcion; 5] = [
     Opcion::Seguir,
     Opcion::Sonido,
     Opcion::ReducirMovimiento,
+    Opcion::Amenazas,
     Opcion::AlInicio,
 ];
 const EN_PORTADA: [Opcion; 2] = [Opcion::Retomar, Opcion::Empezar];
 /// Los botones que hay hechos: los que sobran se esconden.
-const BOTONES: usize = 4;
+const BOTONES: usize = 5;
 
 /// El panel que para el juego: la pausa, o la portada al volver a una
 /// partida guardada.
@@ -324,7 +328,13 @@ impl Pausa {
     }
 }
 
-fn rotulo(opcion: Opcion, seguro: bool, reducido: bool, volumen: Volumen) -> String {
+fn rotulo(
+    opcion: Opcion,
+    seguro: bool,
+    reducido: bool,
+    volumen: Volumen,
+    tension: Tension,
+) -> String {
     match opcion {
         Opcion::Retomar => "Seguir donde lo dejé".into(),
         Opcion::Empezar if seguro => "¿Borrar la guardada? Enter".into(),
@@ -334,6 +344,7 @@ fn rotulo(opcion: Opcion, seguro: bool, reducido: bool, volumen: Volumen) -> Str
             format!("Reducir movimiento: {}", if reducido { "sí" } else { "no" })
         }
         Opcion::Sonido => format!("Sonido: {}", volumen.nombre()),
+        Opcion::Amenazas => format!("Amenazas: {}", tension.nombre()),
         Opcion::AlInicio => "Volver al inicio".into(),
     }
 }
@@ -453,6 +464,7 @@ pub(crate) fn atender_pausa(
     mut teclado: ResMut<ButtonInput<KeyCode>>,
     mut tiempo: ResMut<Time<Virtual>>,
     mut volumen: ResMut<Volumen>,
+    mut tension: ResMut<Tension>,
     mut focos: MessageReader<WindowFocused>,
     vista: Res<crate::valle::Vista>,
 ) {
@@ -472,6 +484,7 @@ pub(crate) fn atender_pausa(
         match pausa.tecla(tecla) {
             Some(Opcion::ReducirMovimiento) => movimiento.reducido = !movimiento.reducido,
             Some(Opcion::Sonido) => volumen.siguiente(),
+            Some(Opcion::Amenazas) => tension.siguiente(),
             Some(Opcion::AlInicio) => volver_al_inicio(),
             _ => {}
         }
@@ -490,6 +503,7 @@ fn pintar_pausa(
     pausa: Res<Pausa>,
     movimiento: Res<Movimiento>,
     volumen: Res<Volumen>,
+    tension: Res<Tension>,
     piezas: Res<Piezas>,
     assets: Res<AssetServer>,
     mut panel: Query<&mut Node, (With<PanelDePausa>, Without<BotonDePausa>)>,
@@ -499,7 +513,11 @@ fn pintar_pausa(
     mut pie: Query<&mut Text, With<PieDePausa>>,
     mut textos: Query<&mut Text, (Without<TituloDePausa>, Without<PieDePausa>)>,
 ) {
-    if !pausa.is_changed() && !movimiento.is_changed() && !volumen.is_changed() {
+    if !pausa.is_changed()
+        && !movimiento.is_changed()
+        && !volumen.is_changed()
+        && !tension.is_changed()
+    {
         return;
     }
     let mostrar = |si: bool| if si { Display::Flex } else { Display::None };
@@ -529,7 +547,13 @@ fn pintar_pausa(
                 imagen.image = piezas.imagen(&assets, pieza);
             }
             if let Ok(mut texto) = textos.get_mut(hijo) {
-                texto.0 = rotulo(opcion, pausa.seguro, movimiento.reducido, *volumen);
+                texto.0 = rotulo(
+                    opcion,
+                    pausa.seguro,
+                    movimiento.reducido,
+                    *volumen,
+                    *tension,
+                );
             }
         }
     }
@@ -553,6 +577,8 @@ mod tests {
         assert_eq!(p.tecla(KeyCode::Enter), Some(Opcion::Sonido));
         assert_eq!(p.tecla(KeyCode::KeyS), None);
         assert_eq!(p.tecla(KeyCode::Enter), Some(Opcion::ReducirMovimiento));
+        assert_eq!(p.tecla(KeyCode::KeyS), None);
+        assert_eq!(p.tecla(KeyCode::Enter), Some(Opcion::Amenazas));
         assert!(p.abierta);
         // Da la vuelta y Enter sobre «Seguir» cierra.
         assert_eq!(p.tecla(KeyCode::KeyS), None);
@@ -591,12 +617,13 @@ mod tests {
     #[test]
     fn el_rotulo_dice_como_esta_la_opcion() {
         let v = Volumen::default();
+        let t = Tension::Entera;
         assert_eq!(
-            rotulo(Opcion::ReducirMovimiento, false, true, v),
+            rotulo(Opcion::ReducirMovimiento, false, true, v, t),
             "Reducir movimiento: sí"
         );
-        assert_eq!(rotulo(Opcion::Sonido, false, true, v), "Sonido: alto");
-        assert!(rotulo(Opcion::Empezar, true, true, v).contains("Borrar"));
+        assert_eq!(rotulo(Opcion::Sonido, false, true, v, t), "Sonido: alto");
+        assert!(rotulo(Opcion::Empezar, true, true, v, t).contains("Borrar"));
     }
 
     #[test]
