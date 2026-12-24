@@ -114,6 +114,10 @@ fn cita(p: &Partida, ficha: &str) -> String {
 
 /// Qué hacer, sin decir dónde ni cuándo.
 fn que_hacer(p: &Partida, paso: &Paso) -> String {
+    // Dentro de la cápsula, lo que dice la cápsula: una sola voz.
+    if let Some(ahora) = crate::capsula::ahora(p) {
+        return ahora.to_owned();
+    }
     match paso {
         Paso::Atar(ficha) => format!(
             "Abre el cuaderno (Tab) y busca con qué atar «{}»",
