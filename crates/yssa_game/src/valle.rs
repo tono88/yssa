@@ -2184,6 +2184,11 @@ fn recompensa_de_mirar(
     );
 }
 
+/// Si la llave de este círculo abre otro.
+fn abre_algo(partida: &Partida) -> bool {
+    partida.guion.llave.abre > partida.guion.circulo
+}
+
 /// Convierte sucesos en notas al margen y en diálogo ambiental.
 pub(crate) fn contar(
     partida: &Partida,
@@ -2197,10 +2202,14 @@ pub(crate) fn contar(
     encolar_dialogos(partida, &sucesos, dialogo);
     if let Some(paneles) = paneles {
         if sucesos.iter().any(|s| matches!(s, Suceso::LlaveLista)) {
-            // Las líneas de la escena se leen en la pantalla de apertura, no en globos.
-            paneles.apertura = Some(texto_apertura(partida, &sucesos));
             paneles.cuaderno = false;
-            dialogo.cola.clear();
+            // En el último círculo no se abre nada: si nadie dice nada, no hay
+            // página que leer, solo quedarse.
+            if abre_algo(partida) || sucesos.iter().any(|s| matches!(s, Suceso::Escena { .. })) {
+                // Las líneas de la escena se leen en la pantalla de apertura, no en globos.
+                paneles.apertura = Some(texto_apertura(partida, &sucesos));
+                dialogo.cola.clear();
+            }
         }
         for s in sucesos {
             if let Suceso::SemanaCerrada(b) = s {
@@ -2257,7 +2266,14 @@ fn anotar_sucesos(partida: &Partida, mapa: &Mapa, sucesos: &[Suceso], bitacora: 
                 bitacora.anotar(format!("Te sentaste. {}", texto_pasado(*minutos as u32)));
             }
             Suceso::LlaveLista => {
-                bitacora.anotar("Las piezas encajan: algo se puede abrir.".into());
+                bitacora.anotar(
+                    if abre_algo(partida) {
+                        "Las piezas encajan: algo se puede abrir."
+                    } else {
+                        "Las piezas encajan."
+                    }
+                    .into(),
+                );
             }
             Suceso::Releida { relectura } => {
                 if let Some(r) = partida.guion.relecturas.iter().find(|r| r.id == *relectura) {
@@ -5611,6 +5627,24 @@ mod tests {
         // Contra un muro sin hueco cerca, se queda quieto.
         let muro = |p: Vec2| p.x < 10.0;
         assert!(rodeo(&muro, p, Vec2::new(4.0, 0.0)).is_none());
+    }
+
+    #[test]
+    fn en_el_ultimo_circulo_no_sale_una_pagina_vacia() {
+        let p = juego_de_circulo(6).partida;
+        let (mut bitacora, mut dialogo, mut paneles) =
+            (Bitacora::default(), Dialogo::default(), Paneles::default());
+        paneles.cuaderno = true;
+        contar(
+            &p,
+            &cargar_mapa(),
+            vec![Suceso::LlaveLista],
+            &mut bitacora,
+            &mut dialogo,
+            Some(&mut paneles),
+        );
+        assert!(paneles.apertura.is_none() && !paneles.cuaderno);
+        assert_eq!(bitacora.notas, ["Las piezas encajan."]);
     }
 
     #[test]

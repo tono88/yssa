@@ -15,7 +15,7 @@ use serde::Deserialize;
 
 use crate::clima::minutos_de;
 use crate::guion::{Cond, Dia, Efecto, Hora, Instante, Relectura};
-use crate::partida::Partida;
+use crate::partida::{HORAS_DE_MERCADO, Partida, es_de_mercado};
 
 const DIA: u64 = 24 * 60;
 const SEMANA: u64 = 7 * DIA;
@@ -210,7 +210,14 @@ impl<'p, 'a> Busca<'p, 'a> {
         }
         for d in &guion.descubrimientos {
             if por_dar(&d.id) && falta.la_trae(&d.id, &d.efectos, d.da_ficha.as_deref()) {
-                caminos.extend(self.hacia(&d.id, &d.zona, &d.requiere));
+                let mut paso = self.hacia(&d.id, &d.zona, &d.requiere);
+                if let Some(Paso::Hacer { id, espera, .. }) = &mut paso
+                    && *id == d.id
+                    && es_de_mercado(&d.que)
+                {
+                    *espera = (*espera).max(self.hasta_que_haya_mercado());
+                }
+                caminos.extend(paso);
             }
         }
         if let Falta::Hecho(h) = falta {
@@ -230,6 +237,19 @@ impl<'p, 'a> Busca<'p, 'a> {
         let mejor = caminos.into_iter().min_by_key(Paso::espera);
         self.hallado.insert(falta, mejor.clone());
         mejor
+    }
+
+    fn hasta_que_haya_mercado(&self) -> u64 {
+        let del_dia = self.ahora % DIA;
+        let (abre, cierra) = (
+            HORAS_DE_MERCADO.start as u64 * 60,
+            HORAS_DE_MERCADO.end as u64 * 60,
+        );
+        if del_dia >= cierra {
+            abre + DIA - del_dia
+        } else {
+            abre.saturating_sub(del_dia)
+        }
     }
 
     /// Llevar una ficha a quien la entienda, o antes lo que haga falta para
@@ -469,6 +489,35 @@ mod tests {
             assert!(m.meta.chars().count() <= 48, "{}", m.meta);
             assert!(!m.porque.is_empty() && !m.como.is_empty());
         }
+    }
+
+    /// El brote se compra con el mercado abierto; de madrugada, se dice
+    /// cuándo lo habrá.
+    #[test]
+    fn el_brote_no_se_compra_de_madrugada() {
+        let mut mundo = Mundo {
+            circulo_abierto: 6,
+            ..Default::default()
+        };
+        mundo.hechos.insert("la_casa_torcida".into());
+        let mut p = Partida::nueva(circulo(6), mundo, 3);
+        p.mover_a(Some("mercado_sur"));
+        let espera = |p: &Partida| match p.siguiente_hacia("compro_un_brote", &sin_puertas) {
+            Some(Paso::Hacer {
+                id: "compro_un_brote",
+                espera,
+                ..
+            }) => espera,
+            otro => panic!("{otro:?}"),
+        };
+        assert!(!p.al_alcance().contains(&"compro_un_brote"));
+        assert_eq!(espera(&p), 4 * 60);
+        p.avanzar(4.0 * 3600.0);
+        assert!(p.al_alcance().contains(&"compro_un_brote"));
+        assert_eq!(espera(&p), 0);
+        p.avanzar(13.0 * 3600.0);
+        assert!(!p.al_alcance().contains(&"compro_un_brote"));
+        assert_eq!(espera(&p), 11 * 60);
     }
 
     #[test]

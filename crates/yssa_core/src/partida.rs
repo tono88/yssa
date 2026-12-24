@@ -395,8 +395,8 @@ impl Partida {
             // Lo que empieza diciendo que es de noche se hace de noche.
             .filter(|d| !d.que.starts_with("De noche") || a_su_hora(&d.que, hora))
             .collect();
-        // Y al mercado se va cuando hay mercado.
-        a_mano.retain(|d| !d.que.starts_with("El mercado") || (7..19).contains(&hora));
+        // Y al mercado se va, o se compra algo, cuando hay mercado.
+        a_mano.retain(|d| !es_de_mercado(&d.que) || HORAS_DE_MERCADO.contains(&hora));
         a_mano.sort_by_key(|d| (self.es_un_final(&d.id), es_asiento(&d.efectos)));
         a_mano.into_iter().map(|d| d.id.as_str()).collect()
     }
@@ -864,6 +864,14 @@ fn lo_que_dura(que: &str, (h, m): (u8, u8)) -> u64 {
     } else {
         MINUTOS_POR_SEMANA
     }
+}
+
+/// Las horas en que hay puestos abiertos.
+pub(crate) const HORAS_DE_MERCADO: std::ops::Range<u8> = 7..19;
+
+/// Si lo que cuenta un descubrimiento pide que haya mercado.
+pub(crate) fn es_de_mercado(que: &str) -> bool {
+    que.starts_with("El mercado") || que.starts_with("Un vivero")
 }
 
 /// Si un asiento se ofrece a esta hora: el que promete una mañana no se
