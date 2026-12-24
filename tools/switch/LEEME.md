@@ -12,29 +12,33 @@ Atmosphère y el Homebrew Launcher.
 
 Desde el Álbum no cabe en memoria: sale una pantalla que lo explica.
 
-La partida se guarda sola en `switch/yssa/`. Si algo falla, el motivo queda
-en `switch/yssa/registro.txt`.
+Hay tres partidas y se guardan solas en `switch/yssa/`. Si algo falla, el
+motivo queda en `switch/yssa/registro.txt`.
+
+Es la historia en su orden: cada capítulo se abre al terminar el anterior.
+Todavía no se ha ejecutado en una consola de verdad.
 
 ## Botones
 
 | Botón | Andando | Leyendo o con un papel abierto |
 |---|---|---|
 | Palanca izquierda, cruceta | andar | elegir, pasar hoja |
-| A | mirar de cerca, hablar, entrar | seguir, aceptar |
+| A | mirar de cerca, hablar, entrar | seguir, aceptar; en el banco, la matriz y la agenda, hacer |
 | B | saltar (en las grietas); quedarse quieto (ante una amenaza) | cerrar, volver |
-| X | hacer lo que no tiene vuelta | igual |
+| X | hacer lo que no tiene vuelta | igual; en «Partidas», dos veces borra |
 | Y | hacer | la acción de esa hoja |
 | L | mirar por la cámara | dejarlo |
 | R | dormir, esperar a la luz | |
 | ZL, manteniendo | dejar pasar el rato | |
 | ZR | zancada (en las grietas); dejar que llegue lo que se espera | |
 | Palanca derecha | girar y acercar la vista (círculo 6) | |
-| − | cuaderno | cerrarlo |
-| + | pausa | seguir |
+| Menos (−) | cuaderno | cerrarlo |
+| Más (+) | pausa | seguir |
 | Clic en la palanca izquierda | agenda (círculo 2) | |
 | Clic en la palanca derecha | enseñar o recoger la ayuda | |
 
-Los rótulos del juego ya nombran estos botones. El reparto está en
+Los rótulos del juego ya nombran estos botones, y «Opciones, Controles» los
+enseña juntos. El reparto está en
 `crates/yssa_game/src/mando.rs`.
 
 ## Compilarlo
