@@ -368,6 +368,14 @@ def sobre_papel(png):
     papel.alpha_composite(i); papel.save(png)
 
 
+def sin_bordes(png):
+    """La bruma se apaga hacia los lados: así no se ve dónde acaba la lámina."""
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
+    i = Image.open(png).convert('RGBA'); w, h = i.size; m = h // 5
+    v = Image.new('L', i.size); ImageDraw.Draw(v).rounded_rectangle((m, m, w - m, h - m), m, fill=255)
+    i.putalpha(ImageChops.multiply(i.getchannel('A'), v.filter(ImageFilter.GaussianBlur(m * .42)))); i.save(png)
+
+
 def logo_sin_papel(entrada, salida):
     """El logotipo de Tecnodyne viene sobre blanco: el blanco pasa a transparente."""
     from PIL import Image, ImageChops
@@ -403,6 +411,8 @@ def main():
         list(ex.map(pintar, cola))
     if not solo or 'loma' in solo:
         sobre_papel(f'{salida}/loma.png')
+    if not solo or 'bruma' in solo:
+        sin_bordes(f'{salida}/bruma.png')
     sueltos(salida)
     if shutil.which('pngquant'):
         for _, png, _, _ in cola:
