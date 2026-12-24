@@ -221,12 +221,20 @@ pub enum Opcion {
     Seguir,
     ReducirMovimiento,
     Sonido,
+    /// Solo en el navegador: vuelve a cargar la página, que es donde se elige
+    /// por dónde empezar.
+    AlInicio,
 }
 
-const EN_PAUSA: [Opcion; 3] = [Opcion::Seguir, Opcion::Sonido, Opcion::ReducirMovimiento];
+const EN_PAUSA: [Opcion; 4] = [
+    Opcion::Seguir,
+    Opcion::Sonido,
+    Opcion::ReducirMovimiento,
+    Opcion::AlInicio,
+];
 const EN_PORTADA: [Opcion; 2] = [Opcion::Retomar, Opcion::Empezar];
 /// Los botones que hay hechos: los que sobran se esconden.
-const BOTONES: usize = 3;
+const BOTONES: usize = 4;
 
 /// El panel que para el juego: la pausa, o la portada al volver a una
 /// partida guardada.
@@ -264,7 +272,13 @@ impl Pausa {
     }
 
     fn opciones(&self) -> &'static [Opcion] {
-        if self.portada { &EN_PORTADA } else { &EN_PAUSA }
+        if self.portada {
+            &EN_PORTADA
+        } else if cfg!(target_arch = "wasm32") {
+            &EN_PAUSA
+        } else {
+            &EN_PAUSA[..EN_PAUSA.len() - 1]
+        }
     }
 
     /// Lo que hace una tecla con el panel abierto. Devuelve la opción que hay
@@ -320,6 +334,7 @@ fn rotulo(opcion: Opcion, seguro: bool, reducido: bool, volumen: Volumen) -> Str
             format!("Reducir movimiento: {}", if reducido { "sí" } else { "no" })
         }
         Opcion::Sonido => format!("Sonido: {}", volumen.nombre()),
+        Opcion::AlInicio => "Volver al inicio".into(),
     }
 }
 
@@ -420,6 +435,14 @@ pub(crate) fn crear_pausa(mut commands: Commands, assets: Res<AssetServer>, piez
         });
 }
 
+/// Lo guardado sigue ahí: la portada lo ofrece al cargar.
+fn volver_al_inicio() {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(ventana) = web_sys::window() {
+        let _ = ventana.location().reload();
+    }
+}
+
 /// La pausa se abre y se cierra con Esc en el Valle (acoplado a la sala,
 /// Esc sigue siendo volver). Mientras está abierta el tiempo del juego no
 /// corre y ninguna tecla llega al mundo.
@@ -449,6 +472,7 @@ fn atender_pausa(
         match pausa.tecla(tecla) {
             Some(Opcion::ReducirMovimiento) => movimiento.reducido = !movimiento.reducido,
             Some(Opcion::Sonido) => volumen.siguiente(),
+            Some(Opcion::AlInicio) => volver_al_inicio(),
             _ => {}
         }
         if !pausa.abierta {

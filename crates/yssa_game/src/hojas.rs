@@ -342,6 +342,11 @@ impl Hojas {
         !self.bajo_techo() && !encerrado(partida)
     }
 
+    /// Si se está viendo la cápsula cerrada desde arriba.
+    pub(crate) fn capsula_a_la_vista(&self, partida: &Partida) -> bool {
+        self.actual == MESETA && encerrado(partida)
+    }
+
     /// Empieza el cambio a otra hoja, para aparecer en un punto suyo (en px
     /// de esa hoja). Si ya hay un cambio en marcha, no hace nada.
     pub(crate) fn ir(&mut self, a: usize, local: (f32, f32)) {
@@ -506,12 +511,17 @@ struct CapsulaPorDentro;
 /// Lo que mide el dibujo en el mapa: el suelo que se pisa y la pared.
 pub(crate) const LADO_DE_LA_CAPSULA: f32 = CAPSULA.2 * 880.0 / 264.0;
 
+/// La penumbra que rodea la cápsula tapa todo lo de la meseta…
+const Z_DE_LA_PENUMBRA: f32 = 9.0;
+/// …menos a quien está dentro, que va por delante con su sombra.
+pub(crate) const Z_DENTRO_DE_LA_CAPSULA: f32 = Z_DE_LA_PENUMBRA + 1.0;
+
 fn cerrar_la_capsula(
     hojas: Res<Hojas>,
     juego: Res<Juego>,
     mut dibujo: Query<&mut Visibility, With<CapsulaPorDentro>>,
 ) {
-    let se_ve = hojas.actual == MESETA && encerrado(&juego.partida);
+    let se_ve = hojas.capsula_a_la_vista(&juego.partida);
     for mut v in &mut dibujo {
         v.set_if_neq(if se_ve {
             Visibility::Inherited
@@ -605,7 +615,7 @@ fn preparar(
     let c = a_mundo(&hojas.mapas[MESETA], hojas.capsula());
     for (dibujo, lado, z) in [
         ("capsula_dentro", LADO_DE_LA_CAPSULA, 0.5),
-        ("capsula_fuera", 1400.0, 9.0),
+        ("capsula_fuera", 1400.0, Z_DE_LA_PENUMBRA),
     ] {
         commands.spawn((
             Sprite {

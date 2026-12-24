@@ -583,6 +583,8 @@ fn aclarar_lo_que_tapa(
 fn asentar_al_narrador(
     mapa: Res<MapaDelValle>,
     luz: Res<LuzDelDia>,
+    hojas: Res<crate::hojas::Hojas>,
+    juego: Res<crate::valle::Juego>,
     mut narrador: Query<(Entity, &mut Transform), With<Narrador>>,
     mut dibujos: Query<
         (&ChildOf, &mut Transform, Has<DibujoNarrador>, Has<Sombra>),
@@ -593,7 +595,13 @@ fn asentar_al_narrador(
         return;
     };
     let aqui = a_px(&mapa.0, n.translation.truncate());
-    n.translation.z = z_de_pie(aqui.1);
+    // En la cápsula cerrada va por delante de la penumbra de fuera: arrimado
+    // a la consola, la cabeza pasa del borde y se le cortaba.
+    n.translation.z = if hojas.capsula_a_la_vista(&juego.partida) {
+        crate::hojas::Z_DENTRO_DE_LA_CAPSULA
+    } else {
+        z_de_pie(aqui.1)
+    };
     let alza = alza_en(aqui);
     let (corrida, estirada, _) = luz.sombra_de_pie();
     for (de, mut tr, de_la_hoja, sombra) in &mut dibujos {
