@@ -255,7 +255,8 @@ pub(crate) fn del_mando_al_teclado(
 /// El nombre del botón que hace lo de esa tecla (o grupo de teclas) en un
 /// rótulo de los de «tecla  acción».
 ///
-/// Sin flechas dibujadas: las letras del juego no las tienen.
+/// Sin flechas dibujadas, que las letras del juego no tienen, y con «Más» y
+/// «Menos» en letra, que de signo casi no se ven.
 fn boton_de(tecla: &str) -> Option<&'static str> {
     Some(match tecla {
         "WASD o flechas" | "WASD, flechas o arrastrar" | "WASD" | "W A S D" => "Palanca",
@@ -269,8 +270,8 @@ fn boton_de(tecla: &str) -> Option<&'static str> {
         "F" | "L" | "R" | "espacio" => "Y",
         "Q" => "L",
         "X" => "X",
-        "Tab" => "−",
-        "Esc" => "+",
+        "Tab" => "Menos",
+        "Esc" => "Más",
         "Espacio" => "B",
         "Mayús" | "O" => "ZR",
         "T" => "ZL",
@@ -285,7 +286,7 @@ fn boton_de(tecla: &str) -> Option<&'static str> {
 
 /// Las teclas nombradas dentro de una frase.
 const EN_UNA_FRASE: [(&str, &str); 13] = [
-    ("(Tab)", "(−)"),
+    ("(Tab)", "(botón −)"),
     ("(Espacio)", "(B)"),
     ("(E)", "(A)"),
     ("(F)", "(Y)"),
@@ -294,7 +295,7 @@ const EN_UNA_FRASE: [(&str, &str); 13] = [
     ("(X)", "(X)"),
     ("(Q)", "(L)"),
     ("(WASD o flechas)", "(palanca)"),
-    ("con Tab", "con −"),
+    ("con Tab", "con el botón −"),
     ("Enter para", "A para"),
     ("Enter sobre", "A sobre"),
     ("? Enter", "? A"),
@@ -538,7 +539,7 @@ mod tests {
         );
         assert_eq!(
             con_botones("W S  elegir     Enter  cambiar     Esc  seguir"),
-            "Arriba, abajo  elegir     A  cambiar     +  seguir"
+            "Arriba, abajo  elegir     A  cambiar     Más  seguir"
         );
         assert_eq!(
             con_botones("Esto no tiene vuelta.   X  hacerlo     Enter  dejarlo"),
@@ -550,7 +551,7 @@ mod tests {
         );
         assert_eq!(
             con_botones("Junta fichas (E). Átalas en el cuaderno (Tab)."),
-            "Junta fichas (A). Átalas en el cuaderno (−)."
+            "Junta fichas (A). Átalas en el cuaderno (botón −)."
         );
         assert_eq!(con_botones("T  esperar a su hora"), "Y  esperar a su hora");
         assert_eq!(

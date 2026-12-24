@@ -8,6 +8,7 @@
 //! rótulos y un mando que se lee del archivo `YSSA_MANDO`.
 
 use bevy::app::PluginGroupBuilder;
+use bevy::asset::{AssetEventSystems, RenderAssetUsages};
 use bevy::prelude::*;
 use bevy::render::RenderPlugin;
 use bevy::render::settings::{Backends, WgpuLimits, WgpuSettings, WgpuSettingsPriority};
@@ -73,8 +74,38 @@ impl Plugin for ConsolaPlugin {
         if se_prueba() {
             app.add_systems(First, prueba::leer_el_mando);
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = app;
+        if como_consola() {
+            app.add_systems(PostUpdate, soltar_la_copia.after(AssetEventSystems));
+        }
+    }
+}
+
+/// Los dibujos que el juego lee punto a punto, para saber si tapan al
+/// narrador.
+const SE_LEEN: [&str; 3] = ["copas", "capa_2c_lianas", "capa_3_frente"];
+
+/// Un dibujo que ya está en la tarjeta no hace falta también en la memoria
+/// del juego. En la consola las dos son la misma, y no caben dos veces.
+fn soltar_la_copia(
+    mut avisos: MessageReader<AssetEvent<Image>>,
+    assets: Res<AssetServer>,
+    mut imagenes: ResMut<Assets<Image>>,
+) {
+    for aviso in avisos.read() {
+        let AssetEvent::Added { id } = aviso else {
+            continue;
+        };
+        // Los que hace el propio juego no tienen archivo, y los retoca.
+        let Some(ruta) = assets.get_path(*id) else {
+            continue;
+        };
+        let nombre = ruta.path().file_stem().and_then(|n| n.to_str());
+        if nombre.is_some_and(|n| SE_LEEN.contains(&n)) {
+            continue;
+        }
+        if let Some(imagen) = imagenes.get_mut_untracked(*id) {
+            imagen.asset_usage = RenderAssetUsages::RENDER_WORLD;
+        }
     }
 }
 

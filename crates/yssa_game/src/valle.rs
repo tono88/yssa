@@ -3785,7 +3785,8 @@ fn crear_interfaz(
     let esquina = piezas.tam("ayuda_recogida");
     let interrogacion = commands
         .spawn((
-            Text::new("?"),
+            Text::new(crate::mando::rotulo("?", "")),
+            crate::mando::Pastilla,
             piezas.letra(&assets, Letra::Normal, 14.0),
             TextColor(piezas.tinta()),
         ))
