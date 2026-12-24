@@ -439,6 +439,31 @@ impl Partida {
         }) && !self.al_alcance().is_empty()
     }
 
+    /// Si quien está quieto lo está haciendo porque la historia se lo pide:
+    /// la quietud es lo que da, o ya ha dado, una escena de aquí o algo que
+    /// hacer.
+    pub fn la_quietud_lleva_a_algo(&self) -> bool {
+        if self.mundo.quieto_segundos <= 0.0 {
+            return false;
+        }
+        let zona = self.mundo.zona.as_deref();
+        let (mut quieto, mut inquieto) = (self.mundo.clone(), self.mundo.clone());
+        quieto.quieto_segundos = f32::MAX;
+        inquieto.quieto_segundos = 0.0;
+        let lo_da_la_quietud = |c: &Cond| {
+            c.se_cumple(&quieto, &self.guion.llave) && !c.se_cumple(&inquieto, &self.guion.llave)
+        };
+        self.guion.escenas.iter().any(|e| {
+            !self.mundo.hechos.contains(&e.id)
+                && (LUGARES_SIN_ZONA.contains(&e.lugar.as_str()) || zona == Some(e.lugar.as_str()))
+                && lo_da_la_quietud(&e.cuando)
+        }) || self.guion.descubrimientos.iter().any(|d| {
+            !self.mundo.hechos.contains(&d.id)
+                && zona == Some(d.zona.as_str())
+                && lo_da_la_quietud(&d.requiere)
+        })
+    }
+
     /// El jugador se acerca a mirar un descubrimiento que está a su alcance.
     pub fn explorar(&mut self, id: &str) -> Vec<Suceso> {
         let mut sucesos = Vec::new();
