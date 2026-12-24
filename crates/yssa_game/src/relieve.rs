@@ -200,7 +200,7 @@ struct Lumbre;
 
 /// Algo que está de pie en el mapa (el índice de su puesto).
 #[derive(Component)]
-struct DePie(usize);
+pub(crate) struct DePie(pub usize);
 
 /// Una bocanada de una chimenea.
 #[derive(Component)]

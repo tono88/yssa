@@ -24,6 +24,7 @@ use bevy::math::Affine2;
 use bevy::pbr::ExtendedMaterial;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
+use yssa_core::encendido::Ritmo;
 use yssa_core::observacion::{
     self as obs, Capsula, Colocado, Lupa, Mirada, QUIETUD_S, RESPUESTA_S, Serie, Toque, Vez,
 };
@@ -1102,7 +1103,49 @@ enum Parte {
     ImagenDeElla,
     Meseta,
     EstrellaDeLaMeseta,
+    /// Un piloto de la consola, y su resplandor.
+    Piloto(usize),
+    HaloDePiloto(usize),
+    /// Un renglón de la pantalla, que se escribe solo.
+    Renglon(usize),
+    Cursor,
+    Segundero,
+    /// El árbol de la plataforma: no se mueve, pero respira.
+    SerOscuro,
 }
+
+/// Los pilotos de la consola, de izquierda a derecha.
+const PILOTOS: [([f32; 3], Ritmo); 6] = [
+    ([0.56, 0.86, 0.42], Ritmo::Fijo),
+    ([0.56, 0.86, 0.42], Ritmo::Late(5.3)),
+    ([1.0, 0.78, 0.32], Ritmo::Late(3.1)),
+    ([1.0, 0.78, 0.32], Ritmo::Titubea),
+    ([0.62, 0.84, 1.0], Ritmo::Late(7.9)),
+    ([0.96, 0.40, 0.28], Ritmo::Destello(4.7)),
+];
+/// Lo que alumbra un piloto apagado.
+const PILOTO_APAGADO: f32 = 0.42;
+
+/// Los renglones de la pantalla: lo que mide cada uno.
+const RENGLONES: [f32; 4] = [0.36, 0.28, 0.40, 0.18];
+/// Lo que tarda en escribirse uno, y la vuelta entera de la pantalla.
+const ESCRIBE_S: f32 = 1.8;
+const PANTALLA_S: f32 = 15.0;
+
+/// Cuánto lleva escrito el renglón `i`, de 0 a 1. La pantalla se llena, se
+/// queda un rato para leerse y se vacía de arriba abajo.
+fn escrito(i: usize, t: f32) -> f32 {
+    let t = t.rem_euclid(PANTALLA_S);
+    let llega = (t / ESCRIBE_S - i as f32).clamp(0.0, 1.0);
+    let se_va = ((t - PANTALLA_S + 1.2) / 0.3 - i as f32).clamp(0.0, 1.0);
+    llega * (1.0 - se_va)
+}
+
+/// Lo que se ensancha un tronco al respirar: poco más que nada.
+fn respira(t: f32, x: f32) -> f32 {
+    1.0 + 0.011 * (t * TAU / 6.5 + x * 0.37).sin()
+}
+
 #[derive(Resource)]
 struct Pinturas {
     apagada: Handle<StandardMaterial>,
@@ -1201,6 +1244,16 @@ fn crear(
     let halo_estrella = halo(&mut liso, calido);
     let halo_respuesta = halo(&mut liso, Color::srgb(1.0, 0.98, 0.90));
     let halos_de_ella: Vec<_> = (0..6).map(|_| halo(&mut liso, calido)).collect();
+    // Cada piloto con lo suyo: los demás no se apagan con él.
+    let pilotos: Vec<_> = PILOTOS
+        .iter()
+        .map(|([r, g, b], _)| {
+            let color = Color::srgb(*r, *g, *b);
+            (liso(color, None, false), halo(&mut liso, color))
+        })
+        .collect();
+    // Un cuadro que crece desde su lado izquierdo, como lo que se escribe.
+    let renglon = mallas.add(Mesh::from(Rectangle::new(1.0, 1.0)).translated_by(Vec3::X * 0.5));
     let polvo = liso(Color::srgba(0.30, 0.24, 0.20, 0.8), None, true);
     let vidrio = liso(Color::srgba(1.0, 0.98, 0.88, 0.5), None, true);
     let circulo_de_luz = liso(Color::srgb(0.90, 0.83, 0.68), None, false);
@@ -1245,17 +1298,7 @@ fn crear(
     let bola = mallas.add(Sphere::new(1.0).mesh().ico(3).unwrap());
     let cuadro = mallas.add(Rectangle::new(1.0, 1.0));
     let ojo = Vec3::from(capsula().ojo);
-    let cosa = |id: &str| -> Vec3 {
-        capsula()
-            .cosas
-            .iter()
-            .find(|c| c.id == id)
-            .map(|c| c.en.into())
-            .unwrap_or_default()
-    };
-    // De cara a quien mira: el +z local apunta al ojo.
-    let de_cara =
-        |en: Vec3, ojo: Vec3| Transform::from_translation(en).looking_at(en * 2.0 - ojo, Vec3::Y);
+    let cosa = sitio_de;
 
     let mut bandas: Vec<Handle<MaterialDeMancha>> = Vec::new();
     let arbol = |padre: &mut ChildSpawnerCommands,
@@ -1444,14 +1487,6 @@ fn crear(
                 &cuadro,
                 sobre(hacia, 0.0, 0.0, 0.03, 0.54, 0.28),
             );
-            for (i, largo) in [0.36f32, 0.28, 0.40, 0.18].into_iter().enumerate() {
-                let y = 0.08 - i as f32 * 0.05;
-                pinta(
-                    &tinta,
-                    &cuadro,
-                    sobre(hacia, -0.22 + largo / 2.0, y, 0.034, largo, 0.012),
-                );
-            }
             let esfera = mallas.add(Circle::new(0.062));
             pinta(
                 &pergamino,
@@ -1554,6 +1589,47 @@ fn crear(
                     Transform::from_translation(punta + (ojo - punta).normalize() * 14.0)
                 },
                 Parte::LuzDeRespuesta,
+            );
+
+            // La consola, en marcha: lo que escribe, sus pilotos y, al lado,
+            // el segundero del reloj.
+            for (i, largo) in RENGLONES.into_iter().enumerate() {
+                let y = 0.08 - i as f32 * 0.05;
+                parte(
+                    &tinta,
+                    &renglon,
+                    sobre(hacia, -0.22, y, 0.034, largo, 0.012),
+                    Parte::Renglon(i),
+                );
+            }
+            parte(
+                &tinta,
+                &cuadro,
+                sobre(hacia, -0.22, 0.08, 0.034, 0.012, 0.022),
+                Parte::Cursor,
+            );
+            for (i, (apagado, resplandor)) in pilotos.iter().enumerate() {
+                let x = -0.25 + i as f32 * 0.046;
+                parte(
+                    apagado,
+                    &bola,
+                    hacia
+                        * Transform::from_xyz(x, 0.16, 0.026)
+                            .with_scale(Vec3::new(0.011, 0.011, 0.006)),
+                    Parte::Piloto(i),
+                );
+                parte(
+                    resplandor,
+                    &cuadro,
+                    sobre(hacia, x, 0.16, 0.036, 0.10, 0.10),
+                    Parte::HaloDePiloto(i),
+                );
+            }
+            parte(
+                &tinta,
+                &renglon,
+                sobre(hacia_reloj, 0.0, 0.0, 0.023, 0.052, 0.003),
+                Parte::Segundero,
             );
 
             // Las lámparas.
@@ -1696,6 +1772,7 @@ fn crear(
                 .spawn((
                     Transform::from_translation(SER_OSCURO),
                     Visibility::Inherited,
+                    Parte::SerOscuro,
                 ))
                 .with_children(|a| {
                     arbol(
@@ -1944,6 +2021,27 @@ fn se_ha_ido(salida: f32, pie: Vec3) -> f32 {
     ((salida - lejos * (SALIDA_S - 5.0)) / 5.0).clamp(0.0, 1.0)
 }
 
+/// Dónde está una cosa de la cápsula.
+fn sitio_de(id: &str) -> Vec3 {
+    (capsula().cosas.iter())
+        .find(|c| c.id == id)
+        .map(|c| c.en.into())
+        .unwrap_or_default()
+}
+
+/// De cara a quien mira: el +z local apunta al ojo.
+fn de_cara(en: Vec3, ojo: Vec3) -> Transform {
+    Transform::from_translation(en).looking_at(en * 2.0 - ojo, Vec3::Y)
+}
+
+/// Si a una luz de la matriz le toca la onda que la recorre en diagonal
+/// cuando nadie la usa: cada nueve segundos, y dura dos.
+fn pasa_la_onda(fila: usize, columna: u8, t: f32) -> bool {
+    let va = t.rem_euclid(9.0) / 2.0 * 14.0;
+    let esta = fila as f32 + f32::from(columna);
+    (va - 1.5..va).contains(&esta)
+}
+
 fn suave(u: f32) -> f32 {
     u * u * (3.0 - 2.0 * u)
 }
@@ -2047,11 +2145,17 @@ fn dibujar(
         let ido = suave(se_ha_ido(salida, de.pie));
         let pie = de.pie.lerp(Vec3::new(ABERTURA.x, -30.0, ABERTURA.z), ido);
         let dobla = Quat::from_rotation_x(se_levanta(ola, de.pie.x));
+        // Quietos no están muertos: cada uno respira a su aire.
+        let aliento = if quietos {
+            1.0
+        } else {
+            respira(c.t, de.pie.x + de.pie.z)
+        };
         // Se van haciendo pequeños en la puerta, como quien se aleja.
         let escala = 1.0 - ido * 0.72;
         let quiere = Transform::from_translation(pie + dobla * (de.sitio - de.pie) * escala)
             .with_rotation(dobla)
-            .with_scale(Vec3::splat(escala));
+            .with_scale(Vec3::new(escala * aliento, escala, escala * aliento));
         if *t != quiere {
             *t = quiere;
         }
@@ -2235,6 +2339,9 @@ fn dibujar(
                     } else {
                         &pinturas.apagada
                     }
+                } else if !quietos && pasa_la_onda(f, columna, c.t) {
+                    // Nadie la usa: una onda tenue la recorre de vez en cuando.
+                    &pinturas.tenue
                 } else {
                     &pinturas.apagada
                 };
@@ -2278,6 +2385,52 @@ fn dibujar(
                 }
             }
             Parte::Meseta => ver(&mut v, c.sitio == Sitio::LaMeseta),
+            Parte::Piloto(i) | Parte::HaloDePiloto(i) => {
+                let ([r, g, b], ritmo) = PILOTOS[i];
+                let luz = if quietos {
+                    ritmo.quieto()
+                } else {
+                    ritmo.cuanto(c.t, i as f32 * 0.17)
+                };
+                if matches!(parte, Parte::HaloDePiloto(_)) {
+                    alfa(&mut planos, 0.7 * luz);
+                } else if let Some(m) = &material
+                    && let Some(mut m) = planos.get_mut(&m.0)
+                {
+                    let k = PILOTO_APAGADO + (1.0 - PILOTO_APAGADO) * luz;
+                    m.base_color = Color::srgb(r * k, g * k, b * k);
+                }
+            }
+            Parte::Renglon(i) => {
+                let va = if quietos { 1.0 } else { escrito(i, c.t) };
+                ver(&mut v, va > 0.01);
+                t.scale.x = RENGLONES[i] * va.max(0.01);
+            }
+            Parte::Cursor => {
+                // Al final de lo último escrito, y parpadea despacio.
+                let cual = (0..RENGLONES.len())
+                    .rev()
+                    .find(|i| escrito(*i, c.t) > 0.01)
+                    .unwrap_or(0);
+                ver(&mut v, !quietos && (c.t * 0.8).fract() < 0.6);
+                let x = -0.21 + RENGLONES[cual] * escrito(cual, c.t);
+                let base = de_cara(sitio_de("consola"), capsula().ojo.into());
+                t.translation =
+                    base.transform_point(Vec3::new(x, 0.08 - cual as f32 * 0.05, 0.034));
+            }
+            Parte::Segundero => {
+                let base = de_cara(
+                    sitio_de("contador") + Vec3::new(-0.2, -0.05, 0.08),
+                    capsula().ojo.into(),
+                );
+                let s = if quietos { 0.0 } else { c.t.floor() };
+                t.rotation =
+                    base.rotation * Quat::from_rotation_z(FRAC_PI_2 - (s / 60.0).fract() * TAU);
+            }
+            Parte::SerOscuro => {
+                let aliento = if quietos { 1.0 } else { respira(c.t, 0.0) };
+                t.scale = Vec3::new(aliento, 1.0, aliento);
+            }
             Parte::EstrellaDeLaMeseta => {
                 // Si se aprieta la palanca, se apaga.
                 ver(
@@ -3052,6 +3205,25 @@ mod tests {
                 .all(|(s, _)| s.distance(en) > 0.02)
         );
         assert!(!señas(&p, &c, 1.6).is_empty());
+    }
+
+    #[test]
+    fn la_pantalla_se_escribe_renglon_a_renglon_y_se_vacia() {
+        assert_eq!(escrito(0, 0.0), 0.0);
+        assert!(escrito(0, 1.0) > 0.4 && escrito(1, 1.0) == 0.0);
+        assert!((0..RENGLONES.len()).all(|i| escrito(i, 10.0) == 1.0));
+        assert!((0..RENGLONES.len()).all(|i| escrito(i, PANTALLA_S - 0.001) < 0.01));
+    }
+
+    #[test]
+    fn la_onda_recorre_la_matriz_y_la_deja_descansar() {
+        let encendidas = |t: f32| {
+            (0..49)
+                .filter(|i| pasa_la_onda(i / 7, (i % 7) as u8, t))
+                .count()
+        };
+        assert!(encendidas(1.0) > 3 && encendidas(1.0) < 16);
+        assert!((25..89).all(|d| encendidas(d as f32 / 10.0) == 0));
     }
 
     #[test]

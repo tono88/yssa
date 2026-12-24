@@ -9,6 +9,7 @@ pub mod casas;
 pub mod circulo;
 pub mod clima;
 pub mod contemplacion;
+pub mod encendido;
 pub mod fauna;
 pub mod guion;
 pub mod interfaz;

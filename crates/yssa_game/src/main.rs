@@ -26,6 +26,7 @@ mod circulos;
 mod clima;
 mod contemplar;
 mod desvios;
+mod encendido;
 mod esperar;
 mod fauna;
 mod galerias;
@@ -111,6 +112,7 @@ fn main() {
         desvios::DesviosPlugin,
         agenda::AgendaPlugin,
         vegetacion::VegetacionPlugin,
+        encendido::EncendidoPlugin,
     ));
     app.add_plugins((
         capsula::CapsulaPlugin,
