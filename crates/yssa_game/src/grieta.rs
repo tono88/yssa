@@ -176,6 +176,20 @@ impl Perfil {
         }
     }
 
+    /// Dónde está la boca que queda a mano, en px del mapa.
+    pub(crate) fn boca_a_mano_en(&self, px: (f32, f32)) -> Option<(f32, f32)> {
+        self.boca_a_mano(px).map(|i| self.todos[i].boca_en_el_mapa)
+    }
+
+    /// Los segundos que lleva de pie sin moverse, abajo.
+    pub(crate) fn lleva_quieto(&self) -> f32 {
+        self.quieto_s
+    }
+
+    pub(crate) fn de_pie_y_quieto(&self) -> bool {
+        self.activo && self.quieto_s > 0.0
+    }
+
     /// ¿Está el narrador del mapa junto a una boca? `px` son px del mapa.
     pub fn boca_cerca(&self, px: (f32, f32)) -> bool {
         self.boca_a_mano(px).is_some()
@@ -353,6 +367,11 @@ impl Perfil {
     /// Donde se puede volver a subir.
     pub fn en_la_boca(&self) -> bool {
         self.activo && self.escenario.en_la_boca(&self.cuerpo)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn regiones(&self) -> impl Iterator<Item = &str> {
+        self.todos.iter().map(|e| e.region.as_str())
     }
 
     /// La región del mundo que se está recorriendo de perfil.
@@ -1262,6 +1281,7 @@ fn encuadre(pies: f32, medio_dibujo: f32, media_vista: f32) -> f32 {
 
 fn dibujar(
     perfil: Res<Perfil>,
+    ademan: Res<crate::ademanes::Ademan>,
     altura: Res<Altura>,
     ventana: Query<&Window>,
     mut escena: Query<(&Transform, &mut Visibility), With<Escena>>,
@@ -1332,7 +1352,10 @@ fn dibujar(
     let escala = e.andar.alto / ALTO_EN_LA_HOJA;
     let pies = Vec2::new(c.x - e.ancho / 2.0, c.y - e.alto / 2.0);
     // Tras un momento quieto, el narrador pasa a sus tiras de reposo.
-    let reposa = perfil.quieto_s >= TARDA_EN_REPOSAR && !reposos.parado() && !en_reposo.is_empty();
+    let en_gesto = ademan.a_la_vista().is_some() && perfil.quieto_s > 0.0;
+    let reposa = (perfil.quieto_s >= TARDA_EN_REPOSAR || en_gesto)
+        && !reposos.parado()
+        && !en_reposo.is_empty();
     let ver = |si: bool| {
         if si {
             Visibility::Inherited

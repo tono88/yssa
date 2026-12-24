@@ -344,6 +344,17 @@ def tapa():
     return sala(s, 0.7, 0.3)
 
 
+def puerta():
+    """El picaporte y la hoja que cede: madera, corto y bajito."""
+    s = np.zeros(int(0.5 * HZ))
+    poner(s, roca()[: int(0.06 * HZ)], 0.0, 0.5)
+    d = 0.34
+    x = t(d)
+    roce = ruido(d, 3, 180, 900) * (0.55 + 0.45 * np.sin(2 * np.pi * (15 * x + 14 * x**2)))
+    poner(s, roce * np.sin(np.pi * x / d) ** 1.4, 0.07, 0.45)
+    return sala(s, 0.4, 0.2)
+
+
 def vuelve_la_luz():
     """La misma frase del aviso, despacio y al completo: es un ritmo."""
     s = silencio(4.6)
@@ -551,7 +562,7 @@ SONIDOS = {
     "nota_1": lapiz, "nota_2": lapiz, "ficha": ficha, "aviso": aviso, "perdido": perdido,
     "pagina": pagina, "nudo": nudo, "no_encaja": no_encaja, "apertura": apertura, "boton": boton,
     "bomba": bomba, "chapuzon": chapuzon, "balsa": balsa,
-    "alarma": alarma, "se_apoya": se_apoya, "tapa": tapa, "vuelve_la_luz": vuelve_la_luz,
+    "alarma": alarma, "se_apoya": se_apoya, "tapa": tapa, "puerta": puerta, "vuelve_la_luz": vuelve_la_luz,
     "ambiente_valle": ambiente_valle, "ambiente_grieta": ambiente_grieta,
     "ambiente_galerias": ambiente_galerias, "ambiente_ellos": ambiente_ellos,
     "musica_1": lambda: musica(1), "musica_2": lambda: musica(2), "musica_3": lambda: musica(3),

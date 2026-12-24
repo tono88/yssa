@@ -8,6 +8,7 @@
 //! - `←` / `→`: ajuste fino entre círculos.
 //! - `Espacio`: pausar el reloj.
 
+mod ademanes;
 mod agenda;
 mod andar;
 mod atajos;
@@ -99,7 +100,7 @@ fn main() {
         ));
     app.add_plugins((
         circulos::CirculosPlugin,
-        gestos::GestosPlugin,
+        (gestos::GestosPlugin, ademanes::AdemanesPlugin),
         tercera::TerceraPlugin,
         planos::PlanosPlugin,
         interiores::InterioresPlugin,

@@ -157,6 +157,13 @@ hoja y `?tercera=1` la del regreso.
 
 ### Lo que se lleva en la mano
 
+`ademanes.rs` intercala los gestos del cuerpo: al pulsar una tecla de hacer, el
+narrador se vuelve hacia la cosa (o camina hasta el tablero), se le ve la mano
+llegar y entonces se entrega la tecla a quien la esperaba. Con una tecla de
+andar apretada, o pulsando otra vez, se hace al momento; con «reducir
+movimiento» no hay nada de esto. También elige lo que hace parado en cada sitio
+(`assets/progresion/gestos.ron`) y la hoja con la que anda.
+
 `gestos.rs` enseña en el narrador lo que acaba de tomar o de hacer (recoger,
 sembrar, regar, fabricar, comprar el pan, apuntar una ficha) y pone en la mano
 de la gente lo que pide su rutina de esa hora. Los dibujos salen de

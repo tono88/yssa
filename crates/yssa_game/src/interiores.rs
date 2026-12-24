@@ -46,6 +46,31 @@ const DE_CERCA: f32 = 30.0;
 /// Lo que cuesta un trato, en minutos del Valle.
 const MINUTOS_DE_UN_TRATO: f64 = 10.0;
 
+/// Lo que tarda en abrir la puerta antes de pasar, y al salir.
+const ABRE_S: f32 = 0.46;
+const SALE_S: f32 = 0.3;
+/// El paso que da hacia dentro cuando la hoja cede: lo que dura y sus px.
+const PASO_ADENTRO_S: f32 = 0.18;
+const PASO_ADENTRO: f32 = 12.0;
+/// Lo que hay del escalón al umbral, y lo que se queda corto de él: pasado
+/// el umbral, el narrador estaría detrás de la casa.
+const DEL_ESCALON_AL_UMBRAL: f32 = 24.0;
+const SIN_PASAR_DEL_UMBRAL: f32 = 9.0;
+/// Lo que la hoja de la puerta tarda en abrirse o en cerrarse del todo.
+const GIRA_LA_HOJA_S: f32 = 0.38;
+/// La puerta que se abre: cuadros de su dibujo, lo que miden en px y a qué
+/// escala van en el mapa (`tools/arte/puertas.py`).
+const CUADROS_DE_PUERTA: usize = 5;
+const CUADRO_DE_PUERTA: Vec2 = Vec2::new(48.0, 80.0);
+const ESCALA_DE_PUERTA: f32 = 0.5;
+/// En las casas con la puerta a un lado, lo que el muro sobresale del umbral.
+const GRUESO_DEL_MURO: f32 = 7.0;
+/// Cuánto se ve un felpudo: de lejos casi nada, y algo más al acercarse.
+const FELPUDO_DE_LEJOS: f32 = 0.22;
+const FELPUDO_DE_CERCA: f32 = 0.7;
+/// A qué distancia empieza a notarse más y a cuál se ve del todo.
+const SE_NOTA_DESDE: (f32, f32) = (150.0, 40.0);
+
 /// Un cuarto de la hoja de interiores, en px del juego (ya con el origen
 /// de la hoja).
 #[derive(Debug, Clone, Deserialize)]
@@ -93,6 +118,20 @@ pub(crate) struct Interiores {
     /// dejar de andar hacia ella) o de empezar la partida junto a una (y
     /// entonces hay que apartarse).
     salio_por_la_puerta: bool,
+    /// La puerta por la que se está pasando.
+    pasa: Option<Pasa>,
+    /// La última puerta que se abrió: la casa y cuánto está abierta.
+    puerta: Option<(String, f32)>,
+}
+
+/// La mano en la puerta: a dónde se va cuando se abra.
+#[derive(Debug, Clone, Copy)]
+struct Pasa {
+    falta: f32,
+    hoja: usize,
+    llega: (f32, f32),
+    /// El paso que da hacia la casa, en la pantalla; nada, si se sale.
+    adentro: Vec2,
 }
 
 impl Interiores {
@@ -125,6 +164,8 @@ impl Interiores {
             // hasta haberse apartado de ella una vez.
             recien_salido: true,
             salio_por_la_puerta: false,
+            pasa: None,
+            puerta: None,
         }
     }
 
@@ -132,10 +173,25 @@ impl Interiores {
         self.cuartos.iter().find(|c| c.casa == casa)
     }
 
+    /// La cosa de una casa que se tiene delante, y dónde está.
+    pub(crate) fn cosa_cerca(&self, px: (f32, f32)) -> Option<(&str, (f32, f32))> {
+        self.cuarto_en(px)?
+            .cosas
+            .iter()
+            .find(|(_, p)| (p.0 - px.0).hypot(p.1 - px.1) <= DE_CERCA)
+            .map(|(cosa, p)| (cosa.as_str(), *p))
+    }
+
     /// El cuarto en el que cae un punto de la hoja de interiores.
     pub(crate) fn cuarto_en(&self, px: (f32, f32)) -> Option<&Cuarto> {
         self.cuartos.iter().find(|c| c.tiene(px))
     }
+}
+
+/// Lo que se adentra al abrir, sin pasar del umbral. Sale negativo si ya lo
+/// ha pasado: eso es lo que hay que devolverlo.
+fn paso_adentro(hacia: Vec2, desde: Vec2) -> f32 {
+    (DEL_ESCALON_AL_UMBRAL - SIN_PASAR_DEL_UMBRAL - desde.dot(hacia)).min(PASO_ADENTRO)
 }
 
 /// Lo que hace quien anda con `rumbo` estando en `desde` (visto desde el
@@ -182,6 +238,7 @@ fn tender_felpudos(
     assets: Res<AssetServer>,
     interiores: Res<Interiores>,
     hojas: Option<Res<Hojas>>,
+    mut rejillas: ResMut<Assets<TextureAtlasLayout>>,
     mut hecho: Local<bool>,
 ) {
     let Some(hojas) = hojas.filter(|_| !*hecho) else {
@@ -198,11 +255,149 @@ fn tender_felpudos(
             Sprite {
                 image: assets.load("arte/valle/piezas/felpudo.png"),
                 custom_size: Some(FELPUDO),
+                color: Color::WHITE.with_alpha(FELPUDO_DE_LEJOS),
                 ..default()
             },
             Transform::from_xyz(donde.x, donde.y, 1.55),
+            Felpudo,
+            crate::relieve::SeTine,
         ));
     }
+    // La hoja que se abre y la luz que sale: una para todas, que va a la
+    // puerta por la que se pasa.
+    let rejilla = rejillas.add(TextureAtlasLayout::from_grid(
+        CUADRO_DE_PUERTA.as_uvec2(),
+        CUADROS_DE_PUERTA as u32,
+        2,
+        None,
+        None,
+    ));
+    commands.spawn((
+        Sprite::from_atlas_image(
+            assets.load("arte/valle/piezas/puerta.png"),
+            TextureAtlas {
+                layout: rejilla,
+                index: 0,
+            },
+        ),
+        bevy::sprite::Anchor::BOTTOM_CENTER,
+        Transform::from_scale(Vec3::splat(ESCALA_DE_PUERTA)),
+        Visibility::Hidden,
+        crate::relieve::SeTine,
+        crate::tercera::DePie,
+        PuertaQueSeAbre,
+    ));
+    commands.spawn((
+        Sprite {
+            image: assets.load("arte/valle/piezas/luz_de_puerta.png"),
+            custom_size: Some(Vec2::new(64.0, 46.0)),
+            ..default()
+        },
+        Transform::default(),
+        Visibility::Hidden,
+        LuzDeLaPuerta,
+    ));
+}
+
+#[derive(Component)]
+struct Felpudo;
+
+#[derive(Component)]
+struct PuertaQueSeAbre;
+
+#[derive(Component)]
+struct LuzDeLaPuerta;
+
+/// Cuánto se ve un felpudo a esa distancia del narrador.
+fn se_nota(lejos: f32) -> f32 {
+    let (desde, hasta) = SE_NOTA_DESDE;
+    let cerca = ((desde - lejos) / (desde - hasta)).clamp(0.0, 1.0);
+    FELPUDO_DE_LEJOS + (FELPUDO_DE_CERCA - FELPUDO_DE_LEJOS) * cerca
+}
+
+fn asomar_felpudos(
+    narrador: Query<&Transform, With<Narrador>>,
+    mut felpudos: Query<(&Transform, &mut Sprite), With<Felpudo>>,
+) {
+    let Ok(n) = narrador.single() else {
+        return;
+    };
+    let aqui = n.translation.truncate();
+    for (t, mut dibujo) in &mut felpudos {
+        let alfa = se_nota(t.translation.truncate().distance(aqui));
+        if (dibujo.color.alpha() - alfa).abs() > 0.004 {
+            dibujo.color.set_alpha(alfa);
+        }
+    }
+}
+
+/// Abre la hoja mientras se pasa y la cierra cuando ya se ha salido.
+fn mover_la_puerta(
+    time: Res<Time>,
+    hojas: Option<Res<Hojas>>,
+    mut interiores: ResMut<Interiores>,
+    mut hoja: Query<
+        (&mut Sprite, &mut Transform, &mut Visibility),
+        (With<PuertaQueSeAbre>, Without<LuzDeLaPuerta>),
+    >,
+    mut luz: Query<
+        (&mut Sprite, &mut Transform, &mut Visibility),
+        (With<LuzDeLaPuerta>, Without<PuertaQueSeAbre>),
+    >,
+) {
+    let (Some(hojas), Ok(mut hoja), Ok(mut luz)) = (hojas, hoja.single_mut(), luz.single_mut())
+    else {
+        return;
+    };
+    // Dentro de la casa la puerta de la calle se queda como está: al salir se
+    // la ve cerrarse detrás.
+    let en_la_calle = hojas.actual() == VALLE;
+    let abre = interiores.pasa.is_some() || hojas.cambiando() || !en_la_calle;
+    let paso = time.delta_secs() / GIRA_LA_HOJA_S;
+    if let Some((_, cuanto)) = &mut interiores.puerta {
+        *cuanto = (*cuanto + if abre { paso } else { -paso }).clamp(0.0, 1.0);
+    }
+    if !abre && interiores.puerta.as_ref().is_some_and(|p| p.1 == 0.0) {
+        interiores.puerta = None;
+    }
+    let valle = &hojas.mapas()[VALLE];
+    let puesta = interiores.puerta.as_ref().and_then(|(casa, cuanto)| {
+        let p = valle.datos.puertas.iter().find(|p| p.zona == *casa)?;
+        Some((p, *cuanto))
+    });
+    let Some((p, cuanto)) = puesta else {
+        hoja.2.set_if_neq(Visibility::Hidden);
+        luz.2.set_if_neq(Visibility::Hidden);
+        return;
+    };
+    let fuera = (p.x - p.umbral.0, p.y - p.umbral.1);
+    let de_canto = fuera.0.abs() > fuera.1.abs();
+    let cuadro = (cuanto * (CUADROS_DE_PUERTA - 1) as f32).round() as usize;
+    if let Some(atlas) = &mut hoja.0.texture_atlas {
+        atlas.index = cuadro + if de_canto { CUADROS_DE_PUERTA } else { 0 };
+    }
+    hoja.0.flip_x = de_canto && fuera.0 < 0.0;
+    // De canto, la hoja nace en el muro y sale hacia la calle.
+    let corre = if de_canto {
+        fuera.0.signum() * (GRUESO_DEL_MURO + CUADRO_DE_PUERTA.x * ESCALA_DE_PUERTA / 2.0)
+    } else {
+        0.0
+    };
+    let umbral = crate::valle::a_mundo(valle, (p.umbral.0 + corre, p.umbral.1));
+    hoja.1.translation = umbral.extend(crate::relieve::z_de_pie(p.umbral.1 + 3.0));
+    let escalon = crate::valle::a_mundo(
+        valle,
+        (p.umbral.0 + fuera.0 * 0.7, p.umbral.1 + fuera.1 * 0.7),
+    );
+    luz.1.translation = escalon.extend(1.56);
+    luz.0.color.set_alpha(cuanto * 0.55);
+    // La puerta cerrada es la que ya está pintada en la casa.
+    hoja.2.set_if_neq(if cuadro == 0 {
+        Visibility::Hidden
+    } else {
+        Visibility::Inherited
+    });
+    luz.2.set_if_neq(Visibility::Inherited);
 }
 
 /// Si se puede entrar en las casas: en el Valle, andando, sin nada abierto.
@@ -232,17 +427,44 @@ fn cruzar_la_puerta(
     mapa: Res<MapaDelValle>,
     mut hojas: ResMut<Hojas>,
     mut interiores: ResMut<Interiores>,
-    narrador: Query<(&Transform, &Figura), With<Narrador>>,
+    (mut ademan, mut bitacora): (ResMut<crate::ademanes::Ademan>, ResMut<Bitacora>),
+    (reposos, movimiento): (
+        Res<crate::reposo::Reposos>,
+        Res<crate::interfaz::Movimiento>,
+    ),
+    mut narrador: Query<(&mut Transform, &mut Figura), With<Narrador>>,
 ) {
+    // Con la mano en la puerta: cuando se abre, se pasa.
+    if let Some(mut pasa) = interiores.pasa.take() {
+        let antes = pasa.falta.min(PASO_ADENTRO_S);
+        pasa.falta -= time.delta_secs();
+        if pasa.falta > 0.0 {
+            // Al ceder la hoja, un paso hacia dentro.
+            if pasa.falta <= PASO_ADENTRO_S
+                && let Ok((mut n, _)) = narrador.single_mut()
+            {
+                let paso = pasa.adentro * ((antes - pasa.falta) / PASO_ADENTRO_S);
+                n.translation.x += paso.x;
+                n.translation.y += paso.y;
+            }
+            interiores.pasa = Some(pasa);
+        } else {
+            ademan.soltar();
+            hojas.ir(pasa.hoja, pasa.llega);
+        }
+        return;
+    }
+    let sin_gesto = movimiento.reducido || reposos.parado();
     if !se_anda_por_el_valle(&vista, &perfil, &paneles, &hojas, &juego.partida) {
         interiores.empuje = 0.0;
         return;
     }
-    let Ok((n, figura)) = narrador.single() else {
+    let Ok((mut n, mut figura)) = narrador.single_mut() else {
         return;
     };
     let aqui = a_px(&mapa.0, n.translation.truncate());
     let anda = figura.paso().is_some();
+    let mut abrir = None;
     // En el regreso son casas de otros: el narrador no entra.
     if hojas.actual() == VALLE && !crate::regreso::es(&juego.partida) {
         let entra = puerta_a_mano(&interiores, &mapa.0, aqui).map(|(cuarto, _, hacia, desde)| {
@@ -250,7 +472,8 @@ fn cruzar_la_puerta(
             let rumbo = Vec2::new(figura.rumbo().x, -figura.rumbo().y);
             let (empuja, pisa) = ante_la_puerta(hacia, desde, rumbo);
             let va_a_ella = anda && rumbo.dot(hacia) > 0.25;
-            (cuarto.llegada, anda && empuja, anda && pisa, va_a_ella)
+            let puerta = (cuarto.casa.clone(), cuarto.llegada, hacia, desde);
+            (puerta, anda && empuja, anda && pisa, va_a_ella)
         });
         let (ox, oy) = crate::hojas::ORIGEN_DE_INTERIORES;
         match entra {
@@ -268,19 +491,42 @@ fn cruzar_la_puerta(
                 }
             }
             // Pisar el felpudo yendo hacia la puerta es entrar.
-            Some((llegada, _, true, _)) => {
+            Some((puerta, _, true, _)) => {
                 interiores.empuje = 0.0;
-                hojas.ir(INTERIORES, (llegada.0 - ox, llegada.1 - oy));
+                abrir = Some(puerta);
             }
             // Y andar contra la puerta, también.
-            Some((llegada, true, _, _)) => {
+            Some((puerta, true, _, _)) => {
                 interiores.empuje += time.delta_secs();
                 if interiores.empuje >= EMPUJE_S {
                     interiores.empuje = 0.0;
-                    hojas.ir(INTERIORES, (llegada.0 - ox, llegada.1 - oy));
+                    abrir = Some(puerta);
                 }
             }
             _ => interiores.empuje = 0.0,
+        }
+        if let Some((casa, llegada, hacia, desde)) = abrir {
+            let llega = (llegada.0 - ox, llegada.1 - oy);
+            if sin_gesto {
+                hojas.ir(INTERIORES, llega);
+                return;
+            }
+            let rumbo = Vec2::new(hacia.x, -hacia.y);
+            figura.mirar_hacia(rumbo);
+            let paso = paso_adentro(hacia, desde);
+            let adentro = rumbo * paso.max(0.0);
+            // Con pocos cuadros por segundo, de una zancada ya está dentro
+            // del muro: se le deja ante la hoja.
+            n.translation += (rumbo * paso.min(0.0)).extend(0.0);
+            ademan.abrir_la_puerta(&reposos);
+            bitacora.suena_la_puerta();
+            interiores.puerta = Some((casa, 0.0));
+            interiores.pasa = Some(Pasa {
+                falta: ABRE_S,
+                hoja: INTERIORES,
+                llega,
+                adentro,
+            });
         }
     } else if hojas.actual() == INTERIORES
         && let Some(cuarto) = interiores.cuarto_en(aqui)
@@ -300,9 +546,22 @@ fn cruzar_la_puerta(
                 )
             })
             .unwrap_or_else(|| crate::valle::aparicion(valle, Some("casa_narrador")));
+        let casa = cuarto.casa.clone();
         interiores.recien_salido = true;
         interiores.salio_por_la_puerta = true;
-        hojas.ir(VALLE, fuera);
+        if sin_gesto {
+            hojas.ir(VALLE, fuera);
+            return;
+        }
+        ademan.abrir_la_puerta(&reposos);
+        bitacora.suena_la_puerta();
+        interiores.puerta = Some((casa, 1.0));
+        interiores.pasa = Some(Pasa {
+            falta: SALE_S,
+            hoja: VALLE,
+            llega: fuera,
+            adentro: Vec2::ZERO,
+        });
     }
 }
 
@@ -314,6 +573,7 @@ fn mirar_de_cerca(
     mapa: Res<MapaDelValle>,
     mut juego: ResMut<Juego>,
     mut bitacora: ResMut<Bitacora>,
+    mut ademan: ResMut<crate::ademanes::Ademan>,
     narrador: Query<&Transform, With<Narrador>>,
 ) {
     if !hojas.bajo_techo()
@@ -332,12 +592,13 @@ fn mirar_de_cerca(
         .cosas
         .iter()
         .find(|(_, p)| (p.0 - aqui.0).hypot(p.1 - aqui.1) <= DE_CERCA);
-    if let Some((cosa, _)) = cerca
+    if let Some((cosa, donde)) = cerca
         && let Some(que) = interiores
             .casas
             .mirar(&cuarto.casa, cosa, &mut juego.partida.mundo)
     {
         bitacora.anotar(que.to_owned());
+        ademan.ante(cosa, *donde);
     }
 }
 
@@ -523,7 +784,13 @@ impl Plugin for InterioresPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Interiores::cargar()).add_systems(
             Update,
-            (tender_felpudos, cruzar_la_puerta, mirar_de_cerca, acostarse),
+            (
+                tender_felpudos,
+                asomar_felpudos,
+                (cruzar_la_puerta, mover_la_puerta).chain(),
+                mirar_de_cerca,
+                acostarse,
+            ),
         );
     }
 }
@@ -534,6 +801,17 @@ mod tests {
 
     fn hojas() -> Hojas {
         Hojas::nuevas(crate::valle::cargar_mapa())
+    }
+
+    #[test]
+    fn al_abrir_se_acerca_sin_pasar_del_umbral() {
+        let hacia = Vec2::new(0.0, -1.0);
+        assert_eq!(paso_adentro(hacia, Vec2::new(0.0, 5.0)), PASO_ADENTRO);
+        for y in -30..=30 {
+            let desde = Vec2::new(0.0, y as f32);
+            let queda = DEL_ESCALON_AL_UMBRAL - desde.dot(hacia) - paso_adentro(hacia, desde);
+            assert!(queda >= SIN_PASAR_DEL_UMBRAL);
+        }
     }
 
     #[test]
