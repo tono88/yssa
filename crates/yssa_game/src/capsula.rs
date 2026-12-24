@@ -2613,19 +2613,8 @@ fn lo_que_cuesta(dias: i32) -> String {
 /// pasado en casa mientras.
 fn lo_de_arriba(p: &Partida) -> String {
     let c = capsula();
-    let llave = &p.guion.llave;
-    let tiene_los_cabos = llave
-        .fichas_valle
-        .iter()
-        .chain(&llave.fichas_sala)
-        .all(|f| p.mundo.fichas.contains(f));
-    let paso = if tiene_los_cabos && p.cabos_que_faltan() > 0 {
-        "Contestaron. Atarlo en el cuaderno, con Tab: quién me vio, quién lo enseñó, qué dijeron."
-    } else {
-        c.paso(p).unwrap_or_default()
-    };
     let mut s = c.meta.clone();
-    if !paso.is_empty() {
+    if let Some(paso) = ahora(p) {
         s += &format!("\n» {paso}");
     }
     if !hizo(p, "miro_la_abertura") && !hizo(p, "reviso_la_consola") {
@@ -2635,6 +2624,25 @@ fn lo_de_arriba(p: &Partida) -> String {
         "\nEn casa: {}. En mi reloj, nada.",
         obs::cuanto(c.dias_abajo(p))
     )
+}
+
+/// Lo que toca ahora dentro de la cápsula, dicho; `None` en otro círculo.
+pub(crate) fn ahora(p: &Partida) -> Option<&'static str> {
+    if !capsula().toca(p) {
+        return None;
+    }
+    let llave = &p.guion.llave;
+    let tiene_los_cabos = llave
+        .fichas_valle
+        .iter()
+        .chain(&llave.fichas_sala)
+        .all(|f| p.mundo.fichas.contains(f));
+    if tiene_los_cabos && p.cabos_que_faltan() > 0 {
+        return Some(
+            "Contestaron. Atarlo en el cuaderno, con Tab: quién me vio, quién lo enseñó, qué dijeron.",
+        );
+    }
+    capsula().paso(p)
 }
 
 /// Dónde cae un punto en la pantalla, de -1 a 1, y si está delante.
