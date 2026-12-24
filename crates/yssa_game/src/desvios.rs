@@ -71,6 +71,8 @@ fn tomar_el_desvio(
     if *vista != Vista::Valle
         || crate::valle::leyendo_balance(&vista, &paneles)
         || paneles.cuaderno
+        // En primera persona, cada cosa se decide mirándola.
+        || perfil.en_capsula
         || perfil.ocupado()
         || !pulsadas.una(TECLA)
     {

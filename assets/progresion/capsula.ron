@@ -1,0 +1,190 @@
+// La cápsula del círculo 3 («Tres destellos») jugada como puzle de
+// observación en primera persona: se apunta con la mirada a una cosa y se
+// mira. Mirar cuesta días de abajo; pensar, no.
+//
+// Nada de aquí inventa hechos: cada acción es un descubrimiento que
+// circulo_3.ron ya trae y solo se ofrece cuando el guion la ofrece. Los
+// textos son PROPUESTA de programación, pendientes de que guion los repase.
+//
+// `en` son metros de la cápsula: x a la derecha, y hacia arriba, y hacia la
+// portilla los z negativos. Quien mira está sentado en `ojo`. `radio` es lo
+// que ocupa la cosa a la vista, en grados.
+(
+    circulo: 3,
+    zona: "capsula",
+    ojo: (0.0, 1.75, 0.6),
+    cosas: [
+        // --- los instrumentos ---
+        Cosa(
+            id: "consola", nombre: "La consola", en: (0.0, 1.0, -1.05), radio: 6.0,
+            acciones: [
+                Accion(id: "reviso_la_consola", hacer: "Revisar el canal con Emil"),
+                Accion(id: "mensajes_desordenados", hacer: "Recomponer lo que trajo la baliza"),
+            ],
+            callada: "La consola parpadea, sin nada nuevo.",
+        ),
+        Cosa(
+            id: "contador", nombre: "El contador, y el reloj de mi padre al lado", en: (-0.42, 0.88, -1.1), radio: 4.5,
+            acciones: [Accion(id: "contador_de_la_consola", hacer: "Comparar los dos")],
+            callada: "Uno cuenta días. El otro dice que no ha pasado ni un minuto.",
+        ),
+        Cosa(
+            id: "retorno", nombre: "El control de retorno", en: (0.6, 1.12, -1.03), radio: 4.5,
+            acciones: [Accion(id: "volvio_en_el_proximo_paquete", hacer: "Apretarlo")],
+            callada: "Frío, liso. La mano se queda cerca y no lo toca.",
+        ),
+        Cosa(
+            id: "baliza", nombre: "La baliza de Niko", en: (-0.74, 1.28, -1.25), radio: 6.5,
+            acciones: [Accion(id: "la_lupa", hacer: "Taparla y destaparla con la mano")],
+            callada: "Un destello cada cierto tiempo. Solo sabe decir dónde estoy.",
+        ),
+        Cosa(
+            id: "matriz", nombre: "La matriz de luces", en: (1.02, 1.32, -1.28), radio: 7.5,
+            acciones: [
+                Accion(id: "mostro_uno_dos_tres", hacer: "Encender puntos: uno, luego dos, luego tres"),
+                Accion(id: "mostro_los_primos", hacer: "Otra serie: dos, tres, cinco… y la que sigue"),
+                Accion(id: "repitio_antes_de_tiempo", hacer: "No contesta. Repetir la serie, más rápido"),
+                Accion(id: "siguio_enviando_senales", hacer: "Seguir enviando señales"),
+            ],
+            callada: "Una rejilla de luces apagadas. Emil la puso por si había a quién enseñársela.",
+        ),
+        // --- los rincones ---
+        Cosa(
+            id: "raciones", nombre: "Las raciones", en: (-1.45, 0.75, -0.35), radio: 8.0,
+            acciones: [Accion(id: "comio_una_racion", hacer: "Comer una, despacio")],
+            callada: "Calculadas al gramo. No tengo hambre.",
+        ),
+        Cosa(
+            id: "bajo_el_asiento", nombre: "Debajo del asiento", en: (0.45, 0.14, -0.3), radio: 9.0,
+            acciones: [Accion(id: "guerrero_bajo_el_asiento", hacer: "Mirar lo que hay")],
+            callada: "Ahí siguen el cuaderno de batallas y el guerrero rojo.",
+        ),
+        Cosa(
+            id: "suelo", nombre: "El suelo de la cápsula", en: (-0.55, 0.0, -0.35), radio: 9.0,
+            acciones: [Accion(id: "dos_pasos", hacer: "Levantarse")],
+            callada: "Dos pasos de largo.",
+        ),
+        // --- lo de fuera ---
+        Cosa(
+            id: "abertura", nombre: "Una abertura enorme en la pared del fondo", en: (108.0, 60.0, -490.0), radio: 5.0, fuera: true,
+            acciones: [Accion(id: "miro_la_abertura", hacer: "Girar hacia allí el sensor de aproximación")],
+            callada: "Por ahí se van, uno tras otro.",
+        ),
+        Cosa(
+            id: "pantalla", nombre: "La imagen de la pared", en: (-16.0, 135.0, -488.0), radio: 6.5, fuera: true,
+            acciones: [Accion(id: "miro_la_pantalla_grande", hacer: "Mirarla")],
+            callada: "Una llanura gris. En algún sitio de ella estoy yo.",
+        ),
+        Cosa(
+            id: "ser_oscuro", nombre: "El árbol de la plataforma", en: (-20.0, 21.5, -88.0), radio: 5.0, fuera: true,
+            acciones: [Accion(id: "formacion_nueva", hacer: "Mirar la extremidad que apoya en la meseta")],
+            callada: "Cubiertas oscuras. Es quien hablaba cuando los demás escuchaban.",
+        ),
+    ],
+    // Lo que se busca en todo el círculo y, en cada momento, lo siguiente: se
+    // enseña el primero de la lista que se pueda hacer y no esté hecho.
+    meta: "Que alguien de fuera me vea y conteste.",
+    pasos: [
+        Accion(id: "miro_la_abertura", hacer: "Se están yendo. Mirar por dónde: al fondo hay una abertura."),
+        Accion(id: "reviso_la_consola", hacer: "Escuchar si Emil sigue ahí: la consola, delante de mí."),
+        Accion(id: "busco_a_la_cria", hacer: "Algo pequeño corre entre las hileras. Encontrarlo y no perderlo de vista."),
+        Accion(id: "mensajes_desordenados", hacer: "La baliza trajo mensajes de casa. Recomponerlos en la consola."),
+        Accion(id: "miro_la_pantalla_grande", hacer: "En la pared del fondo hay una imagen. Mirarla."),
+        Accion(id: "irene_senala", hacer: "La cría mira la imagen. Mirar desde donde ella mira y señalar la luz que respira."),
+        Accion(id: "irene_toca_la_pantalla", hacer: "Nadie le hizo caso. Señalar otra vez, con ella, la luz que respira."),
+        Accion(id: "irene_se_queda", hacer: "Una vez más, con ella: encontrar la luz que respira y quedarse quieta."),
+        Accion(id: "la_lupa", hacer: "Un aparato me busca. Tapar la baliza cuando el tubo pase por encima."),
+        Accion(id: "mostro_uno_dos_tres", hacer: "Ya me vio. Que sepa que hay alguien: contar con la matriz de luces."),
+        Accion(id: "mostro_los_primos", hacer: "Ahora algo que no salga por casualidad: la otra serie, en la matriz."),
+        Accion(id: "tres_destellos", hacer: "No tocar nada. Dejarles un hueco para contestar."),
+        Accion(id: "siguio_enviando_senales", hacer: "Todavía puedo elegir: volver con la palanca o seguir con la matriz."),
+    ],
+    // La cría no está quieta: hay que seguirla con la mirada hasta que el
+    // procesador la reconoce. No se pulsa nada.
+    cria: Cria(
+        accion: "busco_a_la_cria", nombre: "Algo pequeño corre entre las hileras",
+        hacer: "Seguirla con la mirada", segundos: 3.0,
+        // Después, delante de la imagen de la pared, se mira con ella.
+        ante_la_imagen: "La cría, delante de la imagen de la pared",
+        con_ella: "Mirar desde donde ella mira",
+    ),
+    // Los mensajes de la baliza, en el orden en que se escribieron. Llegaron
+    // rotos y revueltos (`llego` es el sitio en que se ven): el orden se
+    // saca de los nudos, de quién habla y de lo que cuentan. `antes` es lo
+    // que se piensa al colocar uno al que le falta otro por delante.
+    mensajes: [
+        Mensaje(id: "paquete_nudo_veinte", llego: 3, senas: "Letra de medidas, la de Vera",
+            roto: "«Medición del árbol de Ari. Nudo veinti…» El resto llegó partido. Alrededor, la temperatura del recinto y la carga de las baterías.",
+            antes: ""),
+        Mensaje(id: "paquete_clara_nudos", llego: 1, senas: "Un nudo más alto y otra mano debajo",
+            roto: "«Nudo veintitr…» Y debajo, por primera vez, alguien que no es Emil ni Vera.",
+            antes: "Si es la primera vez que escribe otra persona, antes solo hubo medidas. Falta atar la de Vera."),
+        Mensaje(id: "paquete_edda", llego: 5, senas: "Un nombre delante: «Mi madre»",
+            roto: "Una sola palabra. El canal ya estaba abierto a la familia.",
+            antes: "Mi madre no pudo escribir hasta que alguien abrió el canal. Eso va antes."),
+        Mensaje(id: "paquete_vera_miente", llego: 2, senas: "Vera, y no son medidas",
+            roto: "«Nudo veintisi…» «Holm pregunta cada semana…»",
+            antes: "Hay un nudo más bajo sin atar todavía."),
+        Mensaje(id: "paquete_joel", llego: 7, senas: "Joel",
+            roto: "«Hice el nudo derecho…»",
+            antes: "Joel escribe en el canal de la familia. Falta el mensaje que lo abre."),
+        Mensaje(id: "paquete_ilse", llego: 4, senas: "Ilse",
+            roto: "«Liv preguntó por ti…»",
+            antes: "Ilse escribe en el canal de la familia. Falta el mensaje que lo abre."),
+        Mensaje(id: "paquete_edda_lindero", llego: 9, senas: "Mi madre otra vez, más largo",
+            roto: "«El del lindero está más…»",
+            antes: "Habla del árbol que se ve desde su corredor. Primero tendría que mirarlo yo, por la portilla."),
+        Mensaje(id: "paquete_noa_camina", llego: 6, senas: "Clara, con una imagen",
+            roto: "«Nudo treinta y…» La imagen es un mosaico de manchas.",
+            antes: "Pasa de treinta nudos. Quedan veintes sin atar."),
+        Mensaje(id: "paquete_emil_grafica", llego: 8, senas: "Una curva sin texto",
+            roto: "La señal de la plataforma, tranquila mucho tiempo y de pronto no. Algo a mano en una esquina.",
+            antes: "La curva cubre más semanas de las que llevo atadas. Va después."),
+        Mensaje(id: "paquete_clara_terreno", llego: 11, senas: "Clara, sobre el terreno",
+            roto: "«Nudo treinta y o…» «Ari ya no quiere ir…»",
+            antes: "Es un treinta alto. Falta el otro treinta, el de la imagen."),
+        Mensaje(id: "paquete_emil_holm", llego: 10, senas: "Emil",
+            roto: "«Holm se enteró…»",
+            antes: "Si Holm ya se enteró, esto es de más adelante. Falta un nudo por delante."),
+        Mensaje(id: "paquete_ari_vara", llego: 13, senas: "Letra de quien acaba de aprender",
+            roto: "«…el cordel se acabó.» Escrito sin ayuda y sin querer ayuda.",
+            antes: "Si el cordel se acabó, va después del último nudo. Todavía queda uno."),
+        Mensaje(id: "paquete_pastel", llego: 12, senas: "Clara, sin nudo",
+            roto: "«Ari cumplió…»",
+            antes: "Ya no trae nudo: los nudos se habían acabado. Falta quien lo cuenta."),
+        Mensaje(id: "paquete_clara_sigo", llego: 14, senas: "Clara, tres frases",
+            roto: "«Sigo aquí…»",
+            antes: "Es el último. Antes hay uno sin nudo que no he atado."),
+    ],
+    // Las tres veces de Irene. En cada una hay que encontrar en la imagen la
+    // luz que respira; las demás brillan de otra manera. Sitios de 0 a 1:
+    // de izquierda a derecha y de abajo arriba.
+    veces: [
+        Vez(accion: "irene_senala", hacer: "Señalarla y llamar a mamá", quieta: false, luces: [
+            Luz(en: (0.74, 0.30), brilla: Respira),
+            Luz(en: (0.28, 0.66), brilla: Fija),
+            Luz(en: (0.55, 0.80), brilla: Salta),
+            Luz(en: (0.16, 0.24), brilla: Polvo),
+        ]),
+        Vez(accion: "irene_toca_la_pantalla", hacer: "Darle golpecitos con el dedo, justo encima", quieta: false, luces: [
+            Luz(en: (0.24, 0.42), brilla: Respira),
+            Luz(en: (0.80, 0.72), brilla: Fija),
+            Luz(en: (0.62, 0.22), brilla: Salta),
+            Luz(en: (0.45, 0.70), brilla: Polvo),
+            Luz(en: (0.10, 0.80), brilla: Fija),
+            Luz(en: (0.88, 0.34), brilla: Salta),
+        ]),
+        Vez(accion: "irene_se_queda", hacer: "No decir nada. Quedarse", quieta: true, luces: [
+            Luz(en: (0.60, 0.62), brilla: Respira),
+            Luz(en: (0.20, 0.30), brilla: Fija),
+            Luz(en: (0.36, 0.78), brilla: Salta),
+            Luz(en: (0.84, 0.24), brilla: Polvo),
+        ]),
+    ],
+    // Lo que se piensa al señalar una luz que no es.
+    no_es: (
+        fija: "Ésa brilla siempre igual. Es un reflejo.",
+        salta: "Ésa salta cuando quiere. Es el aparato, que chisporrotea.",
+        polvo: "Ésa se va flotando. Es polvo.",
+    ),
+)

@@ -200,6 +200,29 @@ Los signos, las muestras y las palabras son propuesta de programación,
 pendientes de guion. En el libro un nombre son varios símbolos; aquí cada
 palabra es un signo.
 
+## Mirar desde la cápsula (`capsula.ron`)
+
+El círculo 3 en primera persona. Lo leen `yssa_core::observacion` (las reglas) y
+`capsula.rs` (lo que se ve). Todas las `acciones` son descubrimientos de
+`circulo_3.ron`, y una prueba exige que no falte ninguno: si guion añade uno,
+hay que darle aquí una cosa que mirar.
+
+- `cosas`: a qué se apunta, dónde está (metros desde el suelo de la cápsula) y
+  qué acciones ofrece, en orden; `callada` es lo que se piensa si no hay nada.
+- `cria`: se la sigue con la mirada unos segundos; después se mira desde ella.
+- `mensajes`: los paquetes de la baliza en el orden en que se escribieron. Se
+  atan en ese orden en la hoja de la consola; equivocarse no cuesta y dice
+  (`antes`) en qué fijarse. Leerlos cuesta lo que diga el guion.
+- `veces`: las tres de Irene. Una luz respira y las demás no; `no_es` es lo que
+  se piensa de cada una. La tercera vez no se pulsa nada.
+- La lupa pide tapar la baliza cuando el tubo pasa por encima; la matriz, mandar
+  la serie a toques y dejar un silencio; la respuesta, no tocar nada.
+- La palanca de volver avisa la primera vez y solo la segunda vuelve. Aquí no se
+  usa la X de `desvios.rs`: cada cosa se decide mirándola.
+
+Los textos de `capsula.ron` y los que piensa el narrador en `capsula.rs` son
+propuesta de programación, pendientes de guion.
+
 ## Lo que no tiene vuelta en la cápsula
 
 En los círculos 3 a 5, la acción que dispara ella sola una `rama` del guion
