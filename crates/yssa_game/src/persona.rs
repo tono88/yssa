@@ -21,7 +21,11 @@ impl Plugin for PersonaPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Piezas>().add_systems(
             Update,
-            (animar, revelar, parpadear, disfrazar)
+            (
+                // Son cientos de piezas: a ras de mapa nadie las ve.
+                (animar, revelar, parpadear).chain().run_if(se_ve_la_sala),
+                disfrazar,
+            )
                 .chain()
                 .after(crate::camara::colocar_camara),
         );
@@ -536,6 +540,10 @@ impl Command for SpawnPersona {
 fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
+}
+
+fn se_ve_la_sala(altura: Res<crate::camara::Altura>) -> bool {
+    altura.s > 0.0
 }
 
 /// La velocidad del tiempo humano decide cuánto se mueven.

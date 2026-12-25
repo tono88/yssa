@@ -503,7 +503,7 @@ fn mecer(
     mapa: Res<MapaDelValle>,
     narrador: Query<&Transform, (With<Narrador>, Without<Mata>)>,
     gente: Query<&crate::vecindario::Personaje>,
-    mut matas: Query<(&mut Transform, &mut Mata)>,
+    mut matas: Query<(&mut Transform, &mut Mata, &ViewVisibility)>,
     mut entre_matas: ResMut<EntreMatas>,
 ) {
     // Con el movimiento reducido las matas se quedan como las deja el aire.
@@ -520,8 +520,9 @@ fn mecer(
     let narrador = narrador.iter().next().and(pasan.last().copied());
     let mut roza = false;
     let k = (time.delta_secs() * 9.0).min(1.0);
-    for (mut tr, mut mata) in &mut matas {
-        if mata.cede == 0.0 {
+    for (mut tr, mut mata, a_la_vista) in &mut matas {
+        // Las que no se ven no se mecen: son casi todas.
+        if mata.cede == 0.0 || !a_la_vista.get() {
             continue;
         }
         roza |=

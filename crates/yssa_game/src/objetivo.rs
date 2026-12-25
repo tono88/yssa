@@ -520,6 +520,8 @@ fn crear(
                 position_type: PositionType::Absolute,
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
+                left: Val::ZERO,
+                top: Val::ZERO,
                 width: Val::Px(ANCHO_DE_LA_SENAL),
                 ..default()
             },
@@ -716,11 +718,11 @@ fn senalar(
     ventana: Query<&Window>,
     camara: Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
     narrador: Query<&GlobalTransform, With<Narrador>>,
-    mut senal: Query<(&mut Node, &mut Visibility), With<Senal>>,
+    mut senal: Query<(&mut UiTransform, &mut Visibility), With<Senal>>,
     mut rotulo: Query<&mut Visibility, (With<RotuloDeSenal>, Without<Senal>)>,
     mut letra: Query<&mut Text, With<LetraDeSenal>>,
 ) {
-    let Ok((mut nodo, mut visible)) = senal.single_mut() else {
+    let Ok((mut puesta, mut visible)) = senal.single_mut() else {
         return;
     };
     let destino = objetivo
@@ -764,9 +766,12 @@ fn senalar(
     } else {
         (time.elapsed_secs() * 2.4).sin() * 5.0
     };
-    nodo.left = Val::Px(p.x - ANCHO_DE_LA_SENAL / 2.0);
-    // Encima del sitio, sin taparlo.
-    nodo.top = Val::Px(p.y - LADO_DE_LA_SENAL - 8.0 + late);
+    // Encima del sitio, sin taparlo. Se corre ya colocada: mover su nodo
+    // obligaría a medir toda la interfaz en cada cuadro.
+    puesta.translation = Val2::px(
+        p.x - ANCHO_DE_LA_SENAL / 2.0,
+        p.y - LADO_DE_LA_SENAL - 8.0 + late,
+    );
     visible.set_if_neq(Visibility::Inherited);
     if let Ok(mut r) = rotulo.single_mut() {
         r.set_if_neq(if fuera {

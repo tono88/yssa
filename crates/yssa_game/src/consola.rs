@@ -7,12 +7,15 @@
 //! misma ventana, los mismos límites de la tarjeta, los botones en los
 //! rótulos y un mando que se lee del archivo `YSSA_MANDO`.
 
+use std::time::Instant;
+
 use bevy::app::PluginGroupBuilder;
 use bevy::asset::{AssetEventSystems, RenderAssetUsages};
+use bevy::ecs::schedule::{Schedules, SingleThreadedExecutor};
 use bevy::log::{DEFAULT_FILTER, LogPlugin};
 use bevy::prelude::*;
-use bevy::render::RenderPlugin;
 use bevy::render::settings::{Backends, WgpuLimits, WgpuSettings, WgpuSettingsPriority};
+use bevy::render::{RenderApp, RenderPlugin};
 use bevy::window::WindowResolution;
 
 /// La pantalla en la mano. En el dock la consola la amplía.
@@ -82,9 +85,103 @@ impl Plugin for ConsolaPlugin {
             app.add_systems(First, prueba::leer_el_mando);
         }
         if como_consola() {
-            app.add_systems(PostUpdate, soltar_la_copia.after(AssetEventSystems));
+            app.add_systems(PostUpdate, soltar_la_copia.after(AssetEventSystems))
+                .init_resource::<Marcha>()
+                .add_systems(First, |mut m: ResMut<Marcha>| {
+                    m.empieza = Some(Instant::now());
+                })
+                .add_systems(Last, (alisar_solo_en_3d, apuntar_la_marcha));
         }
     }
+
+    fn finish(&self, app: &mut App) {
+        if !como_consola() {
+            return;
+        }
+        en_fila(app.main_mut());
+        if let Some(pintor) = app.get_sub_app_mut(RenderApp) {
+            en_fila(pintor);
+        }
+    }
+}
+
+/// Los sistemas, uno detrás de otro. Son cientos y casi todos muy cortos: en
+/// los tres núcleos de la consola cuesta más repartirlos que hacerlos. El
+/// juego y lo que lo pinta siguen yendo a la vez, cada uno en su hilo.
+fn en_fila(app: &mut SubApp) {
+    let mut planes = app.world_mut().resource_mut::<Schedules>();
+    for (_, plan) in planes.iter_mut() {
+        plan.set_executor(SingleThreadedExecutor::new());
+    }
+}
+
+/// Alisar los bordes cuesta cuatro veces cada capa que se pinta. Lo pintado a
+/// mano ya trae los bordes suaves: solo hace falta con lo que tiene bulto.
+/// Todas las cámaras van igual, porque pintan en la misma pantalla.
+fn alisar_solo_en_3d(
+    en_3d: Query<&Camera, With<Camera3d>>,
+    mut camaras: Query<&mut Msaa, With<Camera>>,
+) {
+    let quiere = if en_3d.iter().any(|c| c.is_active) {
+        Msaa::Sample4
+    } else {
+        Msaa::Off
+    };
+    for mut m in &mut camaras {
+        m.set_if_neq(quiere);
+    }
+}
+
+/// Cada cuánto se apunta en el registro cómo va el juego.
+const MARCHA_CADA: f32 = 10.0;
+
+/// Cómo va el juego, para el registro: desde fuera de la consola no se ve
+/// otra cosa.
+#[derive(Resource, Default)]
+struct Marcha {
+    empieza: Option<Instant>,
+    desde: Option<Instant>,
+    anterior: Option<Instant>,
+    cuadros: u32,
+    logica: f32,
+    peor: f32,
+}
+
+fn apuntar_la_marcha(mut m: ResMut<Marcha>, camaras: Query<&Camera>) {
+    let ahora = Instant::now();
+    let desde = *m.desde.get_or_insert(ahora);
+    if let Some(e) = m.empieza {
+        m.logica += (ahora - e).as_secs_f32();
+    }
+    if let Some(a) = m.anterior.replace(ahora) {
+        m.peor = m.peor.max((ahora - a).as_secs_f32());
+    }
+    m.cuadros += 1;
+    let paso = (ahora - desde).as_secs_f32();
+    if paso < MARCHA_CADA {
+        return;
+    }
+    #[cfg(target_os = "horizon")]
+    let (pedida, toda) = horizon::memoria();
+    #[cfg(not(target_os = "horizon"))]
+    let (pedida, toda) = (0, 0);
+    let ordenes: Vec<_> = camaras
+        .iter()
+        .filter(|c| c.is_active)
+        .map(|c| c.order)
+        .collect();
+    info!(
+        "{:.1} cuadros por segundo; el peor, {:.0} ms; la lógica, {:.1} ms; \
+         cámaras {ordenes:?}; memoria {pedida} de {toda} MB",
+        m.cuadros as f32 / paso,
+        m.peor * 1000.0,
+        m.logica * 1000.0 / m.cuadros as f32,
+    );
+    *m = Marcha {
+        desde: Some(ahora),
+        anterior: Some(ahora),
+        ..default()
+    };
 }
 
 /// Los dibujos que el juego lee punto a punto, para saber si tapan al
@@ -184,18 +281,12 @@ mod horizon {
     /// Cada cuántos cuadros se asegura el registro en la tarjeta.
     const REGISTRO_CADA: u32 = 300;
 
-    /// Cómo va la consola, para el registro: es lo único que se ve de ella
-    /// desde fuera.
-    fn apuntar_como_va(cuadros: u32, desde: std::time::Instant) {
+    /// Lo que el juego tiene pedido y todo lo que le dan, en MB.
+    pub(super) fn memoria() -> (u64, u64) {
         let (mut pedida, mut toda) = (0, 0);
         // SAFETY: son dos números que el puente solo escribe.
         unsafe { yssa_memoria(&mut pedida, &mut toda) };
-        info!(
-            "cuadro {cuadros}: {:.1} por segundo, memoria {} de {} MB",
-            REGISTRO_CADA as f32 / desde.elapsed().as_secs_f32(),
-            pedida >> 20,
-            toda >> 20,
-        );
+        (pedida >> 20, toda >> 20)
     }
 
     /// Arranca el juego y no vuelve hasta que se cierra.
@@ -290,7 +381,6 @@ mod horizon {
             .expect("no hay ventana principal");
         let mut con_foco = true;
         let mut cuadros = 0u32;
-        let mut desde = std::time::Instant::now();
         while yssa_sigue() != 0 {
             let foco = yssa_con_foco() != 0;
             if foco != con_foco {
@@ -320,10 +410,6 @@ mod horizon {
             cuadros = cuadros.wrapping_add(1);
             if cuadros == 1 {
                 info!("primer cuadro dibujado");
-            }
-            if cuadros.is_multiple_of(REGISTRO_CADA) {
-                apuntar_como_va(cuadros, desde);
-                desde = std::time::Instant::now();
             }
             if cuadros < 5 || cuadros.is_multiple_of(REGISTRO_CADA) {
                 yssa_guardar_registro();
