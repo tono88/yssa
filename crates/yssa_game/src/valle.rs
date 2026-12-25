@@ -916,6 +916,12 @@ impl Figura {
         self.rumbo
     }
 
+    /// Si lleva las teclas de andar apretadas, aunque un muro no le deje
+    /// avanzar.
+    pub(crate) fn quiere_andar(&self) -> bool {
+        self.andando
+    }
+
     /// Cuántas veces ha apoyado un pie desde que echó a andar.
     pub fn paso(&self) -> Option<u32> {
         self.avanza

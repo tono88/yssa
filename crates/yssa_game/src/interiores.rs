@@ -305,11 +305,14 @@ fn lo_vuelve_a_meter(angulo: f32, rumbo: Vec2) -> bool {
 fn ante_la_puerta(hacia: Vec2, desde: Vec2, rumbo: Vec2) -> (bool, bool) {
     // Empujar es andar contra la hoja de la puerta, no contra la pared de
     // al lado: quien pasa junto a la casa sigue de largo.
-    let enfrente = desde.perp_dot(hacia).abs() <= ANCHO_DE_LA_PUERTA / 2.0;
+    let al_lado = desde.perp_dot(hacia).abs();
+    let enfrente = al_lado <= ANCHO_DE_LA_PUERTA / 2.0;
     let empuja = enfrente && rumbo.dot(hacia) > 0.6;
     // Pasar por encima del felpudo de largo no es entrar: hay que pisarlo
     // yendo hacia la casa.
-    let pisa = desde.length() <= SOBRE_EL_FELPUDO && rumbo.dot(hacia) > 0.25;
+    let encima = desde.length() <= SOBRE_EL_FELPUDO
+        || (al_lado <= FELPUDO.x / 2.0 && desde.dot(hacia) >= -FELPUDO.y / 2.0);
+    let pisa = encima && rumbo.dot(hacia) > 0.25;
     (empuja, pisa)
 }
 
@@ -609,7 +612,8 @@ fn cruzar_la_puerta(
         return;
     };
     let aqui = a_px(&mapa.0, n.translation.truncate());
-    let anda = figura.paso().is_some();
+    // Contra la hoja no se avanza, pero se empuja.
+    let anda = figura.quiere_andar();
     // Quien sale sin soltar el paso no se mete en la casa de enfrente.
     let sigue = interiores
         .de_salida
@@ -1356,6 +1360,16 @@ mod tests {
     /// por segundo y sin el gesto de abrir.
     struct Paseo(App);
 
+    /// La tecla que lleva a una puerta que mira hacia `(dx, dy)`.
+    fn hacia_la_puerta(dx: f32, dy: f32) -> KeyCode {
+        match (dx.abs() > dy.abs(), dx > 0.0, dy > 0.0) {
+            (true, true, _) => KeyCode::KeyA,
+            (true, false, _) => KeyCode::KeyD,
+            (false, _, true) => KeyCode::KeyW,
+            (false, _, false) => KeyCode::KeyS,
+        }
+    }
+
     impl Paseo {
         fn nuevo() -> Paseo {
             use bevy::time::TimeUpdateStrategy::ManualDuration;
@@ -1474,12 +1488,7 @@ mod tests {
                     de_frente
                 },
             );
-            let entra = match (dx.abs() > dy.abs(), dx > 0.0, dy > 0.0) {
-                (true, true, _) => KeyCode::KeyA,
-                (true, false, _) => KeyCode::KeyD,
-                (false, _, true) => KeyCode::KeyW,
-                (false, _, false) => KeyCode::KeyS,
-            };
+            let entra = hacia_la_puerta(dx, dy);
             let mut dentro = None;
             for _ in 0..30 {
                 p.pulsar(&[entra], 0.1);
@@ -1508,6 +1517,61 @@ mod tests {
         }
         assert!(casas > 60, "{casas}");
         assert_eq!(al_borde, 4);
+    }
+
+    #[test]
+    fn empujando_desde_un_lado_del_escalon_tambien_se_abre() {
+        let valle = crate::valle::cargar_mapa();
+        let interiores = Interiores::cargar();
+        let mut p = Paseo::nuevo();
+        let mut probadas = 0;
+        for puerta in &valle.datos.puertas {
+            let (dx, dy) = (puerta.angulo.cos(), puerta.angulo.sin());
+            for lado in [-17.0_f32, -14.0, 14.0, 17.0] {
+                let aqui = (puerta.x - lado * dy, puerta.y + lado * dx);
+                // Junto a la casa hay sitios que no se pisan o que son de otra.
+                let suya = puerta_a_mano(&interiores, &valle, aqui)
+                    .is_some_and(|(cuarto, ..)| cuarto.casa == puerta.zona);
+                if !suya || !valle.caminable(aqui.0, aqui.1) {
+                    continue;
+                }
+                // Fuera del felpudo solo se abre si la pared no deja seguir.
+                if lado.abs() > 15.0 && valle.caminable(aqui.0 - 10.0 * dx, aqui.1 - 10.0 * dy) {
+                    continue;
+                }
+                p.poner((1040.0, 1500.0));
+                p.pulsar(&[], 0.1);
+                p.callar();
+                p.poner(aqui);
+                for _ in 0..10 {
+                    p.pulsar(&[hacia_la_puerta(dx, dy)], 0.1);
+                    p.callar();
+                    if p.casa().is_some() {
+                        break;
+                    }
+                }
+                // Desde fuera del felpudo cabe resbalar por la esquina y seguir
+                // de largo, pero no quedarse ahí empujando.
+                let ahora = p.aqui();
+                let sigue_de_largo = lado.abs() > 15.0
+                    && p.casa().is_none()
+                    && (ahora.0 - aqui.0).hypot(ahora.1 - aqui.1) > 30.0;
+                assert!(
+                    sigue_de_largo || p.casa().as_ref() == Some(&puerta.zona),
+                    "{} desde {aqui:?}",
+                    puerta.zona
+                );
+                probadas += 1;
+                // De vuelta a la calle, sin pasar por la puerta.
+                p.soltar();
+                p.0.world_mut()
+                    .resource_mut::<Hojas>()
+                    .ir(VALLE, (1040.0, 1500.0));
+                p.soltar();
+                assert_eq!(p.casa(), None);
+            }
+        }
+        assert!(probadas > 80, "{probadas}");
     }
 
     #[test]
