@@ -435,10 +435,8 @@ pub(crate) fn traer_las_hojas(
                     hoja.puesta = None;
                     hoja.lista = false;
                 }
-                (Some(imagen), true) if !hoja.lista => {
-                    if assets.is_loaded(imagen) {
-                        hoja.lista = true;
-                    }
+                (Some(imagen), true) if !hoja.lista && assets.is_loaded(imagen) => {
+                    hoja.lista = true;
                 }
                 _ => {}
             }
@@ -709,6 +707,29 @@ pub fn hacer_vida(
     }
 }
 
+fn aclarar(sprite: &mut Mut<Sprite>, alfa: f32) {
+    if sprite.color.alpha() != alfa {
+        sprite.color.set_alpha(alfa);
+    }
+}
+
+fn volver(sprite: &mut Mut<Sprite>, en_espejo: bool) {
+    if sprite.flip_x != en_espejo {
+        sprite.flip_x = en_espejo;
+    }
+}
+
+fn pasar_a(sprite: &mut Mut<Sprite>, celda: usize) {
+    if sprite
+        .texture_atlas
+        .as_ref()
+        .is_some_and(|a| a.index != celda)
+        && let Some(atlas) = &mut sprite.texture_atlas
+    {
+        atlas.index = celda;
+    }
+}
+
 /// Pone cada dibujo donde está su dueño, con la pose que le toca.
 pub fn dibujar_a_la_gente(
     time: Res<Time>,
@@ -748,16 +769,20 @@ pub fn dibujar_a_la_gente(
         if cuerpo.presencia <= 0.0 {
             continue;
         }
-        tr.translation = a_mundo(&mapa.0, cuerpo.pos).extend(z_de_pie(cuerpo.pos.1));
+        // Quien está quieto no escribe nada: así no se vuelve a preparar.
+        let sitio = a_mundo(&mapa.0, cuerpo.pos).extend(z_de_pie(cuerpo.pos.1));
+        if tr.translation != sitio {
+            tr.translation = sitio;
+        }
         let alza = alza_en(cuerpo.pos);
         for hijo in hijos.iter() {
             if let Ok((mut sprite, mut t)) = sombras.get_mut(hijo) {
-                sprite
-                    .color
-                    .set_alpha(FUERZA_SOMBRA * cuerpo.presencia * se_ve);
-                t.translation.y = alza + SOMBRA_Y;
-                t.translation.x = corrida;
-                t.scale.x = estirada;
+                aclarar(&mut sprite, FUERZA_SOMBRA * cuerpo.presencia * se_ve);
+                let sitio = Vec3::new(corrida, alza + SOMBRA_Y, t.translation.z);
+                if t.translation != sitio || t.scale.x != estirada {
+                    t.translation = sitio;
+                    t.scale.x = estirada;
+                }
                 continue;
             }
             let Ok((mut sprite, mut t, mut v, reposo, andando, hoja)) = dibujos.get_mut(hijo)
@@ -766,18 +791,22 @@ pub fn dibujar_a_la_gente(
             };
             // Hasta que llega su hoja no se le ve: sin ella sería un cuadro blanco.
             v.set_if_neq(ver(andando == cuerpo.anda && hoja.is_none_or(|h| h.lista)));
-            sprite.color.set_alpha(cuerpo.presencia);
-            t.translation.y = alza;
+            aclarar(&mut sprite, cuerpo.presencia);
+            if t.translation.y != alza {
+                t.translation.y = alza;
+            }
+            if andando && !cuerpo.anda {
+                continue;
+            }
             if andando {
-                sprite.flip_x = cuerpo.mirada.en_espejo(p.quien);
-                if let Some(atlas) = &mut sprite.texture_atlas {
-                    let paso = 1 + crate::andar::cuadro_del_paso(
-                        cuerpo.andado,
-                        PX_POR_CUADRO * 4.0,
-                        crate::andar::TIEMPOS_DEL_PASO,
-                    );
-                    atlas.index = crate::andar::celda(p.quien, cuerpo.mirada.vista, paso);
-                }
+                volver(&mut sprite, cuerpo.mirada.en_espejo(p.quien));
+                let paso = 1 + crate::andar::cuadro_del_paso(
+                    cuerpo.andado,
+                    PX_POR_CUADRO * 4.0,
+                    crate::andar::TIEMPOS_DEL_PASO,
+                );
+                let celda = crate::andar::celda(p.quien, cuerpo.mirada.vista, paso);
+                pasar_a(&mut sprite, celda);
             }
             // Los vecinos no tienen tiras de reposo: de pie, respiran y miran
             // hacia donde iban.
@@ -785,13 +814,9 @@ pub fn dibujar_a_la_gente(
                 && hoja.is_some_and(|h| h.lista)
                 && crate::andar::tiene_todas_las_vistas(p.quien)
             {
-                sprite.flip_x = cuerpo.mirada.en_espejo(p.quien);
+                volver(&mut sprite, cuerpo.mirada.en_espejo(p.quien));
                 let celda = crate::andar::celda(p.quien, cuerpo.mirada.vista, 0);
-                if let Some(atlas) = &mut sprite.texture_atlas
-                    && atlas.index != celda
-                {
-                    atlas.index = celda;
-                }
+                pasar_a(&mut sprite, celda);
                 let aire = (time.elapsed_secs() * 1.7 + p.quien.len() as f32 * 1.3).sin();
                 t.scale.y = ESCALA_DE_ANDAR * (1.0 + 0.008 * aire);
             }
