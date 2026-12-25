@@ -615,11 +615,13 @@ fn cruzar_la_puerta(
     // Contra la hoja no se avanza, pero se empuja.
     let anda = figura.quiere_andar();
     // Quien sale sin soltar el paso no se mete en la casa de enfrente.
-    let sigue = interiores
-        .de_salida
-        .take()
-        .and_then(|s| s.sigue(anda, figura.rumbo()));
-    interiores.de_salida = sigue;
+    if let Some(sale) = interiores.de_salida.take() {
+        interiores.de_salida = sale.sigue(anda, figura.rumbo());
+        if interiores.de_salida.is_none() {
+            // Soltó la tecla o se dio la vuelta: si va a la puerta, quiere entrar.
+            interiores.recien_salido = false;
+        }
+    }
     let mut abrir = None;
     // En el regreso son casas de otros: el narrador no entra.
     if hojas.actual() == VALLE && !crate::regreso::es(&juego.partida) {
@@ -1572,6 +1574,35 @@ mod tests {
             }
         }
         assert!(probadas > 80, "{probadas}");
+    }
+
+    #[test]
+    fn tras_salir_se_suelta_la_tecla_y_se_puede_volver_a_entrar() {
+        let mut p = Paseo::nuevo();
+        p.poner((1040.0, 1500.0));
+        p.pulsar(&[], 0.1);
+        p.poner((2526.0, 2191.0));
+        p.pulsar(&[KeyCode::KeyW], 0.5);
+        p.callar();
+        assert_eq!(p.casa().as_deref(), Some("caseta_bomba_vieja"));
+        p.soltar();
+        // Fuera no hay sitio para alejarse: el ribazo está a un paso.
+        p.pulsar(&[KeyCode::KeyS], 4.0);
+        p.callar();
+        assert_eq!(p.casa(), None);
+        p.soltar();
+        p.pulsar(&[KeyCode::KeyW], 1.0);
+        assert_eq!(p.casa().as_deref(), Some("caseta_bomba_vieja"));
+        // Y dándose la vuelta de golpe, sin pararse, también.
+        p.soltar();
+        p.pulsar(&[KeyCode::KeyS], 3.0);
+        p.callar();
+        assert_eq!(p.casa(), None);
+        p.0.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .release_all();
+        p.pulsar(&[KeyCode::KeyW], 1.0);
+        assert_eq!(p.casa().as_deref(), Some("caseta_bomba_vieja"));
     }
 
     #[test]
