@@ -585,7 +585,7 @@ fn cruzar_la_puerta(
         });
         // Mientras alguien le habla, espera ante la hoja, sin colarse por ella.
         if dialogo.a_medias_con().is_some()
-            && let Some(((_, _, hacia, desde), _, _, true)) = &entra
+            && let Some(((_, _, hacia, desde), ..)) = &entra
         {
             let atras = Vec2::new(hacia.x, -hacia.y) * de_mas(*hacia, *desde);
             n.translation -= atras.extend(0.0);
