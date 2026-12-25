@@ -52,7 +52,7 @@ const DERIVA: f32 = 0.03;
 const DERIVA_CRECE: f32 = 0.0035;
 const DERIVA_TOPE: f32 = 0.2;
 /// Ningún roce dura más: a esta hora se queda fuera.
-const DURA_COMO_MUCHO: f32 = 100.0;
+const DURA_COMO_MUCHO: f32 = 70.0;
 /// El polvo va a donde el narrador estaba hace este rato.
 pub const RETRASO_S: f32 = 0.9;
 const PASO_DE_LA_ESTELA: f32 = 0.05;
