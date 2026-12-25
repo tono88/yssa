@@ -10,6 +10,8 @@ use bevy::prelude::*;
 use yssa_core::guion::{self, Guion, Mundo};
 use yssa_core::partida::Partida;
 
+use crate::cinematicas::Cuando;
+use crate::portada::Portada;
 use crate::valle::{Bitacora, Dialogo, Juego, Paneles, Vista};
 
 /// Los guiones van dentro del ejecutable, como el mapa.
@@ -238,6 +240,7 @@ fn seguir_la_trama(
     mut juego: ResMut<Juego>,
     mut paneles: ResMut<Paneles>,
     mut bitacora: ResMut<Bitacora>,
+    mut cine: ResMut<Portada>,
 ) {
     // Quien pasa el final de largo a fuerza de Enter aún puede volver
     // mientras lee la portada del otro ciclo.
@@ -282,6 +285,10 @@ fn seguir_la_trama(
         return;
     }
     if let Some(nombre) = final_alcanzado(&juego.partida.mundo) {
+        // El final del libro se ve antes de leerse.
+        if juego.partida.guion.circulo == ULTIMO && !cine.ya_tapa(Cuando::AlFinal) {
+            return;
+        }
         trama.en_el_final = true;
         let se_puede_volver = trama.antes.is_some();
         paneles.leer_a_pantalla_limpia(pagina_del_final(nombre, &juego.partida, se_puede_volver));
@@ -290,6 +297,10 @@ fn seguir_la_trama(
     let p = &juego.partida;
     if p.abrio_el_siguiente() && p.guion.circulo < ULTIMO {
         let siguiente = p.guion.circulo + 1;
+        // El cambio ocurre debajo del vapor de su cinemática.
+        if !cine.ya_tapa(Cuando::AlPasarA(siguiente)) {
+            return;
+        }
         let mut nueva = p.clone().pasar_a(leer(siguiente));
         crate::objetivo::dar_por_vista(&mut nueva);
         paneles.leer_a_pantalla_limpia(portada(&nueva.guion));
@@ -359,6 +370,7 @@ mod tests {
                 partida: Partida::nueva(guion_de(circulo, &mundo), mundo, 7),
             })
             .init_resource::<crate::teclas::Pulsadas>()
+            .init_resource::<Portada>()
             .add_systems(Update, (apartar_lo_de_antes, seguir_la_trama).chain());
         app
     }

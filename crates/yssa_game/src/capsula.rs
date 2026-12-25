@@ -2064,7 +2064,7 @@ fn a_tirones(i: u8, t: f32) -> Vec2 {
 fn dibujar(
     time: Res<Time<Real>>,
     juego: Res<Juego>,
-    movimiento: Res<Movimiento>,
+    (movimiento, portada): (Res<Movimiento>, Res<crate::portada::Portada>),
     pinturas: Option<Res<Pinturas>>,
     mut cabina: ResMut<Cabina>,
     mut raiz: Query<&mut Visibility, (With<Escena>, Without<Parte>, Without<DelTronco>)>,
@@ -2095,8 +2095,10 @@ fn dibujar(
     let Ok((mut cam, mut donde, mut lente)) = camara.single_mut() else {
         return;
     };
-    if cam.is_active != c.activa {
-        cam.is_active = c.activa;
+    // Con una cinemática delante no hace falta pintar la sala.
+    let pinta = c.activa && !portada.tapa_el_mapa();
+    if cam.is_active != pinta {
+        cam.is_active = pinta;
     }
     let (Some(pinturas), true) = (pinturas, c.activa) else {
         return;
