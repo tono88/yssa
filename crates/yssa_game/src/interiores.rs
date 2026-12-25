@@ -95,9 +95,24 @@ pub(crate) struct Cuarto {
     cosas: Vec<(String, (f32, f32))>,
     /// Cada mueble: su recuadro y la y del suelo en la que se apoya.
     muebles: Vec<(f32, f32, f32, f32, f32)>,
+    /// Un sitio del guion que está dentro de esta casa (la sala de la
+    /// carpintería), y dónde se pone quien esté en él.
+    #[serde(default)]
+    anexo: Option<(String, (f32, f32))>,
 }
 
 impl Cuarto {
+    /// Si estar en esa zona es estar en este cuarto.
+    pub(crate) fn es_de(&self, zona: &str) -> bool {
+        yssa_core::casas::casa_de(zona) == self.casa
+    }
+
+    /// Dónde se pone quien está en esa parte de la casa, si es una aparte.
+    pub(crate) fn sitio_del_anexo(&self, zona: &str) -> Option<(f32, f32)> {
+        let (anexo, sitio) = self.anexo.as_ref()?;
+        (anexo == zona).then_some(*sitio)
+    }
+
     /// Si un punto cae en este cuarto (con su pared y su escalón).
     pub(crate) fn tiene(&self, (x, y): (f32, f32)) -> bool {
         let (x0, y0, x1, y1) = self.suelo;
@@ -228,6 +243,7 @@ impl Interiores {
             mover(&mut c.salida);
             c.sitios.iter_mut().for_each(|(_, p)| mover(p));
             c.cosas.iter_mut().for_each(|(_, p)| mover(p));
+            c.anexo.iter_mut().for_each(|(_, p)| mover(p));
         }
         Interiores {
             casas,
@@ -1181,7 +1197,9 @@ mod tests {
             for p in puntos {
                 assert!(dentro.caminable(p.0, p.1), "{}: {p:?}", casa.id);
                 assert_eq!(
-                    dentro.zona_en(p.0, p.1).map(|z| z.id.as_str()),
+                    dentro
+                        .zona_en(p.0, p.1)
+                        .map(|z| yssa_core::casas::casa_de(&z.id)),
                     Some(casa.id.as_str())
                 );
                 assert!(cuarto.tiene(p));
@@ -1655,6 +1673,109 @@ mod tests {
             se_planta(&mut p, Vec::new());
             p.soltar();
         }
+    }
+
+    #[test]
+    fn la_hora_del_silencio_se_pasa_dentro_junto_a_la_silla() {
+        let mut p = Paseo::nuevo();
+        p.poner((1040.0, 1500.0));
+        p.pulsar(&[], 0.1);
+        p.poner((1094.0, 2060.0));
+        for _ in 0..30 {
+            p.pulsar(&[KeyCode::KeyS], 0.1);
+            p.callar();
+            if p.casa().is_some() {
+                break;
+            }
+        }
+        assert_eq!(p.casa().as_deref(), Some("carpinteria"));
+        let hizo = |p: &Paseo| {
+            let mundo = &p.0.world().resource::<Juego>().partida.mundo;
+            mundo.hechos.contains("hora_del_silencio")
+        };
+        // A la puerta, el objetivo ya no manda salir: es ahí dentro.
+        let zona = |p: &Paseo| p.0.world().resource::<Juego>().partida.mundo.zona.clone();
+        assert_eq!(zona(&p).as_deref(), Some("carpinteria"));
+        let hojas = p.0.world().resource::<Hojas>();
+        assert!(
+            hojas
+                .en_esta_casa(Some("carpinteria"), "carpinteria_sala")
+                .is_some()
+        );
+        assert!(
+            hojas
+                .en_esta_casa(Some("carpinteria"), "archivo_tercer_sotano")
+                .is_none()
+        );
+        p.soltar();
+        for _ in 0..20 {
+            p.pulsar(&[KeyCode::KeyA], 0.1);
+            if zona(&p).as_deref() == Some("carpinteria_sala") {
+                break;
+            }
+        }
+        p.soltar();
+        assert_eq!(zona(&p).as_deref(), Some("carpinteria_sala"));
+        assert!(!hizo(&p));
+        p.callar();
+        p.pulsar(&[], 17.0);
+        // El reloj del guion lo mira al pasar el tiempo.
+        p.0.world_mut()
+            .resource_mut::<Juego>()
+            .partida
+            .avanzar(60.0);
+        assert!(hizo(&p));
+    }
+
+    #[test]
+    fn a_ninguna_escena_hay_que_ir_por_encima_de_un_tejado() {
+        let hojas = Hojas::nuevas(crate::valle::cargar_mapa());
+        let i = Interiores::cargar();
+        let valle = &hojas.mapas()[VALLE];
+        let dentro = &hojas.mapas()[INTERIORES];
+        // Todo lo que se pisa desde la plaza sin meterse donde hay una casa
+        // con cuarto, de ocho en ocho.
+        let centro = |(c, f): (i32, i32)| (c as f32 * 8.0 + 4.0, f as f32 * 8.0 + 4.0);
+        let en = |c: (i32, i32)| {
+            let (x, y) = centro(c);
+            valle.zona_en(x, y).map(|z| z.id.as_str())
+        };
+        let mut pisado = std::collections::HashSet::from([(130, 187)]);
+        let mut por_ver = vec![(130, 187)];
+        while let Some((c, f)) = por_ver.pop() {
+            for a in [(c + 1, f), (c - 1, f), (c, f + 1), (c, f - 1)] {
+                let (x, y) = centro(a);
+                let calle = valle.caminable(x, y) && en(a).is_none_or(|z| i.cuarto(z).is_none());
+                if calle && pisado.insert(a) {
+                    por_ver.push(a);
+                }
+            }
+        }
+        let a_pie: std::collections::HashSet<_> = pisado.iter().filter_map(|c| en(*c)).collect();
+        let mut mal = Vec::new();
+        for circulo in 0..=2 {
+            let p = crate::valle::juego_de_circulo(circulo).partida;
+            let zonas = p.guion.escenas.iter().map(|e| &e.lugar);
+            let zonas = zonas.chain(p.guion.descubrimientos.iter().map(|d| &d.zona));
+            for zona in zonas {
+                if i.cuarto(zona).is_some() || !valle.datos.zonas.iter().any(|z| z.id == *zona) {
+                    continue;
+                }
+                // Dentro de una casa: a su parte se llega desde la puerta.
+                let casa = yssa_core::casas::casa_de(zona);
+                if casa != zona.as_str() {
+                    let c = i.cuarto(casa).unwrap();
+                    let sitio = c.sitio_del_anexo(zona).unwrap();
+                    assert_eq!(dentro.zona_en(sitio.0, sitio.1).map(|z| &z.id), Some(zona),);
+                    assert!(dentro.camino(c.llegada, sitio).is_some(), "{zona}");
+                    continue;
+                }
+                if !a_pie.contains(zona.as_str()) && !mal.contains(zona) {
+                    mal.push(zona.clone());
+                }
+            }
+        }
+        assert!(mal.is_empty(), "{mal:?}");
     }
 
     #[test]

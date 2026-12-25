@@ -14,6 +14,20 @@ use serde::Deserialize;
 use crate::guion::Mundo;
 use crate::oficio::{CABE, lleva};
 
+/// Los sitios del guion que están dentro de una casa, y de cuál.
+const ANEXOS: [(&str, &str); 2] = [
+    ("carpinteria_sala", "carpinteria"),
+    ("archivo_tercer_sotano", "archivo"),
+];
+
+/// La casa en la que queda una zona: ella misma, si no es parte de otra.
+pub fn casa_de(zona: &str) -> &str {
+    ANEXOS
+        .iter()
+        .find(|(anexo, _)| *anexo == zona)
+        .map_or(zona, |(_, casa)| casa)
+}
+
 /// Todo lo de `assets/progresion/casas.ron`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Casas {
@@ -250,7 +264,8 @@ impl Casas {
     ) -> Option<Trato<'_>> {
         let toca = |h: &Historia| {
             h.pasos.get(self.pasos_dados(h, mundo)).is_some_and(|p| {
-                let en_la_casa = |c: &String| mundo.zona.as_ref() == Some(c);
+                let en_la_casa =
+                    |c: &String| mundo.zona.as_deref().map(casa_de) == Some(c.as_str());
                 p.con.as_ref().is_none_or(|q| cerca.contains(q))
                     && p.casa.as_ref().is_none_or(en_la_casa)
                     && p.cosa.as_deref().is_none_or(|c| cosa == Some(c))
@@ -277,7 +292,7 @@ impl Casas {
         cosa: Option<&str>,
     ) -> Option<Trato<'_>> {
         let paso = || self.paso_a_mano(mundo, cerca, cosa);
-        let Some(zona) = mundo.zona.as_deref() else {
+        let Some(zona) = mundo.zona.as_deref().map(casa_de) else {
             return paso();
         };
         let aqui = |casa: &str, quien: Option<&str>| {

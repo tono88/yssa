@@ -1,6 +1,7 @@
 // De cada cuarto: el suelo, dónde se aparece al entrar, dónde se pisa para salir, dónde se pone
 // la gente (con nombre, su sitio; sin nombre, para quien venga), desde dónde se mira cada cosa y
-// los muebles: el recuadro de cada uno y la y del suelo en la que se apoya.
+// los muebles: el recuadro de cada uno y la y del suelo en la que se apoya. El anexo es un sitio
+// del guion que está dentro de esa casa, y dónde se pone quien esté ahí.
 // En px de la hoja. Lo escribe tools/arte/interiores.py; no se edita a mano.
 [
     Cuarto(casa: "casa_narrador", dibujo: (2310, 6, 2731, 377), suelo: (2320, 80, 2720, 336), llegada: (2520, 314), salida: (2520, 362),
@@ -22,7 +23,8 @@
     Cuarto(casa: "archivo", dibujo: (470, 6, 923, 385), suelo: (480, 80, 912, 344), llegada: (730, 322), salida: (730, 370),
         sitios: [("ilse", (694, 248)), ("emil", (770, 208)), ("vera", (610, 110)), ("", (540, 230))],
         cosas: [("mostrador", (810, 316)), ("legajos", (670, 98)), ("tabla", (566, 202)), ("mesa_emil", (820, 202)), ("escalera", (832, 294))],
-        muebles: [(609, 235, 781, 301, 300), (509, 121, 621, 187, 186), (769, 121, 871, 187, 186), (499, 257, 529, 303, 302), (529, 241, 559, 295, 294)]),
+        muebles: [(609, 235, 781, 301, 300), (509, 121, 621, 187, 186), (769, 121, 871, 187, 186), (499, 257, 529, 303, 302), (529, 241, 559, 295, 294)],
+        anexo: Some(("archivo_tercer_sotano", (816, 270)))),
     Cuarto(casa: "taller", dibujo: (3622, 6, 4059, 377), suelo: (3632, 80, 4048, 336), llegada: (3892, 314), salida: (3892, 362),
         sitios: [("bruno", (3742, 230)), ("ari", (3832, 120)), ("kai", (3782, 120)), ("", (3882, 300))],
         cosas: [("mostrador", (3852, 294)), ("banco", (3928, 192)), ("tornillos", (3842, 98)), ("herramientas", (3728, 98))],
@@ -30,7 +32,8 @@
     Cuarto(casa: "carpinteria", dibujo: (6, 398, 443, 769), suelo: (16, 472, 432, 728), llegada: (226, 706), salida: (226, 754),
         sitios: [("aron", (216, 532)), ("", (166, 662))],
         cosas: [("banco", (216, 604)), ("madera", (286, 686)), ("piedra", (108, 588)), ("silla", (106, 692))],
-        muebles: [(145, 523, 287, 589, 588), (305, 643, 407, 663, 662), (309, 638, 403, 658, 657), (313, 633, 399, 653, 652), (317, 628, 395, 648, 647), (55, 533, 91, 575, 574), (62, 518, 84, 535, 574), (65, 651, 87, 679, 678), (65, 635, 87, 653, 678), (345, 519, 375, 565, 564), (375, 503, 405, 557, 556)]),
+        muebles: [(145, 523, 287, 589, 588), (305, 643, 407, 663, 662), (309, 638, 403, 658, 657), (313, 633, 399, 653, 652), (317, 628, 395, 648, 647), (55, 533, 91, 575, 574), (62, 518, 84, 535, 574), (65, 651, 87, 679, 678), (65, 635, 87, 653, 678), (345, 519, 375, 565, 564), (375, 503, 405, 557, 556)],
+        anexo: Some(("carpinteria_sala", (120, 656)))),
     Cuarto(casa: "estacion_bombeo", dibujo: (934, 6, 1371, 385), suelo: (944, 80, 1360, 344), llegada: (1244, 322), salida: (1244, 370),
         sitios: [("mara", (1134, 110)), ("", (1054, 190))],
         cosas: [("tableros", (1064, 98)), ("maquina", (1154, 280)), ("cuaderno", (1010, 316))],

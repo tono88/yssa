@@ -214,6 +214,12 @@ fn donde(p: &Partida, l: &Lugar, zona: &str, ya: bool) -> Option<String> {
         sitio.to_owned()
     } else if l.abajo {
         format!("Arriba: {sitio}")
+    } else if l
+        .hojas
+        .en_esta_casa(p.mundo.zona.as_deref(), zona)
+        .is_some()
+    {
+        format!("{sitio}, aquí dentro")
     } else if l.hojas.bajo_techo() {
         format!("Sal a la calle y ve a: {sitio}")
     } else {
@@ -249,7 +255,8 @@ fn describir(p: &Partida, l: &Lugar) -> Option<Ahora> {
                 && p.mundo.zona.as_deref() != Some(*z)
         })
         .and_then(|z| {
-            let (hasta, _) = l.hojas.camino_a(z, p.guion.circulo)?;
+            let dentro = l.hojas.en_esta_casa(p.mundo.zona.as_deref(), z);
+            let hasta = dentro.or_else(|| Some(l.hojas.camino_a(z, p.guion.circulo)?.0))?;
             Some((hasta, l.mapa().nombre_de_zona(z).to_owned()))
         });
     Some(Ahora {

@@ -9,6 +9,7 @@
 //! caminos de la gente) sigue valiendo sin saber de hojas.
 
 use bevy::prelude::*;
+use yssa_core::casas::casa_de;
 use yssa_core::guion::Cond;
 use yssa_core::mapa::{self, Mapa};
 use yssa_core::partida::Partida;
@@ -378,6 +379,15 @@ impl Hojas {
         })
     }
 
+    /// Si se está dentro de la casa en la que queda `zona`, su centro ahí.
+    pub(crate) fn en_esta_casa(&self, estoy: Option<&str>, zona: &str) -> Option<(f32, f32)> {
+        if !self.bajo_techo() || casa_de(estoy?) != casa_de(zona) {
+            return None;
+        }
+        let zonas = &self.mapas[INTERIORES].datos.zonas;
+        zonas.iter().find(|z| z.id == zona)?.forma.centro()
+    }
+
     /// Hacia dónde andar para llegar a una zona desde la hoja en que se
     /// está: a ella misma o al paso que lleva a la suya, que se nombra.
     /// Bajo techo no se sabe.
@@ -391,6 +401,10 @@ impl Hojas {
         }
         let (hoja, centro) = self.sitio_de(zona)?;
         if hoja == self.actual {
+            // A lo que está dentro de una casa se va por su puerta.
+            let casa = casa_de(zona);
+            let puerta = self.mapas[hoja].puerta_de(casa).filter(|_| casa != zona);
+            let centro = puerta.map_or(centro, |p| (p.x, p.y));
             return Some((centro, None));
         }
         let paso = self.salida_hacia(circulo, zona)?;

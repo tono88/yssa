@@ -529,6 +529,15 @@ def recortar(destino: Path, recuadros) -> None:
     (destino / "fondo.png").unlink()
 
 
+# Los sitios del guion que quedan dentro de una casa: su zona, cómo se llama, la
+# parte del suelo que ocupa y dónde se pone quien esté ahí. En px del cuarto, ya
+# vuelto si va en espejo. La tabla de qué casa es de cada uno, en `yssa_core::casas`.
+ANEXOS = {
+    "carpinteria": ("carpinteria_sala", "Carpintería · sala", (0, 144, 176, 256), (104, 184)),       # junto a la silla
+    "archivo": ("archivo_tercer_sotano", "Archivo · tercer sótano", (312, 160, 432, 264), (336, 190)),  # al pie de la escalera
+}
+
+
 def main(destino: Path) -> list:
     """Pinta la hoja y escribe sus datos. Devuelve, de cada cuarto, su casa,
     su recuadro en la hoja y la silueta de sus muebles."""
@@ -539,7 +548,7 @@ def main(destino: Path) -> list:
     d = ImageDraw.Draw(hoja, "RGBA")
     zona = np.zeros((alto, ancho), np.uint8)
     pisable = np.zeros((alto, ancho), bool)
-    zonas, puertas, cuartos, recuadros = [], [], [], []
+    zonas, puertas, cuartos, recuadros, de_dentro = [], [], [], [], []
     for i, (casa, nombre, w, h, suelo, pared, puerta, pinta, espejo) in enumerate(lista):
         ox, oy = puestos[i]
         # el cuarto: muros, pared del fondo y suelo
@@ -575,6 +584,11 @@ def main(destino: Path) -> list:
             x0, y0, x1, y1 = (int(round(v)) for v in (x0, y0, x1, y1))
             pisable[max(oy, oy + y0):oy + min(h, y1), ox + max(0, x0):ox + min(w, x1)] = False
         pisable[oy + h:oy + h + MURO + FELPUDO, ox + puerta - VANO // 2:ox + puerta + VANO // 2] = True
+        if casa in ANEXOS:
+            anexo, como, (x0, y0, x1, y1), (qx, qy) = ANEXOS[casa]
+            zona[oy + y0:oy + y1, ox + x0:ox + x1] = len(lista) + len(de_dentro) + 1
+            de_dentro.append(f'        Zona(id: "{anexo}", nombre: "{como}", forma: Rect(x0: {ox + x0}, y0: {oy + y0}, '
+                             f'x1: {ox + x1}, y1: {oy + y1}), color: (200, 150, {len(de_dentro)}), nota: "por dentro"),')
         r, g, b = 40 + i * 5 % 200, 200 - i * 7 % 180, 90 + i * 9 % 150
         zonas.append(f'        Zona(id: "{casa}", nombre: "{nombre}", forma: Rect(x0: {ox - MURO}, y0: {oy - ALTO_PARED}, '
                      f'x1: {ox + w + MURO}, y1: {oy + h + MURO + FELPUDO}), color: ({r}, {g}, {b}), nota: "por dentro"),')
@@ -585,7 +599,8 @@ def main(destino: Path) -> list:
         cuartos.append((casa, (ox, oy, ox + w, oy + h), llegada, salida,
                         [(q, round(ox + x), round(oy + y)) for q, x, y in sitios],
                         [(k, round(ox + x), round(oy + y)) for k, (x, y) in cosas.items()],
-                        [tuple(round(v) for v in (ox + x0, oy + y0, ox + x1, oy + y1, oy + b)) for x0, y0, x1, y1, b in muebles]))
+                        [tuple(round(v) for v in (ox + x0, oy + y0, ox + x1, oy + y1, oy + b)) for x0, y0, x1, y1, b in muebles],
+                        (ANEXOS[casa][0], ox + ANEXOS[casa][3][0], oy + ANEXOS[casa][3][1]) if casa in ANEXOS else None))
         recuadros.append((casa, recuadro, silueta))
 
     # Aguada: grano de papel y manchas suaves, solo dentro de los cuartos (lo
@@ -611,14 +626,14 @@ def main(destino: Path) -> list:
 
     # A cada sitio y a cada cosa se llega andando desde la puerta.
     mal = []
-    for casa, _, llegada, salida, sitios, cosas, _ in cuartos:
+    for casa, _, llegada, salida, sitios, cosas, _, anexo in cuartos:
         visto, cola = set(), [(llegada[0] // CELDA, llegada[1] // CELDA)]
         while cola:
             q = cola.pop()
             if q not in visto and rejilla[q[1], q[0], 1]:
                 visto.add(q)
                 cola += [(q[0] + dx, q[1] + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
-        for nombre, x, y in [("salida",) + salida] + sitios + cosas:
+        for nombre, x, y in [("salida",) + salida] + sitios + cosas + ([anexo] if anexo else []):
             if (x // CELDA, y // CELDA) not in visto:
                 ox, oy = next(s[:2] for k, s, *_ in cuartos if k == casa)
                 mal.append(f"{casa}: a «{nombre or 'sitio'}» en ({x - ox}, {y - oy}) no se llega")
@@ -628,21 +643,22 @@ def main(destino: Path) -> list:
         "// Las casas por dentro: una zona por cuarto, con el id de su casa en el Valle.\n"
         "// Lo escribe tools/arte/interiores.py; no se edita a mano.\n"
         f"MapaValle(\n    tamano: ({ancho}, {alto}),\n    mm_por_px: 0.2,\n    zonas: [\n"
-        + "\n".join(zonas) + "\n    ],\n    rutas: [],\n    puertas: [\n" + "\n".join(puertas)
+        + "\n".join(zonas + de_dentro) + "\n    ],\n    rutas: [],\n    puertas: [\n" + "\n".join(puertas)
         + "\n    ],\n    capas: [],\n)\n", encoding="utf-8")
     (destino / "rincones.ron").write_text(
         "// Esta hoja no tiene rincones: lo que hay que mirar va en cuartos.ron.\n[]\n", encoding="utf-8")
     lineas = []
-    for (casa, suelo, llegada, salida, sitios, cosas, muebles), (_, dibujo, _) in zip(cuartos, recuadros):
+    for (casa, suelo, llegada, salida, sitios, cosas, muebles, anexo), (_, dibujo, _) in zip(cuartos, recuadros):
         s = ", ".join(f'("{q}", ({x}, {y}))' for q, x, y in sitios)
         k = ", ".join(f'("{n}", ({x}, {y}))' for n, x, y in cosas)
         m = ", ".join(str(q) for q in muebles)
         lineas.append(f'    Cuarto(casa: "{casa}", dibujo: {dibujo}, suelo: {suelo}, llegada: {llegada}, salida: {salida},\n'
-                      f"        sitios: [{s}],\n        cosas: [{k}],\n        muebles: [{m}]),")
+                      f"        sitios: [{s}],\n        cosas: [{k}],\n        muebles: [{m}]" + (f',\n        anexo: Some(("{anexo[0]}", ({anexo[1]}, {anexo[2]})))' if anexo else "") + "),")
     (destino / "cuartos.ron").write_text(
         "// De cada cuarto: el suelo, dónde se aparece al entrar, dónde se pisa para salir, dónde se pone\n"
         "// la gente (con nombre, su sitio; sin nombre, para quien venga), desde dónde se mira cada cosa y\n"
-        "// los muebles: el recuadro de cada uno y la y del suelo en la que se apoya.\n"
+        "// los muebles: el recuadro de cada uno y la y del suelo en la que se apoya. El anexo es un sitio\n"
+        "// del guion que está dentro de esa casa, y dónde se pone quien esté ahí.\n"
         "// En px de la hoja. Lo escribe tools/arte/interiores.py; no se edita a mano.\n[\n"
         + "\n".join(lineas) + "\n]\n", encoding="utf-8")
     print(f"{len(cuartos)} cuartos, hoja de {ancho}x{alto}, {int(rejilla[:, :, 1].sum())} celdas pisables")

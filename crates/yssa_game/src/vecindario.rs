@@ -6,6 +6,7 @@
 //! cita, relee o tiene la palabra deja su rutina y acude.
 
 use bevy::prelude::*;
+use yssa_core::casas::casa_de;
 use yssa_core::guion;
 use yssa_core::mapa::Mapa;
 use yssa_core::relieve::{Volumenes, alza_en};
@@ -691,10 +692,12 @@ pub fn hacer_vida(
             match rutinas.0.paradero(p.quien, &partida.mundo, llave) {
                 // En la casa en la que está el narrador, se le ve dentro.
                 Some(Paradero::Zona(z) | Paradero::Dentro(z))
-                    if cuarto.is_some_and(|c| c.casa == z) =>
+                    if cuarto.is_some_and(|c| c.es_de(z)) =>
                 {
                     Motivo::EnCasa(z.to_owned())
                 }
+                // Lo que queda dentro de una casa no se ve desde la calle.
+                Some(Paradero::Zona(z)) if casa_de(z) != z => Motivo::Dentro(casa_de(z).to_owned()),
                 Some(Paradero::Zona(z)) => Motivo::Rutina(z.to_owned()),
                 Some(Paradero::Dentro(z)) => Motivo::Dentro(z.to_owned()),
                 None => continue,
@@ -729,13 +732,16 @@ pub fn hacer_vida(
                     Meta::Estar(p.cuerpo.pos)
                 }
                 Motivo::Habla(donde) | Motivo::Guion(donde) => estar(*donde, None),
-                Motivo::EnCasa(_) => {
+                Motivo::EnCasa(z) => {
                     let Some(c) = cuarto else { continue };
                     // Si llega con el narrador ya dentro, entra por la puerta.
                     if ventana.is_some() && !c.tiene(p.cuerpo.pos) {
                         p.cuerpo.asomar_por(c.llegada);
                     }
-                    Meta::Estar(c.sitio_de(p.quien, &los_demas))
+                    Meta::Estar(
+                        c.sitio_del_anexo(z)
+                            .unwrap_or_else(|| c.sitio_de(p.quien, &los_demas)),
+                    )
                 }
                 // Bajo techo, lo demás queda fuera: quien estaba en el
                 // cuarto se va por la puerta, y los otros no se ven.
