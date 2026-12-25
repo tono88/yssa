@@ -47,6 +47,8 @@ const EN_EL_ESCALON: f32 = 13.0;
 const SOBRE_EL_FELPUDO: f32 = 13.0;
 /// A cuánto de la puerta se deja al narrador al salir: fuera del felpudo.
 const PASO_AL_SALIR: f32 = 18.0;
+/// Lo que se arrima a la hoja, desde el escalón, quien espera para pasar.
+const PASO_DE_ESPERA: f32 = 4.0;
 /// Desde cuánto se mira una cosa de cerca.
 const DE_CERCA: f32 = 30.0;
 /// Lo que cuesta un trato, en minutos del Valle.
@@ -271,6 +273,15 @@ impl Interiores {
 /// ha pasado: eso es lo que hay que devolverlo.
 fn paso_adentro(hacia: Vec2, desde: Vec2) -> f32 {
     (DEL_ESCALON_AL_UMBRAL - SIN_PASAR_DEL_UMBRAL - desde.dot(hacia)).min(PASO_ADENTRO)
+}
+
+/// Cuánto se ha pasado del escalón quien tiene que esperar ante la puerta.
+/// Junto a la casa, pero no delante de la hoja, no se le toca.
+fn de_mas(hacia: Vec2, desde: Vec2) -> f32 {
+    if desde.perp_dot(hacia).abs() > ANCHO_DE_LA_PUERTA / 2.0 {
+        return 0.0;
+    }
+    (desde.dot(hacia) - PASO_DE_ESPERA).max(0.0)
 }
 
 /// Si quien sale andando con `rumbo` por una puerta que da hacia `angulo`
@@ -572,6 +583,13 @@ fn cruzar_la_puerta(
             let puerta = (cuarto.casa.clone(), cuarto.llegada, hacia, desde);
             (puerta, anda && empuja, anda && pisa, va_a_ella)
         });
+        // Mientras alguien le habla, espera ante la hoja, sin colarse por ella.
+        if dialogo.a_medias_con().is_some()
+            && let Some(((_, _, hacia, desde), _, _, true)) = &entra
+        {
+            let atras = Vec2::new(hacia.x, -hacia.y) * de_mas(*hacia, *desde);
+            n.translation -= atras.extend(0.0);
+        }
         let (ox, oy) = crate::hojas::ORIGEN_DE_INTERIORES;
         match entra {
             // Recién salido no se vuelve a entrar hasta apartarse de la puerta.
@@ -1293,6 +1311,14 @@ mod tests {
             parado = parado.and_then(|s| s.sigue(false, abajo));
         }
         assert_eq!(parado, None, "soltar también");
+    }
+
+    #[test]
+    fn quien_espera_no_se_cuela_por_la_fachada() {
+        let norte = Vec2::NEG_Y;
+        assert_eq!(de_mas(norte, Vec2::new(3.0, 9.0)), 0.0, "aún no ha llegado");
+        assert_eq!(de_mas(norte, Vec2::new(3.0, -24.0)), 20.0);
+        assert_eq!(de_mas(norte, Vec2::new(30.0, -24.0)), 0.0, "va por un lado");
     }
 
     #[test]
