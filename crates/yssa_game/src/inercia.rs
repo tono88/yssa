@@ -1194,6 +1194,16 @@ fn textos(e: &Encuentro) -> [String; 3] {
     }
 }
 
+/// Con mando, los botones: quien los nombra en el resto del juego solo mira
+/// los textos de la interfaz, y estos van sobre el dibujo.
+fn en_pantalla(textos: [String; 3]) -> [String; 3] {
+    if crate::mando::se_juega_con_mando() {
+        textos.map(|t| crate::mando::con_botones(&t).into_owned())
+    } else {
+        textos
+    }
+}
+
 fn pintar(
     real: Res<Time<Real>>,
     encuentro: Res<Encuentro>,
@@ -1338,7 +1348,7 @@ fn pintar(
             }
         }
     }
-    let [nombre, cuerpo, pie] = textos(e);
+    let [nombre, cuerpo, pie] = en_pantalla(textos(e));
     let escala = (radio / 312.0).clamp(0.45, 1.6);
     for (pieza, mut tr, mut texto, mut cabe, mut color, mut visible) in &mut letras {
         let (dice, donde, ancho, claro) = match pieza {

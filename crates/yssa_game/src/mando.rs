@@ -647,6 +647,10 @@ mod tests {
             con_botones("W S  elegir     Enter  seguirla     X  borrarla     Esc  volver"),
             "Arriba, abajo  elegir     A  seguirla     X  borrarla     B  volver"
         );
+        assert_eq!(
+            con_botones("Si te saca del círculo, despiertas en casa.   Enter  empezar"),
+            "Si te saca del círculo, despiertas en casa.   A  empezar"
+        );
         // Lo que no nombra teclas se queda igual, y dos veces es como una.
         for t in ["A veces, de noche, baja.", "E", "X  hacerlo"] {
             assert_eq!(con_botones(t), t);

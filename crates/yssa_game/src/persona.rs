@@ -196,7 +196,7 @@ fn capsula(radio: f32, largo: f32, caras: u32) -> Mesh {
 
 /// Una esfera a cada lado de la cara.
 fn dos_iguales(centro: Vec3, a_la_derecha: Vec3, tamano: Vec3) -> Mesh {
-    let esfera = Mesh::from(Sphere::new(1.0).mesh().uv(12, 8));
+    let esfera = Sphere::new(1.0).mesh().uv(12, 8);
     juntar(
         centro,
         [-1.0f32, 1.0].map(|lado| {
