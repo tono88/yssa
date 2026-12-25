@@ -38,6 +38,9 @@ const MARGEN_ABAJO: f32 = 110.0;
 const HUECO: f32 = 46.0;
 /// Lo más que se arrima al narrador quien va de paso.
 const NO_SE_PISAN: f32 = 22.0;
+/// Lo que espera a que el narrador se aparte antes de pasar igual, en
+/// segundos: nadie se queda encerrado porque él esté en la puerta.
+const AGUANTA_S: f32 = 1.2;
 /// Hoja de caminar de perfil: ocho cuadros; del 1 al 4, los pasos.
 pub(crate) const HOJA_DE_ANDAR: UVec2 = UVec2::new(200, 300);
 /// El narrador mide 229 px en su hoja de perfil y 47,5 en el mapa.
@@ -137,6 +140,8 @@ pub struct Caminante {
     pub andado: f32,
     /// Dónde está el narrador: no se le atraviesa.
     pub estorba: Option<(f32, f32)>,
+    /// Lo que lleva esperando a que se aparte, en segundos.
+    aguanta: f32,
     meta: Option<Meta>,
     /// Los puntos que le quedan, el próximo al final.
     camino: Vec<(f32, f32)>,
@@ -230,7 +235,7 @@ impl Caminante {
     }
 
     /// Con el narrador en medio, le da la vuelta en vez de atravesarlo; si
-    /// no hay por dónde, espera a que se aparte. Dice si ya dio su paso.
+    /// no hay por dónde, espera un poco a que se aparte. Dice si ya dio su paso.
     fn sortear(&mut self, mapa: &Mapa, avance: f32, dt: f32) -> bool {
         let (Some(n), Some(&p)) = (self.estorba, self.camino.last()) else {
             return false;
@@ -246,7 +251,15 @@ impl Caminante {
         let sigue = (self.pos.0 + va.0 * paso, self.pos.1 + va.1 * paso);
         let cerca = lejos(self.pos, n).max(1e-3);
         if lejos(sigue, n) >= NO_SE_PISAN || lejos(sigue, n) >= cerca {
+            self.aguanta = 0.0;
             return false;
+        }
+        // El narrador está en el sitio al que iba: se queda a su lado, sin
+        // darle vueltas, y lo ocupa cuando se aparte.
+        let en_su_sitio = self.camino.len() == 1 && lejos(p, n) < NO_SE_PISAN;
+        if en_su_sitio && matches!(self.meta, Some(Meta::Estar(_))) {
+            self.anda = false;
+            return true;
         }
         let hacia = ((n.0 - self.pos.0) / cerca, (n.1 - self.pos.1) / cerca);
         let lado = if hacia.0 * va.1 - hacia.1 * va.0 < 0.0 {
@@ -258,15 +271,20 @@ impl Caminante {
             self.pos.0 + (-hacia.1 * lado - hacia.0 * 0.2) * paso,
             self.pos.1 + (hacia.0 * lado - hacia.1 * 0.2) * paso,
         );
-        if mapa.caminable(q.0, q.1) {
+        if !en_su_sitio && mapa.caminable(q.0, q.1) {
             self.mirada
                 .girar((q.0 - self.pos.0, self.pos.1 - q.1), GIRA_EN_S, dt);
             self.andado += paso;
             self.pos = q;
-        } else {
-            self.anda = false;
+            return true;
         }
-        true
+        // Sin rodeo posible, o delante de su puerta: espera un momento y pasa.
+        self.aguanta += dt;
+        if self.aguanta < AGUANTA_S {
+            self.anda = false;
+            return true;
+        }
+        false
     }
 
     /// Llega por una puerta que se está viendo: aparece en ella y, al
@@ -1114,6 +1132,45 @@ mod tests {
                 assert!(lejos(p, base) < 260.0, "{zona}: {p:?} queda lejos");
                 assert!(puestos.iter().all(|o| lejos(*o, p) >= HUECO), "{zona}");
                 puestos.push(p);
+            }
+        }
+    }
+
+    #[test]
+    fn con_el_narrador_en_su_sitio_nadie_le_da_vueltas() {
+        let mapa = cargar_mapa();
+        let (x, y) = crate::valle::centro_de(&mapa, "plaza_mayor").unwrap();
+        let sitio = mapa.caminable_cerca(x, y);
+        let desde = mapa.caminable_cerca(sitio.0 - 150.0, sitio.1 + 20.0);
+        let ventana = ventana_en(sitio.0, sitio.1);
+        for meta in [Meta::Estar(sitio), Meta::Entrar(sitio)] {
+            for d in [0.0_f32, 6.0, 12.0, 18.0, 21.0, 30.0] {
+                for a in 0..8 {
+                    let hacia = Vec2::from_angle(a as f32 * std::f32::consts::FRAC_PI_4) * d;
+                    let narrador = (sitio.0 + hacia.x, sitio.1 + hacia.y);
+                    let mut c = Caminante {
+                        estorba: Some(narrador),
+                        ..Default::default()
+                    };
+                    c.vivir(&mapa, Meta::Estar(desde), None, PASEO, DT);
+                    for _ in 0..(60 * 12) {
+                        c.vivir(&mapa, meta, ventana, PASEO, DT);
+                    }
+                    assert!(!c.anda, "{meta:?} {narrador:?}: {c:?}");
+                    if matches!(meta, Meta::Entrar(_)) {
+                        // Aunque se le plante en la puerta, acaba entrando.
+                        assert!(!c.esta(), "{narrador:?}: {c:?}");
+                        continue;
+                    }
+                    assert!(lejos(c.pos, narrador) > NO_SE_PISAN - 2.0, "{narrador:?}");
+                    assert!(lejos(c.pos, sitio) < 2.0 * NO_SE_PISAN, "{narrador:?}");
+                    // Y cuando se aparta, ocupa su sitio.
+                    c.estorba = Some((sitio.0 + 200.0, sitio.1));
+                    for _ in 0..60 * 2 {
+                        c.vivir(&mapa, meta, ventana, PASEO, DT);
+                    }
+                    assert!(lejos(c.pos, sitio) < 1.0 && !c.anda, "{c:?}");
+                }
             }
         }
     }
