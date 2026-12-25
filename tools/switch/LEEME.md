@@ -10,6 +10,10 @@ Atmosphère y el Homebrew Launcher.
    instalado y no lo sueltes hasta ver el Homebrew Launcher.
 3. Abre «¿Y si fuéramos árboles? (demo)».
 
+También vale un forwarder instalado en el menú HOME: abre el juego con toda
+la memoria y sin mantener R. La miniatura va dentro de `yssa.nro`; si el
+programa pide una aparte, es `icono.jpg` (la pinta `icono.py`).
+
 Desde el Álbum no cabe en memoria: sale una pantalla que lo explica.
 
 Hay tres partidas y se guardan solas en `switch/yssa/`. Si algo falla, el
@@ -46,8 +50,8 @@ enseña juntos. El reparto está en
     tools/switch/preparar.sh      # una vez
     tools/switch/construir.sh     # deja target/switch/yssa.nro
 
-Bevy no conoce la consola: `parches/` retoca lo justo de nueve crates (libc,
-getrandom, memmap2, bevy_asset, wgpu y los suyos, cpal), `puente/` llama a
+Bevy no conoce la consola: `parches/` retoca lo justo de diez crates (libc,
+getrandom, inventory, memmap2, bevy_asset, wgpu y los suyos, cpal), `puente/` llama a
 libnx, y `crates/yssa_game/src/consola.rs` lleva la ventana y el bucle. Al
 subir de versión alguno de esos crates hay que rehacer su parche.
 

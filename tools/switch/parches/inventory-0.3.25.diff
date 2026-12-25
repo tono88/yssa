@@ -1,0 +1,10 @@
+--- x/src/lib.rs
++++ x/src/lib.rs
+@@ -547,6 +547,7 @@
+                         target_os = "redox",
+                         target_os = "vxworks",
+                         target_os = "none",
++                        target_os = "horizon",
+                     )
+                 ),
+                 link_section = ".init_array",

@@ -51,6 +51,9 @@ bevy = { workspace = true, features = ["default"] }
 
 # Nintendo Switch (homebrew): ver tools/switch.
 [target.'cfg(target_os = "horizon")'.dependencies]
+# Con los nombres de piezas y sistemas en el registro: es lo único que se ve
+# de un fallo en la consola.
+bevy = { workspace = true, features = ["debug"] }
 dibujo_gles = { package = "bevy_render", version = "0.20", default-features = false, features = ["gles"] }
 raw-window-handle = "0.6"
 
