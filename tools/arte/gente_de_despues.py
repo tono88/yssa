@@ -141,6 +141,10 @@ def pose_de_tocar(p, tiempo):
             9: (-0.08, -0.27, 0.14 * f + otro)}
 
 
+# A qué tamaño se saca el 3D antes de pasarlo a crayón, que trabaja a 400 x 600.
+LIENZO = (600, 900)
+
+
 def dibujar(taller, cuadros, ids):
     sys.path.insert(0, taller)
     os.environ["YSSA_IDS"] = "1"
@@ -152,7 +156,7 @@ def dibujar(taller, cuadros, ids):
 
     def posar(pid, pose, tiempo=None):
         """Monta a alguien en su postura. Las vistas se sacan dándole la vuelta."""
-        L.escena(600, 900, linea=0)
+        L.escena(*LIENZO, linea=0)
         bpy.context.scene.render.film_transparent = True
         PJ.POSE = pose
         PJ.ELENCO[pid] = {**COMUN, **GENTE[pid]}

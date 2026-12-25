@@ -395,18 +395,35 @@ pub(crate) struct HojaDeAndar {
     lista: bool,
 }
 
-/// Carga la hoja de quien aparece y suelta la de quien ya no está.
+/// A qué distancia del narrador se trae la hoja de alguien y a cuál se
+/// suelta: la pantalla enseña unos 300 px a cada lado.
+const TRAE_LA_HOJA: f32 = 700.0;
+const SUELTA_LA_HOJA: f32 = 1000.0;
+
+/// Carga la hoja de quien anda cerca y suelta la de quien queda lejos.
 pub(crate) fn traer_las_hojas(
     assets: Res<AssetServer>,
+    mapa: Res<MapaDelValle>,
+    narrador: Query<&Transform, With<Narrador>>,
     gente: Query<(&Personaje, &Children)>,
     mut hojas: Query<(&mut Sprite, &mut HojaDeAndar)>,
 ) {
+    let Ok(n) = narrador.single() else {
+        return;
+    };
+    let desde = a_px(&mapa.0, n.translation.truncate());
     for (p, hijos) in &gente {
-        let aqui = p.cuerpo.presencia > 0.0;
+        let distancia = lejos(p.cuerpo.pos, desde);
         for hijo in hijos.iter() {
             let Ok((mut sprite, mut hoja)) = hojas.get_mut(hijo) else {
                 continue;
             };
+            let hasta = if hoja.puesta.is_some() {
+                SUELTA_LA_HOJA
+            } else {
+                TRAE_LA_HOJA
+            };
+            let aqui = p.cuerpo.presencia > 0.0 && distancia <= hasta;
             match (&hoja.puesta, aqui) {
                 (None, true) => {
                     let imagen = assets.load(hoja.ruta.clone());
@@ -764,7 +781,10 @@ pub fn dibujar_a_la_gente(
             }
             // Los vecinos no tienen tiras de reposo: de pie, respiran y miran
             // hacia donde iban.
-            if !andando && hoja.is_some() && crate::andar::tiene_todas_las_vistas(p.quien) {
+            if !andando
+                && hoja.is_some_and(|h| h.lista)
+                && crate::andar::tiene_todas_las_vistas(p.quien)
+            {
                 sprite.flip_x = cuerpo.mirada.en_espejo(p.quien);
                 let celda = crate::andar::celda(p.quien, cuerpo.mirada.vista, 0);
                 if let Some(atlas) = &mut sprite.texture_atlas

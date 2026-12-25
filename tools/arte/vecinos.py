@@ -84,6 +84,7 @@ VECINOS = {
 }
 G.GENTE = VECINOS
 G.TOCAN = []
+G.LIENZO = (400, 600)      # sus hojas van a menos tamaño: no hace falta más
 # Mirar a un lado y volver: (cabeceo, giro, subida) de la cabeza.
 MIRAR = [(0.0, 0.0, 0.0), (0.03, 0.22, 0.0), (0.05, 0.42, 0.0), (0.02, 0.2, 0.0)]
 
@@ -121,7 +122,7 @@ def retratar(taller, cuadros, ids):
             crayon_capa(crudo, ruta, semilla=70 + k % 2, ids_src=crudo[:-4] + "_ids.png")
 
 
-def montar(cuadros, arte):
+def montar(cuadros, arte, *ids):
     def hoja(nombres, columnas, celda, ruta):
         filas = len(nombres) // columnas
         lienzo = Image.new("RGBA", (celda[0] * columnas, celda[1] * filas))
@@ -131,7 +132,7 @@ def montar(cuadros, arte):
         ruta.parent.mkdir(parents=True, exist_ok=True)
         lienzo.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(ruta)
 
-    for pid in VECINOS:
+    for pid in ids or VECINOS:
         hoja([f"{pid}_{v}_{c}" for v, _ in G.VISTAS for c in range(G.COLUMNAS)], G.COLUMNAS, CELDA,
              Path(arte) / f"valle/elenco_perfil/{pid}/{pid}_andar_{CELDA[0]}x{CELDA[1]}.png")
         hoja([f"{pid}_retrato_{f}_{k}" for f in range(2) for k in range(4)], 4, RETRATO,

@@ -26,6 +26,9 @@ from interiores_pintados import repintar
 X0, Y0, X1, Y1 = 392, 1800, 808, 2000
 # La cámara del laboratorio sigue pintada en el suelo, pero no se pisa.
 CAMARA = (750, 1864, 26, 22)
+# Entre las mesas de biología y entre los pupitres no cabe una persona: se
+# rodean, no se cruzan.
+SIN_HUECO = [(408, 1824, 512, 1870), (600, 1858, 672, 1906)]
 
 
 def amueblar(c):
@@ -71,6 +74,8 @@ def main(assets: Path) -> None:
     for x0, y0, x1, y1 in c.bultos:
         # Las salas son pequeñas: se tapa lo que ocupa el mueble, sin holgura.
         x0, y0, x1, y1 = x0 + I.HOLGURA_LADO, y0 + I.HOLGURA_DETRAS, x1 - I.HOLGURA_LADO, y1 - I.HOLGURA_DELANTE
+        tapa |= (xs >= x0) & (xs <= x1) & (ys >= y0) & (ys <= y1)
+    for x0, y0, x1, y1 in SIN_HUECO:
         tapa |= (xs >= x0) & (xs <= x1) & (ys >= y0) & (ys <= y1)
     antes = int(rejilla[..., 1].astype(bool).sum())
     rejilla[..., 1][tapa] = 0

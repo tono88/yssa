@@ -2983,7 +2983,7 @@ pub fn seguir_al_narrador(
     ventana: Query<&Window>,
     t: Res<Transicion>,
     (cercania, portada): (Res<Cercania>, Res<crate::portada::Portada>),
-    interiores: Res<crate::interiores::Interiores>,
+    (hojas, interiores): (Res<crate::hojas::Hojas>, Res<crate::interiores::Interiores>),
     mut altura: ResMut<Altura>,
     narrador: Query<&Transform, (With<Narrador>, Without<CamaraValle>)>,
     mut camara: Query<(&mut Transform, &mut Projection), With<CamaraValle>>,
@@ -3004,13 +3004,16 @@ pub fn seguir_al_narrador(
         let cerca = cercania.0 * encuadre(vista.y) * portada.acercamiento();
         let vista = vista / cerca;
         // Cada hoja tiene su sitio en el mundo: la cámara no sale de la suya.
-        // Bajo techo, el papel es el cuarto: si cabe entero, se queda quieta.
+        // Bajo techo, el papel es el cuarto: si cabe a lo ancho no se corre a
+        // los lados, y de arriba abajo cede un poco, para que los rótulos de
+        // las esquinas no tapen a quien se arrima a la pared.
         let aqui = a_px(mapa, n.translation.truncate());
         let (centro, papel) = match interiores.encuadre_del_cuarto(aqui) {
             Some((centro, papel)) => (a_mundo(mapa, centro), papel),
             None => (a_mundo(mapa, mapa.centro()), Vec2::new(w as f32, h as f32)),
         };
-        let margen = (papel - vista).max(Vec2::ZERO) / 2.0;
+        let cede = if hojas.bajo_techo() { 45.0 } else { 0.0 };
+        let margen = (papel - vista).max(Vec2::ZERO) / 2.0 + Vec2::Y * cede;
         c.translation.x = n
             .translation
             .x

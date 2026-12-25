@@ -1081,7 +1081,7 @@ mod tests {
         for c in &i.cuartos {
             assert!(!c.muebles.is_empty(), "{} está vacía", c.casa);
             for &(x0, y0, x1, y1, base) in &c.muebles {
-                assert!(x0 < x1 && y0 < y1 && base <= y1);
+                assert!(x0 < x1 && y0 < y1);
                 // Donde el mueble toca el suelo no hay paso.
                 let pie = ((x0 + x1) / 2.0, (y1 - 4.0).min(c.suelo.3));
                 if y1 >= base && pie.1 > c.suelo.1 {

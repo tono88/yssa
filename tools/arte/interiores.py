@@ -570,7 +570,7 @@ def main(destino: Path) -> list:
             muebles = [(w - x1, y0, w - x0, y1, b) for x0, y0, x1, y1, b in muebles]
         # lo que se pisa: el suelo menos los muebles, y el vano hasta el escalón
         zona[oy - ALTO_PARED:oy + h + MURO + FELPUDO, ox - MURO:ox + w + MURO] = i + 1
-        pisable[oy:oy + h, ox:ox + w] = True
+        pisable[oy:oy + h, ox + CELDA:ox + w - CELDA] = True      # sin meter el hombro en la pared
         for x0, y0, x1, y1 in bultos:
             x0, y0, x1, y1 = (int(round(v)) for v in (x0, y0, x1, y1))
             pisable[max(oy, oy + y0):oy + min(h, y1), ox + max(0, x0):ox + min(w, x1)] = False
