@@ -4,6 +4,8 @@
 //! pasos cortos, quien frena los acaba, y quien empuja un muro no patalea.
 //! Sirve igual para una hoja con cuatro cuadros de paso que con ocho.
 
+use bevy::math::UVec2;
+
 /// Las hojas de perfil del elenco (`<id>_perfil_hoja12_200x300.png`): de
 /// pie, ocho tiempos de paso, el salto y dos de trepar.
 pub(crate) const CELDAS_DE_LA_HOJA: u32 = 12;
@@ -103,8 +105,26 @@ pub(crate) const FILAS_DE_ANDAR: u32 = Vista::TODAS.len() as u32;
 /// Quiénes tienen ya la hoja de andar con todas las vistas. Los demás
 /// andan con su hoja de perfil, mirando a un lado o al otro.
 pub(crate) const CON_TODAS_LAS_VISTAS: &[&str] = &[
-    "narrador", "clara", "ari", "joel", "bruno", "edda", "emil", "ilse", "orla", "mara",
+    "narrador", "clara", "ari", "joel", "bruno", "edda", "emil", "ilse", "orla", "mara", "tilda",
+    "nils", "signe", "ciro", "otto", "alma", "lasse", "rufo", "dagna", "runa", "hugo", "marit",
+    "anselmo", "frida",
 ];
+
+/// Los vecinos de los barrios (`assets/progresion/vecinos.ron`). Son muchos
+/// y sus hojas van a menos tamaño, para que quepan en memoria.
+pub(crate) const VECINOS: [&str; 14] = [
+    "tilda", "nils", "signe", "ciro", "otto", "alma", "lasse", "rufo", "dagna", "runa", "hugo",
+    "marit", "anselmo", "frida",
+];
+
+/// Lo que mide cada celda de la hoja de andar de alguien.
+pub(crate) fn medida_de_la_celda(quien: &str) -> UVec2 {
+    if VECINOS.contains(&quien) {
+        UVec2::new(160, 240)
+    } else {
+        crate::vecindario::HOJA_DE_ANDAR
+    }
+}
 
 pub(crate) fn tiene_todas_las_vistas(quien: &str) -> bool {
     CON_TODAS_LAS_VISTAS.contains(&quien)
@@ -124,8 +144,9 @@ fn carpeta_de(quien: &str) -> String {
 pub(crate) fn hoja_de(quien: &str) -> (String, u32, u32) {
     let carpeta = carpeta_de(quien);
     if tiene_todas_las_vistas(quien) {
+        let UVec2 { x, y } = medida_de_la_celda(quien);
         (
-            format!("{carpeta}/{quien}_andar_200x300.png"),
+            format!("{carpeta}/{quien}_andar_{x}x{y}.png"),
             COLUMNAS_DE_ANDAR,
             FILAS_DE_ANDAR,
         )
@@ -340,7 +361,12 @@ mod tests {
                 std::fs::read(assets.join(&ruta)).unwrap_or_else(|_| panic!("falta {ruta}"));
             let ancho = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
             let alto = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
-            assert_eq!((ancho, alto), (200 * columnas, 300 * filas), "{ruta}");
+            let celda_de = medida_de_la_celda(quien);
+            assert_eq!(
+                (ancho, alto),
+                (celda_de.x * columnas, celda_de.y * filas),
+                "{ruta}"
+            );
             assert_eq!(
                 celda(quien, Vista::DiagonalDeEspaldas, 8),
                 (columnas * filas) as usize - 1
@@ -362,7 +388,10 @@ mod tests {
                         continue;
                     }
                     let nombre = entrada.file_name().to_string_lossy().to_string();
-                    if let Some(quien) = nombre.strip_suffix("_andar_200x300.png") {
+                    let de_andar = nombre
+                        .strip_suffix("_andar_200x300.png")
+                        .or(nombre.strip_suffix("_andar_160x240.png"));
+                    if let Some(quien) = de_andar {
                         assert!(
                             tiene_todas_las_vistas(quien),
                             "{quien} tiene hoja de andar y no está en la lista"

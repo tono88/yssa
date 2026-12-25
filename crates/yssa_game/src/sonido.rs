@@ -547,14 +547,15 @@ const MURMULLO_DB: f32 = -11.0;
 fn tono_de(quien: &str) -> f32 {
     match quien {
         "noa" => 1.62,
-        "ari" | "kai" | "elin" => 1.38,
-        "clara" | "ilse" | "vera" | "leira" => 1.16,
-        "orla" | "mara" => 1.06,
-        "edda" => 0.98,
+        "ari" | "kai" | "elin" | "rufo" => 1.38,
+        "runa" | "frida" => 1.28,
+        "clara" | "ilse" | "vera" | "leira" | "nils" => 1.16,
+        "orla" | "mara" | "signe" | "alma" | "marit" => 1.06,
+        "edda" | "tilda" | "dagna" => 0.98,
         "narrador" => 0.9,
-        "emil" | "niko" | "erik" => 0.86,
-        "bruno" | "aron" | "ivo" => 0.8,
-        "joel" | "arno" => 0.74,
+        "emil" | "niko" | "erik" | "ciro" => 0.86,
+        "bruno" | "aron" | "ivo" | "hugo" => 0.8,
+        "joel" | "arno" | "otto" | "lasse" | "anselmo" => 0.74,
         otro => {
             // Quien no está en la lista tiene también su tono, siempre el mismo.
             let suma: u32 = otro.bytes().map(u32::from).sum();

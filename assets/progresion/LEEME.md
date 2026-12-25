@@ -294,6 +294,33 @@ sacada de `rutinas.ron` y del guion; falta que guion los repase.
 Una prueba exige que toda casa tenga cuarto dibujado, que cada cosa tenga su
 sitio en `cuartos.ron` y que las materias existan en `oficio.ron`.
 
+## Los vecinos de los barrios (`vecinos.ron`)
+
+Lo lee lo mismo que `casas.ron`, y se le suma. Son las casas de alrededor (las
+que no tienen dueño en los libros) y las historias de su gente. Nadie de aquí
+sale en los libros: no contradicen nada, no dan fichas ni marcan hechos del
+guion. Los textos son propuesta de programación; falta que guion los repase y
+que Ana los apruebe.
+
+- `casas`: `Casa(...)`, igual que en `casas.ron`.
+- `historias`: `Historia(id, de, titulo, pasos, cierre)`. La empieza `de`; va
+  por pasos y sin prisa: no hay hora ni día. Clave `mv_<id>`, los pasos dados.
+- Cada `Paso` se da con `F`: junto a alguien (`con`, que contesta `dice`),
+  delante de una cosa de una casa (`casa` y `cosa`) o en una zona del mapa
+  (`casa` sola). `pide` son materias del oficio, que se entregan. `nota` se
+  apunta; `pista` es lo que se lee en «Encargos» hasta el paso siguiente.
+
+Vecino nuevo: su rutina en `rutinas.ron`, su dibujo con `tools/arte/vecinos.py`
+y su nombre en `VECINOS` y `CON_TODAS_LAS_VISTAS` (`andar.rs`),
+`ELENCO_SOLO_DE_PERFIL` (`valle.rs`) y `CON_ROSTRO` (`rostros.rs`).
+
+Casa nueva: aquí, y en `CASAS` de `tools/arte/casas_de_barrio.py`, que dice qué
+edificio del mapa es y cómo se amuebla. Después, `casas_de_barrio.py` (pone la
+puerta) e `interiores_pintados.py` (pinta el cuarto).
+
+Una prueba sigue cada historia de principio a fin y exige que quien sale en
+ella tenga rutina y que cada cosa esté en su casa.
+
 ## Los gestos del narrador (`gestos.ron`)
 
 Lo leen `yssa_core::ademanes` y `ademanes.rs`. No cambia ninguna regla: solo

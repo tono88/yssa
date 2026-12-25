@@ -160,6 +160,16 @@ pub(crate) fn cuantos_conocidos(partida: &Partida, vida: &Vida, rutinas: &Rutina
     vida.conocidos(rutinas, &partida.mundo).len()
 }
 
+/// Cuántas personas caben en la hoja de «Gente», con sus puntos suspensivos.
+const CABEN: usize = 14;
+
+/// Desde qué persona se lee la lista para que el cursor quede a la vista.
+fn desde_donde_se_lee(cursor: usize, cuantas: usize) -> usize {
+    cursor
+        .saturating_sub(CABEN / 2)
+        .min(cuantas.saturating_sub(CABEN))
+}
+
 /// Las dos páginas del cuaderno en las hojas de «Gente» y «Costumbres».
 pub(crate) fn paginas(
     partida: &Partida,
@@ -198,7 +208,13 @@ pub(crate) fn paginas(
         return (izquierda, String::new());
     }
     let cursor = paneles.cursor().min(conocidos.len() - 1);
-    for (i, quien) in conocidos.iter().enumerate() {
+    // Con el Valle entero conocido no caben todos: se ve el trozo en el que
+    // está el cursor.
+    let desde = desde_donde_se_lee(cursor, conocidos.len());
+    if desde > 0 {
+        izquierda += "\n…";
+    }
+    for (i, quien) in conocidos.iter().enumerate().skip(desde).take(CABEN) {
         let marca = if i == cursor { "»" } else { "·" };
         izquierda += &format!("\n{marca} {}", nombre(quien));
         let abiertas = vida
@@ -212,6 +228,9 @@ pub(crate) fn paginas(
             Some(_) => izquierda += "   (su historia, a medias)",
             None => {}
         }
+    }
+    if desde + CABEN < conocidos.len() {
+        izquierda += "\n…";
     }
     let derecha = vida.hoja_de(conocidos[cursor], rutinas, &partida.mundo, &|z| {
         lugar(mapa, z)
@@ -280,6 +299,17 @@ mod tests {
         );
         assert!(derecha.contains("«El segundo plato»") && derecha.contains("Me falta:"));
         assert!(!derecha.chars().any(|c| c.is_ascii_digit()), "{derecha}");
+    }
+
+    #[test]
+    fn el_cursor_de_la_gente_siempre_se_ve() {
+        for cuantas in 1..60 {
+            for cursor in 0..cuantas {
+                let desde = desde_donde_se_lee(cursor, cuantas);
+                assert!((desde..desde + CABEN).contains(&cursor));
+                assert!(desde == 0 || desde + CABEN <= cuantas);
+            }
+        }
     }
 
     #[test]

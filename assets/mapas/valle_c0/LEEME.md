@@ -103,3 +103,5 @@ Los dibujos y `perchas.ron` (dónde se posan en cada pieza de `volumenes.ron`) s
 `tools/arte/fauna.py`: si cambian las casas hay que volver a pasarlo, y una prueba avisa. El orden de
 `NOMBRES` es el mismo en el generador y en `crates/yssa_game/src/fauna.rs`. El aleteo, los trinos y el croar
 son de `tools/sonido.py`.
+
+Si se rehace el mapa, después de `tools/mapa_a_juego.py` hay que volver a correr, desde la raíz del repo, `tools/arte/casas_de_barrio.py assets/mapas/valle_c0` (las puertas de las casas de alrededor) y `tools/arte/muebles_instituto.py assets` (las mesas del Instituto, `muebles.ron`, y sus celdas en `rejilla.bin`).
