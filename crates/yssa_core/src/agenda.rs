@@ -10,7 +10,7 @@
 use serde::Deserialize;
 
 use crate::clima::minutos_de;
-use crate::guion::{Cond, Dia, Hora};
+use crate::guion::{Cond, Dia, Hora, Instante};
 use crate::partida::{Partida, Suceso};
 use crate::pista::Pista;
 
@@ -150,6 +150,21 @@ pub fn nombre_del_dia(dia: Dia) -> &'static str {
     ][dia.indice() as usize]
 }
 
+/// El día en que se está: «Jueves, segunda semana».
+pub fn dia_en_letras(i: Instante) -> String {
+    let dia = nombre_del_dia(i.dia);
+    let mut letras = dia.chars();
+    let dia: String = letras
+        .next()
+        .map(|c| c.to_uppercase().chain(letras).collect())
+        .unwrap_or_default();
+    match ordinal(i.semana + 1) {
+        // Desde ahí se pierde la cuenta.
+        "otra" => dia,
+        semana => format!("{dia}, {semana} semana"),
+    }
+}
+
 fn ordinal(semana: u32) -> &'static str {
     match semana {
         1 => "primera",
@@ -157,6 +172,13 @@ fn ordinal(semana: u32) -> &'static str {
         3 => "tercera",
         4 => "cuarta",
         5 => "quinta",
+        6 => "sexta",
+        7 => "séptima",
+        8 => "octava",
+        9 => "novena",
+        10 => "décima",
+        11 => "undécima",
+        12 => "duodécima",
         _ => "otra",
     }
 }

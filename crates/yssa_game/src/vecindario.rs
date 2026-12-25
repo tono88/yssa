@@ -36,6 +36,8 @@ const MARGEN_ARRIBA: f32 = 40.0;
 const MARGEN_ABAJO: f32 = 110.0;
 /// Entre dos personas quietas.
 const HUECO: f32 = 46.0;
+/// Lo más que se arrima al narrador quien va de paso.
+const NO_SE_PISAN: f32 = 22.0;
 /// Hoja de caminar de perfil: ocho cuadros; del 1 al 4, los pasos.
 pub(crate) const HOJA_DE_ANDAR: UVec2 = UVec2::new(200, 300);
 /// El narrador mide 229 px en su hoja de perfil y 47,5 en el mapa.
@@ -133,6 +135,8 @@ pub struct Caminante {
     pub presencia: f32,
     /// Lo que lleva andado, para elegir el cuadro del paso.
     pub andado: f32,
+    /// Dónde está el narrador: no se le atraviesa.
+    pub estorba: Option<(f32, f32)>,
     meta: Option<Meta>,
     /// Los puntos que le quedan, el próximo al final.
     camino: Vec<(f32, f32)>,
@@ -197,6 +201,9 @@ impl Caminante {
         }
         let mut resta = rapidez * dt;
         self.anda = !self.camino.is_empty();
+        if ve(self.pos) && self.sortear(mapa, resta, dt) {
+            return;
+        }
         while resta > 0.0
             && let Some(&p) = self.camino.last()
         {
@@ -220,6 +227,46 @@ impl Caminante {
         if self.camino.is_empty() && matches!(meta, Meta::Entrar(_)) {
             self.presencia = (self.presencia - dt / CRUZAR_LA_PUERTA).max(0.0);
         }
+    }
+
+    /// Con el narrador en medio, le da la vuelta en vez de atravesarlo; si
+    /// no hay por dónde, espera a que se aparte. Dice si ya dio su paso.
+    fn sortear(&mut self, mapa: &Mapa, avance: f32, dt: f32) -> bool {
+        let (Some(n), Some(&p)) = (self.estorba, self.camino.last()) else {
+            return false;
+        };
+        // El punto que el narrador pisa se salta, si no es el último.
+        if lejos(p, n) < NO_SE_PISAN && self.camino.len() > 1 {
+            self.camino.pop();
+            return true;
+        }
+        let d = lejos(self.pos, p).max(1e-3);
+        let paso = avance.min(d);
+        let va = ((p.0 - self.pos.0) / d, (p.1 - self.pos.1) / d);
+        let sigue = (self.pos.0 + va.0 * paso, self.pos.1 + va.1 * paso);
+        let cerca = lejos(self.pos, n).max(1e-3);
+        if lejos(sigue, n) >= NO_SE_PISAN || lejos(sigue, n) >= cerca {
+            return false;
+        }
+        let hacia = ((n.0 - self.pos.0) / cerca, (n.1 - self.pos.1) / cerca);
+        let lado = if hacia.0 * va.1 - hacia.1 * va.0 < 0.0 {
+            -1.0
+        } else {
+            1.0
+        };
+        let q = (
+            self.pos.0 + (-hacia.1 * lado - hacia.0 * 0.2) * paso,
+            self.pos.1 + (hacia.0 * lado - hacia.1 * 0.2) * paso,
+        );
+        if mapa.caminable(q.0, q.1) {
+            self.mirada
+                .girar((q.0 - self.pos.0, self.pos.1 - q.1), GIRA_EN_S, dt);
+            self.andado += paso;
+            self.pos = q;
+        } else {
+            self.anda = false;
+        }
+        true
     }
 
     /// Llega por una puerta que se está viendo: aparece en ella y, al
@@ -287,11 +334,36 @@ impl Personaje {
         self.cuerpo.esta().then_some(self.cuerpo.pos)
     }
 
+    /// Dónde se le encuentra en su hoja y si está a la vista: de quien se
+    /// ha metido en una casa, la puerta.
+    pub(crate) fn donde_para(&self) -> Option<((f32, f32), bool)> {
+        self.motivo.as_ref()?;
+        match (self.donde_pisa(), self.meta) {
+            (Some(donde), _) => Some((donde, true)),
+            (None, Meta::Entrar(puerta)) => Some((puerta, false)),
+            (None, Meta::Estar(_)) => None,
+        }
+    }
+
     /// ¿Está ya, quieto y a la vista, donde su rutina lo tiene?
     pub(crate) fn en_lo_suyo(&self) -> bool {
         matches!(self.motivo, Some(Motivo::Rutina(_) | Motivo::EnCasa(_)))
             && !self.cuerpo.anda
             && self.cuerpo.presencia >= 1.0
+    }
+}
+
+/// Los que ocupan sitio en el mapa, en px suyos: con ellos se choca.
+#[derive(Resource, Default)]
+pub(crate) struct Cuerpos {
+    vecinos: Vec<(f32, f32)>,
+    /// Los del Valle de después (`gente_de_despues`).
+    pub(crate) de_despues: Vec<(f32, f32)>,
+}
+
+impl Cuerpos {
+    pub(crate) fn todos(&self) -> impl Iterator<Item = (f32, f32)> + '_ {
+        self.vecinos.iter().chain(&self.de_despues).copied()
     }
 }
 
@@ -527,7 +599,7 @@ pub fn hacer_vida(
     ),
     ventana: Query<&Window>,
     camara: Query<(&Transform, &Projection), With<CamaraValle>>,
-    mut dialogo: ResMut<Dialogo>,
+    (mut dialogo, mut cuerpos): (ResMut<Dialogo>, ResMut<Cuerpos>),
     mut bitacora: ResMut<Bitacora>,
     mut juego: ResMut<Juego>,
     narrador: Query<&Transform, (With<Narrador>, Without<Personaje>)>,
@@ -672,11 +744,16 @@ pub fn hacer_vida(
         } else {
             PASEO
         };
+        p.cuerpo.estorba = Some(aqui);
         p.cuerpo.vivir(mapa, p.meta, ventana, rapidez, dt);
         if p.cuerpo.esta() && lejos(p.cuerpo.pos, aqui) <= CERCA_PX {
             cerca.insert(p.quien.to_owned());
         }
     }
+    cuerpos.vecinos.clear();
+    cuerpos
+        .vecinos
+        .extend(gente.iter().filter_map(Personaje::donde_pisa));
     // Hay gente del guion que todavía no tiene dibujo en el mapa: cuando
     // el guion la pide aquí, está, y se anota para que se sepa.
     for quien in crate::hojas::presentes_sin_dibujo(&juego.partida, &ELENCO_CON_REPOSO) {
@@ -847,6 +924,7 @@ pub struct VecindarioPlugin;
 impl Plugin for VecindarioPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(RutinasDelValle(cargar_rutinas()))
+            .init_resource::<Cuerpos>()
             .add_systems(Startup, poblar);
     }
 }

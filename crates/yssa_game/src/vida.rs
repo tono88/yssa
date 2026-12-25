@@ -164,10 +164,10 @@ pub(crate) fn cuantos_conocidos(partida: &Partida, vida: &Vida, rutinas: &Rutina
 const CABEN: usize = 14;
 
 /// Desde qué persona se lee la lista para que el cursor quede a la vista.
-fn desde_donde_se_lee(cursor: usize, cuantas: usize) -> usize {
+pub(crate) fn desde_donde_se_lee(cursor: usize, cuantas: usize, caben: usize) -> usize {
     cursor
-        .saturating_sub(CABEN / 2)
-        .min(cuantas.saturating_sub(CABEN))
+        .saturating_sub(caben / 2)
+        .min(cuantas.saturating_sub(caben))
 }
 
 /// Las dos páginas del cuaderno en las hojas de «Gente» y «Costumbres».
@@ -210,7 +210,7 @@ pub(crate) fn paginas(
     let cursor = paneles.cursor().min(conocidos.len() - 1);
     // Con el Valle entero conocido no caben todos: se ve el trozo en el que
     // está el cursor.
-    let desde = desde_donde_se_lee(cursor, conocidos.len());
+    let desde = desde_donde_se_lee(cursor, conocidos.len(), CABEN);
     if desde > 0 {
         izquierda += "\n…";
     }
@@ -305,7 +305,7 @@ mod tests {
     fn el_cursor_de_la_gente_siempre_se_ve() {
         for cuantas in 1..60 {
             for cursor in 0..cuantas {
-                let desde = desde_donde_se_lee(cursor, cuantas);
+                let desde = desde_donde_se_lee(cursor, cuantas, CABEN);
                 assert!((desde..desde + CABEN).contains(&cursor));
                 assert!(desde == 0 || desde + CABEN <= cuantas);
             }

@@ -913,6 +913,12 @@ impl Figura {
         self.rumbo
     }
 
+    /// Si lleva las teclas de andar apretadas, aunque un muro no le deje
+    /// avanzar.
+    pub(crate) fn quiere_andar(&self) -> bool {
+        self.andando
+    }
+
     /// Cuántas veces ha apoyado un pie desde que echó a andar.
     pub fn paso(&self) -> Option<u32> {
         self.avanza
@@ -1034,8 +1040,13 @@ pub fn cuadro_de(quien: &str) -> Option<usize> {
 }
 
 /// Los que se pueden ver a pie en el mapa.
-fn anda_por_el_valle(quien: &str) -> bool {
+pub(crate) fn anda_por_el_valle(quien: &str) -> bool {
     ELENCO_CON_REPOSO.contains(&quien) || ELENCO_SOLO_DE_PERFIL.contains(&quien)
+}
+
+/// Emil sube al mirador todas las tardes: de 12 a 24 se le encuentra ahí.
+pub(crate) fn emil_en_el_mirador(partida: &Partida) -> bool {
+    partida.instante_visible().hora.0 >= 12
 }
 
 /// A quién hay que ver en el mapa ahora mismo y dónde (en px del mapa):
@@ -1136,8 +1147,7 @@ pub(crate) fn elenco_en_escena(
     }
     // Emil sube al mirador todas las tardes: de 12 a 24 se le encuentra ahí,
     // si nadie lo espera en otra parte.
-    let hora = partida.instante_visible().hora.0;
-    if hora >= 12
+    if emil_en_el_mirador(partida)
         && anda_por_el_valle("emil")
         && !escena.iter().any(|(q, _)| q == "emil")
         && let Some((cx, cy)) = centro_de(mapa, "mirador")
@@ -1650,10 +1660,12 @@ pub(crate) fn caminar(
     mut dialogo: ResMut<Dialogo>,
     perfil: Res<crate::grieta::Perfil>,
     mut hojas: ResMut<crate::hojas::Hojas>,
-    (tercera, mut ademan): (
+    (tercera, mut ademan, cuerpos): (
         Res<crate::tercera::Tercera>,
         ResMut<crate::ademanes::Ademan>,
+        Res<crate::vecindario::Cuerpos>,
     ),
+    mut estorbo: Local<f32>,
     mut narrador: Query<(&mut Transform, &mut Figura), With<Narrador>>,
 ) {
     // Con el cuaderno abierto, las teclas de andar recorren las fichas; y
@@ -1740,7 +1752,14 @@ pub(crate) fn caminar(
             paso = paso.clamp_length_max(falta.length());
         }
         let origen = tr.translation.truncate();
-        let mut destino = andar(mapa, origen, paso);
+        // A la gente no se la atraviesa: se la rodea. Donde no hay por dónde
+        // (un pasillo, entre dos muebles), al insistir deja pasar.
+        let gente: Vec<Vec2> = if *estorbo < DEJA_PASAR_S {
+            cuerpos.todos().map(|c| a_mundo(mapa, c)).collect()
+        } else {
+            Vec::new()
+        };
+        let mut destino = andar_entre(mapa, &gente, origen, paso);
         // Con la cápsula cerrada no se sale de ella.
         if crate::hojas::encerrado(&juego.partida)
             && hojas.dentro_de_la_capsula(a_px(mapa, origen))
@@ -1751,6 +1770,14 @@ pub(crate) fn caminar(
         let avance = destino.distance(origen);
         // Contra un muro no se patalea.
         figura.avanza = avance > paso.length() * 0.2;
+        let junto_a_alguien = cuerpos
+            .todos()
+            .any(|c| a_mundo(mapa, c).distance(destino) < ENTRE_DOS + 8.0);
+        if !junto_a_alguien {
+            *estorbo = 0.0;
+        } else if !figura.avanza && !quieto {
+            *estorbo += dt;
+        }
         figura.andado += avance;
         tr.translation.x = destino.x;
         tr.translation.y = destino.y;
@@ -1846,8 +1873,9 @@ fn correr_el_reloj(
     if crate::circulos::dentro_de_la_capsula(&juego.partida) {
         return;
     }
-    // Con la agenda abierta el Valle espera: pensar el día no lo gasta.
-    if paneles.cuaderno && paneles.hoja == crate::agenda::HOJA {
+    // Con la agenda abierta, o eligiendo a quién buscar, el Valle espera:
+    // pensar el día no lo gasta.
+    if paneles.cuaderno && [crate::agenda::HOJA, crate::buscar::HOJA].contains(&paneles.hoja) {
         return;
     }
     let ritmo = MINUTOS_POR_SEGUNDO * 60.0;
@@ -1904,18 +1932,55 @@ fn correr_el_reloj(
     );
 }
 
+/// Lo más que se arrima el narrador a alguien, en px.
+const ENTRE_DOS: f32 = 20.0;
+/// Lo que hay que insistir contra quien cierra el único paso, en segundos.
+const DEJA_PASAR_S: f32 = 0.7;
+
+#[cfg(test)]
+fn andar(mapa: &Mapa, desde: Vec2, paso: Vec2) -> Vec2 {
+    andar_entre(mapa, &[], desde, paso)
+}
+
 /// Da un paso por el mapa sin atravesar nada: avanza en tramos más cortos
 /// que media celda y, en cada uno, un eje cada vez, para resbalar a lo largo
 /// de los muros en vez de quedarse pegado a ellos.
-fn andar(mapa: &Mapa, desde: Vec2, paso: Vec2) -> Vec2 {
-    let libre = |p: Vec2| {
+///
+/// Tampoco pisa a la gente (`cuerpos`, en px del mundo): quien da con alguien
+/// le da la vuelta. Si ya están encimados, solo se puede ir hacia fuera.
+fn andar_entre(mapa: &Mapa, cuerpos: &[Vec2], desde: Vec2, paso: Vec2) -> Vec2 {
+    let se_pisa = |p: Vec2| {
         let (x, y) = a_px(mapa, p);
         mapa.caminable(x, y)
+    };
+    let hay_sitio = |de: Vec2, a: Vec2| {
+        cuerpos.iter().all(|c| {
+            let queda = c.distance(a);
+            queda >= ENTRE_DOS || queda > c.distance(de)
+        })
     };
     let tramos = (paso.length() / (CELDA_PX as f32 / 2.0)).ceil().max(1.0) as usize;
     let tramo = paso / tramos as f32;
     let mut p = desde;
     for _ in 0..tramos {
+        let de = p;
+        let libre = |a: Vec2| se_pisa(a) && hay_sitio(de, a);
+        // Con alguien delante, el tramo entero se gira hacia su costado.
+        if !hay_sitio(p, p + tramo)
+            && let Some(c) = cuerpos
+                .iter()
+                .min_by(|a, b| a.distance(p).total_cmp(&b.distance(p)))
+        {
+            let hacia = (*c - p).normalize_or_zero();
+            let costado = hacia.perp();
+            let lado = if costado.dot(tramo) < 0.0 { -1.0 } else { 1.0 };
+            // Un poco hacia fuera: la vuelta es redonda.
+            let vuelta = (costado * lado - hacia * 0.2) * tramo.length();
+            if libre(p + vuelta) {
+                p += vuelta;
+            }
+            continue;
+        }
         for eje in [Vec2::X, Vec2::Y] {
             let avance = tramo * eje;
             if avance == Vec2::ZERO {
@@ -2546,10 +2611,21 @@ fn teclas_de_paneles(
             crate::matriz::HOJA,
             crate::agenda::HOJA,
             crate::capsula::HOJA,
+            crate::buscar::HOJA,
         ]
         .contains(&paneles.hoja)
         {
             paneles.hoja = 0;
+        }
+        // Si lo que toca se hace aquí, se abre por esa ficha.
+        if paneles.cuaderno
+            && let Some(toca) = crate::objetivo::ficha_que_toca(&juego.partida)
+            && let Some(i) = fichas_del_cuaderno(&juego.partida)
+                .iter()
+                .position(|f| f.id == toca)
+        {
+            paneles.hoja = 0;
+            paneles.cursor = i;
         }
     }
     if !paneles.cuaderno {
@@ -2593,6 +2669,20 @@ fn teclas_de_paneles(
         }
         if pulsadas.alguna(&[KeyCode::ArrowUp, KeyCode::KeyW]) {
             paneles.cursor = (paneles.cursor + cuantas - 1) % cuantas;
+        }
+        return;
+    }
+    if paneles.hoja == crate::buscar::HOJA {
+        // A quién buscar: arriba y abajo. Lo demás lo lleva ella.
+        let cuantos = crate::buscar::gente(&juego.partida, &vida.0, &rutinas.0)
+            .len()
+            .max(1);
+        paneles.cursor = paneles.cursor.min(cuantos - 1);
+        if pulsadas.alguna(&[KeyCode::ArrowDown, KeyCode::KeyS]) {
+            paneles.cursor = (paneles.cursor + 1) % cuantos;
+        }
+        if pulsadas.alguna(&[KeyCode::ArrowUp, KeyCode::KeyW]) {
+            paneles.cursor = (paneles.cursor + cuantos - 1) % cuantos;
         }
         return;
     }
@@ -2940,9 +3030,11 @@ fn texto_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> String
 fn paginas_del_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> (String, String) {
     let fichas = fichas_del_cuaderno(p);
     let mut s = crate::vida::pestanas(0) + "\n";
-    let mut d = String::new();
-    // Arriba de todo, para qué se está aquí y qué toca.
+    // Arriba de todo, para qué se está aquí; y en la otra página, qué hacer
+    // ahora, paso a paso.
     s += &crate::objetivo::cabecera(p);
+    let toca = crate::objetivo::ficha_que_toca(p);
+    let mut d = crate::objetivo::en_el_cuaderno(p, paneles.cabo.as_deref());
     if fichas.is_empty() {
         s += "\nTodavía está en blanco.\nLas fichas llegan al explorar.";
     } else {
@@ -2967,6 +3059,9 @@ fn paginas_del_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> 
                     );
                 }
                 let mut b = format!("\n{marca} {}", ficha_entera(p, f));
+                if toca == Some(f.id.as_str()) {
+                    b += "\n      (es la que toca ahora)";
+                }
                 for otra in p.mundo.atadas_a(&f.id) {
                     if let Some(o) = ficha(otra) {
                         b += &format!(
@@ -3023,7 +3118,7 @@ fn paginas_del_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> 
     let sin_ti: Vec<_> = p.notas.iter().filter(|n| !n.texto.is_empty()).collect();
     if !sin_ti.is_empty() {
         d += "Lo que pasó sin ti";
-        for n in sin_ti.iter().rev().take(3).rev() {
+        for n in sin_ti.iter().rev().take(2).rev() {
             d += &format!("\n· {}", texto_nota(n));
         }
         d += "\n\n";
@@ -3033,8 +3128,12 @@ fn paginas_del_cuaderno(p: &Partida, paneles: &Paneles, bitacora: &Bitacora) -> 
     if !bitacora.notas.is_empty() {
         d += "Notas";
         // Enteras: una nota cortada con puntos suspensivos no se entiende.
-        for n in bitacora.notas.iter().take(3) {
-            d += &format!("\n· {}", n.replace('\n', " "));
+        for (i, n) in bitacora.notas.iter().take(3).enumerate() {
+            let nota = format!("\n· {}", n.replace('\n', " "));
+            if i > 0 && renglones(&d) + renglones(&nota) > RENGLONES_DE_PAGINA {
+                break;
+            }
+            d += &nota;
         }
         d += "\n\n";
     }
@@ -4449,9 +4548,11 @@ fn pintar_interfaz(
     if let Ok((escrito, mut v)) = textos.p0().single_mut()
         && let Ok(mut t) = letras.get_mut(escrito.0)
     {
-        // Junto al reloj, dónde estás y quién te espera. Sin cifras: la
-        // hora la da la luz sobre el anillo.
-        let mut s = p
+        // Junto al reloj, qué día es, dónde estás y quién te espera. Sin
+        // cifras: la semana se dice en letra y la hora la da el anillo.
+        let mut s = yssa_core::agenda::dia_en_letras(p.instante_visible());
+        s.push('\n');
+        s += p
             .mundo
             .zona
             .as_deref()
@@ -4461,8 +4562,7 @@ fn pintar_interfaz(
                 let z = mapa.zona_en(aqui.0, aqui.1)?;
                 crate::puertas::no_se_entra(p, &z.id)
             })
-            .unwrap_or("En el camino")
-            .to_owned();
+            .unwrap_or("En el camino");
         // El tiempo que hace, si hay algo que contar; abajo no se sabe.
         let tiempo = cielo.tiempo().nombre();
         if !tiempo.is_empty() && !perfil.activo && hojas.a_la_intemperie(p) {
@@ -4706,6 +4806,9 @@ fn pintar_interfaz(
                 crate::capsula::HOJA => {
                     String::from("W S  elegir     F  atarlo aquí     Tab  dejar la consola")
                 }
+                crate::buscar::HOJA => {
+                    String::from("W S  elegir     Enter  ir en su busca     Tab  cerrar")
+                }
                 _ => String::from("A D  pasar hoja     Tab  cerrar"),
             };
         } else if perfil.en_capsula {
@@ -4714,6 +4817,9 @@ fn pintar_interfaz(
             s = s.trim_end().to_owned();
             if crate::agenda::se_lleva(p) {
                 s += "     C  agenda";
+            }
+            if !perfil.activo && !crate::hojas::encerrado(p) {
+                s += "     B  buscar a alguien";
             }
             s += "     Esc  pausa     ?  recoger";
             // En su renglón: la barra ya va llena.
@@ -4768,6 +4874,8 @@ fn pintar_interfaz(
             crate::matriz::paginas(p, &luces)
         } else if paneles.hoja == crate::agenda::HOJA {
             crate::agenda::paginas(p, &paneles, &tablero, &hojas, &interiores, aqui)
+        } else if paneles.hoja == crate::buscar::HOJA {
+            crate::buscar::paginas(p, &vida.0, &rutinas.0, &hojas, &paneles, aqui)
         } else {
             crate::vida::paginas(p, &vida.0, &rutinas.0, mapa, &paneles)
         };
@@ -5811,6 +5919,55 @@ mod tests {
         assert_eq!(entre_comillas("«Vino otro.»"), "«Vino otro.»");
         assert_eq!(entre_comillas("Dijo «no»."), "«Dijo “no”.»");
         assert_eq!(entre_comillas("«Uno.» «Dos…"), "«“Uno.” “Dos…”»");
+    }
+
+    #[test]
+    fn a_la_gente_se_la_rodea_y_nadie_la_atraviesa() {
+        let mapa = cargar_mapa();
+        // En medio de la plaza, con sitio a los lados.
+        let (x, y) = sitio_despejado(&mapa, centro_de(&mapa, "plaza_mayor").unwrap(), None);
+        let alguien = a_mundo(&mapa, (x, y));
+        for k in 0..16 {
+            let rumbo = Vec2::from_angle(k as f32 * std::f32::consts::TAU / 16.0);
+            for corrido in [-12.0, -3.0, 0.0, 3.0, 12.0] {
+                let mut p = alguien - rumbo * 45.0 + rumbo.perp() * corrido;
+                let (px, py) = a_px(&mapa, p);
+                if !mapa.caminable(px, py) {
+                    continue;
+                }
+                let mut quieto = 0;
+                for _ in 0..60 {
+                    let antes = p;
+                    p = andar_entre(&mapa, &[alguien], p, rumbo * 3.8);
+                    assert!(p.distance(alguien) >= ENTRE_DOS - 0.5, "{k} {corrido}: {p}");
+                    quieto += usize::from(p.distance(antes) < 0.1);
+                }
+                // A cielo abierto no se queda nadie clavado.
+                let abierto = (0..8).all(|j| {
+                    let q = alguien + Vec2::from_angle(j as f32 * 0.785) * 60.0;
+                    let (qx, qy) = a_px(&mapa, q);
+                    mapa.caminable(qx, qy)
+                });
+                if abierto {
+                    assert!(
+                        quieto < 20 && (p - alguien).dot(rumbo) > 20.0,
+                        "{k} {corrido}"
+                    );
+                }
+            }
+        }
+        // Encimados, se sale.
+        let p = andar_entre(&mapa, &[alguien], alguien + Vec2::X * 4.0, Vec2::X * 4.0);
+        assert!(p.x > alguien.x + 6.0);
+    }
+
+    #[test]
+    fn el_reloj_dice_el_dia_en_letra() {
+        let mut p = partida();
+        let dice = |p: &Partida| yssa_core::agenda::dia_en_letras(p.instante_visible());
+        assert_eq!(dice(&p), "Lunes, primera semana");
+        p.avanzar(9.0 * 86_400.0);
+        assert_eq!(dice(&p), "Miércoles, segunda semana");
     }
 
     #[test]

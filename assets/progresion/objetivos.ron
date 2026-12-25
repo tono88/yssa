@@ -19,7 +19,7 @@
             circulo: 0,
             meta: "Averiguar qué son los grandes árboles",
             porque: "Un cuaderno viejo dice que los árboles llegaron un día. Nadie los ha visto moverse. Mi familia vive debajo de ellos, y yo no sé qué son.",
-            como: "Junta fichas mirando y hablando (E). Después átalas de dos en dos en el cuaderno (Tab).",
+            como: "Te faltan tres pistas: una de los registros de Ilse, una de lo que nunca se mueve y una de lo que oye Ari. Consíguelas mirando y hablando (E), y únelas en el cuaderno (Tab). No hace falta cumplir todas las tareas: lo demás es para vivir el Valle.",
         ),
         Meta(
             circulo: 1,

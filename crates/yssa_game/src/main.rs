@@ -18,6 +18,7 @@ mod banderas;
 mod boveda;
 mod brillo;
 mod brote;
+mod buscar;
 mod camara;
 mod capsula;
 #[cfg(not(any(target_arch = "wasm32", target_os = "horizon")))]
@@ -138,7 +139,7 @@ fn jugar() {
         brote::BrotePlugin,
         cinta::CintaPlugin,
         gente_de_despues::GenteDeDespuesPlugin,
-        objetivo::ObjetivoPlugin,
+        (objetivo::ObjetivoPlugin, buscar::BuscarPlugin),
         fauna::FaunaPlugin,
         inercia::InerciaPlugin,
     ));

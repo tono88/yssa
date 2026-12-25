@@ -210,8 +210,23 @@ Junto al reloj, debajo del nombre del sitio, hay siempre un papel con la meta, l
 toca hacer ahora, dónde y hacia dónde queda. Si a lo que toca le falta un día, se lee
 cuál, y con `O` se deja que llegue: el tiempo corre solo hasta entonces, y lo corta
 andar o que alguien te espere. Una hoja encarnada señala el sitio en el mapa y, si
-queda fuera de la vista, asoma por el borde con su nombre. El cuaderno empieza por lo
-mismo.
+queda fuera de la vista, asoma por el borde con su nombre. El cuaderno empieza por la
+meta y las pistas que ya están unidas y, en la otra página, dice paso a paso qué hacer
+ahora: si es allí, se abre por la ficha que toca; si es fuera, lo dice.
+
+Encima del nombre del sitio se lee el día, con la semana en letra («Jueves, segunda
+semana»).
+
+### Buscar a alguien
+
+Con `B` se abre la lista de la gente (los de siempre y quien ya esté apuntado en el
+cuaderno), con dónde anda cada cual a esa hora. Al elegir a alguien, una hoja verde
+junto al narrador apunta hacia allí hasta dar con esa persona; `B` lo deja. Está en
+`buscar.rs` y no decide dónde está nadie: lo pregunta al guion y a las rutinas.
+
+A la gente no se la atraviesa: se la rodea (`valle::andar_entre`), y quien va andando
+rodea al narrador (`Caminante::sortear`). En un paso tan estrecho que no quepa rodeo,
+insistir un momento deja pasar, para que nadie se quede encerrado.
 
 El paso lo saca `yssa_core::objetivo` del guion: parte de la llave del círculo (o de lo
 que lo cierra) y baja por lo que pide cada cosa, con sus fechas, sus puertas y sus
