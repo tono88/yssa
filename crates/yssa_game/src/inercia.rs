@@ -26,7 +26,7 @@ use bevy::input::keyboard::KeyboardInput;
 use bevy::prelude::*;
 use bevy::text::TextBounds;
 use bevy::window::WindowFocused;
-use yssa_core::inercia::{self, Cuerpo, Eco, Elemento, Fin, Inercia, Mando, Roce};
+use yssa_core::inercia::{self, Cuerpo, Eco, Elemento, Fin, Inercia, Mando, Roce, Vuelve};
 use yssa_core::partida::Partida;
 
 use crate::andar::{COLUMNAS_DE_ANDAR, FILAS_DE_ANDAR, Mirada, TIEMPOS_DEL_PASO};
@@ -52,12 +52,14 @@ const ORDEN: isize = 20;
 
 /// Rato tranquilo que tiene que pasar antes de que salga.
 const CALMA_S: f32 = 5.0;
-/// Entre un roce y el siguiente, como poco; y lo que se añade cada vez que
-/// el narrador se quedó fuera.
+/// Entre un roce y el siguiente, como poco; y tras perder, menos: mientras
+/// no lo reconozca, vuelve a por él.
 const DESCANSO_S: f32 = 75.0;
-const DESCANSO_DE_MAS_S: f32 = 45.0;
-/// Lo que ha de quedarle a una cita para que algo salga al paso: el doble
-/// de lo que se pierde al quedarse fuera.
+const DESCANSO_AL_PERDER_S: f32 = 40.0;
+/// A las tantas veces seguidas de perder se recuerda que se puede suavizar.
+const PERDER_MUCHO: usize = 3;
+/// Lo que ha de quedarle a una cita para que algo salga al paso: algo
+/// más de lo que se pierde al quedarse fuera.
 const MARGEN_DE_UNA_CITA_MIN: u64 = 180;
 /// Lo que se ve venir en la cápsula.
 const VIENE_S: f32 = 3.2;
@@ -105,8 +107,13 @@ impl Tension {
         }
     }
 
-    fn blando(self) -> f32 {
-        if self == Tension::Suave { 0.5 } else { 0.0 }
+    /// Lo que se afloja. Entera no regala nada: hay que hacerlo bien. Suave,
+    /// un poco más cada vez que se pierde.
+    fn blando(self, fallos: usize) -> f32 {
+        match self {
+            Tension::Suave => (0.5 + 0.2 * fallos as f32).min(1.0),
+            _ => 0.0,
+        }
     }
 }
 
@@ -180,6 +187,8 @@ pub(crate) struct Encuentro {
     semilla: u32,
     /// Lo que pide quien prueba: empezar en un roce.
     pedido: Option<(u8, usize)>,
+    /// Acaba de perder: toca despertar en casa.
+    despierta: bool,
 }
 
 impl Default for Encuentro {
@@ -199,6 +208,7 @@ impl Default for Encuentro {
             brilla: 0.0,
             latido: 0.0,
             semilla: 1,
+            despierta: false,
             pedido: parametro("encuentro").and_then(|p| leer_pedido(&p)),
         }
     }
@@ -242,12 +252,53 @@ impl Encuentro {
     }
 
     fn a_jugar(&mut self, elemento: Elemento, fallos: usize, tension: Tension) {
-        // Quien se queda fuera lo encuentra cada vez un poco más blando.
-        let blando = (tension.blando() + 0.2 * fallos as f32).min(1.0);
+        let blando = tension.blando(fallos);
         self.semilla = self.semilla.wrapping_add(1);
         self.roce = Some(Roce::nuevo(elemento, self.vuelta, blando, self.semilla));
         self.mirada = Mirada::default();
         self.fase = Fase::Roce;
+    }
+}
+
+/// Si al perder se despierta en casa. En la cápsula no hay más casa que el
+/// asiento; y un roce pedido para probar, antes de que la historia llegue a
+/// él, no saca a nadie de donde está.
+fn vuelve_a_su_casa(partida: &Partida, circulo: u8) -> bool {
+    datos()
+        .toca(circulo, &partida.mundo)
+        .is_some_and(|(a, _)| a.vuelve != Vuelve::Asiento)
+        && partida.guion.circulo == circulo
+}
+
+/// Quien perdió despierta en su casa, detrás de un lavado del papel.
+fn despertar(
+    mut encuentro: ResMut<Encuentro>,
+    juego: Res<Juego>,
+    mapa: Res<MapaDelValle>,
+    interiores: Res<crate::interiores::Interiores>,
+    mut hojas: ResMut<crate::hojas::Hojas>,
+    narrador: Query<&Transform, With<Narrador>>,
+) {
+    if !encuentro.despierta || hojas.cambiando() {
+        return;
+    }
+    encuentro.despierta = false;
+    let p = &juego.partida;
+    let aqui = || {
+        let n = narrador.single().ok()?;
+        Some(crate::valle::a_px(&mapa.0, n.translation.truncate()))
+    };
+    let sitio = if !vuelve_a_su_casa(p, p.guion.circulo) {
+        aqui().map(|px| (hojas.actual(), px))
+    } else if crate::regreso::es(p) {
+        hojas.llegada_a(crate::regreso::su_casa(p))
+    } else {
+        interiores
+            .junto_a_su_cama()
+            .map(|px| (crate::hojas::INTERIORES, px))
+    };
+    if let Some((hoja, px)) = sitio {
+        hojas.ir_a_px(hoja, px);
     }
 }
 
@@ -257,6 +308,10 @@ fn cobrar(partida: &mut Partida, circulo: u8) -> Vec<yssa_core::partida::Suceso>
     let Some(a) = datos().de(circulo) else {
         return Vec::new();
     };
+    if vuelve_a_su_casa(partida, circulo) {
+        // Ese rato lo pasa durmiendo en su casa, no donde perdió.
+        partida.mundo.zona = Some(crate::regreso::su_casa(partida).into());
+    }
     inercia::apuntar_fuera(&mut partida.mundo, circulo);
     if a.dias > 0 {
         *partida.mundo.claves.entry("dias_abajo".into()).or_insert(0) += a.dias;
@@ -382,8 +437,12 @@ pub(crate) fn llevar(
                 }
                 Fin::Fuera => (amenaza.fuera.clone(), cobrar(p, e.circulo)),
             };
-            e.descanso =
-                DESCANSO_S + DESCANSO_DE_MAS_S * inercia::fallos(&p.mundo, e.circulo) as f32;
+            let fallos = inercia::fallos(&p.mundo, e.circulo);
+            e.despierta = fin == Fin::Fuera;
+            e.descanso = match fin {
+                Fin::Reconocido => DESCANSO_S,
+                Fin::Fuera => DESCANSO_AL_PERDER_S,
+            };
             e.calma = 0.0;
             e.fase = Fase::Nada;
             e.roce = None;
@@ -395,6 +454,9 @@ pub(crate) fn llevar(
                 &mut dialogo,
                 Some(&mut paneles),
             );
+            if fallos >= PERDER_MUCHO && *tension == Tension::Entera {
+                bitacora.anotar("En la pausa, «Amenazas» se puede poner más suave.".into());
+            }
             bitacora.anotar(nota);
             tiempo.unpause();
         }
@@ -1085,6 +1147,15 @@ fn pintar_la_ronda(
     }
 }
 
+/// Lo que se juega, dicho antes de empezar.
+fn si_pierdes(vuelve: Vuelve) -> &'static str {
+    match vuelve {
+        Vuelve::Cama => "Si te saca del círculo, despiertas en casa y pierdes horas.",
+        Vuelve::Asiento => "Si te saca del círculo, abajo pasan muchos días.",
+        Vuelve::Patio => "Si te saca del círculo, despiertas en el patio y pierdes horas.",
+    }
+}
+
 /// Lo que se lee en cada momento: el título, lo que hay dentro del círculo
 /// y el renglón de abajo.
 fn textos(e: &Encuentro) -> [String; 3] {
@@ -1096,7 +1167,7 @@ fn textos(e: &Encuentro) -> [String; 3] {
         Fase::Leyendo(_) => [
             a.nombre.clone(),
             format!("{}\n\n{}", a.porque, a.como),
-            "Que no te saquen del círculo.   Enter  empezar".into(),
+            format!("{}   Enter  empezar", si_pierdes(a.vuelve)),
         ],
         Fase::Roce => [
             String::new(),
@@ -1106,13 +1177,18 @@ fn textos(e: &Encuentro) -> [String; 3] {
         Fase::Final(_, fin) => [
             match fin {
                 Fin::Reconocido => "Te reconoce".into(),
-                Fin::Fuera => "Te quedas fuera".into(),
+                Fin::Fuera => "Has perdido".into(),
             },
             match fin {
                 Fin::Reconocido => a.reconoce[e.vuelta].clone(),
                 Fin::Fuera => a.fuera.clone(),
             },
-            "Enter  seguir".into(),
+            match (fin, a.vuelve) {
+                (Fin::Reconocido, _) => "Enter  seguir".into(),
+                (_, Vuelve::Cama) => "Enter  despertar en casa".into(),
+                (_, Vuelve::Asiento) => "Enter  despertar en el asiento".into(),
+                (_, Vuelve::Patio) => "Enter  despertar en el patio".into(),
+            },
         ],
         _ => nada(),
     }
@@ -1364,7 +1440,9 @@ impl Plugin for InerciaPlugin {
             .add_systems(
                 Update,
                 (
-                    vigilar.run_if(resource_exists::<crate::hojas::Hojas>),
+                    (despertar, vigilar)
+                        .chain()
+                        .run_if(resource_exists::<crate::hojas::Hojas>),
                     pintar_la_ronda,
                     pintar,
                     publicar,
@@ -1400,7 +1478,7 @@ mod tests {
     fn quedarse_fuera_cuesta_dias_en_la_capsula_y_un_rato_en_el_valle() {
         let mut p = crate::valle::juego_de_circulo(4).partida;
         cobrar(&mut p, 4);
-        assert_eq!(p.mundo.claves["dias_abajo"], 11);
+        assert_eq!(p.mundo.claves["dias_abajo"], 22);
         assert_eq!(inercia::fallos(&p.mundo, 4), 1);
         let mut p = crate::valle::juego_de_circulo(1).partida;
         let antes = p.instante();
@@ -1423,6 +1501,43 @@ mod tests {
         let mut p = Paneles::default();
         p.abrir_por(0);
         assert!(!libre(&p, &Dialogo::default()));
+    }
+
+    #[test]
+    fn quien_pierde_despierta_en_su_casa_y_en_la_capsula_en_el_asiento() {
+        for (circulo, casa) in [
+            (1, Some("casa_narrador")),
+            (2, Some("casa_narrador")),
+            (3, None),
+            (4, None),
+            (5, None),
+            (6, Some("patio_del_viajero")),
+        ] {
+            let mut p = crate::valle::juego_de_circulo(circulo).partida;
+            // Sin que la historia haya llegado, no mueve a nadie.
+            assert!(!vuelve_a_su_casa(&p, circulo), "círculo {circulo}");
+            let a = datos().de(circulo).unwrap();
+            p.mundo.hechos.insert(a.tras[0].clone());
+            assert_eq!(vuelve_a_su_casa(&p, circulo), casa.is_some());
+            p.mundo.zona = Some("plaza".into());
+            cobrar(&mut p, circulo);
+            assert_eq!(p.mundo.zona.as_deref(), Some(casa.unwrap_or("plaza")));
+            // Y lo que no lo reconoció sigue pendiente.
+            assert!(datos().toca(circulo, &p.mundo).is_some());
+        }
+        let hojas = crate::hojas::Hojas::nuevas(crate::valle::cargar_mapa());
+        let cama = crate::interiores::Interiores::cargar()
+            .junto_a_su_cama()
+            .unwrap();
+        assert!(hojas.mapas()[crate::hojas::INTERIORES].contiene(cama.0, cama.1));
+        let (hoja, _) = hojas.llegada_a("patio_del_viajero").unwrap();
+        assert_eq!(hoja, crate::hojas::REGRESO);
+    }
+
+    #[test]
+    fn entera_no_regala_nada_y_suave_afloja_al_perder() {
+        assert_eq!(Tension::Entera.blando(5), 0.0);
+        assert!(Tension::Suave.blando(2) > Tension::Suave.blando(0));
     }
 
     #[test]
