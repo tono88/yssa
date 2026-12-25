@@ -1758,7 +1758,11 @@ pub(crate) fn caminar(
         // A la gente no se la atraviesa: se la rodea. Donde no hay por dónde
         // (un pasillo, entre dos muebles), al insistir deja pasar.
         let gente: Vec<Vec2> = if *estorbo < DEJA_PASAR_S {
-            cuerpos.todos().map(|c| a_mundo(mapa, c)).collect()
+            cuerpos
+                .todos()
+                .filter(|c| !en_una_puerta(mapa, *c))
+                .map(|c| a_mundo(mapa, c))
+                .collect()
         } else {
             Vec::new()
         };
@@ -1939,6 +1943,16 @@ fn correr_el_reloj(
 const ENTRE_DOS: f32 = 20.0;
 /// Lo que hay que insistir contra quien cierra el único paso, en segundos.
 const DEJA_PASAR_S: f32 = 0.7;
+
+/// Si alguien está en el paso de una puerta. Ahí no estorba: quien la
+/// rodeara acabaría contra la fachada, sin poder entrar.
+fn en_una_puerta(mapa: &Mapa, quien: (f32, f32)) -> bool {
+    mapa.datos.puertas.iter().any(|p| {
+        [(p.x, p.y), p.umbral]
+            .iter()
+            .any(|(x, y)| (x - quien.0).hypot(y - quien.1) < ENTRE_DOS + 4.0)
+    })
+}
 
 #[cfg(test)]
 fn andar(mapa: &Mapa, desde: Vec2, paso: Vec2) -> Vec2 {

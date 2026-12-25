@@ -1607,6 +1607,57 @@ mod tests {
     }
 
     #[test]
+    fn nadie_plantado_en_una_puerta_cierra_el_paso() {
+        let valle = crate::valle::cargar_mapa();
+        let interiores = Interiores::cargar();
+        let mut p = Paseo::nuevo();
+        let se_planta = |p: &mut Paseo, donde: Vec<(f32, f32)>| {
+            p.0.world_mut()
+                .resource_mut::<crate::vecindario::Cuerpos>()
+                .de_despues = donde;
+        };
+        for puerta in &valle.datos.puertas {
+            let Some(cuarto) = interiores.cuarto(&puerta.zona) else {
+                continue;
+            };
+            p.poner((1040.0, 1500.0));
+            p.pulsar(&[], 0.1);
+            p.callar();
+            // Alguien en el mismo escalón, y el narrador delante.
+            let (dx, dy) = (puerta.angulo.cos(), puerta.angulo.sin());
+            let escalon = (puerta.x, puerta.y);
+            let delante = [30.0, 24.0, 12.0, 0.0]
+                .map(|d| (puerta.x + d * dx, puerta.y + d * dy))
+                .into_iter()
+                .find(|a| valle.caminable(a.0, a.1) && !hay_un_desnivel(&valle, *a, escalon))
+                .unwrap_or(escalon);
+            se_planta(&mut p, vec![escalon]);
+            p.poner(delante);
+            for _ in 0..30 {
+                p.pulsar(&[hacia_la_puerta(dx, dy)], 0.1);
+                p.callar();
+                if p.casa().is_some() {
+                    break;
+                }
+            }
+            assert_eq!(p.casa().as_ref(), Some(&puerta.zona), "al entrar");
+            // Dentro, alguien entre el narrador y la salida.
+            se_planta(&mut p, vec![(cuarto.salida.0, cuarto.salida.1 - 16.0)]);
+            p.soltar();
+            for _ in 0..40 {
+                p.pulsar(&[KeyCode::KeyS], 0.1);
+                p.callar();
+                if p.casa().is_none() {
+                    break;
+                }
+            }
+            assert_eq!(p.casa(), None, "al salir de {}", puerta.zona);
+            se_planta(&mut p, Vec::new());
+            p.soltar();
+        }
+    }
+
+    #[test]
     fn quien_sale_junto_al_ribazo_no_acaba_debajo() {
         let valle = crate::valle::cargar_mapa();
         for puerta in &valle.datos.puertas {
