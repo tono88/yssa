@@ -120,7 +120,7 @@ fn que_hacer(p: &Partida, paso: &Paso) -> String {
     }
     match paso {
         Paso::Atar(ficha) => format!(
-            "Abre el cuaderno (Tab) y busca con qué atar {}",
+            "Abre el cuaderno (Tab) y une {} con otra ficha que hable de lo mismo",
             cita(p, ficha)
         ),
         Paso::Releer(r) if p.mundo.en_la_mano.as_deref() != Some(r.ficha.as_str()) => format!(
@@ -273,25 +273,110 @@ fn en_mayuscula(texto: &str) -> String {
 }
 
 /// Lo que se lee arriba del todo en el cuaderno: para qué se está aquí y
-/// qué toca.
+/// cuánto falta.
 pub(crate) fn cabecera(p: &Partida) -> String {
     let mut s = String::new();
     if let Some(m) = objetivos().meta(p.guion.circulo) {
         s += &format!("Tu meta: {}\n", m.meta);
     }
-    if let Some(paso) = paso(p) {
-        s += &match paso {
-            // Con el cuaderno abierto no hace falta decir cómo se abre.
-            Paso::Atar(ficha) => format!("Ahora: busca con qué atar {}\n", cita(p, ficha)),
-            Paso::Releer(r) if p.mundo.en_la_mano.as_deref() != Some(r.ficha.as_str()) => format!(
-                "Ahora: lleva a la vista (L) {}, y enséñasela a {}\n",
-                cita(p, &r.ficha),
-                nombre(&r.con)
-            ),
-            otro => format!("Ahora: {}\n", que_hacer(p, &otro)),
-        };
+    if !crate::regreso::es(p) {
+        let l = &p.guion.llave;
+        let todas = l.fichas_valle.len() + l.fichas_sala.len();
+        let seguras = todas - p.cabos_que_faltan().min(todas);
+        s += &format!(
+            "Pistas unidas para lograrla: {} de {}\n",
+            en_letra(seguras),
+            en_letra(todas)
+        );
     }
     s
+}
+
+fn en_letra(n: usize) -> &'static str {
+    ["ninguna", "una", "dos", "tres", "cuatro", "cinco"]
+        .get(n)
+        .copied()
+        .unwrap_or("muchas")
+}
+
+/// La ficha con la que hay que hacer algo ahora en el cuaderno, si el paso
+/// que toca se da en él.
+pub(crate) fn ficha_que_toca(p: &Partida) -> Option<&str> {
+    match paso(p)? {
+        Paso::Atar(ficha) => Some(ficha),
+        Paso::Releer(r) if p.mundo.en_la_mano.as_deref() != Some(r.ficha.as_str()) => {
+            Some(&r.ficha)
+        }
+        _ => None,
+    }
+}
+
+/// De quién es una ficha que encaja con esta y ya se tiene: la pista para
+/// dar con ella sin decir cuál es.
+fn quien_anoto_la_pareja(p: &Partida, ficha: &str) -> Option<String> {
+    p.guion
+        .fichas
+        .iter()
+        .find(|f| {
+            f.id != ficha
+                && p.mundo.fichas.contains(&f.id)
+                && !p.mundo.estan_atadas(ficha, &f.id)
+                && p.guion.se_pueden_atar(ficha, &f.id)
+        })
+        .map(|f| match f.anio {
+            Some(anio) => format!("{}, año {anio}", f.observador),
+            None => f.observador.clone(),
+        })
+}
+
+/// Lo que se lee al abrir el cuaderno: qué hacer ahora, paso a paso, y si
+/// se hace aquí o fuera. `cabo` es la ficha ya tomada.
+pub(crate) fn en_el_cuaderno(p: &Partida, cabo: Option<&str>) -> String {
+    let Some(paso) = paso(p) else {
+        return String::new();
+    };
+    let pasos = match &paso {
+        Paso::Atar(ficha) => {
+            let pista = quien_anoto_la_pareja(p, ficha)
+                .map(|q| format!("\nPista: la otra la firma «{q}»."))
+                .unwrap_or_default();
+            if cabo == Some(*ficha) {
+                format!(
+                    "Ya tienes la primera ficha. Ve con W S a otra que hable de lo mismo y pulsa Enter: quedarán unidas.{pista}"
+                )
+            } else if cabo.is_some() {
+                format!(
+                    "La ficha que has tomado no es la que toca. Suéltala (Enter sobre ella) y toma {}.",
+                    cita(p, ficha)
+                )
+            } else {
+                format!(
+                    "Une dos fichas que hablen de lo mismo.\n1. Ponte en {} y pulsa Enter.\n2. Ve con W S a la otra y pulsa Enter.{pista}",
+                    cita(p, ficha)
+                )
+            }
+        }
+        Paso::Releer(r) if p.mundo.en_la_mano.as_deref() != Some(r.ficha.as_str()) => format!(
+            "Enséñale una ficha a {0}, que sabrá leerla.\n1. Ponte en {1} y pulsa L: la llevarás a la vista.\n2. Cierra el cuaderno (Tab) y ve con {0}.",
+            nombre(&r.con),
+            cita(p, &r.ficha)
+        ),
+        otro => {
+            let dia = match otro {
+                Paso::Hacer { id, espera, .. }
+                    if *espera > 0 && !objetivos().sin_fecha.iter().any(|x| x == id) =>
+                {
+                    format!("\n{}.", en_mayuscula(&cuando(p.instante(), *espera)))
+                }
+                _ => String::new(),
+            };
+            format!(
+                "{}.{dia}\nEsto se hace fuera: cierra el cuaderno (Tab).",
+                que_hacer(p, otro)
+            )
+        }
+    };
+    format!("Qué hacer ahora\n{pasos}\n\n")
 }
 
 // --- el arranque -----------------------------------------------------------
@@ -468,7 +553,7 @@ struct LetraDeSenal;
 const LADO_DE_LA_SENAL: f32 = 54.0;
 const LADO_DE_LA_HOJA: f32 = 84.0;
 
-fn crear(
+pub(crate) fn crear(
     mut commands: Commands,
     assets: Res<AssetServer>,
     piezas: Res<Piezas>,
@@ -867,6 +952,25 @@ mod tests {
             "{a:?}"
         );
         assert_eq!(a.cuando, None);
+    }
+
+    #[test]
+    fn el_cuaderno_dice_paso_a_paso_que_hacer() {
+        let mut p = partida(0);
+        // Lo primero se hace fuera, y se dice.
+        assert_eq!(ficha_que_toca(&p), None);
+        let fuera = en_el_cuaderno(&p, None);
+        assert!(fuera.contains("Esto se hace fuera"), "{fuera}");
+        assert!(cabecera(&p).contains("ninguna de tres"));
+        // Con dos fichas que encajan, se dice cuál tomar y de quién es la otra.
+        for f in ["llegan_con_la_luz", "ciento_trece"] {
+            p.mundo.fichas.insert(f.into());
+        }
+        let toca = ficha_que_toca(&p).expect("toca atar").to_owned();
+        let antes = en_el_cuaderno(&p, None);
+        assert!(antes.contains("1.") && antes.contains("2.") && antes.contains("Pista:"));
+        assert!(en_el_cuaderno(&p, Some(&toca)).contains("Ya tienes la primera"));
+        assert!(en_el_cuaderno(&p, Some("luz_437")).contains("Suéltala"));
     }
 
     #[test]

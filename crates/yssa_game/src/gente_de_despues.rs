@@ -280,6 +280,8 @@ fn vivir(
     ventana: Query<&Window>,
     camara: Query<(&Transform, &Projection), With<CamaraValle>>,
     mut gente: Query<&mut DeDespues>,
+    narrador: Query<&Transform, (With<Narrador>, Without<CamaraValle>)>,
+    mut cuerpos: ResMut<crate::vecindario::Cuerpos>,
 ) {
     // Mientras la mirada sube o baja se ve el mapa entero: nadie se mueve.
     if altura.s > 0.0 && altura.s < 1.0 {
@@ -296,6 +298,11 @@ fn vivir(
     });
     let hora = hora_de(&juego);
     let dt = time.delta_secs().min(0.25);
+    let n = narrador
+        .single()
+        .ok()
+        .map(|t| a_px(&mapa.0, t.translation.truncate()));
+    cuerpos.de_despues.clear();
     for mut g in &mut gente {
         let g = &mut *g;
         if !aqui {
@@ -306,8 +313,12 @@ fn vivir(
         }
         let v = g.vecino();
         let meta = v.meta(hora, g.sitio);
+        g.cuerpo.estorba = n;
         g.cuerpo
             .vivir(&mapa.0, meta, ventana, DESPACIO, dt * espera.prisa());
+        if g.cuerpo.esta() {
+            cuerpos.de_despues.push(g.cuerpo.pos);
+        }
         if g.cuerpo.anda || v.sitios.len() < 2 || matches!(meta, Meta::Entrar(_)) {
             g.quieto = 0.0;
             continue;

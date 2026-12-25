@@ -18,6 +18,7 @@ mod banderas;
 mod boveda;
 mod brillo;
 mod brote;
+mod buscar;
 mod camara;
 mod capsula;
 #[cfg(not(target_arch = "wasm32"))]
@@ -128,7 +129,7 @@ fn main() {
         brote::BrotePlugin,
         cinta::CintaPlugin,
         gente_de_despues::GenteDeDespuesPlugin,
-        objetivo::ObjetivoPlugin,
+        (objetivo::ObjetivoPlugin, buscar::BuscarPlugin),
         fauna::FaunaPlugin,
         inercia::InerciaPlugin,
     ));

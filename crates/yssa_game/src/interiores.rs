@@ -1392,6 +1392,7 @@ mod tests {
                 .init_resource::<Dialogo>()
                 .init_resource::<crate::tercera::Tercera>()
                 .init_resource::<crate::ademanes::Ademan>()
+                .init_resource::<crate::vecindario::Cuerpos>()
                 .init_resource::<crate::reposo::Reposos>()
                 .add_systems(
                     Update,
