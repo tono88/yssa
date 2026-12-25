@@ -607,7 +607,7 @@ fn pintar(commands: &mut Commands, assets: &AssetServer, hojas: &Hojas, hoja: us
 
 /// El velo de papel que tapa el cambio de hoja.
 #[derive(Component)]
-struct Velo;
+pub(crate) struct Velo;
 
 fn preparar(
     mut commands: Commands,
@@ -737,7 +737,7 @@ fn llegar_a_un_paso(
 }
 
 /// Lava el papel, cambia de hoja con el velo echado y lo retira.
-fn cambiar_de_hoja(
+pub(crate) fn cambiar_de_hoja(
     time: Res<Time>,
     assets: Res<AssetServer>,
     movimiento: Res<crate::interfaz::Movimiento>,

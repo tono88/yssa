@@ -557,11 +557,7 @@ pub fn hacer_vida(
             .unwrap_or(Vec2::new(1280.0, 800.0));
         Ventana::de_la_camara(c, proyeccion, vista, mapa)
     });
-    let hablan: Vec<String> = dialogo
-        .cola
-        .iter()
-        .map(|(quien, _)| quien.trim_start_matches('~').to_lowercase())
-        .collect();
+    let hablan: Vec<String> = dialogo.presentes().collect();
     let escena = elenco_en_escena(&juego.partida, mapa, &hablan, aqui);
     // Si el narrador deja correr el día, la gente aprieta el paso.
     let dt = time.delta_secs().min(0.25) * espera.prisa();

@@ -184,6 +184,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_todo_lo_que_se_recoge_se_llega_y_nada_estorba_en_una_puerta() {
+        let oficio = OficioDelValle::default().0;
+        let mapa = crate::valle::cargar_mapa();
+        let casa = mapa.puerta_de("casa_narrador").unwrap();
+        for s in oficio.sitios.iter().filter(|s| s.con.is_none()) {
+            let (x, y) = s.sitio;
+            // Desde al lado se alcanza con la mano.
+            let (px, py) = mapa.caminable_cerca(x, y);
+            assert!((px - x).hypot(py - y) < 24.0, "{}: {px}, {py}", s.id);
+            assert!(
+                mapa.camino((casa.x, casa.y), (px, py)).is_some(),
+                "{}",
+                s.id
+            );
+            // En la puerta, la F y los pasos son para entrar.
+            for p in &mapa.datos.puertas {
+                let lejos = (p.x - x).hypot(p.y - y);
+                assert!(lejos > 40.0, "{} está en la puerta de {}", s.id, p.zona);
+            }
+        }
+    }
+
+    #[test]
     fn una_faena_se_cuenta_se_cobra_y_hace_costumbre() {
         let oficio = OficioDelValle::default().0;
         let vida = crate::vida::VidaDelValle::default().0;

@@ -588,6 +588,8 @@ pub(crate) struct Bitacora {
     notas: Vec<String>,
     /// Segundos desde la última nota: pasado un rato, se retira sola.
     edad: f32,
+    /// La que se deja leer antes de enseñar la más nueva, si van seguidas.
+    antes: Option<String>,
     /// La nota de la última ficha apuntada, para sustituirla por la nueva.
     de_ficha: Option<String>,
     /// Lo que todo esto debe hacer oír en este cuadro.
@@ -603,8 +605,31 @@ impl Bitacora {
     pub(crate) fn anotar(&mut self, texto: String) {
         self.notas.insert(0, texto);
         self.notas.truncate(40);
-        self.edad = 0.0;
+        if self.antes.is_none() {
+            self.edad = 0.0;
+        }
         self.suena.push(Efecto::Nota);
+    }
+
+    /// Dos notas que se leen una detrás de otra: la segunda no tapa a la
+    /// primera, espera a que haya dado tiempo a leerla.
+    pub(crate) fn anotar_seguidas(&mut self, primera: String, segunda: String) {
+        self.antes = None;
+        self.anotar(primera.clone());
+        self.antes = Some(primera);
+        self.anotar(segunda);
+    }
+
+    /// Pasa el rato, y con él lo que está a la vista.
+    fn envejecer(&mut self, dt: f32) {
+        self.edad += dt;
+        if let Some(n) = &self.antes
+            && self.edad >= dura_la_nota(n) * 0.7
+        {
+            self.antes = None;
+            self.edad = 0.0;
+            self.suena.push(Efecto::Nota);
+        }
     }
 
     /// Las notas, de la más nueva a la más vieja.
@@ -633,6 +658,9 @@ impl Bitacora {
 
     /// La nota que sigue a la vista, si todavía no se ha retirado.
     fn a_la_vista(&self) -> Option<&str> {
+        if let Some(n) = &self.antes {
+            return Some(n);
+        }
         self.notas
             .first()
             .map(String::as_str)
@@ -654,6 +682,9 @@ impl Bitacora {
 pub(crate) struct Dialogo {
     pub(crate) cola: Vec<(String, String)>,
     restante: f32,
+    /// Cuántas de esas líneas se empezaron a oír al otro lado de una puerta:
+    /// se siguen leyendo, pero quien las dice se quedó allí.
+    de_lejos: usize,
 }
 
 impl Paneles {
@@ -725,6 +756,42 @@ impl Dialogo {
     /// Quita lo que estuviera por decir: al retomar, la apertura ya se leyó.
     pub(crate) fn callar(&mut self) {
         self.cola.clear();
+        self.de_lejos = 0;
+    }
+
+    /// Pasa a la línea siguiente.
+    fn pasar(&mut self) {
+        self.cola.remove(0);
+        self.restante = SEGUNDOS_POR_LINEA;
+        self.de_lejos = self.de_lejos.saturating_sub(1);
+    }
+
+    /// Se cruza una puerta: lo que quede por leer ya se dijo del otro lado.
+    pub(crate) fn queda_atras(&mut self) {
+        self.de_lejos = self.cola.len();
+    }
+
+    /// Quiénes hablan aquí, en lo que se lee y en lo que viene.
+    pub(crate) fn presentes(&self) -> impl Iterator<Item = String> {
+        let aqui = self.cola.iter().skip(self.de_lejos);
+        aqui.map(|(quien, _)| quien.trim_start_matches('~').to_lowercase())
+    }
+
+    /// Con quién se está a media conversación. Una frase suelta no cuenta:
+    /// se puede uno marchar mientras la lee.
+    pub(crate) fn a_medias_con(&self) -> Option<&str> {
+        if self.cola.len() < 2 {
+            return None;
+        }
+        self.cola
+            .iter()
+            .skip(self.de_lejos)
+            .map(|(quien, _)| quien.as_str())
+            .find(|q| {
+                !q.is_empty()
+                    && !q.starts_with('~')
+                    && !["narrador", "cuaderno"].contains(&q.to_lowercase().as_str())
+            })
     }
 
     /// La línea que se lee se queda hasta que la pasen.
@@ -1572,7 +1639,7 @@ fn cambiar_de_vista(
     }
 }
 
-fn caminar(
+pub(crate) fn caminar(
     teclado: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
     vista: Res<Vista>,
@@ -2416,8 +2483,7 @@ fn pasar_dialogo(
     // Abajo, de perfil, la barra espaciadora es saltar: allí solo pasa Enter.
     let pasa = pulsadas.una(KeyCode::Enter) || (!perfil.activo && pulsadas.una(KeyCode::Space));
     if dialogo.restante <= 0.0 || (pasa && !paneles.cuaderno) {
-        dialogo.cola.remove(0);
-        dialogo.restante = SEGUNDOS_POR_LINEA;
+        dialogo.pasar();
     }
 }
 
@@ -3168,7 +3234,7 @@ fn envejecer_las_notas(
     if portada.activa() {
         return;
     }
-    bitacora.edad += time.delta_secs();
+    bitacora.envejecer(time.delta_secs());
 }
 
 /// Lo que mide el narrador de pie en el mapa, en px.
@@ -5830,6 +5896,21 @@ mod tests {
         juego.partida.mundo.circulo_abierto = 1;
         assert_eq!(circulo_maximo(&juego, &Depurar(false)), 1.0);
         assert_eq!(circulo_maximo(&juego, &Depurar(true)), POSICION_MAXIMA);
+    }
+
+    #[test]
+    fn el_cierre_de_una_historia_no_tapa_la_ultima_nota() {
+        let mut b = Bitacora::default();
+        b.anotar_seguidas("La nota.".into(), "El cierre.".into());
+        assert_eq!(b.a_la_vista(), Some("La nota."));
+        // En el cuaderno están las dos desde el primer momento.
+        assert_eq!(b.notas, ["El cierre.", "La nota."]);
+        b.envejecer(4.0);
+        assert_eq!(b.a_la_vista(), Some("La nota."));
+        b.envejecer(4.0);
+        assert_eq!(b.a_la_vista(), Some("El cierre."));
+        b.envejecer(9.0);
+        assert_eq!(b.a_la_vista(), None);
     }
 
     #[test]
