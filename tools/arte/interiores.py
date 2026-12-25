@@ -5,21 +5,27 @@ Uso: python3 tools/arte/interiores.py assets/mapas/interiores
 
 Cada casa es un cuarto visto desde arriba y un poco de frente, como las
 casas del mapa: el suelo, la pared del fondo de pie y los muebles con su
-cara de delante. Todos los cuartos van en una sola hoja, cada uno en su
-celda y lejos de los demás, para que desde uno no se vea otro.
+cara de delante. Todos comparten una hoja de coordenadas, pero cada uno
+tiene su dibujo: el juego carga solo aquel en el que se está. Las casas con
+dueño en los libros están aquí; las de los barrios, en `casas_de_barrio.py`.
 
-Es un dibujo PROVISIONAL de programación, con la paleta del mapa: el hilo
-de arte pintará los interiores de verdad con este mismo formato (basta con
-sustituir `fondo.png`; lo demás dice dónde se pisa y dónde está cada cosa).
+Los muebles no son dibujos del suelo: se choca con ellos y, como el juego los
+vuelve a pintar de pie (`muebles` en `cuartos.ron`), tapan a quien pasa por
+detrás.
+
+Es el dibujo de base, con la paleta del mapa: para el juego se corre
+`interiores_pintados.py`, que lo repinta en acuarela con este mismo formato.
 
 Deja en la carpeta de destino:
-- `fondo.png`: la hoja pintada.
+- `cuartos/<casa>.png` y `cuartos/<casa>_muebles.png`: el cuarto entero y sus
+  muebles sueltos, sobre nada.
 - `zonas.ron`: una zona por cuarto, con el mismo id que la casa en el Valle.
 - `rejilla.bin`: celdas de 8 px con (zona, caminable), como las demás hojas.
 - `cuartos.ron`: de cada cuarto, por dónde se entra y se sale, dónde se
-  pone la gente y dónde está cada cosa que se puede mirar (los ids son los
-  de `assets/progresion/casas.ron`).
-- `etiquetas.png` (vacía) y `rincones.ron` (vacío), que el formato pide.
+  pone la gente, dónde está cada cosa que se puede mirar (los ids son los
+  de `assets/progresion/casas.ron` y `vecinos.ron`) y qué recuadros son
+  muebles, con la y del suelo en la que se apoyan.
+- `rincones.ron` (vacío), que el formato pide.
 
 Requiere Pillow y numpy.
 """
@@ -27,11 +33,15 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from scipy.ndimage import binary_fill_holes
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 CELDA = 8
-CASILLA = (960, 640)          # lo que ocupa cada cuarto en la hoja, con su margen
-COLUMNAS = 4
+ANCHO_DE_LA_HOJA = 4096       # de las coordenadas: los dibujos van aparte
+ENTRE_CUARTOS = 8
+# Lo que no se pisa alrededor de un mueble. A los lados, medio cuerpo: pegado
+# a una mesa no se la pisa con el hombro.
+HOLGURA_LADO, HOLGURA_DETRAS, HOLGURA_DELANTE = 6, 2, 3
 ALTO_PARED = 64               # la pared del fondo, de pie
 MURO = 10                     # grosor de los muros de los lados y de delante
 VANO = 48                     # ancho de la puerta
@@ -65,6 +75,12 @@ class Cuarto:
     def __init__(self, d, ox, oy, w, h):
         self.d, self.ox, self.oy, self.w, self.h = d, ox, oy, w, h
         self.bultos = []      # lo que no se pisa: (x0, y0, x1, y1)
+        self.muebles = []     # lo que está de pie: su recuadro y la y en la que se apoya
+        self.vaciar = lambda: None   # se llama antes del primer mueble, con el cuarto aún vacío
+
+    def cuerpo(self, x0, y0, x1, y1, base):
+        """Un trozo de mueble que tapa a quien pase por detrás de `base`."""
+        self.muebles.append((x0 - 1, y0 - 1, x1 + 1, y1 + 1, base))
 
     def r(self, x0, y0, x1, y1, color, borde=True):
         self.d.rectangle(
@@ -81,16 +97,19 @@ class Cuarto:
     def linea(self, puntos, color, ancho=1):
         self.d.line([(self.ox + x, self.oy + y) for x, y in puntos], fill=color, width=ancho)
 
-    def caja(self, x, y, w, h, alto, tapa, frente=None, pisa=True):
-        """Un mueble: `x, y, w, h` es lo que ocupa en el suelo; `alto`, lo que sube."""
+    def caja(self, x, y, w, h, alto, tapa, frente=None, pisa=True, base=None):
+        """Un mueble: `x, y, w, h` es lo que ocupa en el suelo; `alto`, lo que
+        sube, y `base`, la y en la que se apoya si no es la de su frente."""
+        self.vaciar()
         frente = frente or tono(tapa, 0.8)
         # sombra de contacto
         self.d.ellipse((self.ox + x - 3, self.oy + y + h - 5, self.ox + x + w + 5, self.oy + y + h + 5),
                        fill=(0, 0, 0, 46))
         self.r(x, y + h - alto, x + w, y + h, frente)
         self.r(x, y - alto, x + w, y + h - alto, tapa)
+        self.cuerpo(x, y - alto, x + w, y + h, y + h if base is None else base)
         if pisa:
-            self.bultos.append((x - 2, y - 2, x + w + 2, y + h + 2))
+            self.bultos.append((x - HOLGURA_LADO, y - HOLGURA_DETRAS, x + w + HOLGURA_LADO, y + h + HOLGURA_DELANTE))
         return x, y - alto, x + w, y + h - alto     # la tapa, para poner cosas encima
 
 
@@ -111,6 +130,7 @@ def plato(c, x, y, color=TELA):
 def silla(c, x, y, color=MADERA):
     c.caja(x, y, 20, 16, 10, tono(color, 1.1), color)
     c.r(x, y - 26, x + 20, y - 10, tono(color, 0.92))      # el respaldo
+    c.cuerpo(x, y - 26, x + 20, y - 10, y + 16)
 
 
 def olla(c, x, y, r=11, color=METAL):
@@ -129,6 +149,7 @@ def estufa(c, x, y):
     c.caja(x, y, 34, 26, 34, (96, 90, 92), (78, 72, 74))
     c.r(x + 9, y + 26 - 20, x + 25, y + 26 - 8, (232, 150, 80), borde=False)
     c.r(x + 14, y - 64, x + 20, y - 34, (86, 80, 82))       # el tubo
+    c.cuerpo(x + 14, y - 64, x + 20, y - 34, y + 26)
     # ropa secando al lado
     c.linea([(x + 40, y - 30), (x + 92, y - 30)], TINTA)
     for i, col in enumerate((AZUL, TELA, ROJO)):
@@ -136,7 +157,8 @@ def estufa(c, x, y):
 
 
 def cama(c, x, y, manta=AZUL):
-    t = c.caja(x, y, 54, 84, 14, manta, tono(manta, 0.8))
+    # Apoyada por la cabecera: quien se acuesta queda encima.
+    t = c.caja(x, y, 54, 84, 14, manta, tono(manta, 0.8), base=y + 4)
     c.r(t[0] + 6, t[1] + 4, t[2] - 6, t[1] + 22, TELA)       # la almohada
 
 
@@ -145,6 +167,7 @@ def lampara(c, x, y):
     c.e(x - 16, y - 62, x + 42, y - 14, (255, 236, 170, 70), borde=False)   # el halo
     c.r(x + 11, y - 44, x + 15, y - 26, METAL)
     c.e(x + 4, y - 58, x + 22, y - 42, AMARILLO)
+    c.cuerpo(x + 5, y - 57, x + 21, y - 26, y + 20)
 
 
 def banco(c, x, y, w=110, cosas="herramientas"):
@@ -198,6 +221,7 @@ def maquina(c, x, y):
     c.e(t[0] + 26, t[1] + 20, t[0] + 42, t[1] + 32, (60, 66, 72))
     c.r(t[0] + 70, t[1] + 12, t[0] + 106, t[1] + 26, (178, 120, 84))
     c.r(x + 120, y + 10, x + 170, y + 22, (120, 128, 132))   # la tubería
+    c.cuerpo(x + 120, y + 10, x + 170, y + 22, y + 22)
     c.bultos.append((x + 118, y + 6, x + 172, y + 26))
     for i in range(3):
         c.e(x + 16 + i * 34, y + 54 - 30, x + 30 + i * 34, y + 54 - 16, (226, 214, 180))
@@ -219,6 +243,7 @@ def piedra_de_afilar(c, x, y):
     c.caja(x, y, 34, 22, 18, MADERA, MADERA_OSCURA)
     c.e(x + 5, y - 34, x + 29, y - 10, (170, 168, 160))
     c.e(x + 14, y - 25, x + 20, y - 19, MADERA_OSCURA)
+    c.cuerpo(x + 7, y - 33, x + 27, y - 18, y + 22)
 
 
 def madera_secando(c, x, y):
@@ -336,7 +361,7 @@ def casa_edda(c):
     silla(c, 160, 190); silla(c, 228, 190); silla(c, 286, 132); silla(c, 116, 132)
     lampara(c, 340, 44); cajas(c, 330, 196, 2)
     return (dict(mesa=(210, 196), fogon=(78, 92), silla=(318, 168), lampara=(352, 82), frascos=(200, 18)),
-            [("edda", 126, 76), ("", 300, 110), ("", 96, 180), ("", 250, 84)])
+            [("edda", 134, 76), ("", 300, 110), ("", 96, 180), ("", 250, 84)])
 
 
 def casa_orla(c):
@@ -418,18 +443,18 @@ def escuela(c):
 
 
 CUARTOS = [
-    # casa, nombre, ancho, alto, suelo, pared, x de la puerta, quién lo pinta
-    ("casa_narrador", "Tu casa", 400, 256, "madera", "crema", 200, casa_narrador),
-    ("casa_edda", "La cocina de Edda", 416, 256, "baldosa", "rosa", 240, casa_edda),
-    ("casa_orla", "La casa de Orla", 432, 264, "madera", "ocre", 216, casa_orla),
-    ("casa_emil", "La casa de Emil", 400, 256, "madera", "azul", 150, casa_emil),
-    ("archivo", "El archivo", 432, 264, "piedra", "gris", 250, archivo),
-    ("taller", "El taller", 416, 256, "piedra", "crema", 260, taller),
-    ("carpinteria", "La carpintería de Aron", 416, 256, "madera", "verde", 210, carpinteria),
-    ("estacion_bombeo", "La estación de bombeo", 416, 264, "piedra", "gris", 300, estacion_bombeo),
-    ("comedor_viejo_camino", "El comedor del Viejo Camino", 432, 264, "baldosa", "ocre", 150, comedor),
-    ("clinica_sur", "La clínica del sur", 416, 256, "baldosa", "azul", 240, clinica),
-    ("escuela", "La escuela", 432, 264, "madera", "verde", 330, escuela),
+    # casa, nombre, ancho, alto, suelo, pared, x de la puerta, quién lo pinta, si va en espejo
+    ("casa_narrador", "Tu casa", 400, 256, "madera", "crema", 200, casa_narrador, False),
+    ("casa_edda", "La cocina de Edda", 416, 256, "baldosa", "rosa", 240, casa_edda, False),
+    ("casa_orla", "La casa de Orla", 432, 264, "madera", "ocre", 216, casa_orla, False),
+    ("casa_emil", "La casa de Emil", 400, 256, "madera", "azul", 150, casa_emil, False),
+    ("archivo", "El archivo", 432, 264, "piedra", "gris", 250, archivo, False),
+    ("taller", "El taller", 416, 256, "piedra", "crema", 260, taller, False),
+    ("carpinteria", "La carpintería de Aron", 416, 256, "madera", "verde", 210, carpinteria, False),
+    ("estacion_bombeo", "La estación de bombeo", 416, 264, "piedra", "gris", 300, estacion_bombeo, False),
+    ("comedor_viejo_camino", "El comedor del Viejo Camino", 432, 264, "baldosa", "ocre", 150, comedor, False),
+    ("clinica_sur", "La clínica del sur", 416, 256, "baldosa", "azul", 240, clinica, False),
+    ("escuela", "La escuela", 432, 264, "madera", "verde", 330, escuela, False),
 ]
 
 
@@ -454,18 +479,69 @@ def pintar_suelo(d, ox, oy, w, h, suelo):
                                 fill=tono(claro, 0.95))
 
 
-def main(destino: Path) -> None:
+def todos():
+    """Las casas de siempre y, detrás, las de los barrios."""
+    import casas_de_barrio
+
+    return CUARTOS + casas_de_barrio.cuartos()
+
+
+def repartir(cuartos):
+    """Dónde va cada cuarto en la hoja: por filas, los altos con los altos."""
+    puestos, x, y, fila = {}, 0, 0, 0
+    for i in sorted(range(len(cuartos)), key=lambda i: (-cuartos[i][3], i)):
+        w = cuartos[i][2] + 2 * MURO + ENTRE_CUARTOS
+        h = cuartos[i][3] + ALTO_PARED + 2 * MURO + FELPUDO + ENTRE_CUARTOS
+        w, h = -(-w // CELDA) * CELDA, -(-h // CELDA) * CELDA
+        if x + w > ANCHO_DE_LA_HOJA:
+            x, y, fila = 0, y + fila, 0
+        # El suelo empieza en una celda entera: así ninguna queda a medias.
+        puestos[i] = (x + 16, y + ALTO_PARED + 16)
+        x, fila = x + w, max(fila, h)
+    return puestos, (ANCHO_DE_LA_HOJA, y + fila)
+
+
+def de_pie(c, vacio, lleno, recuadro):
+    """La silueta de los muebles de un cuarto: lo que cambió al ponerlos."""
+    silueta = np.zeros((lleno.height, lleno.width), bool)
+    if vacio:
+        cambia = np.abs(np.asarray(lleno).astype(int) - np.asarray(vacio[0])).sum(-1) > 70
+        for x0, y0, x1, y1, _ in c.muebles:
+            sitio = np.s_[round(max(0, c.oy + y0 - recuadro[1])):round(c.oy + y1 - recuadro[1]) + 1,
+                          round(max(0, c.ox + x0 - recuadro[0])):round(c.ox + x1 - recuadro[0]) + 1]
+            silueta[sitio] |= binary_fill_holes(cambia[sitio])
+    return Image.fromarray((silueta * 255).astype(np.uint8))
+
+
+def recortar(destino: Path, recuadros) -> None:
+    """De la hoja entera, un dibujo por cuarto y otro con sus muebles sueltos:
+    el juego solo carga los del cuarto en el que se está."""
+    hoja = Image.open(destino / "fondo.png").convert("RGB")
+    sueltos = destino / "cuartos"
+    sueltos.mkdir(exist_ok=True)
+    for casa, recuadro, silueta in recuadros:
+        cuarto = hoja.crop(recuadro)
+        cuarto.save(sueltos / f"{casa}.png")
+        # Donde no hay mueble, nada: así pesa poco y no mancha los bordes.
+        muebles = Image.new("RGBA", cuarto.size, (0, 0, 0, 0))
+        muebles.paste(cuarto, (0, 0), silueta)
+        muebles.save(sueltos / f"{casa}_muebles.png")
+    (destino / "fondo.png").unlink()
+
+
+def main(destino: Path) -> list:
+    """Pinta la hoja y escribe sus datos. Devuelve, de cada cuarto, su casa,
+    su recuadro en la hoja y la silueta de sus muebles."""
     destino.mkdir(parents=True, exist_ok=True)
-    filas = (len(CUARTOS) + COLUMNAS - 1) // COLUMNAS
-    ancho, alto = CASILLA[0] * COLUMNAS, CASILLA[1] * filas
+    lista = todos()
+    puestos, (ancho, alto) = repartir(lista)
     hoja = Image.new("RGB", (ancho, alto), FUERA)
     d = ImageDraw.Draw(hoja, "RGBA")
     zona = np.zeros((alto, ancho), np.uint8)
     pisable = np.zeros((alto, ancho), bool)
     zonas, puertas, cuartos, recuadros = [], [], [], []
-    for i, (casa, nombre, w, h, suelo, pared, puerta, pinta) in enumerate(CUARTOS):
-        ox = (i % COLUMNAS) * CASILLA[0] + (CASILLA[0] - w) // 2
-        oy = (i // COLUMNAS) * CASILLA[1] + (CASILLA[1] - h) // 2 + ALTO_PARED // 2
+    for i, (casa, nombre, w, h, suelo, pared, puerta, pinta, espejo) in enumerate(lista):
+        ox, oy = puestos[i]
         # el cuarto: muros, pared del fondo y suelo
         d.rectangle((ox - MURO, oy - ALTO_PARED - MURO, ox + w + MURO, oy + h + MURO), fill=TINTA)
         pintar_suelo(d, ox, oy, w, h, suelo)
@@ -478,15 +554,28 @@ def main(destino: Path) -> None:
         d.rectangle((ox + puerta - VANO // 2 + 5, oy + h + MURO + 4, ox + puerta + VANO // 2 - 5, oy + h + MURO + FELPUDO - 6),
                     fill=tono(PAJA, 0.94), outline=tono(PAJA, 0.8))   # la estera: se ve, sin gritar
         c = Cuarto(d, ox, oy, w, h)
+        recuadro = (ox - MURO, oy - ALTO_PARED - MURO, ox + w + MURO + 1, oy + h + MURO + FELPUDO + 1)
+        vacio = []
+        c.vaciar = lambda: vacio or vacio.append(hoja.crop(recuadro))
         cosas, sitios = pinta(c)
+        silueta = de_pie(c, vacio, hoja.crop(recuadro), recuadro)
+        bultos, muebles = c.bultos, c.muebles
+        if espejo:
+            hoja.paste(ImageOps.mirror(hoja.crop(recuadro)), recuadro[:2])
+            silueta = ImageOps.mirror(silueta)
+            puerta = w - puerta
+            cosas = {k: (w - x, y) for k, (x, y) in cosas.items()}
+            sitios = [(q, w - x, y) for q, x, y in sitios]
+            bultos = [(w - x1, y0, w - x0, y1) for x0, y0, x1, y1 in bultos]
+            muebles = [(w - x1, y0, w - x0, y1, b) for x0, y0, x1, y1, b in muebles]
         # lo que se pisa: el suelo menos los muebles, y el vano hasta el escalón
         zona[oy - ALTO_PARED:oy + h + MURO + FELPUDO, ox - MURO:ox + w + MURO] = i + 1
-        pisable[oy + 4:oy + h, ox + 2:ox + w - 2] = True
-        for x0, y0, x1, y1 in c.bultos:
+        pisable[oy:oy + h, ox:ox + w] = True
+        for x0, y0, x1, y1 in bultos:
             x0, y0, x1, y1 = (int(round(v)) for v in (x0, y0, x1, y1))
             pisable[max(oy, oy + y0):oy + min(h, y1), ox + max(0, x0):ox + min(w, x1)] = False
-        pisable[oy + h:oy + h + MURO + FELPUDO - 4, ox + puerta - VANO // 2 + 4:ox + puerta + VANO // 2 - 4] = True
-        r, g, b = 40 + i * 18, 200 - i * 12, 90 + i * 9
+        pisable[oy + h:oy + h + MURO + FELPUDO, ox + puerta - VANO // 2:ox + puerta + VANO // 2] = True
+        r, g, b = 40 + i * 5 % 200, 200 - i * 7 % 180, 90 + i * 9 % 150
         zonas.append(f'        Zona(id: "{casa}", nombre: "{nombre}", forma: Rect(x0: {ox - MURO}, y0: {oy - ALTO_PARED}, '
                      f'x1: {ox + w + MURO}, y1: {oy + h + MURO + FELPUDO}), color: ({r}, {g}, {b}), nota: "por dentro"),')
         llegada = (ox + puerta, oy + h - 22)
@@ -494,9 +583,10 @@ def main(destino: Path) -> None:
         puertas.append(f'        Puerta(zona: "{casa}", x: {llegada[0]}, y: {llegada[1]}, umbral: ({salida[0]}, {salida[1]}), '
                        f'lado: "S", angulo: 1.571, interior: None),')
         cuartos.append((casa, (ox, oy, ox + w, oy + h), llegada, salida,
-                        [(q, ox + x, oy + y) for q, x, y in sitios],
-                        [(k, ox + x, oy + y) for k, (x, y) in cosas.items()]))
-        recuadros.append((ox - MURO, oy - ALTO_PARED - MURO, ox + w + MURO, oy + h + MURO + FELPUDO))
+                        [(q, round(ox + x), round(oy + y)) for q, x, y in sitios],
+                        [(k, round(ox + x), round(oy + y)) for k, (x, y) in cosas.items()],
+                        [tuple(round(v) for v in (ox + x0, oy + y0, ox + x1, oy + y1, oy + b)) for x0, y0, x1, y1, b in muebles]))
+        recuadros.append((casa, recuadro, silueta))
 
     # Aguada: grano de papel y manchas suaves, solo dentro de los cuartos (lo
     # de fuera se queda liso, que pesa menos).
@@ -506,24 +596,33 @@ def main(destino: Path) -> None:
     pequena = Image.fromarray(((rng.random((alto // 32, ancho // 32)) * 255).astype(np.uint8)))
     manchas = np.asarray(pequena.resize((ancho, alto), Image.BICUBIC)).astype(np.float32) / 255 - 0.5
     dentro = np.zeros((alto, ancho), bool)
-    for x0, y0, x1, y1 in recuadros:
+    for _, (x0, y0, x1, y1), _ in recuadros:
         dentro[y0:y1, x0:x1] = True
     k = (1 + 0.035 * grano + 0.12 * manchas)[..., None]
     a = np.where(dentro[..., None], np.clip(a * k, 0, 255), a)
     suave = Image.fromarray(a.astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))
     suave.save(destino / "fondo.png")
-    Image.new("RGBA", (64, 64), (0, 0, 0, 0)).resize((ancho // 8, alto // 8)).save(destino / "etiquetas.png")
-
-    # Cada sitio y cada cosa tiene que caer en suelo que se pisa.
-    for casa, _, llegada, salida, sitios, cosas in cuartos:
-        for nombre, x, y in [("llegada",) + llegada, ("salida",) + salida] + sitios + cosas:
-            assert pisable[int(y), int(x)], f"{casa}: {nombre or 'sitio'} en ({x}, {y}) no se pisa"
 
     nf, nc = alto // CELDA, ancho // CELDA
     rejilla = np.zeros((nf, nc, 2), np.uint8)
     rejilla[:, :, 0] = zona.reshape(nf, CELDA, nc, CELDA)[:, CELDA // 2, :, CELDA // 2]
     rejilla[:, :, 1] = pisable.reshape(nf, CELDA, nc, CELDA).all(axis=(1, 3))
     (destino / "rejilla.bin").write_bytes(rejilla.tobytes())
+
+    # A cada sitio y a cada cosa se llega andando desde la puerta.
+    mal = []
+    for casa, _, llegada, salida, sitios, cosas, _ in cuartos:
+        visto, cola = set(), [(llegada[0] // CELDA, llegada[1] // CELDA)]
+        while cola:
+            q = cola.pop()
+            if q not in visto and rejilla[q[1], q[0], 1]:
+                visto.add(q)
+                cola += [(q[0] + dx, q[1] + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+        for nombre, x, y in [("salida",) + salida] + sitios + cosas:
+            if (x // CELDA, y // CELDA) not in visto:
+                ox, oy = next(s[:2] for k, s, *_ in cuartos if k == casa)
+                mal.append(f"{casa}: a «{nombre or 'sitio'}» en ({x - ox}, {y - oy}) no se llega")
+    assert not mal, "\n" + "\n".join(mal)
 
     (destino / "zonas.ron").write_text(
         "// Las casas por dentro: una zona por cuarto, con el id de su casa en el Valle.\n"
@@ -534,18 +633,21 @@ def main(destino: Path) -> None:
     (destino / "rincones.ron").write_text(
         "// Esta hoja no tiene rincones: lo que hay que mirar va en cuartos.ron.\n[]\n", encoding="utf-8")
     lineas = []
-    for casa, suelo, llegada, salida, sitios, cosas in cuartos:
+    for (casa, suelo, llegada, salida, sitios, cosas, muebles), (_, dibujo, _) in zip(cuartos, recuadros):
         s = ", ".join(f'("{q}", ({x}, {y}))' for q, x, y in sitios)
         k = ", ".join(f'("{n}", ({x}, {y}))' for n, x, y in cosas)
-        lineas.append(f'    Cuarto(casa: "{casa}", suelo: {suelo}, llegada: {llegada}, salida: {salida},\n'
-                      f"        sitios: [{s}],\n        cosas: [{k}]),")
+        m = ", ".join(str(q) for q in muebles)
+        lineas.append(f'    Cuarto(casa: "{casa}", dibujo: {dibujo}, suelo: {suelo}, llegada: {llegada}, salida: {salida},\n'
+                      f"        sitios: [{s}],\n        cosas: [{k}],\n        muebles: [{m}]),")
     (destino / "cuartos.ron").write_text(
         "// De cada cuarto: el suelo, dónde se aparece al entrar, dónde se pisa para salir, dónde se pone\n"
-        "// la gente (con nombre, su sitio; sin nombre, para quien venga) y desde dónde se mira cada cosa.\n"
+        "// la gente (con nombre, su sitio; sin nombre, para quien venga), desde dónde se mira cada cosa y\n"
+        "// los muebles: el recuadro de cada uno y la y del suelo en la que se apoya.\n"
         "// En px de la hoja. Lo escribe tools/arte/interiores.py; no se edita a mano.\n[\n"
         + "\n".join(lineas) + "\n]\n", encoding="utf-8")
     print(f"{len(cuartos)} cuartos, hoja de {ancho}x{alto}, {int(rejilla[:, :, 1].sum())} celdas pisables")
+    return recuadros
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    recortar(Path(sys.argv[1]), main(Path(sys.argv[1])))

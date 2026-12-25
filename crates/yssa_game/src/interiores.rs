@@ -13,21 +13,27 @@
 //!   cambia una cosa por otra (`yssa_core::casas`).
 //!
 //! Se sale pisando el escalón de la puerta. Los cuartos los pinta
-//! `tools/arte/interiores.py` (provisional, hasta que arte los pinte).
+//! `tools/arte/interiores_pintados.py`, cada uno en su dibujo: solo está en
+//! memoria aquel en el que se está (o a cuya puerta se está). Los muebles van
+//! además sueltos y de pie, para que tapen a quien pasa por detrás.
 
 use bevy::prelude::*;
 use serde::Deserialize;
-use yssa_core::casas::{Casas, Trato};
+use yssa_core::casas::{Casas, Trato, Vecinos};
 use yssa_core::mapa::Mapa;
 use yssa_core::partida::{Partida, Suceso};
 
 use crate::hojas::{Hojas, INTERIORES, VALLE};
 use crate::valle::{
-    Bitacora, Dialogo, Figura, Juego, MapaDelValle, Narrador, Paneles, Vista, a_px,
+    Bitacora, DelMapa, Dialogo, Figura, Juego, MapaDelValle, Narrador, Paneles, Vista, a_px,
 };
 
 const CUARTOS_RON: &str = include_str!("../../../assets/mapas/interiores/cuartos.ron");
 const CASAS_RON: &str = include_str!("../../../assets/progresion/casas.ron");
+const VECINOS_RON: &str = include_str!("../../../assets/progresion/vecinos.ron");
+
+/// Los muebles de las salas del Instituto, que se ven desde la calle.
+const MUEBLES_RON: &str = include_str!("../../../assets/mapas/valle_c0/muebles.ron");
 
 /// A qué distancia del escalón de una casa del Valle se puede entrar.
 const JUNTO_A_LA_PUERTA: f32 = 38.0;
@@ -76,6 +82,8 @@ const SE_NOTA_DESDE: (f32, f32) = (150.0, 40.0);
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct Cuarto {
     pub casa: String,
+    /// Lo que ocupa su dibujo, con la pared y el escalón.
+    dibujo: (f32, f32, f32, f32),
     suelo: (f32, f32, f32, f32),
     /// Donde se aparece al entrar: justo por dentro de la puerta.
     pub llegada: (f32, f32),
@@ -83,6 +91,8 @@ pub(crate) struct Cuarto {
     salida: (f32, f32),
     sitios: Vec<(String, (f32, f32))>,
     cosas: Vec<(String, (f32, f32))>,
+    /// Cada mueble: su recuadro y la y del suelo en la que se apoya.
+    muebles: Vec<(f32, f32, f32, f32, f32)>,
 }
 
 impl Cuarto {
@@ -90,6 +100,16 @@ impl Cuarto {
     pub(crate) fn tiene(&self, (x, y): (f32, f32)) -> bool {
         let (x0, y0, x1, y1) = self.suelo;
         x >= x0 - 12.0 && x <= x1 + 12.0 && y >= y0 - 70.0 && y <= y1 + 48.0
+    }
+
+    /// La cosa que se tiene delante, la más cercana, y dónde está.
+    fn cosa_cerca(&self, px: (f32, f32)) -> Option<(&str, (f32, f32))> {
+        self.cosas
+            .iter()
+            .map(|(cosa, p)| (cosa.as_str(), *p, (p.0 - px.0).hypot(p.1 - px.1)))
+            .filter(|(_, _, lejos)| *lejos <= DE_CERCA)
+            .min_by(|a, b| a.2.total_cmp(&b.2))
+            .map(|(cosa, p, _)| (cosa, p))
     }
 
     /// Dónde se pone alguien: su sitio si lo tiene, y si no el primero de
@@ -136,7 +156,11 @@ struct Pasa {
 
 impl Interiores {
     pub(crate) fn cargar() -> Interiores {
-        let casas = Casas::leer(CASAS_RON).expect("assets/progresion/casas.ron debe cargar");
+        let vecinos: Vecinos =
+            ron::from_str(VECINOS_RON).expect("assets/progresion/vecinos.ron debe cargar");
+        let casas = Casas::leer(CASAS_RON)
+            .expect("assets/progresion/casas.ron debe cargar")
+            .con_vecinos(vecinos);
         let mut cuartos: Vec<Cuarto> =
             ron::from_str(CUARTOS_RON).expect("assets/mapas/interiores/cuartos.ron debe cargar");
         let (ox, oy) = crate::hojas::ORIGEN_DE_INTERIORES;
@@ -145,12 +169,12 @@ impl Interiores {
             p.1 += oy;
         };
         for c in &mut cuartos {
-            c.suelo = (
-                c.suelo.0 + ox,
-                c.suelo.1 + oy,
-                c.suelo.2 + ox,
-                c.suelo.3 + oy,
-            );
+            for r in [&mut c.suelo, &mut c.dibujo] {
+                *r = (r.0 + ox, r.1 + oy, r.2 + ox, r.3 + oy);
+            }
+            for m in &mut c.muebles {
+                *m = (m.0 + ox, m.1 + oy, m.2 + ox, m.3 + oy, m.4 + oy);
+            }
             mover(&mut c.llegada);
             mover(&mut c.salida);
             c.sitios.iter_mut().for_each(|(_, p)| mover(p));
@@ -175,11 +199,17 @@ impl Interiores {
 
     /// La cosa de una casa que se tiene delante, y dónde está.
     pub(crate) fn cosa_cerca(&self, px: (f32, f32)) -> Option<(&str, (f32, f32))> {
-        self.cuarto_en(px)?
-            .cosas
-            .iter()
-            .find(|(_, p)| (p.0 - px.0).hypot(p.1 - px.1) <= DE_CERCA)
-            .map(|(cosa, p)| (cosa.as_str(), *p))
+        self.cuarto_en(px)?.cosa_cerca(px)
+    }
+
+    /// El papel que enseña la cámara bajo techo: el centro del cuarto y lo
+    /// que mide.
+    pub(crate) fn encuadre_del_cuarto(&self, px: (f32, f32)) -> Option<((f32, f32), Vec2)> {
+        let (x0, y0, x1, y1) = self.cuarto_en(px)?.dibujo;
+        Some((
+            ((x0 + x1) / 2.0, (y0 + y1) / 2.0),
+            Vec2::new(x1 - x0, y1 - y0),
+        ))
     }
 
     /// El cuarto en el que cae un punto de la hoja de interiores.
@@ -208,24 +238,25 @@ fn ante_la_puerta(hacia: Vec2, desde: Vec2, rumbo: Vec2) -> (bool, bool) {
     (empuja, pisa)
 }
 
-/// La puerta con cuarto que queda a mano desde `aqui`: su cuarto, el nombre
+/// La puerta con cuarto más cercana de las que quedan a mano desde `aqui`: su cuarto, el nombre
 /// de la casa, hacia dónde se entra y dónde se está visto desde el escalón.
 pub(crate) fn puerta_a_mano<'a>(
     interiores: &'a Interiores,
     valle: &Mapa,
     aqui: (f32, f32),
 ) -> Option<(&'a Cuarto, &'a str, Vec2, Vec2)> {
-    valle.datos.puertas.iter().find_map(|p| {
-        let lejos = (p.x - aqui.0).hypot(p.y - aqui.1);
-        if lejos > JUNTO_A_LA_PUERTA {
-            return None;
-        }
-        let cuarto = interiores.cuarto(&p.zona)?;
-        let casa = interiores.casas.casa(&p.zona)?;
-        let hacia = Vec2::new(p.umbral.0 - p.x, p.umbral.1 - p.y).normalize_or_zero();
-        let desde = Vec2::new(aqui.0 - p.x, aqui.1 - p.y);
-        Some((cuarto, casa.nombre.as_str(), hacia, desde))
-    })
+    let lejos = |p: &yssa_core::mapa::Puerta| (p.x - aqui.0).hypot(p.y - aqui.1);
+    let p = valle
+        .datos
+        .puertas
+        .iter()
+        .filter(|p| lejos(p) <= JUNTO_A_LA_PUERTA && interiores.cuarto(&p.zona).is_some())
+        .min_by(|a, b| lejos(a).total_cmp(&lejos(b)))?;
+    let cuarto = interiores.cuarto(&p.zona)?;
+    let casa = interiores.casas.casa(&p.zona)?;
+    let hacia = Vec2::new(p.umbral.0 - p.x, p.umbral.1 - p.y).normalize_or_zero();
+    let desde = Vec2::new(aqui.0 - p.x, aqui.1 - p.y);
+    Some((cuarto, casa.nombre.as_str(), hacia, desde))
 }
 
 /// Lo que el felpudo mide en el suelo, en px del mapa.
@@ -588,22 +619,39 @@ fn mirar_de_cerca(
     let Some(cuarto) = interiores.cuarto_en(aqui) else {
         return;
     };
-    let cerca = cuarto
-        .cosas
-        .iter()
-        .find(|(_, p)| (p.0 - aqui.0).hypot(p.1 - aqui.1) <= DE_CERCA);
-    if let Some((cosa, donde)) = cerca
+    if let Some((cosa, donde)) = cuarto.cosa_cerca(aqui)
         && let Some(que) = interiores
             .casas
             .mirar(&cuarto.casa, cosa, &mut juego.partida.mundo)
     {
         bitacora.anotar(que.to_owned());
-        ademan.ante(cosa, *donde);
+        ademan.ante(cosa, donde);
     }
 }
 
 /// La hoja del cuaderno que lleva los encargos (su puesto en `vida::HOJAS`).
 pub(crate) const HOJA: usize = 4;
+
+/// Los renglones que quedan en cada página para la lista.
+const RENGLONES_PENDIENTES: usize = 13;
+const RENGLONES_CUMPLIDOS: usize = 15;
+
+/// Los apuntes que caben en una página, uno por punto; si sobran, se dice.
+fn los_que_caben(apuntes: &[String], renglones: usize) -> String {
+    let mut lista = String::new();
+    let mut quedan = renglones;
+    for e in apuntes {
+        let punto = format!("\n· {e}");
+        let ocupa = yssa_core::vida::renglones(punto.trim_start());
+        if ocupa > quedan {
+            lista += "\n· Y más…";
+            break;
+        }
+        quedan -= ocupa;
+        lista += &punto;
+    }
+    lista
+}
 
 /// La hoja «Encargos»: a la izquierda lo que alguien ha pedido y aún no se
 /// le ha llevado; a la derecha lo ya cumplido. Tiene hoja propia porque en
@@ -621,30 +669,42 @@ pub(crate) fn paginas(
             .map_or_else(|| m.to_owned(), |x| x.nombre.clone())
     };
     let mut izquierda = format!("{}\n\nMe han pedido", crate::vida::pestanas(HOJA));
-    let pendientes = interiores.casas.pendientes(&partida.mundo, materia);
+    let mundo = &partida.mundo;
+    let pendientes: Vec<String> = interiores
+        .casas
+        .historias_abiertas(mundo)
+        .into_iter()
+        .chain(interiores.casas.pendientes(mundo, materia))
+        .collect();
     if pendientes.is_empty() {
         izquierda +=
             "\nNada por ahora. En las casas,\nquien necesita algo lo dice\nsi se le pregunta.";
     }
-    for e in pendientes {
-        izquierda += &format!("\n· {e}");
-    }
+    izquierda += &los_que_caben(&pendientes, RENGLONES_PENDIENTES);
     let mut derecha = String::from("Ya llevé");
-    let cumplidos = interiores.casas.cumplidos(&partida.mundo, materia);
+    let cumplidos: Vec<String> = interiores
+        .casas
+        .historias_cerradas(mundo)
+        .into_iter()
+        .chain(interiores.casas.cumplidos(mundo, materia))
+        .collect();
     if cumplidos.is_empty() {
         derecha += "\nNada todavía.";
     }
-    for e in cumplidos {
-        derecha += &format!("\n· {e}");
-    }
+    derecha += &los_que_caben(&cumplidos, RENGLONES_CUMPLIDOS);
     (izquierda, derecha)
 }
 
 /// Lo que `F` haría ahora en esta casa o en este puesto.
-pub(crate) fn a_mano<'a>(partida: &Partida, interiores: &'a Interiores) -> Option<Trato<'a>> {
+pub(crate) fn a_mano<'a>(
+    partida: &Partida,
+    interiores: &'a Interiores,
+    aqui: (f32, f32),
+) -> Option<Trato<'a>> {
+    let cosa = interiores.cosa_cerca(aqui).map(|(cosa, _)| cosa);
     interiores
         .casas
-        .a_mano(&partida.mundo, &partida.mundo.cerca)
+        .a_mano(&partida.mundo, &partida.mundo.cerca, cosa)
 }
 
 /// La receta que sale ahora mismo en el banco que el narrador tiene
@@ -657,10 +717,7 @@ pub(crate) fn en_el_banco<'a>(
     aqui: (f32, f32),
 ) -> Option<&'a yssa_core::oficio::Receta> {
     let cuarto = interiores.cuarto_en(aqui)?;
-    let (cosa, _) = cuarto
-        .cosas
-        .iter()
-        .find(|(_, p)| (p.0 - aqui.0).hypot(p.1 - aqui.1) <= DE_CERCA)?;
+    let (cosa, _) = cuarto.cosa_cerca(aqui)?;
     let grado = |m: &yssa_core::guion::Mundo, c: &str| vida.grado(m, c);
     interiores
         .casas
@@ -685,6 +742,9 @@ pub(crate) fn hacer(
     }
     if !hecho.nota.is_empty() {
         bitacora.anotar(hecho.nota);
+    }
+    if let Some(cierre) = hecho.cierre {
+        bitacora.anotar(cierre);
     }
     partida.avanzar(MINUTOS_DE_UN_TRATO * 60.0)
 }
@@ -778,6 +838,140 @@ fn acostarse(
     ));
 }
 
+/// Lo de alrededor de un cuarto: la penumbra del resto de la casa, que es la
+/// misma con la que están pintados los bordes de cada dibujo.
+const FUERA_DEL_CUARTO: Color = Color::srgb_u8(52, 42, 38);
+const PENUMBRA: f32 = 4000.0;
+
+/// El cuarto que se ve ahora, con sus muebles de pie.
+#[derive(Component)]
+struct CuartoALaVista;
+
+/// Los dos dibujos de un cuarto: entero, y sus muebles sueltos.
+fn dibujos_de(assets: &AssetServer, casa: &str) -> [Handle<Image>; 2] {
+    [
+        assets.load(format!("mapas/interiores/cuartos/{casa}.png")),
+        assets.load(format!("mapas/interiores/cuartos/{casa}_muebles.png")),
+    ]
+}
+
+/// Pone el cuarto en el que está el narrador y quita el de antes. A la puerta
+/// de una casa va trayendo el suyo, para que esté al abrir.
+fn montar_el_cuarto(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    hojas: Option<Res<Hojas>>,
+    interiores: Res<Interiores>,
+    mapa: Res<MapaDelValle>,
+    narrador: Query<&Transform, With<Narrador>>,
+    puestos: Query<Entity, With<CuartoALaVista>>,
+    mut a_la_vista: Local<Option<String>>,
+    mut a_mano: Local<Option<(String, [Handle<Image>; 2])>>,
+) {
+    let (Some(hojas), Ok(n)) = (hojas, narrador.single()) else {
+        return;
+    };
+    let aqui = a_px(&mapa.0, n.translation.truncate());
+    let cuarto = if hojas.bajo_techo() {
+        interiores.cuarto_en(aqui)
+    } else {
+        let puerta = (hojas.actual() == VALLE)
+            .then(|| puerta_a_mano(&interiores, &mapa.0, aqui))
+            .flatten();
+        if let Some((c, ..)) = puerta
+            && a_mano.as_ref().is_none_or(|(casa, _)| *casa != c.casa)
+        {
+            *a_mano = Some((c.casa.clone(), dibujos_de(&assets, &c.casa)));
+        }
+        None
+    };
+    if a_la_vista.as_deref() == cuarto.map(|c| c.casa.as_str()) {
+        return;
+    }
+    *a_la_vista = cuarto.map(|c| c.casa.clone());
+    for e in &puestos {
+        commands.entity(e).despawn();
+    }
+    let Some(c) = cuarto else {
+        return;
+    };
+    let [entero, muebles] = dibujos_de(&assets, &c.casa);
+    let (x0, y0, x1, y1) = c.dibujo;
+    let centro = crate::valle::a_mundo(&mapa.0, ((x0 + x1) / 2.0, (y0 + y1) / 2.0));
+    commands.spawn((
+        Sprite::from_color(FUERA_DEL_CUARTO, Vec2::splat(PENUMBRA)),
+        Transform::from_translation(centro.extend(-0.5)),
+        CuartoALaVista,
+        DelMapa,
+    ));
+    commands.spawn((
+        Sprite {
+            image: entero,
+            custom_size: Some(Vec2::new(x1 - x0, y1 - y0)),
+            ..default()
+        },
+        Transform::from_translation(centro.extend(0.0)),
+        CuartoALaVista,
+        crate::relieve::SeTine,
+        DelMapa,
+    ));
+    for &(mx0, my0, mx1, my1, base) in &c.muebles {
+        // Lo que sube por encima de la pared no se ve: está fuera del dibujo.
+        let my0 = my0.max(y0);
+        let en_medio = crate::valle::a_mundo(&mapa.0, ((mx0 + mx1) / 2.0, (my0 + my1) / 2.0));
+        commands.spawn((
+            Sprite {
+                image: muebles.clone(),
+                rect: Some(Rect::new(mx0 - x0, my0 - y0, mx1 - x0, my1 - y0)),
+                custom_size: Some(Vec2::new(mx1 - mx0, my1 - my0)),
+                ..default()
+            },
+            Transform::from_translation(en_medio.extend(crate::relieve::z_de_pie(base))),
+            CuartoALaVista,
+            crate::relieve::SeTine,
+            DelMapa,
+        ));
+    }
+}
+
+#[derive(Deserialize)]
+struct MueblesDelInstituto {
+    esquina: (f32, f32),
+    muebles: Vec<(f32, f32, f32, f32, f32)>,
+}
+
+/// Las mesas de las salas del Instituto, de pie sobre el mapa.
+fn amueblar_el_instituto(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    hojas: Option<Res<Hojas>>,
+    mut hecho: Local<bool>,
+) {
+    let Some(hojas) = hojas.filter(|_| !*hecho) else {
+        return;
+    };
+    *hecho = true;
+    let instituto: MueblesDelInstituto =
+        ron::from_str(MUEBLES_RON).expect("assets/mapas/valle_c0/muebles.ron debe cargar");
+    let valle = &hojas.mapas()[VALLE];
+    let dibujo = assets.load("arte/valle/piezas/muebles_instituto.png");
+    let (ex, ey) = instituto.esquina;
+    for (x0, y0, x1, y1, base) in instituto.muebles {
+        let en_medio = crate::valle::a_mundo(valle, ((x0 + x1) / 2.0, (y0 + y1) / 2.0));
+        commands.spawn((
+            Sprite {
+                image: dibujo.clone(),
+                rect: Some(Rect::new(x0 - ex, y0 - ey, x1 - ex, y1 - ey)),
+                ..default()
+            },
+            Transform::from_translation(en_medio.extend(crate::relieve::z_de_pie(base))),
+            crate::valle::SeDesvanece(1.0),
+            crate::relieve::SeTine,
+            DelMapa,
+        ));
+    }
+}
+
 pub struct InterioresPlugin;
 
 impl Plugin for InterioresPlugin {
@@ -787,7 +981,9 @@ impl Plugin for InterioresPlugin {
             (
                 tender_felpudos,
                 asomar_felpudos,
+                amueblar_el_instituto,
                 (cruzar_la_puerta, mover_la_puerta).chain(),
+                montar_el_cuarto,
                 mirar_de_cerca,
                 acostarse,
             ),
@@ -874,6 +1070,60 @@ mod tests {
     }
 
     #[test]
+    fn los_muebles_no_se_pisan_y_tienen_su_dibujo() {
+        let i = Interiores::cargar();
+        let hojas = hojas();
+        let dentro = &hojas.mapas()[INTERIORES];
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        for c in &i.cuartos {
+            assert!(!c.muebles.is_empty(), "{} está vacía", c.casa);
+            for &(x0, y0, x1, y1, base) in &c.muebles {
+                assert!(x0 < x1 && y0 < y1 && base <= y1);
+                // Donde el mueble toca el suelo no hay paso.
+                let pie = ((x0 + x1) / 2.0, (y1 - 4.0).min(c.suelo.3));
+                if y1 >= base && pie.1 > c.suelo.1 {
+                    assert!(!dentro.caminable(pie.0, pie.1), "{}: {pie:?}", c.casa);
+                }
+            }
+            let (x0, y0, x1, y1) = c.dibujo;
+            for que in ["", "_muebles"] {
+                let ruta = assets.join(format!("mapas/interiores/cuartos/{}{que}.png", c.casa));
+                let bytes = std::fs::read(&ruta).unwrap_or_else(|_| panic!("falta {ruta:?}"));
+                let lado = |i: usize| u32::from_be_bytes(bytes[i..i + 4].try_into().unwrap());
+                assert_eq!((lado(16) as f32, lado(20) as f32), (x1 - x0, y1 - y0));
+            }
+        }
+    }
+
+    #[test]
+    fn las_mesas_del_instituto_no_se_pisan() {
+        let valle = crate::valle::cargar_mapa();
+        let instituto: MueblesDelInstituto = ron::from_str(MUEBLES_RON).unwrap();
+        assert!(!instituto.muebles.is_empty());
+        for (x0, _, x1, _, base) in instituto.muebles {
+            assert!(!valle.caminable((x0 + x1) / 2.0, base - 5.0));
+        }
+        // Y a cada sala se sigue llegando desde la calle.
+        let puerta = valle.puerta_de("instituto_pasillo").unwrap();
+        for sala in [
+            "laboratorio_biologia",
+            "direccion",
+            "escuela_tecnica",
+            "laboratorio",
+        ] {
+            let zona = valle.datos.zonas.iter().find(|z| z.id == sala).unwrap();
+            let centro = zona.forma.centro().unwrap();
+            let sitio = valle.caminable_cerca(centro.0, centro.1);
+            assert!(
+                valle.camino((puerta.x, puerta.y), sitio).is_some(),
+                "{sala}"
+            );
+        }
+        // Delante del banco de medir se puede estar.
+        assert!(valle.caminable(718.0, 1868.0));
+    }
+
+    #[test]
     fn un_cuarto_no_se_confunde_con_otro() {
         let i = Interiores::cargar();
         for a in &i.cuartos {
@@ -940,6 +1190,30 @@ mod tests {
             ante_la_puerta(norte, Vec2::new(2.0, 4.0), -norte),
             (false, false)
         );
+    }
+
+    #[test]
+    fn el_cuaderno_no_se_desborda_con_todo_empezado() {
+        let i = Interiores::cargar();
+        let oficio =
+            yssa_core::oficio::Oficio::leer(include_str!("../../../assets/progresion/oficio.ron"))
+                .unwrap();
+        let mut p = crate::valle::juego_de_circulo(0).partida;
+        for h in &i.casas.historias {
+            p.mundo.claves.insert(format!("mv_{}", h.id), 1);
+        }
+        for e in &i.casas.encargos {
+            p.mundo.claves.insert(format!("e_{}", e.id), 1);
+        }
+        let (izquierda, _) = paginas(&p, &i, &oficio);
+        assert!(izquierda.contains("Y más…"), "{izquierda}");
+        assert!(yssa_core::vida::renglones(&izquierda) <= 18, "{izquierda}");
+        // Con una sola, se lee por dónde sigue.
+        let mut p = crate::valle::juego_de_circulo(0).partida;
+        let h = &i.casas.historias[0];
+        p.mundo.claves.insert(format!("mv_{}", h.id), 1);
+        let (izquierda, _) = paginas(&p, &i, &oficio);
+        assert!(izquierda.contains(&h.pasos[0].pista), "{izquierda}");
     }
 
     #[test]

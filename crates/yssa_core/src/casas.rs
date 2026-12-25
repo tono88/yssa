@@ -4,7 +4,8 @@
 //! Como la vida de cada día y el oficio, nada de esto da fichas ni marca
 //! hechos del guion: cuesta lo que se lleva encima y deja trato con la
 //! gente. Lo que se lleva hecho va en las `claves` del mundo (`vi_` lo
-//! mirado, `e_` los encargos, `tq_` el día del último trueque).
+//! mirado, `e_` los encargos, `tq_` el día del último trueque, `mv_` por qué
+//! paso va cada historia de los vecinos).
 
 use std::collections::HashSet;
 
@@ -19,6 +20,54 @@ pub struct Casas {
     pub casas: Vec<Casa>,
     pub encargos: Vec<Encargo>,
     pub trueques: Vec<Trueque>,
+    /// Las de los vecinos de los barrios: vienen en su propio archivo.
+    #[serde(default)]
+    pub historias: Vec<Historia>,
+}
+
+/// Todo lo de `assets/progresion/vecinos.ron`: las casas de alrededor y lo
+/// que le pasa a su gente.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Vecinos {
+    pub casas: Vec<Casa>,
+    pub historias: Vec<Historia>,
+}
+
+/// Lo que le pasa a un vecino: se sigue paso a paso, yendo de una casa a
+/// otra. No tiene hora ni día: basta con dar con quien toca.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Historia {
+    pub id: String,
+    /// Quién la empieza.
+    pub de: String,
+    pub titulo: String,
+    pub pasos: Vec<PasoDeHistoria>,
+    /// Lo que queda anotado al terminarla.
+    pub cierre: String,
+}
+
+/// Un paso se da junto a alguien (`con`), delante de una cosa de una casa
+/// (`casa` y `cosa`) o en una zona del mapa (`casa` sola).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename = "Paso")]
+pub struct PasoDeHistoria {
+    #[serde(default)]
+    pub con: Option<String>,
+    #[serde(default)]
+    pub casa: Option<String>,
+    #[serde(default)]
+    pub cosa: Option<String>,
+    #[serde(default)]
+    pub pide: Vec<(String, i32)>,
+    /// Lo que dice el aviso de la tecla.
+    pub accion: String,
+    /// Lo que contesta quien está delante.
+    #[serde(default)]
+    pub dice: String,
+    pub nota: String,
+    /// Por dónde sigue: es lo que se lee en el cuaderno hasta el próximo
+    /// paso. En el último va vacía.
+    pub pista: String,
 }
 
 /// Una casa o un comercio en el que se entra.
@@ -86,6 +135,8 @@ pub enum Trato<'a> {
     /// Llevar lo pedido.
     Entregar(&'a Encargo),
     Cambiar(&'a Trueque),
+    /// El paso que toca de la historia de un vecino.
+    Seguir(&'a Historia, &'a PasoDeHistoria),
 }
 
 /// Lo que pasó al hacerlo: quién habla y qué dice, lo que se anota y lo
@@ -94,6 +145,8 @@ pub enum Trato<'a> {
 pub struct Hecho {
     pub dice: Option<(String, String)>,
     pub nota: String,
+    /// Lo que se anota al acabar una historia.
+    pub cierre: Option<String>,
 }
 
 fn clave(mundo: &Mundo, k: &str) -> i32 {
@@ -115,6 +168,13 @@ const CUMPLIDO: i32 = 2;
 impl Casas {
     pub fn leer(texto: &str) -> Result<Casas, ron::error::SpannedError> {
         ron::from_str(texto)
+    }
+
+    /// Suma a las casas de siempre las de los barrios.
+    pub fn con_vecinos(mut self, vecinos: Vecinos) -> Casas {
+        self.casas.extend(vecinos.casas);
+        self.historias.extend(vecinos.historias);
+        self
     }
 
     pub fn casa(&self, id: &str) -> Option<&Casa> {
@@ -170,17 +230,64 @@ impl Casas {
         pide.iter().all(|(m, n)| lleva(mundo, m) >= *n)
     }
 
+    /// Cuántos pasos se han dado ya de una historia.
+    pub fn pasos_dados(&self, historia: &Historia, mundo: &Mundo) -> usize {
+        clave(mundo, &format!("mv_{}", historia.id)).max(0) as usize
+    }
+
+    pub fn terminada(&self, historia: &Historia, mundo: &Mundo) -> bool {
+        self.pasos_dados(historia, mundo) >= historia.pasos.len()
+    }
+
+    /// El paso de una historia que se puede dar aquí y ahora. Los que ya
+    /// están empezados van antes que los que se empezarían.
+    fn paso_a_mano(
+        &self,
+        mundo: &Mundo,
+        cerca: &HashSet<String>,
+        cosa: Option<&str>,
+    ) -> Option<Trato<'_>> {
+        let toca = |h: &Historia| {
+            h.pasos.get(self.pasos_dados(h, mundo)).is_some_and(|p| {
+                let en_la_casa = |c: &String| mundo.zona.as_ref() == Some(c);
+                p.con.as_ref().is_none_or(|q| cerca.contains(q))
+                    && p.casa.as_ref().is_none_or(en_la_casa)
+                    && p.cosa.as_deref().is_none_or(|c| cosa == Some(c))
+                    && self.alcanza(&p.pide, mundo)
+            })
+        };
+        let empezada = |h: &&Historia| self.pasos_dados(h, mundo) > 0;
+        let (en_marcha, por_empezar): (Vec<_>, Vec<_>) = self.historias.iter().partition(empezada);
+        en_marcha
+            .into_iter()
+            .chain(por_empezar)
+            .find(|h| toca(h))
+            .map(|h| Trato::Seguir(h, &h.pasos[self.pasos_dados(h, mundo)]))
+    }
+
     /// Lo que hay a mano en la zona en la que está el narrador, con la
-    /// gente que tiene cerca: primero lo que ya se puede entregar, después
-    /// lo que se puede preguntar y al final los cambios.
-    pub fn a_mano(&self, mundo: &Mundo, cerca: &HashSet<String>) -> Option<Trato<'_>> {
-        let zona = mundo.zona.as_deref()?;
+    /// gente que tiene cerca y la cosa que tiene delante: primero lo que ya
+    /// se puede entregar, después lo que toca de las historias de los
+    /// vecinos, lo que se puede preguntar y al final los cambios.
+    pub fn a_mano(
+        &self,
+        mundo: &Mundo,
+        cerca: &HashSet<String>,
+        cosa: Option<&str>,
+    ) -> Option<Trato<'_>> {
+        let paso = || self.paso_a_mano(mundo, cerca, cosa);
+        let Some(zona) = mundo.zona.as_deref() else {
+            return paso();
+        };
         let aqui = |casa: &str, quien: Option<&str>| {
             casa == zona && quien.is_none_or(|q| cerca.contains(q))
         };
         let de_aqui = || self.encargos.iter().filter(|e| aqui(&e.casa, Some(&e.de)));
         if let Some(e) = de_aqui().find(|e| self.pedido(e, mundo) && self.alcanza(&e.pide, mundo)) {
             return Some(Trato::Entregar(e));
+        }
+        if let Some(t) = paso() {
+            return Some(t);
         }
         if let Some(e) = de_aqui().find(|e| clave(mundo, &format!("e_{}", e.id)) == 0) {
             return Some(Trato::Pedir(e));
@@ -205,6 +312,7 @@ impl Casas {
             ),
             Trato::Entregar(e) => format!("Darle a {} lo que pidió", crate::vida::nombre(&e.de)),
             Trato::Cambiar(t) => t.accion.clone(),
+            Trato::Seguir(_, p) => p.accion.clone(),
         }
     }
 
@@ -216,7 +324,7 @@ impl Casas {
                 mundo.claves.insert(format!("e_{}", e.id), PEDIDO);
                 Hecho {
                     dice: Some((e.de.clone(), e.pedir.clone())),
-                    nota: String::new(),
+                    ..Hecho::default()
                 }
             }
             Trato::Entregar(e) => {
@@ -231,6 +339,7 @@ impl Casas {
                 Hecho {
                     dice: Some((e.de.clone(), e.gracias.clone())),
                     nota: e.nota.clone(),
+                    cierre: None,
                 }
             }
             Trato::Cambiar(t) => {
@@ -238,8 +347,28 @@ impl Casas {
                 mover(mundo, &t.recibes.0, t.recibes.1);
                 mundo.claves.insert(format!("tq_{}", t.id), hoy(mundo));
                 Hecho {
-                    dice: None,
                     nota: t.texto.clone(),
+                    ..Hecho::default()
+                }
+            }
+            Trato::Seguir(h, p) => {
+                for (m, n) in &p.pide {
+                    mover(mundo, m, -n);
+                }
+                let dados = self.pasos_dados(h, mundo) + 1;
+                mundo.claves.insert(format!("mv_{}", h.id), dados as i32);
+                if let Some(quien) = &p.con {
+                    *mundo.claves.entry(format!("t_{quien}")).or_insert(0) += 1;
+                }
+                Hecho {
+                    dice: p
+                        .con
+                        .as_ref()
+                        .filter(|_| !p.dice.is_empty())
+                        .map(|q| (q.clone(), p.dice.clone())),
+                    nota: p.nota.clone(),
+                    cierre: (dados >= h.pasos.len())
+                        .then(|| format!("«{}». {}", h.titulo, h.cierre)),
                 }
             }
         }
@@ -268,6 +397,28 @@ impl Casas {
             .collect()
     }
 
+    /// Las historias empezadas, para el cuaderno: cómo se llaman y por dónde
+    /// siguen. La última en la que se dio un paso no se sabe: van en orden.
+    pub fn historias_abiertas(&self, mundo: &Mundo) -> Vec<String> {
+        self.historias
+            .iter()
+            .filter(|h| !self.terminada(h, mundo))
+            .filter_map(|h| {
+                let dado = self.pasos_dados(h, mundo).checked_sub(1)?;
+                Some(format!("«{}»: {}", h.titulo, h.pasos[dado].pista))
+            })
+            .collect()
+    }
+
+    /// Las historias que ya se han vivido enteras: de quién y cómo se llaman.
+    pub fn historias_cerradas(&self, mundo: &Mundo) -> Vec<String> {
+        self.historias
+            .iter()
+            .filter(|h| self.terminada(h, mundo))
+            .map(|h| format!("«{}», con {}.", h.titulo, crate::vida::nombre(&h.de)))
+            .collect()
+    }
+
     /// Los encargos ya cumplidos, para el cuaderno: a quién y qué se le
     /// llevó (en palabras).
     pub fn cumplidos(&self, mundo: &Mundo, materia: impl Fn(&str) -> String) -> Vec<String> {
@@ -287,7 +438,11 @@ mod tests {
     use super::*;
 
     fn casas() -> Casas {
-        Casas::leer(include_str!("../../../assets/progresion/casas.ron")).unwrap()
+        let vecinos: Vecinos =
+            ron::from_str(include_str!("../../../assets/progresion/vecinos.ron")).unwrap();
+        Casas::leer(include_str!("../../../assets/progresion/casas.ron"))
+            .unwrap()
+            .con_vecinos(vecinos)
     }
 
     fn en(zona: &str) -> Mundo {
@@ -319,22 +474,25 @@ mod tests {
             let mut m = en(&e.casa);
             // Sin su dueño cerca no hay nada que preguntar.
             assert!(!matches!(
-                c.a_mano(&m, &HashSet::new()),
+                c.a_mano(&m, &HashSet::new(), None),
                 Some(Trato::Pedir(_) | Trato::Entregar(_))
             ));
             let cerca = con(&e.de);
-            let Some(t @ Trato::Pedir(p)) = c.a_mano(&m, &cerca) else {
+            let Some(t @ Trato::Pedir(p)) = c.a_mano(&m, &cerca, None) else {
                 panic!("{}: no se puede pedir", e.id);
             };
             assert_eq!(p.id, e.id);
             let dicho = c.hacer(&t, &mut m);
             assert_eq!(dicho.dice.unwrap().0, e.de);
             // Pedido y sin lo que hace falta: no hay nada que entregar.
-            assert!(!matches!(c.a_mano(&m, &cerca), Some(Trato::Entregar(_))));
+            assert!(!matches!(
+                c.a_mano(&m, &cerca, None),
+                Some(Trato::Entregar(_))
+            ));
             for (materia, n) in &e.pide {
                 m.claves.insert(format!("m_{materia}"), *n);
             }
-            let Some(t @ Trato::Entregar(_)) = c.a_mano(&m, &cerca) else {
+            let Some(t @ Trato::Entregar(_)) = c.a_mano(&m, &cerca, None) else {
                 panic!("{}: no se puede entregar", e.id);
             };
             let hecho = c.hacer(&t, &mut m);
@@ -351,7 +509,7 @@ mod tests {
             assert!(clave(&m, &format!("t_{}", e.de)) > 0);
             // Y no se vuelve a pedir.
             assert!(!matches!(
-                c.a_mano(&m, &cerca),
+                c.a_mano(&m, &cerca, None),
                 Some(Trato::Pedir(_) | Trato::Entregar(_))
             ));
         }
@@ -368,7 +526,7 @@ mod tests {
                 m.claves.insert(format!("e_{}", e.id), CUMPLIDO);
             }
             m.claves.insert(format!("m_{}", t.das.0), t.das.1 * 2);
-            let Some(trato @ Trato::Cambiar(x)) = c.a_mano(&m, &cerca) else {
+            let Some(trato @ Trato::Cambiar(x)) = c.a_mano(&m, &cerca, None) else {
                 panic!("{}: no se puede cambiar", t.id);
             };
             assert_eq!(x.casa, t.casa);
@@ -378,7 +536,7 @@ mod tests {
             assert_eq!(lleva(&m, &x.recibes.0), antes + x.recibes.1);
             // El mismo, hoy, ya no.
             assert!(!matches!(
-                c.a_mano(&m, &cerca),
+                c.a_mano(&m, &cerca, None),
                 Some(Trato::Cambiar(y)) if y.id == x.id
             ));
         }
@@ -440,7 +598,17 @@ mod tests {
                     .flat_map(|e| [&e.pedir, &e.gracias, &e.nota]),
             )
             .chain(c.trueques.iter().flat_map(|t| [&t.accion, &t.texto]));
-        for t in textos {
+        let de_los_vecinos = c.historias.iter().flat_map(|h| {
+            let pasos = h.pasos.iter().flat_map(|p| [&p.accion, &p.nota]);
+            [&h.titulo, &h.cierre].into_iter().chain(pasos)
+        });
+        // Lo que puede ir vacío: lo que nadie dice y la última pista.
+        let quiza = c
+            .historias
+            .iter()
+            .flat_map(|h| h.pasos.iter().flat_map(|p| [&p.dice, &p.pista]))
+            .filter(|t| !t.is_empty());
+        for t in textos.chain(de_los_vecinos).chain(quiza) {
             assert!(!t.is_empty());
             assert!(!t.chars().any(|ch| ch.is_ascii_digit()), "{t}");
             let bajo = t.to_lowercase();
@@ -550,6 +718,96 @@ mod tests {
                 t.id,
                 t.casa
             );
+        }
+    }
+
+    #[test]
+    fn cada_historia_de_un_vecino_se_puede_seguir_hasta_el_final() {
+        let c = casas();
+        let oficio =
+            crate::oficio::Oficio::leer(include_str!("../../../assets/progresion/oficio.ron"))
+                .unwrap();
+        let mapa =
+            crate::mapa::leer_zonas(include_str!("../../../assets/mapas/valle_c0/zonas.ron"))
+                .unwrap();
+        let rutinas =
+            crate::rutina::Rutinas::leer(include_str!("../../../assets/progresion/rutinas.ron"))
+                .unwrap();
+        assert!(!c.historias.is_empty());
+        for h in &c.historias {
+            assert_eq!(h.pasos[0].con.as_ref(), Some(&h.de), "{}", h.id);
+            let mut m = Mundo::default();
+            for (i, p) in h.pasos.iter().enumerate() {
+                let donde = format!("{}, paso {i}", h.id);
+                assert!(p.con.is_some() || p.casa.is_some(), "{donde}: sin sitio");
+                assert_eq!(p.dice.is_empty(), p.con.is_none(), "{donde}");
+                assert_eq!(p.pista.is_empty(), i + 1 == h.pasos.len(), "{donde}");
+                if let Some(quien) = &p.con {
+                    assert!(
+                        rutinas.personajes.iter().any(|r| r.quien == *quien),
+                        "{donde}: {quien} no tiene rutina"
+                    );
+                }
+                match (&p.casa, &p.cosa) {
+                    (Some(casa), Some(cosa)) => assert!(
+                        c.casa(casa)
+                            .is_some_and(|x| x.cosas.iter().any(|k| k.id == *cosa)),
+                        "{donde}: no hay {cosa} en {casa}"
+                    ),
+                    (Some(zona), None) => {
+                        assert!(mapa.zonas.iter().any(|z| z.id == *zona), "{donde}: {zona}")
+                    }
+                    (None, cosa) => assert!(cosa.is_none(), "{donde}: cosa sin casa"),
+                }
+                // Con quien toca delante y lo que pide encima, sale este paso.
+                m.zona = p.casa.clone();
+                let cerca = p.con.as_deref().map(con).unwrap_or_default();
+                for (materia, n) in &p.pide {
+                    assert!(
+                        oficio.materias.iter().any(|x| x.id == *materia) && (1..=CABE).contains(n),
+                        "{donde}: {materia}"
+                    );
+                    // Sin ello, no.
+                    assert!(!matches!(
+                        c.a_mano(&m, &cerca, None),
+                        Some(Trato::Seguir(x, _)) if x.id == h.id
+                    ));
+                    m.claves.insert(format!("m_{materia}"), *n);
+                }
+                // Las demás historias de la misma persona, si las hay, aparte.
+                let mia = Casas {
+                    historias: vec![h.clone()],
+                    encargos: Vec::new(),
+                    ..c.clone()
+                };
+                let trato = mia
+                    .a_mano(&m, &cerca, p.cosa.as_deref())
+                    .unwrap_or_else(|| panic!("{donde}: no se puede dar"));
+                assert!(matches!(trato, Trato::Seguir(..)), "{donde}: {trato:?}");
+                assert_eq!(mia.accion(&trato), p.accion);
+                let hecho = mia.hacer(&trato, &mut m);
+                assert_eq!(hecho.cierre.is_some(), i + 1 == h.pasos.len(), "{donde}");
+                for (materia, _) in &p.pide {
+                    assert_eq!(m.claves[&format!("m_{materia}")], 0, "{donde}");
+                }
+                assert_eq!(
+                    mia.historias_abiertas(&m).len(),
+                    usize::from(hecho.cierre.is_none())
+                );
+            }
+            assert!(c.terminada(h, &m));
+            assert_eq!(c.historias_cerradas(&m).len(), 1);
+        }
+    }
+
+    #[test]
+    fn los_vecinos_no_tocan_el_guion() {
+        // Nada de lo suyo se llama como algo que el guion marca o entrega.
+        let guion =
+            crate::guion::leer(include_str!("../../../assets/guion/circulo_0.ron")).unwrap();
+        for h in &casas().historias {
+            assert!(!guion.descubrimientos.iter().any(|d| d.id == h.id));
+            assert!(!guion.escenas.iter().any(|e| e.id == h.id));
         }
     }
 }

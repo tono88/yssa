@@ -406,7 +406,7 @@ impl Escena<'_> {
                 .filter(|d| lejos(*d, aqui) <= PARA_SALUDAR)
                 .min_by(|a, b| lejos(*a, aqui).total_cmp(&lejos(*b, aqui)))
         };
-        if crate::interiores::a_mano(p, &self.interiores).is_some() {
+        if crate::interiores::a_mano(p, &self.interiores, aqui).is_some() {
             return Some(con(TOCAR, mas_cerca()));
         }
         if let Some(faena) = crate::oficio::a_mano(p, oficio, aqui) {

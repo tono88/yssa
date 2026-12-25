@@ -570,6 +570,10 @@ fn pintar(commands: &mut Commands, assets: &AssetServer, hojas: &Hojas, hoja: us
     let Some(de) = hoja.checked_sub(1).and_then(|i| APARTE.get(i)) else {
         return;
     };
+    // Los cuartos se pintan de uno en uno, al entrar (`interiores`).
+    if hoja == INTERIORES {
+        return;
+    }
     let mapa = &hojas.mapas[hoja];
     let tamano = Vec2::new(mapa.datos.tamano.0 as f32, mapa.datos.tamano.1 as f32);
     let centro = a_mundo(mapa, mapa.centro());

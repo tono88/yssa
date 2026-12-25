@@ -386,6 +386,49 @@ fn puerta_en(mapa: &Mapa, volumenes: &Volumenes, zona: &str) -> Option<(f32, f32
     Some(mapa.caminable_cerca(x, y))
 }
 
+/// La hoja de andar de alguien. Son muchas y grandes: solo está en memoria
+/// mientras su dueño anda por aquí.
+#[derive(Component)]
+pub(crate) struct HojaDeAndar {
+    ruta: String,
+    puesta: Option<Handle<Image>>,
+    lista: bool,
+}
+
+/// Carga la hoja de quien aparece y suelta la de quien ya no está.
+pub(crate) fn traer_las_hojas(
+    assets: Res<AssetServer>,
+    gente: Query<(&Personaje, &Children)>,
+    mut hojas: Query<(&mut Sprite, &mut HojaDeAndar)>,
+) {
+    for (p, hijos) in &gente {
+        let aqui = p.cuerpo.presencia > 0.0;
+        for hijo in hijos.iter() {
+            let Ok((mut sprite, mut hoja)) = hojas.get_mut(hijo) else {
+                continue;
+            };
+            match (&hoja.puesta, aqui) {
+                (None, true) => {
+                    let imagen = assets.load(hoja.ruta.clone());
+                    sprite.image = imagen.clone();
+                    hoja.puesta = Some(imagen);
+                }
+                (Some(_), false) => {
+                    sprite.image = Handle::default();
+                    hoja.puesta = None;
+                    hoja.lista = false;
+                }
+                (Some(imagen), true) if !hoja.lista => {
+                    if assets.is_loaded(imagen) {
+                        hoja.lista = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 fn poblar(
     mut commands: Commands,
     assets: Res<AssetServer>,
@@ -396,7 +439,7 @@ fn poblar(
     for quien in ELENCO_CON_REPOSO.into_iter().chain(ELENCO_SOLO_DE_PERFIL) {
         let (hoja, columnas, filas) = crate::andar::hoja_de(quien);
         let rejilla = atlas.add(TextureAtlasLayout::from_grid(
-            HOJA_DE_ANDAR,
+            crate::andar::medida_de_la_celda(quien),
             columnas,
             filas,
             None,
@@ -404,13 +447,20 @@ fn poblar(
         ));
         let de_la_hoja = |celda: usize| {
             (
-                Sprite::from_atlas_image(
-                    assets.load(hoja.clone()),
-                    TextureAtlas {
+                Sprite {
+                    // La hoja se carga cuando su dueño aparece.
+                    texture_atlas: Some(TextureAtlas {
                         layout: rejilla.clone(),
                         index: celda,
-                    },
-                ),
+                    }),
+                    custom_size: Some(HOJA_DE_ANDAR.as_vec2()),
+                    ..default()
+                },
+                HojaDeAndar {
+                    ruta: hoja.clone(),
+                    puesta: None,
+                    lista: false,
+                },
                 bevy::sprite::Anchor(Vec2::new(0.0, 0.5 - PIES_DE_ANDAR / HOJA_DE_ANDAR.y as f32)),
                 Transform::from_scale(Vec3::splat(ESCALA_DE_ANDAR)),
             )
@@ -644,6 +694,7 @@ pub fn hacer_vida(
 
 /// Pone cada dibujo donde está su dueño, con la pose que le toca.
 pub fn dibujar_a_la_gente(
+    time: Res<Time>,
     mapa: Res<MapaDelValle>,
     dialogo: Res<Dialogo>,
     luz: Res<crate::relieve::LuzDelDia>,
@@ -655,6 +706,7 @@ pub fn dibujar_a_la_gente(
             &mut Visibility,
             Option<&mut EnReposo>,
             Has<Andando>,
+            Option<&HojaDeAndar>,
         ),
         (Without<Personaje>, Without<Sombra>),
     >,
@@ -691,10 +743,12 @@ pub fn dibujar_a_la_gente(
                 t.scale.x = estirada;
                 continue;
             }
-            let Ok((mut sprite, mut t, mut v, reposo, andando)) = dibujos.get_mut(hijo) else {
+            let Ok((mut sprite, mut t, mut v, reposo, andando, hoja)) = dibujos.get_mut(hijo)
+            else {
                 continue;
             };
-            v.set_if_neq(ver(andando == cuerpo.anda));
+            // Hasta que llega su hoja no se le ve: sin ella sería un cuadro blanco.
+            v.set_if_neq(ver(andando == cuerpo.anda && hoja.is_none_or(|h| h.lista)));
             sprite.color.set_alpha(cuerpo.presencia);
             t.translation.y = alza;
             if andando {
@@ -707,6 +761,19 @@ pub fn dibujar_a_la_gente(
                     );
                     atlas.index = crate::andar::celda(p.quien, cuerpo.mirada.vista, paso);
                 }
+            }
+            // Los vecinos no tienen tiras de reposo: de pie, respiran y miran
+            // hacia donde iban.
+            if !andando && hoja.is_some() && crate::andar::tiene_todas_las_vistas(p.quien) {
+                sprite.flip_x = cuerpo.mirada.en_espejo(p.quien);
+                let celda = crate::andar::celda(p.quien, cuerpo.mirada.vista, 0);
+                if let Some(atlas) = &mut sprite.texture_atlas
+                    && atlas.index != celda
+                {
+                    atlas.index = celda;
+                }
+                let aire = (time.elapsed_secs() * 1.7 + p.quien.len() as f32 * 1.3).sin();
+                t.scale.y = ESCALA_DE_ANDAR * (1.0 + 0.008 * aire);
             }
             // Quien tiene la palabra hace su gesto propio.
             if let Some(mut r) = reposo
