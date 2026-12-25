@@ -763,11 +763,11 @@ pub(crate) fn hacer(
     if let Some((quien, texto)) = &hecho.dice {
         dialogo.decir(&crate::valle::nombre(quien), texto);
     }
-    if !hecho.nota.is_empty() {
-        bitacora.anotar(hecho.nota);
-    }
-    if let Some(cierre) = hecho.cierre {
-        bitacora.anotar(cierre);
+    match (hecho.nota, hecho.luego) {
+        (nota, Some(luego)) if !nota.is_empty() => bitacora.anotar_seguidas(nota, luego),
+        (nota, None) if !nota.is_empty() => bitacora.anotar(nota),
+        (_, Some(luego)) => bitacora.anotar(luego),
+        _ => {}
     }
     partida.avanzar(MINUTOS_DE_UN_TRATO * 60.0)
 }

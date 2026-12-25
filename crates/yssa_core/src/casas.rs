@@ -145,8 +145,9 @@ pub enum Trato<'a> {
 pub struct Hecho {
     pub dice: Option<(String, String)>,
     pub nota: String,
-    /// Lo que se anota al acabar una historia.
-    pub cierre: Option<String>,
+    /// Lo que se anota detrás: por dónde sigue la historia o, en el último
+    /// paso, cómo acaba.
+    pub luego: Option<String>,
 }
 
 fn clave(mundo: &Mundo, k: &str) -> i32 {
@@ -339,7 +340,7 @@ impl Casas {
                 Hecho {
                     dice: Some((e.de.clone(), e.gracias.clone())),
                     nota: e.nota.clone(),
-                    cierre: None,
+                    luego: None,
                 }
             }
             Trato::Cambiar(t) => {
@@ -367,8 +368,11 @@ impl Casas {
                         .filter(|_| !p.dice.is_empty())
                         .map(|q| (q.clone(), p.dice.clone())),
                     nota: p.nota.clone(),
-                    cierre: (dados >= h.pasos.len())
-                        .then(|| format!("«{}». {}", h.titulo, h.cierre)),
+                    luego: Some(if dados >= h.pasos.len() {
+                        format!("«{}». {}", h.titulo, h.cierre)
+                    } else {
+                        p.pista.clone()
+                    }),
                 }
             }
         }
@@ -786,14 +790,14 @@ mod tests {
                 assert!(matches!(trato, Trato::Seguir(..)), "{donde}: {trato:?}");
                 assert_eq!(mia.accion(&trato), p.accion);
                 let hecho = mia.hacer(&trato, &mut m);
-                assert_eq!(hecho.cierre.is_some(), i + 1 == h.pasos.len(), "{donde}");
+                let acaba = i + 1 == h.pasos.len();
+                let luego = hecho.luego.expect("dice por dónde sigue o cómo acaba");
+                assert!(!luego.is_empty(), "{donde}");
+                assert_eq!(luego.ends_with(&h.cierre), acaba, "{donde}");
                 for (materia, _) in &p.pide {
                     assert_eq!(m.claves[&format!("m_{materia}")], 0, "{donde}");
                 }
-                assert_eq!(
-                    mia.historias_abiertas(&m).len(),
-                    usize::from(hecho.cierre.is_none())
-                );
+                assert_eq!(mia.historias_abiertas(&m).len(), usize::from(!acaba));
             }
             assert!(c.terminada(h, &m));
             assert_eq!(c.historias_cerradas(&m).len(), 1);

@@ -591,6 +591,8 @@ pub(crate) struct Bitacora {
     notas: Vec<String>,
     /// Segundos desde la última nota: pasado un rato, se retira sola.
     edad: f32,
+    /// La que se deja leer antes de enseñar la más nueva, si van seguidas.
+    antes: Option<String>,
     /// La nota de la última ficha apuntada, para sustituirla por la nueva.
     de_ficha: Option<String>,
     /// Lo que todo esto debe hacer oír en este cuadro.
@@ -606,8 +608,31 @@ impl Bitacora {
     pub(crate) fn anotar(&mut self, texto: String) {
         self.notas.insert(0, texto);
         self.notas.truncate(40);
-        self.edad = 0.0;
+        if self.antes.is_none() {
+            self.edad = 0.0;
+        }
         self.suena.push(Efecto::Nota);
+    }
+
+    /// Dos notas que se leen una detrás de otra: la segunda no tapa a la
+    /// primera, espera a que haya dado tiempo a leerla.
+    pub(crate) fn anotar_seguidas(&mut self, primera: String, segunda: String) {
+        self.antes = None;
+        self.anotar(primera.clone());
+        self.antes = Some(primera);
+        self.anotar(segunda);
+    }
+
+    /// Pasa el rato, y con él lo que está a la vista.
+    fn envejecer(&mut self, dt: f32) {
+        self.edad += dt;
+        if let Some(n) = &self.antes
+            && self.edad >= dura_la_nota(n) * 0.7
+        {
+            self.antes = None;
+            self.edad = 0.0;
+            self.suena.push(Efecto::Nota);
+        }
     }
 
     /// Las notas, de la más nueva a la más vieja.
@@ -636,6 +661,9 @@ impl Bitacora {
 
     /// La nota que sigue a la vista, si todavía no se ha retirado.
     fn a_la_vista(&self) -> Option<&str> {
+        if let Some(n) = &self.antes {
+            return Some(n);
+        }
         self.notas
             .first()
             .map(String::as_str)
@@ -3171,7 +3199,7 @@ fn envejecer_las_notas(
     if portada.activa() {
         return;
     }
-    bitacora.edad += time.delta_secs();
+    bitacora.envejecer(time.delta_secs());
 }
 
 /// Lo que mide el narrador de pie en el mapa, en px.
@@ -5808,6 +5836,21 @@ mod tests {
         juego.partida.mundo.circulo_abierto = 1;
         assert_eq!(circulo_maximo(&juego, &Depurar(false)), 1.0);
         assert_eq!(circulo_maximo(&juego, &Depurar(true)), POSICION_MAXIMA);
+    }
+
+    #[test]
+    fn el_cierre_de_una_historia_no_tapa_la_ultima_nota() {
+        let mut b = Bitacora::default();
+        b.anotar_seguidas("La nota.".into(), "El cierre.".into());
+        assert_eq!(b.a_la_vista(), Some("La nota."));
+        // En el cuaderno están las dos desde el primer momento.
+        assert_eq!(b.notas, ["El cierre.", "La nota."]);
+        b.envejecer(4.0);
+        assert_eq!(b.a_la_vista(), Some("La nota."));
+        b.envejecer(4.0);
+        assert_eq!(b.a_la_vista(), Some("El cierre."));
+        b.envejecer(9.0);
+        assert_eq!(b.a_la_vista(), None);
     }
 
     #[test]
