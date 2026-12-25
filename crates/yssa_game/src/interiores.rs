@@ -138,10 +138,50 @@ pub(crate) struct Interiores {
     /// dejar de andar hacia ella) o de empezar la partida junto a una (y
     /// entonces hay que apartarse).
     salio_por_la_puerta: bool,
+    /// El paso con el que se acaba de salir, mientras no se suelte.
+    de_salida: Option<DeSalida>,
+    /// Ya se anotó que se espera a que alguien termine de hablar.
+    espera_anotada: bool,
     /// La puerta por la que se está pasando.
     pasa: Option<Pasa>,
     /// La última puerta que se abrió: la casa y cuánto está abierta.
     puerta: Option<(String, f32)>,
+}
+
+/// Quien sale de una casa con la tecla apretada: hasta que la suelte o
+/// tuerza no abre otra puerta (las hay enfrentadas, a dos pasos).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct DeSalida {
+    rumbo: Vec2,
+    /// Cuadros seguidos sin andar. Al llegar al otro lado hay alguno.
+    quieto: u8,
+}
+
+impl DeSalida {
+    fn sigue(self, anda: bool, rumbo: Vec2) -> Option<DeSalida> {
+        let quieto = if anda { 0 } else { self.quieto + 1 };
+        let mismo = !anda || rumbo.dot(self.rumbo) > 0.9;
+        (mismo && quieto < 4).then_some(DeSalida { quieto, ..self })
+    }
+}
+
+/// Si se puede pasar una puerta ahora. A media conversación, no: si no, quien
+/// habla se queda en la calle y su voz entra en la casa de otro. Se anota una
+/// vez por qué no se abre.
+fn se_puede_cruzar(
+    dialogo: &Dialogo,
+    interiores: &mut Interiores,
+    bitacora: &mut Bitacora,
+) -> bool {
+    let Some(quien) = dialogo.a_medias_con() else {
+        interiores.espera_anotada = false;
+        return true;
+    };
+    if !interiores.espera_anotada {
+        interiores.espera_anotada = true;
+        bitacora.anotar(format!("Antes de pasar, dejo que {quien} termine."));
+    }
+    false
 }
 
 /// La mano en la puerta: a dónde se va cuando se abra.
@@ -195,6 +235,8 @@ impl Interiores {
             // hasta haberse apartado de ella una vez.
             recien_salido: true,
             salio_por_la_puerta: false,
+            de_salida: None,
+            espera_anotada: false,
             pasa: None,
             puerta: None,
         }
@@ -472,7 +514,11 @@ fn cruzar_la_puerta(
     mapa: Res<MapaDelValle>,
     mut hojas: ResMut<Hojas>,
     mut interiores: ResMut<Interiores>,
-    (mut ademan, mut bitacora): (ResMut<crate::ademanes::Ademan>, ResMut<Bitacora>),
+    (mut ademan, mut bitacora, mut dialogo): (
+        ResMut<crate::ademanes::Ademan>,
+        ResMut<Bitacora>,
+        ResMut<Dialogo>,
+    ),
     (reposos, movimiento): (
         Res<crate::reposo::Reposos>,
         Res<crate::interfaz::Movimiento>,
@@ -509,6 +555,12 @@ fn cruzar_la_puerta(
     };
     let aqui = a_px(&mapa.0, n.translation.truncate());
     let anda = figura.paso().is_some();
+    // Quien sale sin soltar el paso no se mete en la casa de enfrente.
+    let sigue = interiores
+        .de_salida
+        .take()
+        .and_then(|s| s.sigue(anda, figura.rumbo()));
+    interiores.de_salida = sigue;
     let mut abrir = None;
     // En el regreso son casas de otros: el narrador no entra.
     if hojas.actual() == VALLE && !crate::regreso::es(&juego.partida) {
@@ -525,8 +577,10 @@ fn cruzar_la_puerta(
             // Recién salido no se vuelve a entrar hasta apartarse de la puerta.
             None => {
                 interiores.recien_salido = false;
+                interiores.de_salida = None;
                 interiores.empuje = 0.0;
             }
+            Some(_) if interiores.de_salida.is_some() => interiores.empuje = 0.0,
             // Quien acaba de salir y suelta el paso, o tuerce, ya puede
             // volver a entrar sin tener que alejarse.
             Some((_, _, _, va_a_ella)) if interiores.recien_salido => {
@@ -550,7 +604,11 @@ fn cruzar_la_puerta(
             }
             _ => interiores.empuje = 0.0,
         }
+        if abrir.is_some() && !se_puede_cruzar(&dialogo, &mut interiores, &mut bitacora) {
+            return;
+        }
         if let Some((casa, llegada, hacia, desde)) = abrir {
+            dialogo.queda_atras();
             let llega = (llegada.0 - ox, llegada.1 - oy);
             if sin_gesto {
                 hojas.ir(INTERIORES, llega);
@@ -577,13 +635,18 @@ fn cruzar_la_puerta(
         && let Some(cuarto) = interiores.cuarto_en(aqui)
         && (cuarto.salida.0 - aqui.0).hypot(cuarto.salida.1 - aqui.1) <= EN_EL_ESCALON
     {
+        let casa = cuarto.casa.clone();
+        if !se_puede_cruzar(&dialogo, &mut interiores, &mut bitacora) {
+            return;
+        }
+        dialogo.queda_atras();
         // De vuelta al Valle, un paso por delante de la puerta de la casa.
         let valle = &hojas.mapas()[VALLE];
         let fuera = valle
             .datos
             .puertas
             .iter()
-            .find(|p| p.zona == cuarto.casa)
+            .find(|p| p.zona == casa)
             .map(|p| {
                 (
                     p.x + PASO_AL_SALIR * p.angulo.cos(),
@@ -596,13 +659,16 @@ fn cruzar_la_puerta(
             .datos
             .puertas
             .iter()
-            .any(|p| p.zona == cuarto.casa && lo_vuelve_a_meter(p.angulo, rumbo));
-        let casa = cuarto.casa.clone();
+            .any(|p| p.zona == casa && lo_vuelve_a_meter(p.angulo, rumbo));
         if vuelve {
             hojas.que_suelte_al_llegar();
         }
         interiores.recien_salido = true;
         interiores.salio_por_la_puerta = true;
+        interiores.de_salida = Some(DeSalida {
+            rumbo: figura.rumbo(),
+            quieto: 0,
+        });
         if sin_gesto {
             hojas.ir(VALLE, fuera);
             return;
@@ -1209,6 +1275,47 @@ mod tests {
             ante_la_puerta(norte, Vec2::new(2.0, 4.0), -norte),
             (false, false)
         );
+    }
+
+    #[test]
+    fn quien_sale_sin_soltar_no_abre_la_puerta_de_enfrente() {
+        let abajo = Vec2::NEG_Y;
+        let sale = DeSalida {
+            rumbo: abajo,
+            quieto: 0,
+        };
+        // Un cuadro suelto sin andar, al llegar, no cuenta como soltar.
+        let sigue = sale.sigue(false, abajo).and_then(|s| s.sigue(true, abajo));
+        assert_eq!(sigue, Some(sale));
+        assert_eq!(sale.sigue(true, Vec2::X), None, "torcer sí");
+        let mut parado = Some(sale);
+        for _ in 0..4 {
+            parado = parado.and_then(|s| s.sigue(false, abajo));
+        }
+        assert_eq!(parado, None, "soltar también");
+    }
+
+    #[test]
+    fn a_media_conversacion_no_se_cruza_una_puerta() {
+        let mut i = Interiores::cargar();
+        let (mut b, mut d) = (Bitacora::default(), Dialogo::default());
+        assert!(se_puede_cruzar(&d, &mut i, &mut b));
+        d.decir("Erik", "Diles que...");
+        assert!(se_puede_cruzar(&d, &mut i, &mut b), "una frase suelta, sí");
+        d.decir("Narrador", "Tienes que hacerlo tú.");
+        assert!(!se_puede_cruzar(&d, &mut i, &mut b));
+        assert!(!se_puede_cruzar(&d, &mut i, &mut b));
+        assert_eq!(b.notas(), ["Antes de pasar, dejo que Erik termine."]);
+        // Lo que se dice a solas no retiene a nadie.
+        d.callar();
+        d.decir("Narrador", "Uno.");
+        d.contar_de("Aron", "Dos.");
+        assert!(se_puede_cruzar(&d, &mut i, &mut b));
+        // Quien se quedó al otro lado no aparece aquí.
+        d.queda_atras();
+        assert_eq!(d.presentes().count(), 0);
+        d.decir("Ciro", "Tres.");
+        assert_eq!(d.presentes().collect::<Vec<_>>(), ["ciro"]);
     }
 
     #[test]

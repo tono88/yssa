@@ -25,6 +25,10 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 
+# Puertas corridas a lo largo de su pared, en px: la del lavadero, hacia la
+# calle, porque a la altura de donde sale quien viene andando no se acertaba.
+CORRIDA = {"casa_lavadero": 12}
+
 # casa: (lote, plano, ancho, alto, suelo, pared, espejo)
 CASAS = {
     # el barrio de la luz
@@ -685,6 +689,7 @@ def poner_puertas(mapa: Path) -> None:
         oculta, _, lado, ux, uy, hx, hy, pasos = min(posibles)
         if oculta:
             print(f"{casa}: su puerta queda detrás de otra casa")
+        ux, uy = ux - hy * CORRIDA.get(casa, 0), uy + hx * CORRIDA.get(casa, 0)
         px, py = ux + hx * pasos[0], uy + hy * pasos[0]
         if lado != "S":
             print(f"{casa}: se entra por el lado {lado}")

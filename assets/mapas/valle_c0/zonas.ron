@@ -82,7 +82,7 @@ MapaValle(
         Puerta(zona: "casa_sillas", x: 990, y: 542, umbral: (966, 542), lado: "E", angulo: 0.000, interior: None),
         Puerta(zona: "casa_comadrona", x: 864, y: 428, umbral: (864, 404), lado: "S", angulo: 1.571, interior: None),
         Puerta(zona: "casa_del_tronco", x: 870, y: 474, umbral: (870, 498), lado: "N", angulo: -1.571, interior: None),
-        Puerta(zona: "casa_lavadero", x: 1008, y: 492, umbral: (994, 492), lado: "E", angulo: 0.000, interior: None),
+        Puerta(zona: "casa_lavadero", x: 1008, y: 504, umbral: (994, 504), lado: "E", angulo: 0.000, interior: None),
         Puerta(zona: "casa_costura", x: 1196, y: 510, umbral: (1172, 510), lado: "E", angulo: 0.000, interior: None),
         Puerta(zona: "casa_gemelas", x: 792, y: 580, umbral: (792, 556), lado: "S", angulo: 1.571, interior: None),
         Puerta(zona: "casa_de_paso", x: 864, y: 629, umbral: (864, 605), lado: "S", angulo: 1.571, interior: None),
