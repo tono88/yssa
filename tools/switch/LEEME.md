@@ -28,7 +28,7 @@ Arranca en una consola de verdad, pero aún no se ha jugado entera en ella.
 |---|---|---|
 | Palanca izquierda, cruceta | andar | elegir, pasar hoja |
 | A | mirar de cerca, hablar, entrar | seguir, aceptar; en el banco, la matriz y la agenda, hacer |
-| B | saltar (en las grietas); quedarse quieto (ante una amenaza) | cerrar, volver |
+| B | saltar (en las grietas); quedarse quieto (ante una amenaza); si no, buscar a alguien | cerrar, volver |
 | X | hacer lo que no tiene vuelta | igual; en «Partidas», dos veces borra |
 | Y | hacer | la acción de esa hoja |
 | L | mirar por la cámara | dejarlo |

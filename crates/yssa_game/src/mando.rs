@@ -9,7 +9,7 @@
 //! |---|---|---|
 //! | Palanca izquierda, cruceta | andar | elegir, pasar hoja |
 //! | A | mirar de cerca, hablar | seguir, aceptar |
-//! | B | saltar (de perfil), quedarse quieto | cerrar, volver |
+//! | B | saltar (de perfil), quedarse quieto; si no, buscar a alguien | cerrar, volver |
 //! | X | lo que no tiene vuelta | igual |
 //! | Y | hacer | llevar la ficha a la vista |
 //! | L | mirar por la cámara | dejarlo |
@@ -149,7 +149,9 @@ fn tecla_de(entrada: usize, d: &Delante) -> Option<KeyCode> {
         B if d.cuaderno.is_some() => Tab,
         B if d.abajo => Space,
         B if d.cubierta || d.acoplado => KeyQ,
-        B => return None,
+        B if leyendo => return None,
+        // Buscar a alguien (`buscar.rs`), o dejar de buscar.
+        B => KeyB,
         X => KeyX,
         Y if d.pagina => KeyR,
         Y if d.cuaderno == Some(0) => KeyL,
@@ -299,7 +301,7 @@ fn boton_de(tecla: &str) -> Option<&'static str> {
         "X" => "X",
         "Tab" => "Menos",
         "Esc" => "Más",
-        "Espacio" => "B",
+        "Espacio" | "B" => "B",
         "Mayús" | "O" => "ZR",
         "T" => "ZL",
         "G" => "R",
@@ -315,7 +317,7 @@ fn boton_de(tecla: &str) -> Option<&'static str> {
 pub(crate) const EN_CONTROLES: [(&str, &str); crate::controles::MANDOS.len()] = [
     ("Andar", "Palanca izq."),
     ("Mirar y hablar", "A"),
-    ("Saltar, quieto", "B"),
+    ("Saltar, buscar", "B"),
     ("Hacer", "Y"),
     ("Decidir", "X"),
     ("Cámara", "L"),
@@ -328,7 +330,7 @@ pub(crate) const EN_CONTROLES: [(&str, &str); crate::controles::MANDOS.len()] = 
 ];
 
 /// Las teclas nombradas dentro de una frase.
-const EN_UNA_FRASE: [(&str, &str); 21] = [
+const EN_UNA_FRASE: [(&str, &str); 24] = [
     ("(Tab)", "(botón Menos)"),
     ("(Espacio)", "(B)"),
     ("(E)", "(A)"),
@@ -342,6 +344,10 @@ const EN_UNA_FRASE: [(&str, &str); 21] = [
     ("Enter para", "A para"),
     ("Enter sobre", "A sobre"),
     ("? Enter", "? A"),
+    ("pulsa Enter", "pulsa A"),
+    ("con W S", "con la palanca"),
+    // Antes que la Q, que en la consola es L.
+    ("pulsa L", "pulsa Y"),
     ("pulsa F", "pulsa Y"),
     ("pulsa Q", "pulsa L"),
     ("tra vez E", "tra vez A"),
@@ -494,8 +500,25 @@ mod tests {
         };
         assert_eq!(tecla_de(Boton::A as usize, &mapa), Some(KeyCode::KeyE));
         assert_eq!(tecla_de(Boton::A as usize, &hablan), Some(KeyCode::Enter));
-        // B no gasta un viaje a la cámara por tocarlo sin querer.
-        assert_eq!(tecla_de(Boton::B as usize, &mapa), None);
+        // B busca a alguien, pero no mientras hablan.
+        assert_eq!(tecla_de(Boton::B as usize, &mapa), Some(KeyCode::KeyB));
+        assert_eq!(tecla_de(Boton::B as usize, &hablan), None);
+        // En la lista, A elige y B la cierra.
+        let lista = Delante {
+            cuaderno: Some(crate::buscar::HOJA),
+            ..mapa
+        };
+        assert_eq!(tecla_de(Boton::A as usize, &lista), Some(KeyCode::Enter));
+        assert_eq!(tecla_de(Boton::B as usize, &lista), Some(KeyCode::Tab));
+        assert_eq!(con_botones("B  dejarlo"), "B  dejarlo");
+        assert_eq!(
+            con_botones("Ve con W S a otra y pulsa Enter"),
+            "Ve con la palanca a otra y pulsa A"
+        );
+        assert_eq!(
+            con_botones("pulsa L: la llevarás; pulsa Q"),
+            "pulsa Y: la llevarás; pulsa L"
+        );
     }
 
     #[test]
