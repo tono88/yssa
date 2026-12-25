@@ -16,7 +16,7 @@ Hay tres partidas y se guardan solas en `switch/yssa/`. Si algo falla, el
 motivo queda en `switch/yssa/registro.txt`.
 
 Es la historia en su orden: cada capítulo se abre al terminar el anterior.
-Todavía no se ha ejecutado en una consola de verdad.
+Arranca en una consola de verdad, pero aún no se ha jugado entera en ella.
 
 ## Botones
 
