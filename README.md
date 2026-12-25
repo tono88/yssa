@@ -112,6 +112,19 @@ mapa; `Enter` se la salta. Los planos los pinta `tools/arte/portada/portada.py`.
 - Para probar: `?portada=0` entra directo al Valle, como antes; `?portada=titulo` y
   `?portada=llegada` empiezan ahí.
 
+### Cinemáticas
+
+Hay doce, en `cinematicas.rs`: una al pasar a cada círculo (el cambio ocurre debajo del
+vapor), cinco al vivir algo que no se olvida y una al llegar al final del libro. Cada una es
+una entrada de `TOMAS`: cuándo sale, qué láminas lleva y qué frases del libro se leen.
+
+- Se saltan con `Enter`, `Esc` o la barra. Con el movimiento reducido la cámara no se mueve.
+- Las láminas las pinta `tools/arte/cinematicas/cinematicas.py`; solo se cargan las de la
+  que toca, y mientras se ve no se pinta el juego de debajo.
+- Para probar: `?portada=0&cine=<nombre>` enseña una al entrar (`escucha`, `relojes`,
+  `ritmo`, `lamparas`, `dias`, `se_levantan`, `me_vio`, `familia`, `verdes`, `quietos`,
+  `vela`, `tarde`); `?portada=0` o `?cine=0` las quita todas.
+
 ### De un círculo al siguiente
 
 El juego encadena los siete guiones de `assets/guion/` (`circulos.rs`). Cuando el

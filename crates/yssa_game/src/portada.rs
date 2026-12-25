@@ -31,30 +31,33 @@ pub struct PortadaPlugin;
 
 impl Plugin for PortadaPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Portada>()
-            .add_systems(Startup, crear_la_camara)
-            .add_systems(
-                Startup,
-                montar
-                    .after(crear_la_camara)
-                    .after(crate::guardado::buscar_lo_guardado),
-            )
-            .add_systems(
-                PreUpdate,
-                avanzar
-                    .after(crate::teclas::leer)
-                    .before(crate::interfaz::atender_pausa),
-            )
-            .add_systems(
-                Update,
-                (
-                    encender_la_camara,
-                    mover_los_planos,
-                    mover_lo_suelto,
-                    pintar_los_letreros,
-                    recoger,
-                ),
-            );
+        app.insert_resource(Portada {
+            con_cine: crate::cinematicas::hay(),
+            ..default()
+        })
+        .add_systems(Startup, crear_la_camara)
+        .add_systems(
+            Startup,
+            montar
+                .after(crear_la_camara)
+                .after(crate::guardado::buscar_lo_guardado),
+        )
+        .add_systems(
+            PreUpdate,
+            avanzar
+                .after(crate::teclas::leer)
+                .before(crate::interfaz::atender_pausa),
+        )
+        .add_systems(
+            Update,
+            (
+                encender_la_camara,
+                mover_los_planos,
+                mover_lo_suelto,
+                pintar_los_letreros,
+                recoger,
+            ),
+        );
     }
 }
 
@@ -118,13 +121,19 @@ pub struct Portada {
     /// Segundos en esta fase.
     t: f32,
     /// Segundos desde que se ven los planos, para lo que se mece.
-    vida: f32,
+    pub(crate) vida: f32,
     /// El mapa y los planos ya están: puede empezar.
     pub lista: bool,
     /// Hasta dónde se había entrado al saltarse la llegada.
     quedo: f32,
     /// La ranura elegida ya se puso en marcha.
     en_marcha: bool,
+    /// La cinemática que se está viendo (`cinematicas.rs`).
+    pub(crate) cine: Option<crate::cinematicas::Rodaje>,
+    /// Acaba de terminar una: este cuadro se quitan sus láminas.
+    pub(crate) recogiendo: bool,
+    /// En esta partida se ven las cinemáticas.
+    pub(crate) con_cine: bool,
 }
 
 /// Si el juego empieza por la portada con estos parámetros de arranque.
@@ -135,13 +144,13 @@ pub fn toca() -> bool {
         && std::env::var_os("YSSA_CAPTURAS").is_none()
 }
 
-fn suave(t: f32) -> f32 {
+pub(crate) fn suave(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
 /// Aparece, se queda y se va.
-fn asoma(t: f32, desde: f32, hasta: f32, fundido: f32) -> f32 {
+pub(crate) fn asoma(t: f32, desde: f32, hasta: f32, fundido: f32) -> f32 {
     suave((t - desde) / fundido).min(suave((hasta - t) / fundido))
 }
 
@@ -156,7 +165,18 @@ impl Portada {
     }
 
     pub fn activa(&self) -> bool {
+        self.fase != Fase::Nada || self.cine.is_some()
+    }
+
+    /// Los créditos, el título o la llegada: aún no se juega.
+    pub(crate) fn antes_de_jugar(&self) -> bool {
         self.fase != Fase::Nada
+    }
+
+    /// La interfaz del juego no se tiene que ver. En una cinemática sí se ve
+    /// mientras el vapor se cierra y mientras se abre.
+    pub(crate) fn sin_interfaz(&self) -> bool {
+        self.antes_de_jugar() || self.cine.is_some_and(|c| !c.se_ve_el_juego())
     }
 
     fn ir(&mut self, fase: Fase) {
@@ -166,6 +186,9 @@ impl Portada {
 
     /// El vapor ya se abrió sobre el mapa de verdad.
     fn se_ve_el_mapa(&self) -> bool {
+        if let Some(cine) = &self.cine {
+            return cine.se_ve_el_juego();
+        }
         match self.fase {
             Fase::Nada => true,
             Fase::Llegada => self.t >= EL_VAPOR_CUBRE,
@@ -178,6 +201,9 @@ impl Portada {
     /// principio y un poco antes de abrirse el vapor sí se pinta, para que el
     /// tirón de la primera vez no se vea.
     pub fn tapa_el_mapa(&self) -> bool {
+        if let Some(cine) = &self.cine {
+            return cine.tapa_el_juego();
+        }
         let falta = match self.fase {
             Fase::Nada => return false,
             Fase::Creditos | Fase::Titulo => f32::MAX,
@@ -200,6 +226,9 @@ impl Portada {
 
     /// Cuántas pistas de la música suenan, si las manda la portada.
     pub fn pistas(&self) -> Option<usize> {
+        if let Some(cine) = &self.cine {
+            return cine.pistas();
+        }
         match self.fase {
             Fase::Nada | Fase::Vuelta => None,
             Fase::Creditos => Some(1),
@@ -220,6 +249,9 @@ impl Portada {
 
     /// Cuánto tapa el vapor, de 0 a 1.
     fn vapor(&self) -> f32 {
+        if let Some(cine) = &self.cine {
+            return cine.vapor();
+        }
         let en = |centro: f32, ancho: f32| 1.0 - suave((self.t - centro).abs() / ancho);
         match self.fase {
             Fase::Llegada => en(EL_VAPOR_CUBRE, VAPOR),
@@ -394,6 +426,31 @@ pub fn crear_la_camara(mut commands: Commands) {
     ));
 }
 
+/// El vapor y el papel que lleva detrás, delante de todo lo pintado.
+pub(crate) fn echar_el_vapor(commands: &mut Commands, assets: &AssetServer) {
+    let capa = || RenderLayers::layer(CAPA);
+    commands.spawn((
+        Sprite::from_color(PAPEL_MAPA.with_alpha(0.0), Vec2::ONE),
+        Transform::from_xyz(0.0, 0.0, 30.0),
+        capa(),
+        PapelDelVapor,
+        DeLaPortada,
+    ));
+    for i in 0..4 {
+        commands.spawn((
+            Sprite {
+                image: assets.load(ruta("bruma")),
+                color: Color::NONE,
+                ..default()
+            },
+            Transform::from_xyz(0.0, 0.0, 31.0 + i as f32),
+            capa(),
+            Vapor(i),
+            DeLaPortada,
+        ));
+    }
+}
+
 fn montar(
     mut commands: Commands,
     portada: Res<Portada>,
@@ -461,26 +518,7 @@ fn montar(
         ));
     }
     commands.insert_resource(PosesDelAve(poses));
-    commands.spawn((
-        Sprite::from_color(PAPEL_MAPA.with_alpha(0.0), Vec2::ONE),
-        Transform::from_xyz(0.0, 0.0, 20.0),
-        capa(),
-        PapelDelVapor,
-        DeLaPortada,
-    ));
-    for i in 0..4 {
-        commands.spawn((
-            Sprite {
-                image: assets.load(ruta("bruma")),
-                color: Color::NONE,
-                ..default()
-            },
-            Transform::from_xyz(0.0, 0.0, 21.0 + i as f32),
-            capa(),
-            Vapor(i),
-            DeLaPortada,
-        ));
-    }
+    echar_el_vapor(&mut commands, &assets);
 
     let entera = || Node {
         position_type: PositionType::Absolute,
@@ -619,7 +657,8 @@ pub(crate) fn avanzar(
     movimiento: Res<Movimiento>,
     mut suene: ResMut<QueSuene>,
 ) {
-    if !portada.activa() {
+    // Las cinemáticas llevan su propio paso.
+    if !portada.antes_de_jugar() {
         return;
     }
     let salta = pulsadas.alguna(&[
@@ -730,7 +769,7 @@ fn encender_la_camara(
     }
 }
 
-fn ventana_de(ventana: &Query<&Window>) -> Vec2 {
+pub(crate) fn ventana_de(ventana: &Query<&Window>) -> Vec2 {
     ventana
         .single()
         .map(|v| Vec2::new(v.width(), v.height()))
