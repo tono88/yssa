@@ -135,6 +135,13 @@ struct Pasa {
 }
 
 impl Interiores {
+    /// Al lado de la cama del narrador, donde se pone de pie al levantarse.
+    pub(crate) fn junto_a_su_cama(&self) -> Option<(f32, f32)> {
+        let cuarto = self.cuarto(SU_CASA)?;
+        let cama = cuarto.cosas.iter().find(|(id, _)| id == "cama")?;
+        Some(cama.1)
+    }
+
     pub(crate) fn cargar() -> Interiores {
         let casas = Casas::leer(CASAS_RON).expect("assets/progresion/casas.ron debe cargar");
         let mut cuartos: Vec<Cuarto> =
@@ -718,11 +725,7 @@ fn acostarse(
     mantas: Query<Entity, With<Manta>>,
     mut acostado: Local<bool>,
 ) {
-    let Some(cama) = interiores
-        .cuarto(SU_CASA)
-        .and_then(|c| c.cosas.iter().find(|(id, _)| id == "cama"))
-        .map(|(_, p)| *p)
-    else {
+    let Some(cama) = interiores.junto_a_su_cama() else {
         return;
     };
     let Ok((mut n, mut figura)) = narrador.single_mut() else {

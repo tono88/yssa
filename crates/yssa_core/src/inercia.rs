@@ -74,6 +74,17 @@ pub enum Elemento {
     Luz,
 }
 
+/// Dónde se despierta quien pierde.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum Vuelve {
+    /// En su cama, en su casa del Valle.
+    Cama,
+    /// En el asiento de la cápsula: allí no hay otra casa.
+    Asiento,
+    /// En el patio donde estuvo su casa.
+    Patio,
+}
+
 /// Lo que se lee de lo de un círculo y cuándo aparece.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Amenaza {
@@ -92,6 +103,8 @@ pub struct Amenaza {
     pub reconoce: Vec<String>,
     /// Lo que se lee al quedarse fuera.
     pub fuera: String,
+    /// Dónde se despierta después.
+    pub vuelve: Vuelve,
     /// Lo que cuesta quedarse fuera, en minutos del Valle.
     pub minutos: u32,
     /// Y dentro de la cápsula, en días de abajo.
@@ -755,6 +768,20 @@ mod tests {
     /// Lo que haría quien juega bien: prueba unos cuantos rumbos en una
     /// copia, un poco por delante, y se queda con el que mejor acaba.
     fn jugar(elemento: Elemento, vuelta: usize, blando: f32, semilla: u32) -> Roce {
+        jugar_asi(elemento, vuelta, blando, semilla, 6, 0.0)
+    }
+
+    /// Como `jugar`, pero decidiendo solo cada tantos cuadros y pulsando mal
+    /// una parte de las veces.
+    fn jugar_asi(
+        elemento: Elemento,
+        vuelta: usize,
+        blando: f32,
+        semilla: u32,
+        cada: usize,
+        yerra: f32,
+    ) -> Roce {
+        let mut dado = Roce::nuevo(Elemento::Polvo, 0, 0.0, semilla + 77);
         let mut r = Roce::nuevo(elemento, vuelta, blando, semilla);
         let mut mando = Mando::default();
         while r.fin.is_none() {
@@ -790,7 +817,13 @@ mod tests {
                     (mejor, mando) = (nota, m);
                 }
             }
-            for _ in 0..6 {
+            if dado.tira() < yerra {
+                mando = Mando {
+                    hacia: hacia(dado.tira() * TAU),
+                    quieto: false,
+                };
+            }
+            for _ in 0..cada {
                 r.avanzar(CUADRO, mando);
             }
         }
@@ -831,6 +864,28 @@ mod tests {
             }
         }
         assert!(mal.is_empty(), "{mal:?}");
+    }
+
+    /// Que se pueda perder de verdad, sin que sea cuestión de suerte.
+    #[test]
+    fn quien_juega_despistado_pierde_a_menudo_y_menos_si_va_suave() {
+        let gana = |e, vuelta, blando| {
+            (1..=20)
+                .filter(|s| jugar_asi(e, vuelta, blando, *s, 18, 0.25).fin == Some(Fin::Reconocido))
+                .count()
+        };
+        let suma = |vuelta, blando| {
+            TODOS
+                .iter()
+                .map(|e| gana(*e, vuelta, blando))
+                .sum::<usize>()
+        };
+        for vuelta in 0..VUELTAS {
+            let (entera, suave) = (suma(vuelta, 0.0), suma(vuelta, 0.5));
+            println!("vuelta {vuelta}: {entera}/120 entera, {suave}/120 suave");
+            assert!((12..90).contains(&entera), "vuelta {vuelta}: {entera}");
+            assert!(suave > entera + 12, "vuelta {vuelta}: {suave} y {entera}");
+        }
     }
 
     #[test]
