@@ -10,6 +10,10 @@
 //!
 //! Nada de esto dice qué son los grandes árboles.
 //!
+//! Se ve cada vez que se abre el juego. Quien sigue una partida entra por la
+//! misma toma, pero el vapor se abre ya donde la dejó, que puede ser una casa
+//! o la cápsula. Al volver desde la pausa solo pasa el vapor.
+//!
 //! Mientras dura no se pinta la interfaz del juego y los días no pasan. Quien
 //! prueba se la salta con `?portada=0`; los parámetros de arranque que ya no
 //! guardaban tampoco la enseñan. `?portada=titulo` y `?portada=llegada`
@@ -84,7 +88,7 @@ const EL_VAPOR_CUBRE: f32 = 19.5;
 const FIN_DE_LA_LLEGADA: f32 = 30.0;
 /// Lo que el vapor tarda en cerrarse, y lo mismo en abrirse.
 const VAPOR: f32 = 2.4;
-/// Al seguir una partida solo pasa el vapor.
+/// Al volver de la pausa, o al saltarse la toma, solo pasa el vapor.
 const PASO_CORTO: f32 = 2.6;
 
 /// Lo que se lee al llegar: desde cuándo, hasta cuándo y qué. Citas del
@@ -109,9 +113,9 @@ enum Fase {
     Nada,
     Creditos,
     Titulo,
-    /// Partida nueva: la toma entera.
+    /// La toma: entera en una partida nueva; hasta el vapor en una que sigue.
     Llegada,
-    /// Partida que sigue: se cruza el vapor y ya.
+    /// Se cruza el vapor y ya.
     Vuelta,
 }
 
@@ -128,6 +132,10 @@ pub struct Portada {
     quedo: f32,
     /// La ranura elegida ya se puso en marcha.
     en_marcha: bool,
+    /// Se vino desde la pausa, con el juego ya abierto: la llegada ya se vio.
+    vuelve: bool,
+    /// La partida elegida estaba empezada: no se baja sobre la calle.
+    sigue: bool,
     /// La cinemática que se está viendo (`cinematicas.rs`).
     pub(crate) cine: Option<crate::cinematicas::Rodaje>,
     /// Acaba de terminar una: este cuadro se quitan sus láminas.
@@ -157,10 +165,30 @@ pub(crate) fn asoma(t: f32, desde: f32, hasta: f32, fundido: f32) -> f32 {
 impl Portada {
     pub fn empezar(&mut self) {
         self.fase = Fase::Creditos;
-        match parametro("portada").as_deref() {
-            Some("titulo") => self.t = FIN_DE_LOS_CREDITOS,
-            _ if viene_de_jugar() => self.t = FIN_DE_LOS_CREDITOS,
-            _ => {}
+        self.vuelve = viene_de_jugar();
+        let sin_creditos = matches!(parametro("portada").as_deref(), Some("titulo" | "llegada"));
+        if self.vuelve || sin_creditos {
+            self.t = FIN_DE_LOS_CREDITOS;
+        }
+    }
+
+    /// Ya hay partida elegida: por dónde se entra en ella.
+    fn entrar(&mut self, toca: Opcion) {
+        self.sigue = toca == Opcion::Retomar;
+        self.ir(if self.sigue && self.vuelve {
+            Fase::Vuelta
+        } else {
+            Fase::Llegada
+        });
+    }
+
+    /// Con el vapor cerrado del todo, quien sigue pasa a la mitad del paso
+    /// corto: se abre sobre el sitio donde estaba.
+    fn abrir_donde_estaba(&mut self) {
+        if self.fase == Fase::Llegada && self.sigue && self.t >= EL_VAPOR_CUBRE {
+            self.quedo = self.avance();
+            self.ir(Fase::Vuelta);
+            self.t = PASO_CORTO / 2.0;
         }
     }
 
@@ -701,11 +729,7 @@ pub(crate) fn avanzar(
             menu.cerrar();
             suene.0.push(Efecto::Apertura);
             let toca = guardado.jugar_en(ranura);
-            portada.ir(if toca == Opcion::Retomar {
-                Fase::Vuelta
-            } else {
-                Fase::Llegada
-            });
+            portada.entrar(toca);
             // La abre `guardado::atender_la_portada`, como siempre.
             pausa.abrir_portada();
             pausa.elegida = Some(toca);
@@ -729,6 +753,7 @@ pub(crate) fn avanzar(
             if portada.t >= FIN_DE_LA_LLEGADA {
                 portada.ir(Fase::Nada);
             }
+            portada.abrir_donde_estaba();
         }
         Fase::Vuelta => {
             if portada.t >= PASO_CORTO {
@@ -1093,6 +1118,42 @@ mod tests {
             .map(|i| en(Fase::Llegada, EL_VAPOR_CUBRE + i as f32 * 0.21).acercamiento())
             .collect();
         assert!(pasos.windows(2).all(|p| p[0] <= p[1]));
+    }
+
+    #[test]
+    fn la_llegada_se_ve_tambien_al_seguir_una_partida() {
+        for (toca, vuelve, fase) in [
+            (Opcion::Empezar, false, Fase::Llegada),
+            (Opcion::Empezar, true, Fase::Llegada),
+            (Opcion::Retomar, false, Fase::Llegada),
+            // De la pausa al título y otra vez dentro: ya se vio.
+            (Opcion::Retomar, true, Fase::Vuelta),
+        ] {
+            let mut p = Portada {
+                vuelve,
+                ..default()
+            };
+            p.entrar(toca);
+            assert_eq!(p.fase, fase, "{toca:?}, vuelve: {vuelve}");
+        }
+    }
+
+    #[test]
+    fn quien_sigue_sale_del_vapor_donde_estaba() {
+        let mut p = en(Fase::Llegada, EL_VAPOR_CUBRE - 0.1);
+        p.sigue = true;
+        p.abrir_donde_estaba();
+        assert_eq!(p.fase, Fase::Llegada);
+        p.t = EL_VAPOR_CUBRE;
+        p.abrir_donde_estaba();
+        assert_eq!(p.fase, Fase::Vuelta);
+        // El vapor sigue cerrado y la cámara, a su distancia.
+        assert!(p.vapor() > 0.99 && p.se_ve_el_mapa());
+        assert_eq!(p.acercamiento(), 1.0);
+        // En una nueva se baja sobre el Valle.
+        let mut p = en(Fase::Llegada, EL_VAPOR_CUBRE);
+        p.abrir_donde_estaba();
+        assert_eq!(p.fase, Fase::Llegada);
     }
 
     #[test]
