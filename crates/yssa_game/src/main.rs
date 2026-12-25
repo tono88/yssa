@@ -23,6 +23,7 @@ mod capsula;
 #[cfg(not(target_arch = "wasm32"))]
 mod capturas;
 mod cel;
+mod cinematicas;
 mod cinta;
 mod circulos;
 mod clima;
@@ -150,6 +151,7 @@ fn main() {
     ));
     app.add_plugins((
         portada::PortadaPlugin,
+        cinematicas::CinematicasPlugin,
         menu::MenuPlugin,
         brillo::BrilloPlugin,
         controles::ControlesPlugin,

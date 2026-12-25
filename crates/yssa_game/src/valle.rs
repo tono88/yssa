@@ -4739,7 +4739,7 @@ fn mostrar_segun_vista(
     }
     // La interfaz se dibuja sobre la cámara que pinta encima. En la portada no
     // se dibuja: se la queda una cámara apagada (`portada::Limbo`).
-    if portada.activa() {
+    if portada.sin_interfaz() {
         if interfaz_en_valle {
             commands.entity(valle).remove::<IsDefaultUiCamera>();
         }
