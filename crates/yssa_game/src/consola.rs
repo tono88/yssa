@@ -12,6 +12,7 @@ use std::time::Instant;
 use bevy::app::PluginGroupBuilder;
 use bevy::asset::{AssetEventSystems, RenderAssetUsages};
 use bevy::ecs::schedule::{Schedules, SingleThreadedExecutor};
+use bevy::light::{CascadeShadowConfig, ShadowFilteringMethod};
 use bevy::log::{DEFAULT_FILTER, LogPlugin};
 use bevy::prelude::*;
 use bevy::render::settings::{Backends, WgpuLimits, WgpuSettings, WgpuSettingsPriority};
@@ -90,7 +91,9 @@ impl Plugin for ConsolaPlugin {
                 .add_systems(First, |mut m: ResMut<Marcha>| {
                     m.empieza = Some(Instant::now());
                 })
-                .add_systems(Last, (alisar_solo_en_3d, apuntar_la_marcha));
+                // Antes de `PostUpdate`: allí se calculan los mapas de sombras.
+                .add_systems(Update, cenir_la_sombra)
+                .add_systems(Last, (sin_alisar, apuntar_la_marcha));
         }
     }
 
@@ -115,20 +118,48 @@ fn en_fila(app: &mut SubApp) {
     }
 }
 
-/// Alisar los bordes cuesta cuatro veces cada capa que se pinta. Lo pintado a
-/// mano ya trae los bordes suaves: solo hace falta con lo que tiene bulto.
-/// Todas las cámaras van igual, porque pintan en la misma pantalla.
-fn alisar_solo_en_3d(
-    en_3d: Query<&Camera, With<Camera3d>>,
-    mut camaras: Query<&mut Msaa, With<Camera>>,
+/// Alisar los bordes cuesta cuatro veces cada capa que se pinta, y en una
+/// pantalla tan pequeña apenas se nota.
+fn sin_alisar(
+    mut commands: Commands,
+    mut camaras: Query<(Entity, &mut Msaa, Has<Camera3d>), Added<Msaa>>,
 ) {
-    let quiere = if en_3d.iter().any(|c| c.is_active) {
-        Msaa::Sample4
-    } else {
-        Msaa::Off
-    };
-    for mut m in &mut camaras {
-        m.set_if_neq(quiere);
+    for (camara, mut m, en_3d) in &mut camaras {
+        m.set_if_neq(Msaa::Off);
+        if en_3d {
+            // Una sola lectura del mapa de sombras por punto, en vez de nueve.
+            commands
+                .entity(camara)
+                .insert(ShadowFilteringMethod::Hardware2x2);
+        }
+    }
+}
+
+/// Lo que mide la sala de lado a lado del centro, en metros.
+const MEDIA_SALA: f32 = 15.0;
+
+/// El sol de la sala hace sombra solo cuando se mira por la cámara, y en vez
+/// de cuatro mapas de sombras hasta el infinito usa uno ceñido a la sala.
+fn cenir_la_sombra(
+    altura: Res<crate::camara::Altura>,
+    camara: Query<&Transform, With<crate::camara::CamaraNarrador>>,
+    mut soles: Query<(&mut DirectionalLight, &mut CascadeShadowConfig)>,
+) {
+    let Ok(camara) = camara.single() else { return };
+    let se_ve = altura.s > 0.0;
+    let lejos = camara.translation.length();
+    let (desde, hasta) = ((lejos - MEDIA_SALA).max(0.1), lejos + MEDIA_SALA);
+    for (mut sol, mut sombra) in &mut soles {
+        if sol.shadow_maps_enabled != se_ve {
+            sol.shadow_maps_enabled = se_ve;
+        }
+        if sombra.bounds.len() != 1 || (sombra.bounds[0] - hasta).abs() > 0.5 {
+            *sombra = CascadeShadowConfig {
+                bounds: vec![hasta],
+                overlap_proportion: 0.0,
+                minimum_distance: desde,
+            };
+        }
     }
 }
 

@@ -9,6 +9,7 @@
 
 use bevy::ecs::system::Command;
 use bevy::image::{ImageAddressMode, ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor};
+use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 
 use crate::auditorio::Azar;
@@ -165,14 +166,98 @@ const FOLLAJE: [(f32, f32, f32); 4] = [
 ];
 const CORTEZA: (f32, f32, f32) = (0.36, 0.27, 0.19);
 
+// Desde dónde crece, al revelarse, lo que va en una sola malla.
+const MEDIO_DE_LAS_PIERNAS: Vec3 = Vec3::new(0.0, 0.1, -0.15);
+const MEDIO_DE_LOS_OJOS: Vec3 = Vec3::new(0.0, 0.86, -0.145);
+const MEDIO_DE_LAS_CEJAS: Vec3 = Vec3::new(0.0, 0.935, -0.155);
+const MEDIO_DE_LAS_MEJILLAS: Vec3 = Vec3::new(0.0, 0.79, -0.13);
+const MEDIO_DE_LOS_DEDOS: Vec3 = Vec3::new(0.0, -0.5, 0.0);
+
+/// Varias mallas en una, medida desde `centro`: cada malla suelta es una
+/// orden más para la tarjeta, y en la sala hay medio centenar de personas.
+pub(crate) fn juntar(centro: Vec3, mallas: impl IntoIterator<Item = Mesh>) -> Mesh {
+    let mut todas = mallas.into_iter();
+    let mut una = todas.next().expect("al menos una malla");
+    for otra in todas {
+        una.merge(&otra).expect("las mallas llevan lo mismo");
+    }
+    una.translated_by(-centro)
+}
+
+/// Una cápsula con las caras justas: de serie, un dedo lleva los mismos
+/// triángulos que un cuerpo entero.
+fn capsula(radio: f32, largo: f32, caras: u32) -> Mesh {
+    Capsule3d::new(radio, largo)
+        .mesh()
+        .longitudes(caras)
+        .latitudes((caras / 2).max(4) & !1)
+        .build()
+}
+
+/// Una esfera a cada lado de la cara.
+fn dos_iguales(centro: Vec3, a_la_derecha: Vec3, tamano: Vec3) -> Mesh {
+    let esfera = Mesh::from(Sphere::new(1.0).mesh().uv(12, 8));
+    juntar(
+        centro,
+        [-1.0f32, 1.0].map(|lado| {
+            esfera.clone().transformed_by(
+                Transform::from_translation(a_la_derecha * Vec3::new(lado, 1.0, 1.0))
+                    .with_scale(tamano),
+            )
+        }),
+    )
+}
+
+/// De pie, la cadera sube a la altura de las piernas.
+fn cadera(sentada: bool) -> f32 {
+    if sentada { 0.0 } else { 0.62 }
+}
+
+/// Las piernas y los zapatos. Sentada, el muslo va hacia delante (-Z).
+fn piernas_y_zapatos(sentada: bool) -> (Mesh, Mesh) {
+    let extremidad = capsula(0.065, 0.28, 14);
+    let zapato = Mesh::from(Cuboid::new(0.11, 0.08, 0.2));
+    let cadera = cadera(sentada);
+    let (mut piernas, mut zapatos) = (Vec::new(), Vec::new());
+    for x in [-0.1f32, 0.1] {
+        let (muslo, espinilla, pie) = if sentada {
+            (
+                Transform::from_xyz(x, 0.04, -0.17)
+                    .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
+                Transform::from_xyz(x, -0.2, -0.36),
+                Transform::from_xyz(x, -0.42, -0.42),
+            )
+        } else {
+            (
+                Transform::from_xyz(x, cadera - 0.12, 0.0),
+                Transform::from_xyz(x, cadera - 0.42, 0.0),
+                Transform::from_xyz(x, 0.04, -0.05),
+            )
+        };
+        piernas.push(extremidad.clone().transformed_by(muslo));
+        piernas.push(extremidad.clone().transformed_by(espinilla));
+        zapatos.push(zapato.clone().transformed_by(pie));
+    }
+    (
+        juntar(MEDIO_DE_LAS_PIERNAS, piernas),
+        juntar(MEDIO_DE_LAS_PIERNAS, zapatos),
+    )
+}
+
 #[derive(Resource)]
 struct Piezas {
     esfera: Handle<Mesh>,
     torso: Handle<Mesh>,
     extremidad: Handle<Mesh>,
-    dedo: Handle<Mesh>,
     bufanda: Handle<Mesh>,
-    zapato: Handle<Mesh>,
+    /// Las dos piernas y los dos zapatos, de pie y sentada.
+    piernas: [(Handle<Mesh>, Handle<Mesh>); 2],
+    ojos: Handle<Mesh>,
+    pupilas: Handle<Mesh>,
+    cejas: Handle<Mesh>,
+    mejillas: Handle<Mesh>,
+    /// Los cinco dedos de cada mano: izquierda y derecha.
+    dedos: [Handle<Mesh>; 2],
     piel: Vec<Handle<StandardMaterial>>,
     pelo: Vec<Handle<StandardMaterial>>,
     ropa: Vec<Handle<StandardMaterial>>,
@@ -189,11 +274,59 @@ impl FromWorld for Piezas {
     fn from_world(world: &mut World) -> Self {
         let mut meshes = world.resource_mut::<Assets<Mesh>>();
         let esfera = meshes.add(Sphere::new(1.0).mesh().uv(24, 16));
-        let torso = meshes.add(Capsule3d::new(0.2, 0.3));
-        let extremidad = meshes.add(Capsule3d::new(0.065, 0.28));
-        let dedo = meshes.add(Capsule3d::new(0.016, 0.05));
-        let bufanda = meshes.add(Torus::new(0.1, 0.19));
-        let zapato = meshes.add(Cuboid::new(0.11, 0.08, 0.2));
+        let torso = meshes.add(capsula(0.2, 0.3, 24));
+        let extremidad = meshes.add(capsula(0.065, 0.28, 14));
+        let bufanda = meshes.add(
+            Torus::new(0.1, 0.19)
+                .mesh()
+                .minor_resolution(10)
+                .major_resolution(24),
+        );
+        let piernas = [false, true].map(|sentada| {
+            let (piernas, zapatos) = piernas_y_zapatos(sentada);
+            (meshes.add(piernas), meshes.add(zapatos))
+        });
+        let ojos = meshes.add(dos_iguales(
+            MEDIO_DE_LOS_OJOS,
+            Vec3::new(0.065, 0.86, -0.145),
+            Vec3::new(0.048, 0.058, 0.03),
+        ));
+        let pupilas = meshes.add(dos_iguales(
+            MEDIO_DE_LOS_OJOS,
+            Vec3::new(0.065, 0.8542, -0.1675),
+            Vec3::new(0.0264, 0.0319, 0.0165),
+        ));
+        let mejillas = meshes.add(dos_iguales(
+            MEDIO_DE_LAS_MEJILLAS,
+            Vec3::new(0.105, 0.79, -0.13),
+            Vec3::new(0.035, 0.022, 0.02),
+        ));
+        let dedo = capsula(0.016, 0.05, 6);
+        let cejas = meshes.add(juntar(
+            MEDIO_DE_LAS_CEJAS,
+            [-1.0f32, 1.0].map(|lado| {
+                dedo.clone().transformed_by(
+                    Transform::from_xyz(lado * 0.065, 0.935, -0.155)
+                        .with_rotation(Quat::from_rotation_z(
+                            std::f32::consts::FRAC_PI_2 + lado * 0.25,
+                        ))
+                        .with_scale(Vec3::new(0.8, 0.8, 0.6)),
+                )
+            }),
+        ));
+        let dedos = [-1.0f32, 1.0].map(|lado| {
+            meshes.add(juntar(
+                MEDIO_DE_LOS_DEDOS,
+                (0..5).map(|d| {
+                    let a = (d as f32 - 2.0) * 0.32;
+                    let pulgar = if d == 0 { 0.4 } else { 0.0 };
+                    dedo.clone().transformed_by(
+                        Transform::from_xyz(-lado * a * 0.06, -0.5, 0.0)
+                            .with_rotation(Quat::from_rotation_z(-lado * (a + pulgar))),
+                    )
+                }),
+            ))
+        });
 
         let assets = world.resource::<AssetServer>();
         let follaje = Pintura {
@@ -235,9 +368,13 @@ impl FromWorld for Piezas {
             esfera,
             torso,
             extremidad,
-            dedo,
             bufanda,
-            zapato,
+            piernas,
+            ojos,
+            pupilas,
+            cejas,
+            mejillas,
+            dedos,
             // Piel y pelo se confunden con el follaje de la copa.
             piel: vec![
                 d(mats, (0.93, 0.76, 0.62), FOLLAJE[0], Some(&follaje)),
@@ -330,13 +467,20 @@ impl Command for SpawnPersona {
         let ropa = elegir(&p.ropa, &mut azar);
         let banda = elegir(&p.bandas, &mut azar);
         let pantalon = elegir(&p.pantalon, &mut azar);
-        let (esfera, torso, extremidad, dedo, bufanda, zapato) = (
+        let sentada = self.pose == Pose::Sentada;
+        let (esfera, torso, extremidad, bufanda) = (
             p.esfera.clone(),
             p.torso.clone(),
             p.extremidad.clone(),
-            p.dedo.clone(),
             p.bufanda.clone(),
-            p.zapato.clone(),
+        );
+        let (piernas, zapatos) = p.piernas[usize::from(sentada)].clone();
+        let (ojos, pupilas, cejas, mejillas, dedos) = (
+            p.ojos.clone(),
+            p.pupilas.clone(),
+            p.cejas.clone(),
+            p.mejillas.clone(),
+            p.dedos.clone(),
         );
         let (blanco, tinta, rubor, boca) = (
             p.blanco.clone(),
@@ -348,9 +492,7 @@ impl Command for SpawnPersona {
         let follaje = elegir(&p.follaje, &mut azar);
         let copa = Vec3::new(0.40, 0.27, 0.38) * (0.9 + azar.unidad() * 0.25);
 
-        let sentada = self.pose == Pose::Sentada;
-        // De pie, la cadera sube a la altura de las piernas.
-        let cadera = if sentada { 0.0 } else { 0.62 };
+        let cadera = cadera(sentada);
         let escala = 0.9 + azar.unidad() * 0.2;
         let raiz = Transform::from_translation(self.posicion)
             .looking_to(self.mirando, Vec3::Y)
@@ -369,27 +511,19 @@ impl Command for SpawnPersona {
                 },
             ))
             .with_children(|raiz| {
-                // Piernas: los «dos apoyos». Sentada, muslo hacia delante (-Z).
-                for lado in [-1.0f32, 1.0] {
-                    let x = lado * 0.1;
-                    let (muslo, espinilla, pie) = if sentada {
-                        (
-                            Transform::from_xyz(x, 0.04, -0.17)
-                                .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
-                            Transform::from_xyz(x, -0.2, -0.36),
-                            Transform::from_xyz(x, -0.42, -0.42),
-                        )
-                    } else {
-                        (
-                            Transform::from_xyz(x, cadera - 0.12, 0.0),
-                            Transform::from_xyz(x, cadera - 0.42, 0.0),
-                            Transform::from_xyz(x, 0.04, -0.05),
-                        )
-                    };
-                    raiz.spawn(parte(&extremidad, &pantalon, muslo, umbral::APOYOS));
-                    raiz.spawn(parte(&extremidad, &pantalon, espinilla, umbral::APOYOS));
-                    raiz.spawn(parte(&zapato, &tinta, pie, umbral::APOYOS));
-                }
+                // Piernas: los «dos apoyos».
+                raiz.spawn(parte(
+                    &piernas,
+                    &pantalon,
+                    Transform::from_translation(MEDIO_DE_LAS_PIERNAS),
+                    umbral::APOYOS,
+                ));
+                raiz.spawn(parte(
+                    &zapatos,
+                    &tinta,
+                    Transform::from_translation(MEDIO_DE_LAS_PIERNAS),
+                    umbral::APOYOS,
+                ));
 
                 raiz.spawn((
                     Transform::from_xyz(0.0, cadera, 0.0),
@@ -434,50 +568,49 @@ impl Command for SpawnPersona {
                     ));
 
                     // Ojos grandes con pupila: aparecen en el círculo 2 y parpadean.
-                    for lado in [-1.0f32, 1.0] {
-                        cuerpo
-                            .spawn((
-                                parte(
-                                    &esfera,
-                                    &blanco,
-                                    Transform::from_xyz(lado * 0.065, 0.86, -0.145)
-                                        .with_scale(Vec3::new(0.048, 0.058, 0.03)),
-                                    umbral::OJOS,
-                                ),
-                                Ojo,
-                            ))
-                            .with_children(|ojo| {
-                                ojo.spawn((
-                                    Mesh3d(esfera.clone()),
-                                    MeshMaterial3d(tinta.clone()),
-                                    Transform::from_xyz(0.0, -0.1, -0.75)
-                                        .with_scale(Vec3::splat(0.55)),
-                                ));
-                            });
-                        // Cejas, mejillas: la cara del círculo 3.
-                        cuerpo.spawn(parte(
-                            &dedo,
+                    cuerpo
+                        .spawn((
+                            parte(
+                                &ojos,
+                                &blanco,
+                                Transform::from_translation(MEDIO_DE_LOS_OJOS),
+                                umbral::OJOS,
+                            ),
+                            Ojo,
+                            NotShadowCaster,
+                        ))
+                        .with_child((
+                            Mesh3d(pupilas.clone()),
+                            MeshMaterial3d(tinta.clone()),
+                            NotShadowCaster,
+                        ));
+                    // Cejas, mejillas: la cara del círculo 3.
+                    cuerpo.spawn((
+                        parte(
+                            &cejas,
                             &tinta,
-                            Transform::from_xyz(lado * 0.065, 0.935, -0.155)
-                                .with_rotation(Quat::from_rotation_z(
-                                    std::f32::consts::FRAC_PI_2 + lado * 0.25,
-                                ))
-                                .with_scale(Vec3::new(0.8, 0.8, 0.6)),
+                            Transform::from_translation(MEDIO_DE_LAS_CEJAS),
                             umbral::CARA,
-                        ));
-                        cuerpo.spawn(parte(
-                            &esfera,
+                        ),
+                        NotShadowCaster,
+                    ));
+                    cuerpo.spawn((
+                        parte(
+                            &mejillas,
                             &rubor,
-                            Transform::from_xyz(lado * 0.105, 0.79, -0.13)
-                                .with_scale(Vec3::new(0.035, 0.022, 0.02)),
+                            Transform::from_translation(MEDIO_DE_LAS_MEJILLAS),
                             umbral::CARA,
-                        ));
-                    }
-                    cuerpo.spawn(parte(
-                        &esfera,
-                        &piel,
-                        Transform::from_xyz(0.0, 0.82, -0.18).with_scale(Vec3::splat(0.03)),
-                        umbral::CARA,
+                        ),
+                        NotShadowCaster,
+                    ));
+                    cuerpo.spawn((
+                        parte(
+                            &esfera,
+                            &piel,
+                            Transform::from_xyz(0.0, 0.82, -0.18).with_scale(Vec3::splat(0.03)),
+                            umbral::CARA,
+                        ),
+                        NotShadowCaster,
                     ));
                     cuerpo.spawn((
                         parte(
@@ -488,6 +621,7 @@ impl Command for SpawnPersona {
                             umbral::CARA,
                         ),
                         Boca,
+                        NotShadowCaster,
                     ));
 
                     // Brazos: la «protuberancia». El pivote está en el hombro.
@@ -517,19 +651,15 @@ impl Command for SpawnPersona {
                                         .with_scale(Vec3::splat(0.06)),
                                     umbral::SIEMPRE,
                                 ));
-                                for d in 0..5 {
-                                    let a = (d as f32 - 2.0) * 0.32;
-                                    let pulgar = if d == 0 { 0.4 } else { 0.0 };
-                                    brazo.spawn(parte(
-                                        &dedo,
+                                brazo.spawn((
+                                    parte(
+                                        &dedos[usize::from(lado > 0.0)],
                                         &piel,
-                                        Transform::from_xyz(-lado * a * 0.06, -0.5, 0.0)
-                                            .with_rotation(Quat::from_rotation_z(
-                                                -lado * (a + pulgar),
-                                            )),
+                                        Transform::from_translation(MEDIO_DE_LOS_DEDOS),
                                         umbral::DEDOS,
-                                    ));
-                                }
+                                    ),
+                                    NotShadowCaster,
+                                ));
                             });
                     }
                 });
@@ -614,11 +744,21 @@ fn animar(
     }
 }
 
-fn revelar(t: Res<Transicion>, mut piezas: Query<(&mut Transform, &Revela)>) {
+fn revelar(t: Res<Transicion>, mut piezas: Query<(&mut Transform, &mut Visibility, &Revela)>) {
     let r = t.parametros().revelacion;
-    for (mut tr, rev) in &mut piezas {
+    for (mut tr, mut ve, rev) in &mut piezas {
         let k = smoothstep(rev.umbral - 0.06, rev.umbral + 0.06, r);
         tr.scale = rev.escala * k;
+        ve.set_if_neq(se_pinta(k));
+    }
+}
+
+/// Lo que mide cero no se manda a pintar.
+fn se_pinta(k: f32) -> Visibility {
+    if k > 0.0 {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
     }
 }
 
@@ -627,7 +767,7 @@ fn disfrazar(
     t: Res<Transicion>,
     disfraces: Res<Disfraces>,
     mut mats: ResMut<Assets<StandardMaterial>>,
-    mut copas: Query<(&mut Transform, &Copa)>,
+    mut copas: Query<(&mut Transform, &mut Visibility, &Copa)>,
     mut ultima: Local<Option<f32>>,
 ) {
     let a = t.parametros().abstraccion;
@@ -655,8 +795,9 @@ fn disfrazar(
         }
     }
     let copa = smoothstep(0.45, 1.0, a);
-    for (mut tr, c) in &mut copas {
+    for (mut tr, mut ve, c) in &mut copas {
         tr.scale = c.escala * copa;
+        ve.set_if_neq(se_pinta(copa));
     }
 }
 
