@@ -23,6 +23,7 @@ mod capsula;
 #[cfg(not(any(target_arch = "wasm32", target_os = "horizon")))]
 mod capturas;
 mod cel;
+mod cinematicas;
 mod cinta;
 mod circulos;
 mod clima;
@@ -165,6 +166,7 @@ fn jugar() {
     app.add_plugins((consola::ConsolaPlugin, mando::MandoPlugin));
     app.add_plugins((
         portada::PortadaPlugin,
+        cinematicas::CinematicasPlugin,
         menu::MenuPlugin,
         brillo::BrilloPlugin,
         controles::ControlesPlugin,
