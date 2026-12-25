@@ -132,6 +132,13 @@ int yssa_sigue(void) { return appletMainLoop(); }
 
 int yssa_con_foco(void) { return appletGetFocusState() == AppletFocusState_InFocus; }
 
+// Lo que el juego tiene pedido y todo lo que le da la consola, en bytes.
+void yssa_memoria(u64 *pedida, u64 *toda) {
+    *pedida = mallinfo().uordblks;
+    *toda = 0;
+    svcGetInfo(toda, InfoType_TotalMemorySize, CUR_PROCESS_HANDLE, 0);
+}
+
 void yssa_guardar_registro(void) {
     if (registro >= 0) fsync(registro);
 }

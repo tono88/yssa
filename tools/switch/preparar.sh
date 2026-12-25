@@ -36,19 +36,22 @@ for parche in "$aqui"/parches/*.diff; do
 done
 cp "$aqui/parches/cpal_switch.rs" "$donde/crates/cpal/src/host/switch.rs"
 
-# La biblioteca estándar lleva su propia copia de libc: se le pone la misma.
+# La biblioteca estándar fija su propia libc, y esa no conoce la consola: con
+# ella lee mal el tamaño de los archivos y no abre ninguno. Se le quita el
+# origen fijo para que use la de aquí, como el resto del juego.
 rustup toolchain install "$rust" --profile minimal --component rust-src
 rm -rf "$donde/rust"
 cp -r "$(rustc "+$rust" --print sysroot)" "$donde/rust"
-for libc in "$donde"/rust/lib/rustlib/src/rust/library/vendor/libc-*; do
-    rm -rf "$libc/src"
-    cp -r "$donde/crates/libc/src" "$libc/src"
-    python3 -I - "$libc/.cargo-checksum.json" <<'PY'
-import json, sys
-suma = json.load(open(sys.argv[1]))
-suma["files"] = {}
-json.dump(suma, open(sys.argv[1], "w"))
+python3 -I - "$donde/rust/lib/rustlib/src/rust/library/Cargo.lock" <<'PY'
+import re, sys
+texto = open(sys.argv[1]).read()
+suelta, veces = re.subn(
+    r'(name = "libc"\nversion = "[^"]+"\n)source = .*\nchecksum = .*\n', r"\1", texto
+)
+assert veces == 1, "la libc de la biblioteca estándar no está donde se esperaba"
+open(sys.argv[1], "w").write(suelta)
 PY
-done
 rustup toolchain link yssa-switch "$donde/rust"
+# Lo compilado con otra libc no vale.
+rm -rf "$donde/target"
 echo "listo en $donde; ahora tools/switch/construir.sh"

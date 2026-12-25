@@ -178,10 +178,25 @@ mod horizon {
         safe fn yssa_guardar_registro();
         safe fn yssa_salir();
         fn yssa_mando(m: *mut Mando);
+        fn yssa_memoria(pedida: *mut u64, toda: *mut u64);
     }
 
     /// Cada cuántos cuadros se asegura el registro en la tarjeta.
-    const REGISTRO_CADA: u32 = 600;
+    const REGISTRO_CADA: u32 = 300;
+
+    /// Cómo va la consola, para el registro: es lo único que se ve de ella
+    /// desde fuera.
+    fn apuntar_como_va(cuadros: u32, desde: std::time::Instant) {
+        let (mut pedida, mut toda) = (0, 0);
+        // SAFETY: son dos números que el puente solo escribe.
+        unsafe { yssa_memoria(&mut pedida, &mut toda) };
+        info!(
+            "cuadro {cuadros}: {:.1} por segundo, memoria {} de {} MB",
+            REGISTRO_CADA as f32 / desde.elapsed().as_secs_f32(),
+            pedida >> 20,
+            toda >> 20,
+        );
+    }
 
     /// Arranca el juego y no vuelve hasta que se cierra.
     pub(crate) fn arrancar(jugar: fn()) {
@@ -275,6 +290,7 @@ mod horizon {
             .expect("no hay ventana principal");
         let mut con_foco = true;
         let mut cuadros = 0u32;
+        let mut desde = std::time::Instant::now();
         while yssa_sigue() != 0 {
             let foco = yssa_con_foco() != 0;
             if foco != con_foco {
@@ -304,6 +320,10 @@ mod horizon {
             cuadros = cuadros.wrapping_add(1);
             if cuadros == 1 {
                 info!("primer cuadro dibujado");
+            }
+            if cuadros.is_multiple_of(REGISTRO_CADA) {
+                apuntar_como_va(cuadros, desde);
+                desde = std::time::Instant::now();
             }
             if cuadros < 5 || cuadros.is_multiple_of(REGISTRO_CADA) {
                 yssa_guardar_registro();

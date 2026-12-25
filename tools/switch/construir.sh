@@ -18,6 +18,7 @@ maquina="-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -ffunction-sectio
 export CFLAGS_aarch64_nintendo_switch="$maquina -fPIC -ftls-model=local-exec"
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$donde/target}
 mkdir -p "$salida"
+"$aqui/medidas.py" "$donde"
 
 # shellcheck disable=SC2086
 aarch64-none-elf-gcc -O2 -Wall -Werror $maquina -fPIE -c "$aqui/puente/puente.c" -o "$salida/puente.o"
@@ -34,6 +35,13 @@ cargo rustc -p yssa_game --bin yssa --release \
     -Z pre-link-args="$salida/puente.o -Wl,-u,fcntl -L$DEVKITPRO/libnx/lib -lnx" \
     -C link-args="-L$DEVKITPRO/portlibs/switch/lib \
 -Wl,--start-group -lEGL -lGLESv2 -lglapi -ldrm_nouveau -lstdc++ -lnx -lm -lc -lgcc -Wl,--end-group"
+
+# Nada puede llevar otra libc que la retocada: compila, y falla en la consola.
+if find "$CARGO_TARGET_DIR/aarch64-nintendo-switch" -path '*libc*' -name '*.d' \
+    -exec grep -l 'registry/src.*newlib/horizon' {} + | grep .; then
+    echo "eso se compiló con la libc sin parches: repite preparar.sh" >&2
+    exit 1
+fi
 
 elf=$CARGO_TARGET_DIR/aarch64-nintendo-switch/release/yssa.elf
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
