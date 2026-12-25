@@ -260,6 +260,8 @@ pub(crate) struct Hojas {
     /// Recién llegado por un paso, con las teclas de andar aún apretadas:
     /// hasta que se sueltan no se anda, para no volverse sin querer.
     sin_soltar: bool,
+    /// Lo mismo, pedido de antemano para el cambio de hoja que está en curso.
+    al_llegar_suelta: bool,
 }
 
 impl Hojas {
@@ -296,6 +298,7 @@ impl Hojas {
             anunciado: None,
             mira_afuera: false,
             sin_soltar: false,
+            al_llegar_suelta: false,
         }
     }
 
@@ -316,6 +319,11 @@ impl Hojas {
     /// Si hay que soltar las teclas de andar antes de seguir andando.
     pub(crate) fn sin_soltar(&self) -> bool {
         self.sin_soltar
+    }
+
+    /// En la otra hoja no se sigue andando hasta soltar las teclas.
+    pub(crate) fn que_suelte_al_llegar(&mut self) {
+        self.al_llegar_suelta = true;
     }
 
     pub(crate) fn solto(&mut self) {
@@ -756,8 +764,10 @@ fn cambiar_de_hoja(
             hojas.pintadas[cambio.a] = true;
             pintar(&mut commands, &assets, &hojas, cambio.a);
         }
-        // Por la puerta de una casa se sigue andando; por un paso, no.
-        hojas.sin_soltar = cambio.a != INTERIORES && hojas.actual != INTERIORES;
+        // Por la puerta de una casa se sigue andando, salvo que ese andar
+        // lo vuelva a meter; por un paso, no.
+        let suelta = std::mem::take(&mut hojas.al_llegar_suelta);
+        hojas.sin_soltar = suelta || (cambio.a != INTERIORES && hojas.actual != INTERIORES);
         hojas.actual = cambio.a;
         hojas.anunciado = None;
         mapa.0 = hojas.mapas[cambio.a].clone();

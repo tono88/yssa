@@ -231,6 +231,13 @@ fn paso_adentro(hacia: Vec2, desde: Vec2) -> f32 {
     (DEL_ESCALON_AL_UMBRAL - SIN_PASAR_DEL_UMBRAL - desde.dot(hacia)).min(PASO_ADENTRO)
 }
 
+/// Si quien sale andando con `rumbo` por una puerta que da hacia `angulo`
+/// se metería otra vez con la misma tecla. De dentro se sale siempre hacia
+/// abajo, y hay casas con la puerta al norte.
+fn lo_vuelve_a_meter(angulo: f32, rumbo: Vec2) -> bool {
+    rumbo.dot(-Vec2::from_angle(angulo)) > 0.25
+}
+
 /// Lo que hace quien anda con `rumbo` estando en `desde` (visto desde el
 /// escalón) ante una puerta por la que se entra `hacia`: si la empuja y si
 /// pisa el felpudo yendo a ella. Todo en px del mapa, con la y hacia abajo.
@@ -584,7 +591,16 @@ fn cruzar_la_puerta(
                 )
             })
             .unwrap_or_else(|| crate::valle::aparicion(valle, Some("casa_narrador")));
+        let rumbo = Vec2::new(figura.rumbo().x, -figura.rumbo().y);
+        let vuelve = valle
+            .datos
+            .puertas
+            .iter()
+            .any(|p| p.zona == cuarto.casa && lo_vuelve_a_meter(p.angulo, rumbo));
         let casa = cuarto.casa.clone();
+        if vuelve {
+            hojas.que_suelte_al_llegar();
+        }
         interiores.recien_salido = true;
         interiores.salio_por_la_puerta = true;
         if sin_gesto {
@@ -1193,6 +1209,23 @@ mod tests {
             ante_la_puerta(norte, Vec2::new(2.0, 4.0), -norte),
             (false, false)
         );
+    }
+
+    #[test]
+    fn al_salir_por_una_puerta_al_norte_hay_que_soltar_la_tecla() {
+        let valle = crate::valle::cargar_mapa();
+        let angulo = |casa: &str| {
+            let p = valle.datos.puertas.iter().find(|p| p.zona == casa);
+            p.unwrap_or_else(|| panic!("{casa}")).angulo
+        };
+        let abajo = Vec2::Y;
+        for casa in ["carpinteria", "casa_orla", "estacion_bombeo", "clinica_sur"] {
+            assert!(lo_vuelve_a_meter(angulo(casa), abajo), "{casa}");
+        }
+        // Por las que dan al sur o de lado se sigue andando sin parar.
+        for casa in ["comedor_viejo_camino", "casa_narrador", "casa_edda"] {
+            assert!(!lo_vuelve_a_meter(angulo(casa), abajo), "{casa}");
+        }
     }
 
     #[test]
