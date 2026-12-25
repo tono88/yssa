@@ -1642,7 +1642,7 @@ fn cambiar_de_vista(
     }
 }
 
-fn caminar(
+pub(crate) fn caminar(
     teclado: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
     vista: Res<Vista>,

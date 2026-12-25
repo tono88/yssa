@@ -275,6 +275,14 @@ fn paso_adentro(hacia: Vec2, desde: Vec2) -> f32 {
     (DEL_ESCALON_AL_UMBRAL - SIN_PASAR_DEL_UMBRAL - desde.dot(hacia)).min(PASO_ADENTRO)
 }
 
+/// Si quien está dentro, en `aqui`, ha llegado al escalón de `salida`. El
+/// vano es más ancho que el escalón: quien baja arrimado a un lado también
+/// sale, en vez de quedarse contra el umbral.
+fn en_el_escalon(salida: (f32, f32), aqui: (f32, f32)) -> bool {
+    let (dx, dy) = (aqui.0 - salida.0, aqui.1 - salida.1);
+    dx.hypot(dy) <= EN_EL_ESCALON || (dy >= 0.0 && dx.abs() <= ANCHO_DE_LA_PUERTA)
+}
+
 /// Cuánto se ha pasado del escalón quien tiene que esperar ante la puerta.
 /// Junto a la casa, pero no delante de la hoja, no se le toca.
 fn de_mas(hacia: Vec2, desde: Vec2) -> f32 {
@@ -305,6 +313,41 @@ fn ante_la_puerta(hacia: Vec2, desde: Vec2, rumbo: Vec2) -> (bool, bool) {
     (empuja, pisa)
 }
 
+/// Si entre `aqui` y el escalón de una puerta hay algo que no se pisa. Hay
+/// casas al borde de un ribazo: desde abajo se ven, pero no se entra. Rozar
+/// una esquina no cuenta.
+fn hay_un_desnivel(valle: &Mapa, aqui: (f32, f32), escalon: (f32, f32)) -> bool {
+    let (dx, dy) = (escalon.0 - aqui.0, escalon.1 - aqui.1);
+    let lejos = dx.hypot(dy);
+    let cortado = (1..=lejos as u32)
+        .map(|k| k as f32 / lejos)
+        .filter(|t| !valle.caminable(aqui.0 + dx * t, aqui.1 + dy * t))
+        .count();
+    valle.caminable(escalon.0, escalon.1) && cortado >= 6
+}
+
+/// Dónde queda quien sale por una puerta: un paso por delante, o menos si
+/// justo ahí se acaba el terreno.
+fn ante_su_puerta(valle: &Mapa, puerta: &yssa_core::mapa::Puerta) -> (f32, f32) {
+    let a = |d: f32| {
+        (
+            puerta.x + d * puerta.angulo.cos(),
+            puerta.y + d * puerta.angulo.sin(),
+        )
+    };
+    if !valle.caminable(puerta.x, puerta.y) {
+        return a(PASO_AL_SALIR);
+    }
+    let pasos = (1..=PASO_AL_SALIR as u32).map(|d| d as f32);
+    let hasta = pasos
+        .take_while(|d| {
+            let (x, y) = a(*d);
+            valle.caminable(x, y)
+        })
+        .last();
+    a(hasta.unwrap_or(0.0))
+}
+
 /// La puerta con cuarto más cercana de las que quedan a mano desde `aqui`: su cuarto, el nombre
 /// de la casa, hacia dónde se entra y dónde se está visto desde el escalón.
 pub(crate) fn puerta_a_mano<'a>(
@@ -318,6 +361,7 @@ pub(crate) fn puerta_a_mano<'a>(
         .puertas
         .iter()
         .filter(|p| lejos(p) <= JUNTO_A_LA_PUERTA && interiores.cuarto(&p.zona).is_some())
+        .filter(|p| !hay_un_desnivel(valle, aqui, (p.x, p.y)))
         .min_by(|a, b| lejos(a).total_cmp(&lejos(b)))?;
     let cuarto = interiores.cuarto(&p.zona)?;
     let casa = interiores.casas.casa(&p.zona)?;
@@ -651,7 +695,7 @@ fn cruzar_la_puerta(
         }
     } else if hojas.actual() == INTERIORES
         && let Some(cuarto) = interiores.cuarto_en(aqui)
-        && (cuarto.salida.0 - aqui.0).hypot(cuarto.salida.1 - aqui.1) <= EN_EL_ESCALON
+        && en_el_escalon(cuarto.salida, aqui)
     {
         let casa = cuarto.casa.clone();
         if !se_puede_cruzar(&dialogo, &mut interiores, &mut bitacora) {
@@ -665,12 +709,7 @@ fn cruzar_la_puerta(
             .puertas
             .iter()
             .find(|p| p.zona == casa)
-            .map(|p| {
-                (
-                    p.x + PASO_AL_SALIR * p.angulo.cos(),
-                    p.y + PASO_AL_SALIR * p.angulo.sin(),
-                )
-            })
+            .map(|p| ante_su_puerta(valle, p))
             .unwrap_or_else(|| crate::valle::aparicion(valle, Some("casa_narrador")));
         let rumbo = Vec2::new(figura.rumbo().x, -figura.rumbo().y);
         let vuelve = valle
@@ -1311,6 +1350,225 @@ mod tests {
             parado = parado.and_then(|s| s.sigue(false, abajo));
         }
         assert_eq!(parado, None, "soltar también");
+    }
+
+    /// El Valle con lo justo para andar y cruzar puertas, a sesenta cuadros
+    /// por segundo y sin el gesto de abrir.
+    struct Paseo(App);
+
+    impl Paseo {
+        fn nuevo() -> Paseo {
+            use bevy::time::TimeUpdateStrategy::ManualDuration;
+            let mapa = crate::valle::cargar_mapa();
+            let mut app = App::new();
+            app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default()))
+                .insert_resource(ManualDuration(std::time::Duration::from_micros(16_667)))
+                .insert_resource(Vista::Valle)
+                .insert_resource(crate::grieta::Perfil::nuevo())
+                .insert_resource(crate::valle::juego_de_circulo(0))
+                .insert_resource(Hojas::nuevas(mapa.clone()))
+                .insert_resource(MapaDelValle(mapa))
+                .insert_resource(Interiores::cargar())
+                .insert_resource(crate::interfaz::Movimiento { reducido: true })
+                .init_resource::<ButtonInput<KeyCode>>()
+                .init_resource::<Paneles>()
+                .init_resource::<Bitacora>()
+                .init_resource::<Dialogo>()
+                .init_resource::<crate::tercera::Tercera>()
+                .init_resource::<crate::ademanes::Ademan>()
+                .init_resource::<crate::reposo::Reposos>()
+                .add_systems(
+                    Update,
+                    (
+                        crate::valle::caminar,
+                        cruzar_la_puerta,
+                        crate::hojas::cambiar_de_hoja,
+                    )
+                        .chain(),
+                );
+            app.world_mut()
+                .spawn((Narrador, Transform::default(), Figura::default()));
+            Paseo(app)
+        }
+
+        fn poner(&mut self, px: (f32, f32)) {
+            let en = crate::valle::a_mundo(&self.0.world().resource::<MapaDelValle>().0, px);
+            let mut n = self
+                .0
+                .world_mut()
+                .query_filtered::<&mut Transform, With<Narrador>>();
+            n.single_mut(self.0.world_mut()).unwrap().translation = en.extend(0.0);
+        }
+
+        fn aqui(&mut self) -> (f32, f32) {
+            let mut n = self
+                .0
+                .world_mut()
+                .query_filtered::<&Transform, With<Narrador>>();
+            let en = n.single(self.0.world()).unwrap().translation.truncate();
+            a_px(&self.0.world().resource::<MapaDelValle>().0, en)
+        }
+
+        fn pulsar(&mut self, teclas: &[KeyCode], segundos: f32) {
+            for t in teclas {
+                self.0
+                    .world_mut()
+                    .resource_mut::<ButtonInput<KeyCode>>()
+                    .press(*t);
+            }
+            for _ in 0..(segundos * 60.0) as u32 {
+                self.0.update();
+            }
+        }
+
+        fn soltar(&mut self) {
+            self.0
+                .world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .release_all();
+            self.pulsar(&[], 0.5);
+        }
+
+        fn callar(&mut self) {
+            self.0.world_mut().resource_mut::<Dialogo>().callar();
+        }
+
+        /// La casa en la que se está, si se está en una.
+        fn casa(&mut self) -> Option<String> {
+            let aqui = self.aqui();
+            let mundo = self.0.world();
+            if !mundo.resource::<Hojas>().bajo_techo() {
+                return None;
+            }
+            let cuarto = mundo.resource::<Interiores>().cuarto_en(aqui)?;
+            Some(cuarto.casa.clone())
+        }
+    }
+
+    #[test]
+    fn en_cada_casa_se_entra_y_se_sale_sin_acabar_en_otra() {
+        let valle = crate::valle::cargar_mapa();
+        let mut p = Paseo::nuevo();
+        // Al empezar hay que apartarse una vez de cualquier puerta.
+        p.poner((1040.0, 1500.0));
+        p.pulsar(&[], 0.1);
+        let (mut casas, mut al_borde) = (0, 0);
+        for puerta in &valle.datos.puertas {
+            if p.0
+                .world()
+                .resource::<Interiores>()
+                .cuarto(&puerta.zona)
+                .is_none()
+            {
+                continue;
+            }
+            casas += 1;
+            let (dx, dy) = (puerta.angulo.cos(), puerta.angulo.sin());
+            // Al borde del ribazo no hay veinte pasos: se llega desde el lado.
+            let de_frente = (puerta.x + 20.0 * dx, puerta.y + 20.0 * dy);
+            p.poner(
+                if hay_un_desnivel(&valle, de_frente, (puerta.x, puerta.y)) {
+                    al_borde += 1;
+                    (puerta.x, puerta.y)
+                } else {
+                    de_frente
+                },
+            );
+            let entra = match (dx.abs() > dy.abs(), dx > 0.0, dy > 0.0) {
+                (true, true, _) => KeyCode::KeyA,
+                (true, false, _) => KeyCode::KeyD,
+                (false, _, true) => KeyCode::KeyW,
+                (false, _, false) => KeyCode::KeyS,
+            };
+            let mut dentro = None;
+            for _ in 0..30 {
+                p.pulsar(&[entra], 0.1);
+                p.callar();
+                dentro = p.casa();
+                if dentro.is_some() {
+                    break;
+                }
+            }
+            assert_eq!(dentro.as_ref(), Some(&puerta.zona), "al entrar");
+            p.soltar();
+            // Y fuera, con la tecla apretada mucho más de la cuenta.
+            for _ in 0..60 {
+                p.pulsar(&[KeyCode::KeyS], 0.1);
+                p.callar();
+                if p.casa().is_none() {
+                    break;
+                }
+            }
+            for _ in 0..10 {
+                p.pulsar(&[KeyCode::KeyS], 0.1);
+                p.callar();
+            }
+            assert_eq!(p.casa(), None, "al salir de {}", puerta.zona);
+            p.soltar();
+        }
+        assert!(casas > 60, "{casas}");
+        assert_eq!(al_borde, 4);
+    }
+
+    #[test]
+    fn quien_sale_junto_al_ribazo_no_acaba_debajo() {
+        let valle = crate::valle::cargar_mapa();
+        for puerta in &valle.datos.puertas {
+            let escalon = (puerta.x, puerta.y);
+            let fuera = ante_su_puerta(&valle, puerta);
+            assert!(
+                !hay_un_desnivel(&valle, fuera, escalon),
+                "{}: {fuera:?}",
+                puerta.zona
+            );
+        }
+        // Desde abajo, la puerta de arriba no queda a mano.
+        let interiores = Interiores::cargar();
+        assert!(puerta_a_mano(&interiores, &valle, (2534.0, 2209.0)).is_none());
+        assert!(puerta_a_mano(&interiores, &valle, (2534.0, 2188.0)).is_some());
+    }
+
+    #[test]
+    fn se_sale_tambien_arrimado_al_lado_del_vano() {
+        let salida = (2992.0, 362.0);
+        assert!(en_el_escalon(salida, (2992.0, 350.0)));
+        assert!(en_el_escalon(salida, (2977.0, 366.0)));
+        assert!(!en_el_escalon(salida, (2977.0, 350.0)));
+    }
+
+    #[test]
+    fn al_lavadero_se_entra_andando_desde_la_calle() {
+        for (x, y) in [(1030.0, 506.0), (1046.0, 513.0)] {
+            let mut p = Paseo::nuevo();
+            p.poner((1040.0, 700.0));
+            p.pulsar(&[], 0.1);
+            p.poner((x, y));
+            p.pulsar(&[KeyCode::KeyA], 1.5);
+            assert_eq!(p.casa().as_deref(), Some("casa_lavadero"), "desde {y}");
+        }
+    }
+
+    #[test]
+    fn con_erik_hablando_se_espera_a_la_puerta_y_luego_se_entra() {
+        let mut p = Paseo::nuevo();
+        p.poner((600.0, 1110.0));
+        p.pulsar(&[], 0.2);
+        p.callar();
+        {
+            let mut d = p.0.world_mut().resource_mut::<Dialogo>();
+            d.decir("Erik", "Diles que...");
+            d.decir("Narrador", "Tienes que hacerlo tú.");
+        }
+        p.pulsar(&[KeyCode::KeyW], 4.0);
+        assert_eq!(p.casa(), None);
+        let (_, y) = p.aqui();
+        assert!((y - 1022.0).abs() < 6.0, "ante la hoja, y no en {y}");
+        let notas = p.0.world().resource::<Bitacora>().notas().join("\n");
+        assert!(notas.contains("dejo que Erik termine"), "{notas}");
+        // Sin soltar la tecla: acaban de hablar y se abre.
+        p.callar();
+        p.pulsar(&[KeyCode::KeyW], 1.0);
+        assert_eq!(p.casa().as_deref(), Some("comedor_viejo_camino"));
     }
 
     #[test]
