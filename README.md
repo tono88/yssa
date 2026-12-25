@@ -230,7 +230,10 @@ los mapas se ve venir y se le puede dejar atrás; en la cápsula, se nota.
 Si alcanza al narrador se abre un círculo de papel. Se anda con `WASD` o las
 flechas, y `Espacio` es quedarse quieto. Cada vez que algo pasa cerca sin
 empujarlo, se encienden marcas en el borde; con todas, lo reconoce. Si lo sacan
-del círculo, se queda fuera y pierde un rato. El Valle no tiene nada de esto.
+del círculo, ha perdido: despierta en su casa (en la cápsula, en el asiento;
+en el último círculo, en el patio), se le van horas o días, y lo que no lo
+reconoció vuelve a por él hasta que lo haga bien. El Valle no tiene nada de
+esto.
 
 En la pausa, «Amenazas» elige entre enteras, suaves y ninguna. Los datos y
 textos están en `assets/progresion/inercia.ron`.

@@ -328,16 +328,19 @@ hasta que lo reconoce. El Valle (círculo 0) no tiene: es su casa y su hora.
 - `tras`: tres hechos del guion. Cada uno que haya ocurrido trae una vuelta,
   algo más viva que la anterior. No cumple ningún hecho ni abre nada.
 - `reconoce`: lo que se lee al acabar bien, una línea por vuelta.
-- `fuera`, `minutos`, `dias`: lo que se lee al quedarse fuera y lo que cuesta.
-  Solo cuesta tiempo: minutos del Valle o, en la cápsula, días de abajo.
+- `fuera`, `vuelve`, `minutos`, `dias`: lo que se lee al perder, dónde se
+  despierta (`Cama`, `Asiento` o `Patio`) y lo que cuesta: minutos del Valle o,
+  en la cápsula, días de abajo. Mientras no lo reconozca, vuelve a por él.
 
 Claves del mundo: `in_<círculo>`, las vueltas reconocidas; `in_f_<círculo>`,
-las veces seguidas que se quedó fuera (cada una afloja la siguiente).
+las veces seguidas que perdió. Con las amenazas enteras no se afloja nada; con
+las suaves, un poco más cada vez.
 
 No sale bajo techo, con un texto o un tablero abierto, durmiendo, ni cuando a
 una cita le quedan menos de tres horas. Los textos son propuestas pendientes de
 guion. Dibujos: `tools/arte/inercia.py`.
 
 Las pruebas exigen que un jugador que mira acabe reconocido en las tres vueltas
-de los seis elementos, que no hacer nada no baste y que cada hecho de `tras`
+de los seis elementos, que uno despistado pierda a menudo, que no hacer nada no
+baste y que cada hecho de `tras`
 exista en su guion.
