@@ -124,11 +124,11 @@ def porton():
     return borde_blando(rayado(im, 5, 22))
 
 
-def manta(fondo="assets/mapas/interiores/fondo.png"):
+def manta(fondo="assets/mapas/interiores/cuartos/casa_narrador.png"):
     """La manta de la cama de casa, para taparse al dormir: del color que la
-    cama tiene pintada en la hoja de interiores, con el embozo vuelto."""
+    cama tiene pintada en su cuarto, con el embozo vuelto."""
     try:
-        r, g, b = Image.open(fondo).convert("RGB").getpixel((327, 330))
+        r, g, b = Image.open(fondo).convert("RGB").getpixel((57, 170))
     except OSError:
         r, g, b = 96, 150, 200
     w, h = 208, 176

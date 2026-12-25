@@ -2,7 +2,7 @@
 """Las casas por dentro, pintadas (Ana, 2026-12-23: «entrar a cada casa, que cada una tenga identidad propia»).
 
 Usa la MISMA geometría que tools/arte/interiores.py (programación): los mismos cuartos, muebles, sitios y
-cosas, así que cuartos.ron, zonas.ron y rejilla.bin no cambian. Encima:
+cosas, así que cuartos.ron, zonas.ron y rejilla.bin no cambian. Pinta también las de los barrios (casas_de_barrio.py). Encima:
   1. a cada cuarto le añade lo que lo hace suyo (decoracion.py de este archivo: alfombras, cuadros, plantas,
      cortinas, objetos de quien vive ahí), solo en la pared del fondo, sobre los muebles o en el suelo que
      se pisa (alfombras, virutas): nada que cambie por dónde se anda;
@@ -18,7 +18,7 @@ from PIL import Image
 from scipy.ndimage import median_filter, gaussian_filter, binary_dilation
 
 AQUI = Path(__file__).resolve().parent
-sys.path.insert(0, str(AQUI)); sys.path.insert(0, str(AQUI / '3d'))
+sys.path.insert(0, str(AQUI)); sys.path.insert(0, os.environ.get('ARTE3D', str(AQUI / '3d')))
 import interiores as I
 from mancha import mancha
 
@@ -215,7 +215,29 @@ DECO = {'casa_narrador': deco_casa_narrador, 'casa_edda': deco_casa_edda, 'casa_
         'comedor_viejo_camino': deco_comedor, 'clinica_sur': deco_clinica, 'escuela': deco_escuela}
 
 
-def con_deco(casa, pinta):
+def deco_de_barrio(casa, suelo, i):
+    """Las casas de los barrios: lo suyo lo llevan los muebles; aquí, la estera de cada una y el suelo gastado."""
+    cols = [((186, 140, 112), (150, 104, 84)), ((150, 176, 190), (112, 138, 156)), ((176, 186, 146), (134, 148, 108)),
+            ((206, 176, 126), (166, 134, 90)), ((186, 160, 186), (146, 120, 150))]
+    def f(c):
+        col, borde = cols[i % 5]
+        if casa in SIN_ESTERA:
+            if suelo != 'piedra': return
+            mancha_suelo(c, c.w * 0.4, c.h - 30, 20, 8, (168, 160, 148)); mancha_suelo(c, c.w * 0.7, c.h * 0.55, 13, 6, (172, 164, 150))
+        elif i % 2: alfombra(c, c.w / 2 - 46, c.h - 56, c.w / 2 + 46, c.h - 14, col, borde, redonda=True)
+        else: alfombra(c, c.w / 2 - 44, c.h - 48, c.w / 2 + 44, c.h - 16, col, borde)
+    return f
+
+
+# talleres, almacenes y sitios de agua: el suelo a la vista
+SIN_ESTERA = {'casa_ciro', 'casa_horno', 'casa_lavadero', 'casa_dagna', 'casa_sellada', 'casa_del_puente', 'casa_de_las_lineas',
+              'casa_pasarelas', 'casa_nueva', 'almacen_norte', 'caseta_bomba_vieja', 'casa_tallador', 'vivero_de_sombra',
+              'taller_de_faroles', 'casa_ceramista', 'casa_otto', 'casa_carretero', 'casa_mercader', 'casa_tilda',
+              'casa_del_cuentacuentos', 'casa_sillas', 'instituto_estacionamiento', 'casa_signe', 'casa_vacia_sur'}
+
+
+def con_deco(casa, suelo, pinta, i):
+    DECO.setdefault(casa, deco_de_barrio(casa, suelo, i))
     def f(c):
         FASE[0] = 'suelo'; DECO[casa](c)     # alfombras, virutas, manchas: debajo de los muebles
         r = pinta(c)
@@ -256,15 +278,16 @@ def main(destino):
     with tempfile.TemporaryDirectory() as t0:
         I.main(Path(t0)); rej0 = (Path(t0) / 'rejilla.bin').read_bytes(); cu0 = (Path(t0) / 'cuartos.ron').read_text()
     # 2. con decoración
-    I.CUARTOS = [(casa, nombre, w, h, s, p, pu, con_deco(casa, pinta)) for casa, nombre, w, h, s, p, pu, pinta in I.CUARTOS]
-    I.main(destino)
+    lista = [(casa, nombre, w, h, s, p, pu, con_deco(casa, s, pinta, i), e) for i, (casa, nombre, w, h, s, p, pu, pinta, e) in enumerate(I.todos())]
+    I.todos = lambda: lista
+    recuadros = I.main(destino)
     assert (destino / 'rejilla.bin').read_bytes() == rej0, 'la decoración cambió lo que se pisa'
     assert (destino / 'cuartos.ron').read_text() == cu0
     # 3. repintar cada cuarto
     hoja = np.asarray(Image.open(destino / 'fondo.png').convert('RGB')).copy()
-    for i in range(len(I.CUARTOS)):
-        x0 = (i % I.COLUMNAS) * I.CASILLA[0]; y0 = (i // I.COLUMNAS) * I.CASILLA[1]
-        celda = hoja[y0:y0 + I.CASILLA[1], x0:x0 + I.CASILLA[0]]
+    for i, (_, (x0, y0, x1, y1), _) in enumerate(recuadros):
+        x0, y0, x1, y1 = max(0, x0 - 2), max(0, y0 - 2), x1 + 2, y1 + 2
+        celda = hoja[y0:y1, x0:x1].copy()
         dentro = np.any(np.abs(celda.astype(int) - np.array(I.FUERA)).sum(-1) > 6)
         if not dentro: continue
         pint = repintar(celda, None, 30 + i)
@@ -272,9 +295,10 @@ def main(destino):
         fuera = (np.abs(celda.astype(int) - np.array(I.FUERA)).sum(-1) <= 6)
         fuera = ~binary_dilation(~fuera, iterations=2)
         pint[fuera] = celda[fuera]
-        hoja[y0:y0 + I.CASILLA[1], x0:x0 + I.CASILLA[0]] = pint
+        hoja[y0:y1, x0:x1] = pint
     Image.fromarray(hoja).save(destino / 'fondo.png')
-    print('pintado:', destino / 'fondo.png')
+    I.recortar(destino, recuadros)
+    print('pintados:', len(recuadros), 'cuartos')
 
 
 if __name__ == '__main__':

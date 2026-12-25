@@ -133,7 +133,10 @@ mod tests {
         for r in &rutinas().personajes {
             for zona in r.tramos.iter().map(|t| &t.zona).chain([&r.casa]) {
                 assert!(
-                    zona == FUERA || mapa.zonas.iter().any(|z| &z.id == zona),
+                    zona == FUERA
+                        || mapa.zonas.iter().any(|z| &z.id == zona)
+                        // Las casas de los barrios son solo una puerta.
+                        || mapa.puertas.iter().any(|p| &p.zona == zona),
                     "{}: {zona}",
                     r.quien
                 );

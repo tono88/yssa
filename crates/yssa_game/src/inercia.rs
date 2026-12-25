@@ -316,6 +316,7 @@ fn cobrar(partida: &mut Partida, circulo: u8) -> Vec<yssa_core::partida::Suceso>
     if a.dias > 0 {
         *partida.mundo.claves.entry("dias_abajo".into()).or_insert(0) += a.dias;
     }
+    crate::banco::laboratorio().perdonar_la_cuerda(partida, a.minutos);
     partida.avanzar(f64::from(a.minutos) * 60.0)
 }
 

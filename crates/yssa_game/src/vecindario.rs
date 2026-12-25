@@ -386,6 +386,64 @@ fn puerta_en(mapa: &Mapa, volumenes: &Volumenes, zona: &str) -> Option<(f32, f32
     Some(mapa.caminable_cerca(x, y))
 }
 
+/// La hoja de andar de alguien. Son muchas y grandes: solo está en memoria
+/// mientras su dueño anda por aquí.
+#[derive(Component)]
+pub(crate) struct HojaDeAndar {
+    ruta: String,
+    puesta: Option<Handle<Image>>,
+    lista: bool,
+}
+
+/// A qué distancia del narrador se trae la hoja de alguien y a cuál se
+/// suelta: la pantalla enseña unos 300 px a cada lado.
+const TRAE_LA_HOJA: f32 = 700.0;
+const SUELTA_LA_HOJA: f32 = 1000.0;
+
+/// Carga la hoja de quien anda cerca y suelta la de quien queda lejos.
+pub(crate) fn traer_las_hojas(
+    assets: Res<AssetServer>,
+    mapa: Res<MapaDelValle>,
+    narrador: Query<&Transform, With<Narrador>>,
+    gente: Query<(&Personaje, &Children)>,
+    mut hojas: Query<(&mut Sprite, &mut HojaDeAndar)>,
+) {
+    let Ok(n) = narrador.single() else {
+        return;
+    };
+    let desde = a_px(&mapa.0, n.translation.truncate());
+    for (p, hijos) in &gente {
+        let distancia = lejos(p.cuerpo.pos, desde);
+        for hijo in hijos.iter() {
+            let Ok((mut sprite, mut hoja)) = hojas.get_mut(hijo) else {
+                continue;
+            };
+            let hasta = if hoja.puesta.is_some() {
+                SUELTA_LA_HOJA
+            } else {
+                TRAE_LA_HOJA
+            };
+            let aqui = p.cuerpo.presencia > 0.0 && distancia <= hasta;
+            match (&hoja.puesta, aqui) {
+                (None, true) => {
+                    let imagen = assets.load(hoja.ruta.clone());
+                    sprite.image = imagen.clone();
+                    hoja.puesta = Some(imagen);
+                }
+                (Some(_), false) => {
+                    sprite.image = Handle::default();
+                    hoja.puesta = None;
+                    hoja.lista = false;
+                }
+                (Some(imagen), true) if !hoja.lista && assets.is_loaded(imagen) => {
+                    hoja.lista = true;
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 fn poblar(
     mut commands: Commands,
     assets: Res<AssetServer>,
@@ -396,7 +454,7 @@ fn poblar(
     for quien in ELENCO_CON_REPOSO.into_iter().chain(ELENCO_SOLO_DE_PERFIL) {
         let (hoja, columnas, filas) = crate::andar::hoja_de(quien);
         let rejilla = atlas.add(TextureAtlasLayout::from_grid(
-            HOJA_DE_ANDAR,
+            crate::andar::medida_de_la_celda(quien),
             columnas,
             filas,
             None,
@@ -404,13 +462,20 @@ fn poblar(
         ));
         let de_la_hoja = |celda: usize| {
             (
-                Sprite::from_atlas_image(
-                    assets.load(hoja.clone()),
-                    TextureAtlas {
+                Sprite {
+                    // La hoja se carga cuando su dueño aparece.
+                    texture_atlas: Some(TextureAtlas {
                         layout: rejilla.clone(),
                         index: celda,
-                    },
-                ),
+                    }),
+                    custom_size: Some(HOJA_DE_ANDAR.as_vec2()),
+                    ..default()
+                },
+                HojaDeAndar {
+                    ruta: hoja.clone(),
+                    puesta: None,
+                    lista: false,
+                },
                 bevy::sprite::Anchor(Vec2::new(0.0, 0.5 - PIES_DE_ANDAR / HOJA_DE_ANDAR.y as f32)),
                 Transform::from_scale(Vec3::splat(ESCALA_DE_ANDAR)),
             )
@@ -642,8 +707,32 @@ pub fn hacer_vida(
     }
 }
 
+fn aclarar(sprite: &mut Mut<Sprite>, alfa: f32) {
+    if sprite.color.alpha() != alfa {
+        sprite.color.set_alpha(alfa);
+    }
+}
+
+fn volver(sprite: &mut Mut<Sprite>, en_espejo: bool) {
+    if sprite.flip_x != en_espejo {
+        sprite.flip_x = en_espejo;
+    }
+}
+
+fn pasar_a(sprite: &mut Mut<Sprite>, celda: usize) {
+    if sprite
+        .texture_atlas
+        .as_ref()
+        .is_some_and(|a| a.index != celda)
+        && let Some(atlas) = &mut sprite.texture_atlas
+    {
+        atlas.index = celda;
+    }
+}
+
 /// Pone cada dibujo donde está su dueño, con la pose que le toca.
 pub fn dibujar_a_la_gente(
+    time: Res<Time>,
     mapa: Res<MapaDelValle>,
     dialogo: Res<Dialogo>,
     luz: Res<crate::relieve::LuzDelDia>,
@@ -655,6 +744,7 @@ pub fn dibujar_a_la_gente(
             &mut Visibility,
             Option<&mut EnReposo>,
             Has<Andando>,
+            Option<&HojaDeAndar>,
         ),
         (Without<Personaje>, Without<Sombra>),
     >,
@@ -679,34 +769,56 @@ pub fn dibujar_a_la_gente(
         if cuerpo.presencia <= 0.0 {
             continue;
         }
-        tr.translation = a_mundo(&mapa.0, cuerpo.pos).extend(z_de_pie(cuerpo.pos.1));
+        // Quien está quieto no escribe nada: así no se vuelve a preparar.
+        let sitio = a_mundo(&mapa.0, cuerpo.pos).extend(z_de_pie(cuerpo.pos.1));
+        if tr.translation != sitio {
+            tr.translation = sitio;
+        }
         let alza = alza_en(cuerpo.pos);
         for hijo in hijos.iter() {
             if let Ok((mut sprite, mut t)) = sombras.get_mut(hijo) {
-                sprite
-                    .color
-                    .set_alpha(FUERZA_SOMBRA * cuerpo.presencia * se_ve);
-                t.translation.y = alza + SOMBRA_Y;
-                t.translation.x = corrida;
-                t.scale.x = estirada;
+                aclarar(&mut sprite, FUERZA_SOMBRA * cuerpo.presencia * se_ve);
+                let sitio = Vec3::new(corrida, alza + SOMBRA_Y, t.translation.z);
+                if t.translation != sitio || t.scale.x != estirada {
+                    t.translation = sitio;
+                    t.scale.x = estirada;
+                }
                 continue;
             }
-            let Ok((mut sprite, mut t, mut v, reposo, andando)) = dibujos.get_mut(hijo) else {
+            let Ok((mut sprite, mut t, mut v, reposo, andando, hoja)) = dibujos.get_mut(hijo)
+            else {
                 continue;
             };
-            v.set_if_neq(ver(andando == cuerpo.anda));
-            sprite.color.set_alpha(cuerpo.presencia);
-            t.translation.y = alza;
+            // Hasta que llega su hoja no se le ve: sin ella sería un cuadro blanco.
+            v.set_if_neq(ver(andando == cuerpo.anda && hoja.is_none_or(|h| h.lista)));
+            aclarar(&mut sprite, cuerpo.presencia);
+            if t.translation.y != alza {
+                t.translation.y = alza;
+            }
+            if andando && !cuerpo.anda {
+                continue;
+            }
             if andando {
-                sprite.flip_x = cuerpo.mirada.en_espejo(p.quien);
-                if let Some(atlas) = &mut sprite.texture_atlas {
-                    let paso = 1 + crate::andar::cuadro_del_paso(
-                        cuerpo.andado,
-                        PX_POR_CUADRO * 4.0,
-                        crate::andar::TIEMPOS_DEL_PASO,
-                    );
-                    atlas.index = crate::andar::celda(p.quien, cuerpo.mirada.vista, paso);
-                }
+                volver(&mut sprite, cuerpo.mirada.en_espejo(p.quien));
+                let paso = 1 + crate::andar::cuadro_del_paso(
+                    cuerpo.andado,
+                    PX_POR_CUADRO * 4.0,
+                    crate::andar::TIEMPOS_DEL_PASO,
+                );
+                let celda = crate::andar::celda(p.quien, cuerpo.mirada.vista, paso);
+                pasar_a(&mut sprite, celda);
+            }
+            // Los vecinos no tienen tiras de reposo: de pie, respiran y miran
+            // hacia donde iban.
+            if !andando
+                && hoja.is_some_and(|h| h.lista)
+                && crate::andar::tiene_todas_las_vistas(p.quien)
+            {
+                volver(&mut sprite, cuerpo.mirada.en_espejo(p.quien));
+                let celda = crate::andar::celda(p.quien, cuerpo.mirada.vista, 0);
+                pasar_a(&mut sprite, celda);
+                let aire = (time.elapsed_secs() * 1.7 + p.quien.len() as f32 * 1.3).sin();
+                t.scale.y = ESCALA_DE_ANDAR * (1.0 + 0.008 * aire);
             }
             // Quien tiene la palabra hace su gesto propio.
             if let Some(mut r) = reposo

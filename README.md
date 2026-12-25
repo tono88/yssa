@@ -264,6 +264,12 @@ delante es una clave tal cual (`!e_pabilo_para_orla:1`, un encargo ya pedido).
 sembrado es `?circulo=6&inicio=patio_del_viajero&hechos=sembro_entre_las_piedras`.
 `?fichas=a-b,c-d` da por ganadas y atadas esas fichas, de dos en dos.
 
+Se entra en todas las casas del Valle. Las de los barrios, sin dueño en los
+libros, y las historias de catorce vecinos nuevos están en
+`assets/progresion/vecinos.ron`. Por dentro, los muebles no se pisan y tapan a
+quien pasa por detrás; cada cuarto se carga al ir a entrar en él. Para verlos:
+`?inicio=dentro_casa_tilda` (o la casa que sea).
+
 Los encargos tienen hoja propia en el cuaderno, «Encargos»: a la izquierda lo
 pedido y sin llevar, a la derecha lo ya llevado. En una ventana más pequeña que 1280×720 la interfaz se encoge con ella
 (`valle::escala_de_interfaz`).

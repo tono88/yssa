@@ -108,6 +108,7 @@ impl Plugin for VallePlugin {
                     (explorar, hacer_lo_de_cada_dia).chain(),
                     (
                         crate::vecindario::hacer_vida,
+                        crate::vecindario::traer_las_hojas,
                         crate::vecindario::dibujar_a_la_gente,
                     )
                         .chain(),
@@ -1403,9 +1404,12 @@ pub(crate) const ELENCO_CON_REPOSO: [&str; 9] = [
 /// Los que ya tienen hoja de perfil pero todavía no tiras de reposo: de pie
 /// se ven con la primera celda de su hoja. Están donde el guion los pide
 /// y, los que tienen rutina (Kai, Aron), donde ella diga. Noa tiene hoja,
-/// pero va en brazos de Clara: no se la pone a andar sola.
-pub(crate) const ELENCO_SOLO_DE_PERFIL: [&str; 9] = [
-    "niko", "ivo", "arno", "elin", "leira", "kai", "aron", "erik", "vera",
+/// pero va en brazos de Clara: no se la pone a andar sola. Desde Tilda, los
+/// vecinos de los barrios: tienen hoja con todas las vistas y no reposo.
+pub(crate) const ELENCO_SOLO_DE_PERFIL: [&str; 23] = [
+    "niko", "ivo", "arno", "elin", "leira", "kai", "aron", "erik", "vera", "tilda", "nils",
+    "signe", "ciro", "otto", "alma", "lasse", "rufo", "dagna", "runa", "hugo", "marit", "anselmo",
+    "frida",
 ];
 
 /// El sitio de cada uno en el corro de `?inicio=reunion`: un arco por
@@ -2062,7 +2066,7 @@ pub(crate) fn hacer_lo_de_cada_dia(
         return;
     }
     // Si no, en una casa o en un puesto, lo que se trata con su gente.
-    if let Some(trato) = crate::interiores::a_mano(&juego.partida, &interiores) {
+    if let Some(trato) = crate::interiores::a_mano(&juego.partida, &interiores, aqui) {
         let sucesos = crate::interiores::hacer(
             &trato,
             &interiores,
@@ -2976,6 +2980,7 @@ pub fn seguir_al_narrador(
     ventana: Query<&Window>,
     t: Res<Transicion>,
     (cercania, portada): (Res<Cercania>, Res<crate::portada::Portada>),
+    (hojas, interiores): (Res<crate::hojas::Hojas>, Res<crate::interiores::Interiores>),
     mut altura: ResMut<Altura>,
     narrador: Query<&Transform, (With<Narrador>, Without<CamaraValle>)>,
     mut camara: Query<(&mut Transform, &mut Projection), With<CamaraValle>>,
@@ -2995,9 +3000,17 @@ pub fn seguir_al_narrador(
         let (w, h) = mapa.datos.tamano;
         let cerca = cercania.0 * encuadre(vista.y) * portada.acercamiento();
         let vista = vista / cerca;
-        let margen = (Vec2::new(w as f32, h as f32) - vista).max(Vec2::ZERO) / 2.0;
         // Cada hoja tiene su sitio en el mundo: la cámara no sale de la suya.
-        let centro = a_mundo(mapa, mapa.centro());
+        // Bajo techo, el papel es el cuarto: si cabe a lo ancho no se corre a
+        // los lados, y de arriba abajo cede un poco, para que los rótulos de
+        // las esquinas no tapen a quien se arrima a la pared.
+        let aqui = a_px(mapa, n.translation.truncate());
+        let (centro, papel) = match interiores.encuadre_del_cuarto(aqui) {
+            Some((centro, papel)) => (a_mundo(mapa, centro), papel),
+            None => (a_mundo(mapa, mapa.centro()), Vec2::new(w as f32, h as f32)),
+        };
+        let cede = if hojas.bajo_techo() { 45.0 } else { 0.0 };
+        let margen = (papel - vista).max(Vec2::ZERO) / 2.0 + Vec2::Y * cede;
         c.translation.x = n
             .translation
             .x
@@ -4573,7 +4586,7 @@ fn pintar_interfaz(
                 crate::interiores::en_el_banco(p, &interiores, &oficio.0, &vida.0, aqui)
             {
                 s = format!("F  Hacer {} aquí\n{s}", receta.nombre.to_lowercase());
-            } else if let Some(trato) = crate::interiores::a_mano(p, &interiores) {
+            } else if let Some(trato) = crate::interiores::a_mano(p, &interiores, aqui) {
                 s = format!("F  {}\n{s}", interiores.casas.accion(&trato));
             } else if let Some(faena) = crate::oficio::a_mano(p, &oficio.0, aqui) {
                 s = format!("F  {}\n{s}", oficio.0.accion(&faena));
@@ -5511,7 +5524,12 @@ mod tests {
                 std::fs::read(assets.join(&ruta)).unwrap_or_else(|_| panic!("falta {ruta}"));
             let ancho = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
             let alto = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
-            assert_eq!((ancho, alto), (200 * columnas, 300 * filas), "{ruta}");
+            let celda = crate::andar::medida_de_la_celda(quien);
+            assert_eq!(
+                (ancho, alto),
+                (celda.x * columnas, celda.y * filas),
+                "{ruta}"
+            );
             assert!(!ELENCO_CON_REPOSO.contains(&quien));
         }
     }

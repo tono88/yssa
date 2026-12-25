@@ -589,6 +589,20 @@ impl Laboratorio {
         Some(desde + hacen_falta)
     }
 
+    /// El rato que va a perder el narrador no gasta cuerda: perder contra lo
+    /// que no lo reconoce cuesta horas, no la medición de varios días.
+    pub fn perdonar_la_cuerda(&self, partida: &mut Partida, minutos: u32) {
+        if !self
+            .marcha(partida)
+            .is_some_and(|m| m.cuerda.is_some() && !m.parado)
+        {
+            return;
+        }
+        if let Some(ultima) = partida.mundo.claves.get_mut("lab_cuerda") {
+            *ultima += minutos as i32;
+        }
+    }
+
     /// Mientras se vuelve cada día: da la cuerda que toca, a su hora, sin
     /// pasar por la lista. Dice si la dio.
     pub fn cuerda_de_cada_dia(&self, partida: &mut Partida) -> bool {
@@ -891,6 +905,32 @@ mod tests {
         // Y se empieza de cero.
         assert!(lab.marcha(&p).is_none());
         assert!(lab.acciones(&p).contains(&Accion::Cerrar));
+    }
+
+    #[test]
+    fn el_rato_que_se_pierde_no_gasta_cuerda() {
+        let (lab, mut p) = en_el_banco();
+        let mut e = Eleccion::default();
+        // Sin nada en marcha no hay qué perdonar.
+        lab.perdonar_la_cuerda(&mut p, 150);
+        assert!(!p.mundo.claves.contains_key("lab_cuerda"));
+        lab.hacer(Accion::Cerrar, &mut p, &mut e);
+        un_dia(&mut p);
+        let queda = lab.marcha(&p).unwrap().cuerda;
+        for _ in 0..5 {
+            lab.perdonar_la_cuerda(&mut p, 150);
+            p.avanzar(150.0 * 60.0);
+        }
+        let m = lab.marcha(&p).unwrap();
+        assert!(!m.parado);
+        assert_eq!(m.cuerda, queda);
+        // Las horas sí se pierden.
+        assert_eq!(m.minutos, DIA + 750);
+        // Y a un reloj ya parado no lo pone en marcha.
+        un_dia(&mut p);
+        assert!(lab.marcha(&p).unwrap().parado);
+        lab.perdonar_la_cuerda(&mut p, 1500);
+        assert!(lab.marcha(&p).unwrap().parado);
     }
 
     #[test]
