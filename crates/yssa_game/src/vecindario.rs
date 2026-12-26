@@ -37,6 +37,9 @@ const MARGEN_ARRIBA: f32 = 40.0;
 const MARGEN_ABAJO: f32 = 110.0;
 /// Entre dos personas quietas.
 const HUECO: f32 = 46.0;
+/// A qué distancia de una casa se deja de recordar quién se quedó dentro:
+/// más de lo que enseña la pantalla.
+const SE_OLVIDA: f32 = 900.0;
 /// Lo más que se arrima al narrador quien va de paso.
 const NO_SE_PISAN: f32 = 22.0;
 /// Lo que espera a que el narrador se aparte antes de pasar igual, en
@@ -345,9 +348,24 @@ pub struct Personaje {
     meta: Meta,
     /// Segundos que le quedan de compañía tras hablar.
     sobremesa: f32,
+    /// La casa en la que se quedó cuando el narrador salió de ella: mientras
+    /// su rutina lo tenga ahí y se esté cerca, no se le ve en la calle.
+    sigue_en: Option<String>,
 }
 
 impl Personaje {
+    #[cfg(test)]
+    pub(crate) fn de_prueba(quien: &'static str) -> Personaje {
+        Personaje {
+            quien,
+            cuerpo: Caminante::default(),
+            motivo: None,
+            meta: Meta::Estar((0.0, 0.0)),
+            sobremesa: 0.0,
+            sigue_en: None,
+        }
+    }
+
     /// Dónde pisa, si está en el mapa (en px del mapa).
     pub(crate) fn donde_pisa(&self) -> Option<(f32, f32)> {
         self.cuerpo.esta().then_some(self.cuerpo.pos)
@@ -585,6 +603,7 @@ fn poblar(
                     motivo: None,
                     meta: Meta::Estar((0.0, 0.0)),
                     sobremesa: 0.0,
+                    sigue_en: None,
                 },
                 crate::tercera::DePie,
                 DelMapa,
@@ -681,6 +700,14 @@ pub fn hacer_vida(
             p.cuerpo.asomar_por(puerta);
             p.motivo = None;
             p.sobremesa = 0.0;
+            p.sigue_en = Some(casa.casa.clone());
+        }
+        let puerta_de_donde_sigue = p
+            .sigue_en
+            .as_ref()
+            .and_then(|casa| puerta_en(mapa, &relieve.0, casa));
+        if hojas.bajo_techo() || puerta_de_donde_sigue.is_none_or(|q| lejos(q, aqui) > SE_OLVIDA) {
+            p.sigue_en = None;
         }
         let habla = hablan.iter().any(|h| h == p.quien);
         p.sobremesa = if habla {
@@ -705,6 +732,10 @@ pub fn hacer_vida(
                     if cuarto.is_some_and(|c| c.es_de(z)) =>
                 {
                     Motivo::EnCasa(z.to_owned())
+                }
+                // Quien estaba dentro con el narrador no sale tras él.
+                Some(Paradero::Zona(z)) if p.sigue_en.as_deref() == Some(z) => {
+                    Motivo::Dentro(z.to_owned())
                 }
                 // Lo que queda dentro de una casa no se ve desde la calle.
                 Some(Paradero::Zona(z)) if casa_de(z) != z => Motivo::Dentro(casa_de(z).to_owned()),

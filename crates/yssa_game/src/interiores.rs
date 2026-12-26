@@ -1728,6 +1728,65 @@ mod tests {
     }
 
     #[test]
+    fn quien_estaba_dentro_no_sale_tras_el_narrador() {
+        use crate::vecindario::{Personaje, RutinasDelValle, cargar_rutinas, hacer_vida};
+        let mut p = Paseo::nuevo();
+        p.0.insert_resource(RutinasDelValle(cargar_rutinas()))
+            .init_resource::<crate::relieve::Relieve>()
+            .init_resource::<crate::camara::Altura>()
+            .init_resource::<crate::esperar::Espera>()
+            .add_systems(PostUpdate, hacer_vida);
+        p.0.world_mut().spawn((
+            crate::valle::CamaraValle,
+            Transform::default(),
+            Projection::Orthographic(OrthographicProjection::default_2d()),
+        ));
+        let lasse = p.0.world_mut().spawn(Personaje::de_prueba("lasse")).id();
+        // Lunes, a las siete y media de la tarde: ya no está en la grieta.
+        p.0.world_mut()
+            .resource_mut::<Juego>()
+            .partida
+            .avanzar(12.5 * 3600.0);
+        p.callar();
+        let pisa = |p: &Paseo| p.0.world().get::<Personaje>(lasse).unwrap().donde_pisa();
+        let calle = crate::valle::cargar_mapa();
+        let puerta = calle.puerta_de("casa_lasse").unwrap().clone();
+        let mirar = |p: &mut Paseo, px: (f32, f32)| {
+            let en = crate::valle::a_mundo(&p.0.world().resource::<MapaDelValle>().0, px);
+            let mut c =
+                p.0.world_mut()
+                    .query_filtered::<&mut Transform, With<crate::valle::CamaraValle>>();
+            c.single_mut(p.0.world_mut()).unwrap().translation = en.extend(0.0);
+        };
+        // Antes de entrar se le ve a la puerta de su casa.
+        mirar(&mut p, (puerta.x, puerta.y));
+        p.poner((puerta.x, puerta.y + 40.0));
+        p.pulsar(&[], 0.2);
+        assert!(pisa(&p).is_some());
+        // Dentro, con el narrador.
+        let cuarto = |p: &Paseo| {
+            let i = p.0.world().resource::<Interiores>();
+            i.cuarto("casa_lasse").unwrap().llegada
+        };
+        let llegada = cuarto(&p);
+        p.0.world_mut()
+            .resource_mut::<Hojas>()
+            .ir(INTERIORES, (llegada.0 - 40_000.0, llegada.1));
+        p.pulsar(&[], 0.2);
+        assert_eq!(p.casa().as_deref(), Some("casa_lasse"));
+        assert!(pisa(&p).is_some_and(|(x, _)| x > 40_000.0));
+        // Y al salir, se queda.
+        p.0.world_mut()
+            .resource_mut::<Hojas>()
+            .ir(VALLE, (puerta.x, puerta.y + 20.0));
+        for _ in 0..20 {
+            p.pulsar(&[], 0.1);
+            assert!(pisa(&p).is_none_or(|(x, _)| x > 40_000.0), "{:?}", pisa(&p));
+        }
+        assert_eq!((p.casa(), pisa(&p)), (None, None));
+    }
+
+    #[test]
     fn a_ninguna_escena_hay_que_ir_por_encima_de_un_tejado() {
         let hojas = Hojas::nuevas(crate::valle::cargar_mapa());
         let i = Interiores::cargar();
