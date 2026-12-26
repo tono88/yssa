@@ -4822,10 +4822,18 @@ fn pintar_interfaz(
                 s += "     B  buscar a alguien";
             }
             s += "     Esc  pausa     ?  recoger";
-            // En su renglón: la barra ya va llena.
+            let (arriba, siempre) = s.rsplit_once('\n').unwrap_or(("", &s));
+            let mut barra = en_renglones(siempre, pantalla.x);
+            // En su renglón, si la barra ya va llena.
             if tercera.se_gira() {
-                s += &format!("\n{}", crate::tercera::AYUDA);
+                barra += if barra.contains('\n') { "     " } else { "\n" };
+                barra += crate::tercera::AYUDA;
             }
+            s = if arriba.is_empty() {
+                barra
+            } else {
+                format!("{arriba}\n{barra}")
+            };
         }
         if pedida.0 != s {
             pedida.0 = s;
@@ -4885,6 +4893,25 @@ fn pintar_interfaz(
             }
         }
     }
+}
+
+/// La barra de teclas en los renglones que haga falta para que quepa en una
+/// pantalla de `ancho` px de la interfaz. Lo que ocupa cada tecla con su
+/// acción es a ojo, tirando a largo.
+fn en_renglones(barra: &str, ancho: f32) -> String {
+    let mut s = String::new();
+    let mut va = 0.0;
+    for pieza in barra.split("     ").filter(|p| !p.is_empty()) {
+        let mide = pieza.chars().count() as f32 * 6.5 + 40.0;
+        if va > 0.0 {
+            let cabe = va + mide <= ancho - 60.0;
+            s += if cabe { "     " } else { "\n" };
+            va = if cabe { va } else { 0.0 };
+        }
+        s += pieza;
+        va += mide;
+    }
+    s
 }
 
 fn mostrar_segun_vista(
@@ -5019,6 +5046,17 @@ mod tests {
         );
     }
     use yssa_core::partida::Nota;
+
+    #[test]
+    fn la_barra_de_noche_no_se_sale_de_la_pantalla() {
+        let de_dia = "WASD o flechas  caminar     E  mirar de cerca     Tab  cuaderno     T  dejar pasar el rato     B  buscar a alguien     Esc  pausa     ?  recoger";
+        assert_eq!(en_renglones(de_dia, 1280.0), de_dia);
+        let de_noche = de_dia.replace("     B", "     G  dormir hasta que vuelva la luz     B");
+        let dos = en_renglones(&de_noche, 1280.0);
+        assert_eq!(dos.lines().count(), 2, "{dos}");
+        assert_eq!(dos.replace('\n', "     "), de_noche);
+        assert_eq!(en_renglones(&de_noche, 1700.0), de_noche);
+    }
 
     #[test]
     fn la_barra_de_ayuda_separa_teclas_y_acciones() {

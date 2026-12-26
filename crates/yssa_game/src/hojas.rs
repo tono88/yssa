@@ -762,6 +762,13 @@ pub(crate) fn cambiar_de_hoja(
     mut narrador: Query<&mut Transform, With<Narrador>>,
     mut velo: Query<(&mut BackgroundColor, &mut Visibility), With<Velo>>,
 ) {
+    // La hoja en la que se está tiene que estar pintada, se haya llegado por
+    // un paso o al retomar una partida guardada en ella.
+    let actual = hojas.actual;
+    if !hojas.pintadas[actual] {
+        hojas.pintadas[actual] = true;
+        pintar(&mut commands, &assets, &hojas, actual);
+    }
     let Some(mut cambio) = hojas.cambio else {
         return;
     };
@@ -774,10 +781,6 @@ pub(crate) fn cambiar_de_hoja(
     cambio.t += paso;
     if cambio.t >= 1.0 && !cambio.hecho {
         cambio.hecho = true;
-        if !hojas.pintadas[cambio.a] {
-            hojas.pintadas[cambio.a] = true;
-            pintar(&mut commands, &assets, &hojas, cambio.a);
-        }
         // Por la puerta de una casa se sigue andando, salvo que ese andar
         // lo vuelva a meter; por un paso, no.
         let suelta = std::mem::take(&mut hojas.al_llegar_suelta);

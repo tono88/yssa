@@ -672,6 +672,16 @@ pub fn hacer_vida(
             p.motivo = None;
             continue;
         }
+        // Quien se quedó en una casa cuando el narrador salió a la calle
+        // sigue dentro, o sale por su puerta: no vuelve andando de lejos.
+        if !hojas.bajo_techo()
+            && let Some(casa) = interiores.cuarto_en(p.cuerpo.pos)
+            && let Some(puerta) = puerta_en(mapa, &relieve.0, &casa.casa)
+        {
+            p.cuerpo.asomar_por(puerta);
+            p.motivo = None;
+            p.sobremesa = 0.0;
+        }
         let habla = hablan.iter().any(|h| h == p.quien);
         p.sobremesa = if habla {
             TRAS_HABLAR
@@ -1062,6 +1072,24 @@ mod tests {
         assert!(!c.esta() && c.presencia == 0.0);
         vivir_sin_saltos(&mut c, &mapa, Meta::Estar(fuera), ventana, 4.0);
         assert_eq!((c.pos, c.presencia), (fuera, 1.0));
+    }
+
+    #[test]
+    fn quien_se_queda_en_su_casa_no_aparece_en_la_calle() {
+        let mapa = cargar_mapa();
+        let puerta = puerta_en(&mapa, &Relieve::default().0, "casa_lasse").unwrap();
+        let interiores = crate::interiores::Interiores::cargar();
+        let cuarto = interiores.cuarto("casa_lasse").unwrap();
+        let ventana = ventana_en(puerta.0, puerta.1 + 60.0);
+        // Estaba en su cuarto, con el narrador, que sale a la calle.
+        let mut c = Caminante::default();
+        c.vivir(&mapa, Meta::Estar(cuarto.llegada), None, PASEO, DT);
+        assert!(interiores.cuarto_en(c.pos).is_some() && c.esta());
+        c.asomar_por(puerta);
+        for _ in 0..200 {
+            c.vivir(&mapa, Meta::Entrar(puerta), ventana, PASEO, DT);
+            assert!(!c.esta(), "{:?}", c.pos);
+        }
     }
 
     #[test]

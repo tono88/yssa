@@ -447,22 +447,25 @@ fn mover_el_sol(
             camara.clear_color = ClearColorConfig::Custom(quiere);
         }
     }
-    if *tenido != Some(en_bytes) {
-        *tenido = Some(en_bytes);
-        let sol = luz.sol.fuerza;
-        for (mut sprite, de, de_sol, (.., propio, _)) in &mut pintados {
-            // Las capas del mapa, lo que se marca a sí mismo y los dibujos
-            // de la gente; nada más.
-            if propio.is_none() && de.is_some_and(|de| !gente.contains(de.parent())) {
-                continue;
-            }
-            let alfa = sprite.color.alpha();
-            sprite.color = if de_sol {
-                Color::srgba(sol, sol, sol, alfa)
-            } else {
-                Color::srgba(color[0], color[1], color[2], alfa)
-            };
+    let otro_color = *tenido != Some(en_bytes);
+    *tenido = Some(en_bytes);
+    let sol = luz.sol.fuerza;
+    for (mut sprite, de, de_sol, (.., propio, _)) in &mut pintados {
+        // Lo que se acaba de poner toma el color aunque la hora no cambie.
+        if !otro_color && !sprite.is_added() {
+            continue;
         }
+        // Las capas del mapa, lo que se marca a sí mismo y los dibujos
+        // de la gente; nada más.
+        if propio.is_none() && de.is_some_and(|de| !gente.contains(de.parent())) {
+            continue;
+        }
+        let alfa = sprite.color.alpha();
+        sprite.color = if de_sol {
+            Color::srgba(sol, sol, sol, alfa)
+        } else {
+            Color::srgba(color[0], color[1], color[2], alfa)
+        };
     }
     let lumbre = 0.62 * luz.noche;
     for mut ver in &mut lumbres {
