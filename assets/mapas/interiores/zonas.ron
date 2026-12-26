@@ -81,6 +81,8 @@ MapaValle(
         Zona(id: "casa_colmenera", nombre: "La casa de los escarabajos", forma: Rect(x0: 2534, y0: 1744, x1: 2842, y1: 2032), color: (210, 42, 156), nota: "por dentro"),
         Zona(id: "casa_agrimensor", nombre: "La casa del que mide lindes", forma: Rect(x0: 2854, y0: 1744, x1: 3162, y1: 2032), color: (215, 35, 165), nota: "por dentro"),
         Zona(id: "instituto_estacionamiento", nombre: "El cobertizo del Instituto", forma: Rect(x0: 902, y0: 408, x1: 1290, y1: 720), color: (220, 28, 174), nota: "por dentro"),
+        Zona(id: "archivo_tercer_sotano", nombre: "Archivo · tercer sótano", forma: Rect(x0: 792, y0: 240, x1: 912, y1: 344), color: (200, 150, 0), nota: "por dentro"),
+        Zona(id: "carpinteria_sala", nombre: "Carpintería · sala", forma: Rect(x0: 16, y0: 616, x1: 192, y1: 728), color: (200, 150, 1), nota: "por dentro"),
     ],
     rutas: [],
     puertas: [

@@ -6,6 +6,7 @@
 //! cita, relee o tiene la palabra deja su rutina y acude.
 
 use bevy::prelude::*;
+use yssa_core::casas::casa_de;
 use yssa_core::guion;
 use yssa_core::mapa::Mapa;
 use yssa_core::relieve::{Volumenes, alza_en};
@@ -36,6 +37,9 @@ const MARGEN_ARRIBA: f32 = 40.0;
 const MARGEN_ABAJO: f32 = 110.0;
 /// Entre dos personas quietas.
 const HUECO: f32 = 46.0;
+/// A qué distancia de una casa se deja de recordar quién se quedó dentro:
+/// más de lo que enseña la pantalla.
+const SE_OLVIDA: f32 = 900.0;
 /// Lo más que se arrima al narrador quien va de paso.
 const NO_SE_PISAN: f32 = 22.0;
 /// Lo que espera a que el narrador se aparte antes de pasar igual, en
@@ -344,9 +348,24 @@ pub struct Personaje {
     meta: Meta,
     /// Segundos que le quedan de compañía tras hablar.
     sobremesa: f32,
+    /// La casa en la que se quedó cuando el narrador salió de ella: mientras
+    /// su rutina lo tenga ahí y se esté cerca, no se le ve en la calle.
+    sigue_en: Option<String>,
 }
 
 impl Personaje {
+    #[cfg(test)]
+    pub(crate) fn de_prueba(quien: &'static str) -> Personaje {
+        Personaje {
+            quien,
+            cuerpo: Caminante::default(),
+            motivo: None,
+            meta: Meta::Estar((0.0, 0.0)),
+            sobremesa: 0.0,
+            sigue_en: None,
+        }
+    }
+
     /// Dónde pisa, si está en el mapa (en px del mapa).
     pub(crate) fn donde_pisa(&self) -> Option<(f32, f32)> {
         self.cuerpo.esta().then_some(self.cuerpo.pos)
@@ -584,6 +603,7 @@ fn poblar(
                     motivo: None,
                     meta: Meta::Estar((0.0, 0.0)),
                     sobremesa: 0.0,
+                    sigue_en: None,
                 },
                 crate::tercera::DePie,
                 DelMapa,
@@ -671,6 +691,24 @@ pub fn hacer_vida(
             p.motivo = None;
             continue;
         }
+        // Quien se quedó en una casa cuando el narrador salió a la calle
+        // sigue dentro, o sale por su puerta: no vuelve andando de lejos.
+        if !hojas.bajo_techo()
+            && let Some(casa) = interiores.cuarto_en(p.cuerpo.pos)
+            && let Some(puerta) = puerta_en(mapa, &relieve.0, &casa.casa)
+        {
+            p.cuerpo.asomar_por(puerta);
+            p.motivo = None;
+            p.sobremesa = 0.0;
+            p.sigue_en = Some(casa.casa.clone());
+        }
+        let puerta_de_donde_sigue = p
+            .sigue_en
+            .as_ref()
+            .and_then(|casa| puerta_en(mapa, &relieve.0, casa));
+        if hojas.bajo_techo() || puerta_de_donde_sigue.is_none_or(|q| lejos(q, aqui) > SE_OLVIDA) {
+            p.sigue_en = None;
+        }
         let habla = hablan.iter().any(|h| h == p.quien);
         p.sobremesa = if habla {
             TRAS_HABLAR
@@ -691,10 +729,16 @@ pub fn hacer_vida(
             match rutinas.0.paradero(p.quien, &partida.mundo, llave) {
                 // En la casa en la que está el narrador, se le ve dentro.
                 Some(Paradero::Zona(z) | Paradero::Dentro(z))
-                    if cuarto.is_some_and(|c| c.casa == z) =>
+                    if cuarto.is_some_and(|c| c.es_de(z)) =>
                 {
                     Motivo::EnCasa(z.to_owned())
                 }
+                // Quien estaba dentro con el narrador no sale tras él.
+                Some(Paradero::Zona(z)) if p.sigue_en.as_deref() == Some(z) => {
+                    Motivo::Dentro(z.to_owned())
+                }
+                // Lo que queda dentro de una casa no se ve desde la calle.
+                Some(Paradero::Zona(z)) if casa_de(z) != z => Motivo::Dentro(casa_de(z).to_owned()),
                 Some(Paradero::Zona(z)) => Motivo::Rutina(z.to_owned()),
                 Some(Paradero::Dentro(z)) => Motivo::Dentro(z.to_owned()),
                 None => continue,
@@ -729,13 +773,16 @@ pub fn hacer_vida(
                     Meta::Estar(p.cuerpo.pos)
                 }
                 Motivo::Habla(donde) | Motivo::Guion(donde) => estar(*donde, None),
-                Motivo::EnCasa(_) => {
+                Motivo::EnCasa(z) => {
                     let Some(c) = cuarto else { continue };
                     // Si llega con el narrador ya dentro, entra por la puerta.
                     if ventana.is_some() && !c.tiene(p.cuerpo.pos) {
                         p.cuerpo.asomar_por(c.llegada);
                     }
-                    Meta::Estar(c.sitio_de(p.quien, &los_demas))
+                    Meta::Estar(
+                        c.sitio_del_anexo(z)
+                            .unwrap_or_else(|| c.sitio_de(p.quien, &los_demas)),
+                    )
                 }
                 // Bajo techo, lo demás queda fuera: quien estaba en el
                 // cuarto se va por la puerta, y los otros no se ven.
@@ -1056,6 +1103,24 @@ mod tests {
         assert!(!c.esta() && c.presencia == 0.0);
         vivir_sin_saltos(&mut c, &mapa, Meta::Estar(fuera), ventana, 4.0);
         assert_eq!((c.pos, c.presencia), (fuera, 1.0));
+    }
+
+    #[test]
+    fn quien_se_queda_en_su_casa_no_aparece_en_la_calle() {
+        let mapa = cargar_mapa();
+        let puerta = puerta_en(&mapa, &Relieve::default().0, "casa_lasse").unwrap();
+        let interiores = crate::interiores::Interiores::cargar();
+        let cuarto = interiores.cuarto("casa_lasse").unwrap();
+        let ventana = ventana_en(puerta.0, puerta.1 + 60.0);
+        // Estaba en su cuarto, con el narrador, que sale a la calle.
+        let mut c = Caminante::default();
+        c.vivir(&mapa, Meta::Estar(cuarto.llegada), None, PASEO, DT);
+        assert!(interiores.cuarto_en(c.pos).is_some() && c.esta());
+        c.asomar_por(puerta);
+        for _ in 0..200 {
+            c.vivir(&mapa, Meta::Entrar(puerta), ventana, PASEO, DT);
+            assert!(!c.esta(), "{:?}", c.pos);
+        }
     }
 
     #[test]
