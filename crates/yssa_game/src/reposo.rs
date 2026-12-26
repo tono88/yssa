@@ -9,7 +9,7 @@
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use std::collections::HashMap;
-use yssa_core::reposo::{Animador, Hoja, Reposo};
+use yssa_core::reposo::{Anim, Animador, Hoja, Reposo};
 
 /// Desde dónde se ve a quien reposa.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -101,6 +101,14 @@ const HOJAS: [(&str, &str); 10] = [
     ),
 ];
 
+/// Los gestos que el narrador hace cuando se los piden (`ademanes`).
+const GESTOS_DEL_NARRADOR: &str =
+    include_str!("../../../assets/arte/personajes/narrador/gestos/gestos.ron");
+const CARPETA_DE_GESTOS: &str = "arte/personajes/narrador/gestos";
+
+/// Los que buscan antes de llegar: la mano toca más tarde.
+const TARDAN_MAS: [&str; 2] = ["accionar", "abrir_puerta"];
+
 /// Las hojas de reposo de todo el elenco que las tiene.
 #[derive(Resource)]
 pub struct Reposos {
@@ -121,6 +129,14 @@ impl Default for Reposos {
                 }
             }
         }
+        let gestos = Reposo::leer(GESTOS_DEL_NARRADOR)
+            .unwrap_or_else(|e| panic!("gestos del narrador: {e}"));
+        for a in gestos.anims {
+            let vista = Vista::TODAS.into_iter().find(|v| v.nombre() == a.vista);
+            if let Some(hoja) = vista.and_then(|v| hojas.get_mut(&("narrador", v))) {
+                hoja.a_pedido.push(a);
+            }
+        }
         Reposos {
             hojas,
             cuenta: 0,
@@ -136,6 +152,30 @@ impl Reposos {
             .iter()
             .find(|((q, v), _)| *q == quien && *v == vista)
             .map(|((q, _), h)| (*q, h))
+    }
+
+    /// Cuándo llega la mano y cuánto dura un gesto del narrador, si está
+    /// dibujado en todas las vistas.
+    pub(crate) fn cuanto_dura_el_gesto(&self, nombre: &str) -> Option<(f32, f32)> {
+        let mut tiempos = None;
+        for vista in Vista::TODAS {
+            let hoja = self.hojas.get(&("narrador", vista))?;
+            let a = hoja.tira(hoja.puesto(nombre)?);
+            let cuadro = if TARDAN_MAS.contains(&nombre) { 4 } else { 2 };
+            let toca = a.dur.iter().take(cuadro).sum();
+            tiempos = Some((toca, a.dur.iter().sum()));
+        }
+        tiempos
+    }
+
+    /// Dónde tiene la mano en un gesto, desde los pies, en px del mapa (x a
+    /// la derecha, y hacia arriba).
+    pub(crate) fn mano(&self, direccion: usize, nombre: &str, t: f32) -> Option<Vec2> {
+        let hoja = self
+            .hojas
+            .get(&("narrador", *Vista::DEL_MAPA.get(direccion)?))?;
+        let (x, y) = hoja.tira(hoja.puesto(nombre)?).mano_en(t)?;
+        Some(Vec2::new(x, y) * ESCALA_CENITAL)
     }
 
     /// ¿Se pidió todo quieto (`?reposo=0`)?
@@ -188,8 +228,15 @@ impl Reposos {
     ) -> (Sprite, Anchor, EnReposo) {
         self.cuenta += 1;
         let hoja = &self.hojas[&(quien, vista)];
-        let tiras = (0..=hoja.gestos.len())
-            .map(|i| assets.load(format!("{carpeta}/{}", hoja.tira(i).archivo)))
+        let tiras = (0..hoja.cuantas())
+            .map(|i| {
+                let carpeta = if i > hoja.gestos.len() {
+                    CARPETA_DE_GESTOS
+                } else {
+                    carpeta
+                };
+                assets.load(format!("{carpeta}/{}", hoja.tira(i).archivo))
+            })
             .collect::<Vec<Handle<Image>>>();
         let animador = Animador::nuevo(self.cuenta, hoja);
         let (tira, cuadro) = if self.quieto {
@@ -203,7 +250,7 @@ impl Reposos {
                 rect: Some(recorte(hoja, tira, cuadro)),
                 ..default()
             },
-            ancla(hoja),
+            ancla(&hoja.base),
             EnReposo {
                 quien,
                 vista,
@@ -224,8 +271,7 @@ fn recorte(hoja: &Hoja, tira: usize, cuadro: usize) -> Rect {
 }
 
 /// Los pies del dibujo, como ancla del sprite (centro = 0, y hacia arriba).
-fn ancla(hoja: &Hoja) -> Anchor {
-    let a = &hoja.base;
+fn ancla(a: &Anim) -> Anchor {
     Anchor(Vec2::new(
         a.ancla.0 as f32 / a.ancho as f32 - 0.5,
         0.5 - a.ancla.1 as f32 / a.alto as f32,
@@ -275,20 +321,22 @@ fn animar(
     time: Res<Time>,
     movimiento: Res<crate::interfaz::Movimiento>,
     mut reposos: ResMut<Reposos>,
-    mut gente: Query<(&mut EnReposo, &mut Sprite, &ViewVisibility)>,
+    ademan: Res<crate::ademanes::Ademan>,
+    mut gente: Query<(&mut EnReposo, &mut Sprite, &mut Anchor, &ViewVisibility)>,
 ) {
     // «Reducir movimiento» se puede cambiar en la pausa: al ponerla, todos
     // vuelven al primer cuadro de su postura y se quedan en él.
     if reposos.quieto != movimiento.reducido {
         reposos.quieto = movimiento.reducido;
         if reposos.quieto {
-            for (mut r, mut sprite, _) in &mut gente {
+            for (mut r, mut sprite, mut pies, _) in &mut gente {
                 let Some(hoja) = reposos.hojas.get(&(r.quien, r.vista)) else {
                     continue;
                 };
                 if r.puesto != (0, 0) {
                     sprite.image = r.tiras[0].clone();
                     sprite.rect = Some(recorte(hoja, 0, 0));
+                    *pies = ancla(&hoja.base);
                     r.puesto = (0, 0);
                 }
             }
@@ -298,10 +346,13 @@ fn animar(
         return;
     }
     let dt = time.delta_secs().min(0.25);
-    for (mut r, mut sprite, visible) in &mut gente {
+    for (mut r, mut sprite, mut pies, visible) in &mut gente {
+        // Al narrador le pueden pedir un gesto en cualquier momento, y
+        // entonces su dibujo aparece ya haciéndolo.
+        let pedido = ademan.a_la_vista().filter(|_| r.quien == "narrador");
         // Lo que no cae en cuadro no se anima: ni cuesta ni gasta sus
         // gestos (es lo que la cámara vio en el cuadro anterior).
-        if !visible.get() {
+        if !visible.get() && pedido.is_none() {
             continue;
         }
         let Some(hoja) = reposos.hojas.get(&(r.quien, r.vista)) else {
@@ -311,11 +362,22 @@ fn animar(
         if let Some(g) = r.pide.take() {
             r.animador.hacer(hoja, Some(g));
         }
-        r.animador.avanzar(hoja, dt);
-        let toca = r.animador.cuadro(hoja);
+        let pedido = pedido.and_then(|(g, t)| {
+            let i = hoja.puesto(g)?;
+            Some((i, hoja.tira(i).fotograma(t)))
+        });
+        let toca = if let Some(cuadro) = pedido {
+            r.animador.descansar();
+            cuadro
+        } else {
+            r.animador.avanzar(hoja, dt);
+            r.animador.cuadro(hoja)
+        };
         if toca != r.puesto {
             if toca.0 != r.puesto.0 {
                 sprite.image = r.tiras[toca.0].clone();
+                // Cada tira tiene su ancho: los pies no se mueven.
+                *pies = ancla(hoja.tira(toca.0));
             }
             sprite.rect = Some(recorte(hoja, toca.0, toca.1));
             r.puesto = toca;
@@ -384,10 +446,10 @@ mod tests {
     fn el_ancla_son_los_pies_y_el_recorte_un_fotograma() {
         let r = Reposos::default();
         let (_, hoja) = r.hoja("narrador", Vista::Perfil).unwrap();
-        // Pies en (33, 255) de un cuadro de 66×259.
-        let a = ancla(hoja);
-        assert!(a.0.x.abs() < 0.01 && (a.0.y + 0.4846).abs() < 0.01, "{a:?}");
-        assert_eq!(recorte(hoja, 0, 2), Rect::new(132.0, 0.0, 198.0, 259.0));
+        // Pies en (35, 257) de un cuadro de 71×262 (la tira a crayón).
+        let a = ancla(&hoja.base);
+        assert!(a.0.x.abs() < 0.01 && (a.0.y + 0.4809).abs() < 0.01, "{a:?}");
+        assert_eq!(recorte(hoja, 0, 2), Rect::new(142.0, 0.0, 213.0, 262.0));
     }
 
     #[test]

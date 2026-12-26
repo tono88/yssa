@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// Hora del día en el Valle: (hora, minuto).
 pub type Hora = (u8, u8);
@@ -60,7 +60,7 @@ pub struct Enlace {
 }
 
 /// Por qué no encajan dos fichas, en orden de prioridad.
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub enum TipoFallo {
     YaAtadas,
     CaboComun,
@@ -126,7 +126,7 @@ pub enum Actividad {
     Pagar,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Dia {
     Lunes,
     Martes,
@@ -178,6 +178,84 @@ pub struct Linea {
     #[serde(default)]
     pub acotacion: Option<String>,
     pub fuente: Fuente,
+}
+
+/// Señas de que una frase de una acotación le habla a quien hace el juego
+/// (la cámara, la interfaz, el jugador) y no cuenta lo que se ve en el mundo.
+const DE_DIRECCION: [&str; 32] = [
+    "jugador",
+    "vista 3d",
+    " 2d",
+    "cámara a ",
+    "la cámara queda",
+    "la cámara sube",
+    "la cámara sale",
+    "la cámara se ",
+    "la cámara colapsa",
+    "la cámara empieza",
+    "momento de cámara",
+    "la interfaz",
+    "el juego",
+    "en pantalla",
+    "dos controles",
+    "contador discreto",
+    "el mapa",
+    "del mapa",
+    "el narrador se ve y se mueve",
+    "el narrador sigue igual",
+    "vista de irene",
+    "reloj de la sala",
+    "la misma toma",
+    "fantasmas cerca",
+    // Lo que se anota de un final para quien lo escribe.
+    "final «",
+    "la cinta existe;",
+    "no hay derrota total",
+    "después se ofrece",
+    // Cuándo vale una línea lo decide el guion, no quien la lee.
+    "solo si ",
+    "si joel ya lo sabía",
+    "la promesa sigue en pie",
+    "se ve al narrador como",
+];
+
+/// Lo que en una frase que sí se lee sobra para quien juega.
+const SOBRA: [(&str, &str); 3] = [
+    // Que sea la última imagen lo sabe quien la pone, no quien la ve.
+    ("Última imagen: ", ""),
+    ("Insectos lejos: ", ""),
+    (", fuera del encuadre", ""),
+];
+
+impl Linea {
+    /// Lo que de la acotación se puede leer como texto de ambiente: las
+    /// frases que cuentan lo que se ve. Las que dirigen la cámara, la
+    /// interfaz o al jugador son para quien hace el juego y no se enseñan.
+    /// El guion no se toca: aquí solo se decide qué se escribe en pantalla.
+    pub fn ambiente(&self) -> Option<String> {
+        let acotacion = self.acotacion.as_deref()?;
+        let mut se_ve = String::new();
+        // Una cita puede traer puntos dentro: mientras no se cierra, lo que
+        // sigue corre la suerte de la frase que la abrió.
+        let (mut abiertas, mut callada) = (0, false);
+        for frase in acotacion.split_inclusive(". ") {
+            if abiertas == 0 {
+                let f = frase.to_lowercase();
+                callada = f.contains('`') || DE_DIRECCION.iter().any(|d| f.contains(d));
+            }
+            abiertas += frase.matches('«').count() as i32 - frase.matches('»').count() as i32;
+            if !callada {
+                se_ve += frase;
+            }
+        }
+        for (sobra, queda) in SOBRA {
+            se_ve = se_ve.replace(sobra, queda);
+        }
+        let se_ve = se_ve.trim();
+        let mut letras = se_ve.chars();
+        let primera = letras.next()?;
+        Some(primera.to_uppercase().chain(letras).collect())
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -298,7 +376,7 @@ pub fn leer(texto: &str) -> Result<Guion, ron::error::SpannedError> {
 }
 
 /// El instante del Valle dentro de un círculo.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Instante {
     /// Semana contada desde el inicio del círculo.
     pub semana: u32,
@@ -322,7 +400,10 @@ impl Instante {
 }
 
 /// Lo que el juego sabe del jugador para evaluar una condición.
-#[derive(Debug, Clone, Default)]
+/// Va tal cual en la partida guardada: un campo nuevo que falte en una
+/// partida vieja toma su valor de fábrica.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Mundo {
     pub instante: Option<Instante>,
     pub zona: Option<String>,
@@ -398,6 +479,16 @@ impl Cond {
         }
     }
 
+    /// A quiénes pide tener cerca esta condición.
+    pub fn pide_cerca(&self) -> Vec<&str> {
+        match self {
+            Cond::Cerca(q) => vec![q],
+            Cond::Todas(v) => v.iter().flat_map(Cond::pide_cerca).collect(),
+            Cond::Cuando(c) => c.pide_cerca(),
+            _ => Vec::new(),
+        }
+    }
+
     /// La zona que pide esta condición, si pide alguna (la primera que nombre).
     pub fn zona_pedida(&self) -> Option<&str> {
         match self {
@@ -409,7 +500,69 @@ impl Cond {
     }
 }
 
+/// El último círculo en que se puede ir a ver a la gente del Valle de siempre.
+const ULTIMO_CON_EL_VALLE_VIVO: u8 = 2;
+
 impl Guion {
+    /// Lo que se trae del círculo anterior al empezar este: las fichas que
+    /// ya están en el cuaderno, para seguir atándolas con lo nuevo, y lo
+    /// que hace falta para releerlas. Las escenas y las citas de entonces
+    /// se quedan en su círculo, menos las que enseñan un saber que aún no se
+    /// tiene y que aquí nadie más enseña: sin ellas, una puerta que lo pida
+    /// quedaría cerrada para siempre. Eso acaba al entrar en la cápsula: desde
+    /// ahí no se llega a esa gente, y al volver han pasado doscientos veinte años.
+    pub fn heredar(&mut self, anterior: &Guion, mundo: &Mundo) {
+        let ganadas: Vec<Ficha> = anterior
+            .fichas
+            .iter()
+            .filter(|f| mundo.fichas.contains(&f.id))
+            .filter(|f| self.fichas.iter().all(|mia| mia.id != f.id))
+            .cloned()
+            .collect();
+        self.fichas.splice(0..0, ganadas);
+        for e in &anterior.enlaces {
+            if self.enlace(&e.a, &e.b).is_none() {
+                self.enlaces.push(e.clone());
+            }
+        }
+        for r in &anterior.relecturas {
+            let pendiente = mundo.fichas.contains(&r.ficha) && !mundo.hechos.contains(&r.id);
+            if pendiente && self.relecturas.iter().all(|mia| mia.id != r.id) {
+                self.relecturas.push(r.clone());
+            }
+        }
+        let ensena = |e: &Efecto| match e {
+            Efecto::DarHabilidad(h) => Some(h.clone()),
+            _ => None,
+        };
+        let aqui: Vec<String> = (self.escenas.iter().flat_map(|e| &e.efectos))
+            .chain(self.descubrimientos.iter().flat_map(|d| &d.efectos))
+            .filter_map(ensena)
+            .collect();
+        let falta = |efectos: &[Efecto]| {
+            efectos
+                .iter()
+                .filter_map(ensena)
+                .any(|h| !mundo.habilidades.contains(&h) && !aqui.contains(&h))
+                && self.circulo <= ULTIMO_CON_EL_VALLE_VIVO
+        };
+        for e in anterior.escenas.iter().filter(|e| falta(&e.efectos)) {
+            if self.escenas.iter().all(|mia| mia.id != e.id) {
+                self.escenas.push(e.clone());
+            }
+        }
+        for d in anterior.descubrimientos.iter() {
+            if falta(&d.efectos) && self.descubrimientos.iter().all(|mia| mia.id != d.id) {
+                self.descubrimientos.push(d.clone());
+            }
+        }
+        for l in &anterior.no_es_para_mi {
+            if self.no_es_para_mi.iter().all(|mia| mia.quien != l.quien) {
+                self.no_es_para_mi.push(l.clone());
+            }
+        }
+    }
+
     /// Las fichas que entran al cuaderno a lápiz: las de literatura.
     pub fn de_literatura(&self) -> impl Iterator<Item = &str> {
         self.fichas
@@ -526,6 +679,47 @@ impl Cond {
             Cond::Cuando(c) => c.se_cumple(mundo, llave),
             Cond::Quieto { segundos } => mundo.quieto_segundos >= *segundos as f32,
             Cond::Todas(cs) => cs.iter().all(|c| c.se_cumple(mundo, llave)),
+        }
+    }
+}
+
+impl Cond {
+    /// Si pedía un día de una semana que ya pasó, pide ese mismo día de
+    /// cualquier semana.
+    fn que_vuelva(&mut self, ahora: u32) {
+        match self {
+            Cond::Momento {
+                semana,
+                dia,
+                desde,
+                hasta,
+            } if *semana < ahora => {
+                *self = Cond::CadaSemana {
+                    dia: *dia,
+                    desde: *desde,
+                    hasta: *hasta,
+                };
+            }
+            Cond::Todas(cs) => cs.iter_mut().for_each(|c| c.que_vuelva(ahora)),
+            _ => {}
+        }
+    }
+}
+
+impl Guion {
+    /// Quien se pierde un día no se queda sin círculo: la escena que da una
+    /// ficha de la llave y solo pasaba un día vuelve a pasar cada semana
+    /// hasta que se ve. Lo que no abre nada se pierde, como siempre.
+    pub(crate) fn que_vuelva_lo_que_abre(&mut self, mundo: &Mundo, semana: u32) {
+        let llave = &self.llave;
+        let abre = |e: &Efecto| {
+            matches!(e, Efecto::DarFicha(f) if !mundo.fichas.contains(f)
+                && (llave.fichas_valle.contains(f) || llave.fichas_sala.contains(f)))
+        };
+        for e in &mut self.escenas {
+            if !mundo.hechos.contains(&e.id) && e.efectos.iter().any(abre) {
+                e.cuando.que_vuelva(semana);
+            }
         }
     }
 }
@@ -753,6 +947,82 @@ fn registrar<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn con_acotacion(a: &str) -> Linea {
+        Linea {
+            quien: "narrador".into(),
+            texto: "…".into(),
+            acotacion: Some(a.into()),
+            fuente: Fuente::Nuevo,
+        }
+    }
+
+    #[test]
+    fn de_la_acotacion_se_lee_lo_que_se_ve_y_no_la_direccion() {
+        // Lo que cuenta el mundo se lee entero.
+        assert_eq!(
+            con_acotacion("Tiende el cordel.").ambiente().as_deref(),
+            Some("Tiende el cordel.")
+        );
+        // De una acotación mixta queda lo que se ve.
+        assert_eq!(
+            con_acotacion("Solo se oye el tic. La cámara empieza a subir.")
+                .ambiente()
+                .as_deref(),
+            Some("Solo se oye el tic.")
+        );
+        assert_eq!(
+            con_acotacion("El nudo lo hace Elin. El jugador solo mira.")
+                .ambiente()
+                .as_deref(),
+            Some("El nudo lo hace Elin.")
+        );
+        // La que solo dirige no se enseña.
+        assert_eq!(
+            con_acotacion(
+                "La cámara queda libre dentro de la sala. El narrador sigue igual, sentado, con el reloj en la mano."
+            )
+            .ambiente(),
+            None
+        );
+        // De un final se lee lo que se ve, no lo que se anota de él.
+        assert_eq!(
+            con_acotacion("La Cinta existe; Ada se queda sin planos. Última imagen: una mujer mayor, en el taller.")
+                .ambiente()
+                .as_deref(),
+            Some("Una mujer mayor, en el taller.")
+        );
+        // Una cámara que está en el mundo sí se cuenta.
+        assert!(
+            con_acotacion("Tres de la madrugada. Cámara térmica.")
+                .ambiente()
+                .is_some_and(|a| a.contains("Cámara térmica"))
+        );
+        // Sin acotación no hay nada que leer.
+        let mut sin = con_acotacion("x");
+        sin.acotacion = None;
+        assert_eq!(sin.ambiente(), None);
+        // Una cita con puntos dentro no se queda a medias.
+        assert_eq!(
+            con_acotacion(
+                "Final «Uno». Después se ofrece otro, con la frase: «Vuelve. Pero no tú»."
+            )
+            .ambiente(),
+            None
+        );
+        assert_eq!(
+            con_acotacion("Señala hacia arriba, fuera del encuadre.")
+                .ambiente()
+                .as_deref(),
+            Some("Señala hacia arriba.")
+        );
+        assert_eq!(
+            con_acotacion("Insectos lejos: en la pared, el Valle es un enjambre.")
+                .ambiente()
+                .as_deref(),
+            Some("En la pared, el Valle es un enjambre.")
+        );
+    }
 
     const MUESTRA: &str = r#"
     Guion(

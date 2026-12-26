@@ -22,11 +22,16 @@ pub struct Reloj {
 
 fn pausa(
     pulsadas: Res<crate::teclas::Pulsadas>,
-    perfil: Res<crate::grieta::Perfil>,
+    vista: Res<crate::valle::Vista>,
     mut reloj: ResMut<Reloj>,
 ) {
-    // De perfil, la barra espaciadora es saltar.
-    if pulsadas.una(KeyCode::Space) && !perfil.activo {
+    // Solo al mirar por el visor, donde se anuncia. En el mapa paraba el
+    // Valle sin que nada lo dijera, y seguía parado al volver de mirar.
+    if *vista != crate::valle::Vista::Acoplado {
+        if reloj.en_pausa {
+            reloj.en_pausa = false;
+        }
+    } else if pulsadas.una(KeyCode::Space) {
         reloj.en_pausa = !reloj.en_pausa;
     }
 }

@@ -185,8 +185,57 @@ pub struct Escenario {
     /// puesto en `nivel.puentes`) y las dos mitades que quedan colgando.
     #[serde(default)]
     pub rota: Option<Rota>,
+    /// Argollas donde se puede tender una cuerda propia: desde entonces
+    /// queda ahí y ahorra la vuelta.
+    #[serde(default)]
+    pub argollas: Vec<Argolla>,
+    /// Pasos a otra región de perfil.
+    #[serde(default)]
+    pub pasos: Vec<Pasadizo>,
+    /// Otras salidas al mapa, que se abren desde dentro.
+    #[serde(default)]
+    pub salidas: Vec<Salida>,
     pub nivel: Nivel,
 }
+
+/// Una argolla clavada en lo alto. La cuerda se echa desde abajo, que es
+/// adonde se llega dando la vuelta.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Argolla {
+    pub id: String,
+    pub x: f32,
+    pub abajo: f32,
+    pub arriba: f32,
+}
+
+/// Un paso entre dos regiones de perfil. Cada región escribe su extremo,
+/// con el mismo `id`; `abre` dice desde qué lado se puede abrir la primera
+/// vez.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Pasadizo {
+    pub id: String,
+    /// Los pies de quien está delante.
+    pub sitio: (f32, f32),
+    /// La región a la que lleva y dónde se aparece en ella.
+    pub a: String,
+    pub llega: (f32, f32),
+    #[serde(default)]
+    pub abre: bool,
+    pub nombre: String,
+}
+
+/// Una salida al mapa que solo se abre desde dentro: después, también se
+/// entra por ella.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Salida {
+    pub id: String,
+    pub sitio: (f32, f32),
+    pub en_el_mapa: (f32, f32),
+    pub nombre: String,
+}
+
+/// A qué distancia se alcanza una argolla, un paso o una salida.
+const CERCA_DE_UN_ATAJO: f32 = 26.0;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Rota {
@@ -278,6 +327,39 @@ impl Escenario {
     }
 
     /// El secreto que el cuerpo tiene delante, si está de pie junto a uno.
+    fn junto_a(&self, c: &Cuerpo, (x, y): (f32, f32)) -> bool {
+        c.en_suelo && (c.x - x).abs() <= CERCA_DE_UN_ATAJO && (c.y - y).abs() <= 12.0
+    }
+
+    /// La argolla bajo la que se está, de pie: desde ahí se echa la cuerda.
+    pub fn argolla_a_mano(&self, c: &Cuerpo) -> Option<&Argolla> {
+        self.argollas
+            .iter()
+            .find(|a| self.junto_a(c, (a.x, a.abajo)))
+    }
+
+    pub fn pasadizo_a_mano(&self, c: &Cuerpo) -> Option<&Pasadizo> {
+        self.pasos.iter().find(|p| self.junto_a(c, p.sitio))
+    }
+
+    pub fn salida_a_mano(&self, c: &Cuerpo) -> Option<&Salida> {
+        self.salidas.iter().find(|s| self.junto_a(c, s.sitio))
+    }
+
+    /// Las cuerdas que el narrador ha tendido aquí, según diga `tendida`.
+    pub fn tendidas(&self, tendida: &dyn Fn(&str) -> bool) -> Vec<Cuerda> {
+        self.argollas
+            .iter()
+            .filter(|a| tendida(&a.id))
+            .map(|a| Cuerda {
+                x: a.x,
+                abajo: a.abajo,
+                arriba: a.arriba,
+                oficio: false,
+            })
+            .collect()
+    }
+
     pub fn secreto_a_mano(&self, c: &Cuerpo) -> Option<&Secreto> {
         self.secretos.iter().find(|s| {
             c.en_suelo
@@ -330,10 +412,26 @@ pub struct Andar {
     pub caida_maxima: f32,
     /// Segundos tras dejar un borde en los que aún se puede saltar.
     pub gracia: f32,
+    /// Segundos que se recuerda un salto pedido antes de tocar suelo: quien
+    /// pulsa un pelo antes de caer salta igual, en cuanto pisa.
+    pub memoria: f32,
     /// Tamaño del cuerpo (los pies en el centro de la base).
     pub ancho: f32,
     pub alto: f32,
+    /// Cuánto tarda en coger y soltar el paso, en px/s². Cero: al instante.
+    pub empuje: f32,
 }
+
+/// La zancada va a tantas veces el paso, durante tanto, y pide un respiro.
+pub const ZANCADA: f32 = 2.6;
+pub const ZANCADA_S: f32 = 0.17;
+const RESPIRO_DE_ZANCADA: f32 = 0.45;
+/// Tras tocar la pared, cuánto se puede tardar en apoyarse en ella.
+const PARED_RECIENTE: f32 = 0.12;
+/// Tras apoyarse, cuánto se va sin mando, para despegarse de la roca.
+const SIN_MANDO: f32 = 0.16;
+/// Quien suelta el salto pronto sube menos: se queda con esta parte.
+const SALTO_CORTO: f32 = 0.5;
 
 impl Default for Andar {
     fn default() -> Self {
@@ -344,8 +442,10 @@ impl Default for Andar {
             trepar: 130.0,
             caida_maxima: 900.0,
             gracia: 0.1,
+            memoria: 0.14,
             ancho: 22.0,
             alto: 52.0,
+            empuje: 0.0,
         }
     }
 }
@@ -371,6 +471,14 @@ pub struct Mando {
     pub alto: f32,
     /// Acaba de pulsar saltar.
     pub saltar: bool,
+    /// Ya no mantiene el salto: si aún sube, sube menos.
+    pub suelta: bool,
+    /// Acaba de pedir una zancada.
+    pub zancada: bool,
+    /// Lo que el narrador ha aprendido: la zancada (de andar el lindero) y
+    /// el apoyo en la pared (de Joel).
+    pub sabe_zancada: bool,
+    pub sabe_apoyo: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -384,6 +492,26 @@ pub struct Cuerpo {
     pub en_cuerda: bool,
     /// Segundos desde que dejó de pisar.
     pub en_el_aire: f32,
+    /// Lo que queda por recordar de un salto pedido en el aire.
+    pub salto_pedido: f32,
+    /// Hacia dónde mira: -1 o 1 (0 hasta que se mueve: vale por derecha).
+    pub mira: f32,
+    /// Lo que queda de la zancada en curso y hacia dónde va.
+    pub zancada_s: f32,
+    pub zancada_lado: f32,
+    /// Lo que falta para poder dar otra.
+    pub zancada_espera: f32,
+    /// Ya dio la zancada de este salto: hasta pisar no hay otra.
+    pub zancada_en_el_aire: bool,
+    /// La última pared que tocó de lado (-1 a su izquierda, 1 a su derecha)
+    /// y hace cuánto.
+    pub pared: f32,
+    pub pared_s: f32,
+    /// La pared en la que se apoyó por última vez: no vale dos veces
+    /// seguidas la misma, hay que pisar o cambiar de pared.
+    pub apoyo_de: f32,
+    /// Lo que queda sin mando tras apoyarse.
+    pub sin_mando: f32,
 }
 
 impl Cuerpo {
@@ -427,8 +555,10 @@ impl Nivel {
         let mut mando = mando;
         for _ in 0..pasos {
             self.paso(cuerpo, mando, a, h);
-            // El salto es una pulsación: solo cuenta en el primer paso.
+            // El salto y la zancada son pulsaciones: solo cuentan en el
+            // primer paso.
             mando.saltar = false;
+            mando.zancada = false;
         }
     }
 
@@ -472,10 +602,15 @@ impl Nivel {
             let de_lado = !quiere && mando.lado.abs() > 0.3;
             if (c.en_cuerda || quiere) && !al_pie && !en_la_cima && !de_lado {
                 if mando.saltar {
+                    c.salto_pedido = 0.0;
                     c.en_cuerda = false;
                     c.vy = a.salto * 0.7;
                 } else {
                     c.en_cuerda = true;
+                    c.salto_pedido = 0.0;
+                    c.zancada_s = 0.0;
+                    c.zancada_en_el_aire = false;
+                    c.apoyo_de = 0.0;
                     c.x = cuerda.x;
                     c.vx = 0.0;
                     c.vy = 0.0;
@@ -494,14 +629,92 @@ impl Nivel {
             self.sacar_de_la_roca(c, a);
         }
 
-        c.vx = mando.lado.clamp(-1.0, 1.0) * a.velocidad;
-        if mando.saltar && (c.en_suelo || c.en_el_aire <= a.gracia) && c.vy <= 0.0 {
+        let lado = mando.lado.clamp(-1.0, 1.0);
+        if lado != 0.0 {
+            c.mira = lado.signum();
+        }
+        c.zancada_espera = (c.zancada_espera - h).max(0.0);
+        c.pared_s += h;
+        if mando.zancada
+            && mando.sabe_zancada
+            && c.zancada_espera <= 0.0
+            && (c.en_suelo || !c.zancada_en_el_aire)
+        {
+            c.zancada_s = ZANCADA_S;
+            c.zancada_lado = if c.mira < 0.0 { -1.0 } else { 1.0 };
+            c.zancada_espera = RESPIRO_DE_ZANCADA;
+            c.zancada_en_el_aire = !c.en_suelo;
+        }
+        let en_zancada = c.zancada_s > 0.0;
+        if en_zancada {
+            // La zancada va recta: ni cae ni sube mientras dura.
+            c.zancada_s -= h;
+            c.vx = c.zancada_lado * a.velocidad * ZANCADA;
+            c.vy = c.vy.min(0.0).max(-a.gravedad * h);
+            if c.zancada_s <= 0.0 {
+                c.vx = c.zancada_lado * a.velocidad;
+            }
+        } else {
+            let quiere = lado * a.velocidad;
+            c.sin_mando = (c.sin_mando - h).max(0.0);
+            if c.sin_mando > 0.0 {
+                // Recién apoyado en la pared, el cuerpo va a donde iba.
+            } else if a.empuje <= 0.0 {
+                c.vx = quiere;
+            } else {
+                // En el aire se gobierna algo menos que pisando.
+                let ritmo = a.empuje * if c.en_suelo { 1.0 } else { 0.7 } * h;
+                c.vx += (quiere - c.vx).clamp(-ritmo, ritmo);
+            }
+        }
+        // Apoyo en la pared: en el aire, pegado a la roca, un pie contra
+        // ella y arriba. No vale dos veces seguidas la misma pared.
+        if mando.saltar
+            && mando.sabe_apoyo
+            && !c.en_suelo
+            && c.en_el_aire > a.gracia
+            && c.pared_s <= PARED_RECIENTE
+            && c.pared != 0.0
+            && c.apoyo_de != c.pared
+        {
+            c.apoyo_de = c.pared;
+            c.vy = a.salto * 0.92;
+            c.vx = -c.pared * a.velocidad * 1.1;
+            c.mira = -c.pared;
+            c.sin_mando = SIN_MANDO;
+            c.zancada_s = 0.0;
+            c.salto_pedido = 0.0;
+            c.en_el_aire = a.gracia + 1.0;
+        } else {
+            self.saltar_si_toca(c, mando, a, h);
+        }
+        if mando.suelta && !en_zancada && c.vy > a.salto * SALTO_CORTO && c.sin_mando <= 0.0 {
+            c.vy = a.salto * SALTO_CORTO;
+        }
+        if !en_zancada {
+            c.vy = (c.vy - a.gravedad * h).max(-a.caida_maxima);
+        }
+        self.mover_y_chocar(c, mando, a, h);
+    }
+
+    fn saltar_si_toca(&self, c: &mut Cuerpo, mando: Mando, a: &Andar, h: f32) {
+        c.salto_pedido = if mando.saltar {
+            a.memoria
+        } else {
+            (c.salto_pedido - h).max(0.0)
+        };
+        let pide = mando.saltar || c.salto_pedido > 0.0;
+        if pide && (c.en_suelo || c.en_el_aire <= a.gracia) && c.vy <= 0.0 {
+            // Una pulsación, un salto.
+            c.salto_pedido = 0.0;
             c.vy = a.salto;
             c.en_suelo = false;
             c.en_el_aire = a.gracia + 1.0;
+            c.zancada_s = 0.0;
         }
-        c.vy = (c.vy - a.gravedad * h).max(-a.caida_maxima);
+    }
 
+    fn mover_y_chocar(&self, c: &mut Cuerpo, mando: Mando, a: &Andar, h: f32) {
         // Primero de lado: la roca frena.
         c.x += c.vx * h;
         let caja = c.caja(a);
@@ -520,11 +733,15 @@ impl Nivel {
                 let por_la_izquierda = caja.derecha() - m.x;
                 let por_la_derecha = m.derecha() - caja.x;
                 c.x = if por_la_izquierda < por_la_derecha {
+                    c.pared = 1.0;
                     m.x - a.ancho / 2.0
                 } else {
+                    c.pared = -1.0;
                     m.derecha() + a.ancho / 2.0
                 };
+                c.pared_s = 0.0;
                 c.vx = 0.0;
+                c.zancada_s = 0.0;
             }
         }
 
@@ -575,6 +792,10 @@ impl Nivel {
         }
         c.en_suelo = pisa;
         c.en_el_aire = if pisa { 0.0 } else { c.en_el_aire + h };
+        if pisa {
+            c.zancada_en_el_aire = false;
+            c.apoyo_de = 0.0;
+        }
     }
 }
 
@@ -599,7 +820,17 @@ mod tests {
         for (veces, lado, alto, saltar) in pasos {
             for _ in 0..veces {
                 let antes = c;
-                n.avanzar(&mut c, Mando { lado, alto, saltar }, &e.andar, 1.0 / 60.0);
+                n.avanzar(
+                    &mut c,
+                    Mando {
+                        lado,
+                        alto,
+                        saltar,
+                        ..Default::default()
+                    },
+                    &e.andar,
+                    1.0 / 60.0,
+                );
                 assert!(
                     (c.x - antes.x).abs() < 30.0 && (c.y - antes.y).abs() < 30.0,
                     "de {antes:?} a {c:?}"
@@ -673,6 +904,7 @@ mod tests {
             lado: 0.0,
             alto: -1.0,
             saltar: false,
+            ..Default::default()
         };
         let mut c = Cuerpo::en(torno.x, torno.arriba);
         assert!(e.cuerda_de_oficio_cerca(&c));
@@ -719,6 +951,7 @@ mod tests {
                     lado,
                     alto: 0.0,
                     saltar,
+                    ..Default::default()
                 };
                 nivel.avanzar(&mut c, mando, &e.andar, 1.0 / 60.0);
             }
@@ -759,6 +992,7 @@ mod tests {
                     lado,
                     alto: 0.0,
                     saltar,
+                    ..Default::default()
                 };
                 for _ in 0..240 {
                     e.nivel.avanzar(&mut c, mando, &e.andar, 1.0 / 60.0);
@@ -1154,6 +1388,7 @@ mod tests {
                     lado: sentido,
                     alto: 0.0,
                     saltar: cuadro % 45 == 0,
+                    ..Default::default()
                 };
                 e.nivel.avanzar(&mut c, mando, &e.andar, 1.0 / 60.0);
                 assert!(c.y > 0.0 && c.x > 0.0 && c.x < e.ancho, "{c:?}");
@@ -1280,6 +1515,38 @@ mod tests {
     }
 
     #[test]
+    fn un_salto_pedido_un_pelo_antes_de_pisar_no_se_pierde() {
+        let n = nivel();
+        let a = Andar::default();
+        let salta = Mando {
+            saltar: true,
+            ..Default::default()
+        };
+        // Cayendo sobre el suelo desde `alto`, pide el salto en el aire y
+        // cuenta cuántos saltos salen de esa única pulsación.
+        let saltos = |alto: f32, dt: f32| {
+            let mut c = Cuerpo {
+                en_el_aire: 1.0,
+                vy: -300.0,
+                ..Cuerpo::en(100.0, alto)
+            };
+            n.avanzar(&mut c, salta, &a, dt);
+            let (mut saltos, mut antes) = (0, c.vy);
+            for _ in 0..(1.5 / dt) as usize {
+                n.avanzar(&mut c, Mando::default(), &a, dt);
+                saltos += usize::from(antes <= 0.0 && c.vy > 0.0);
+                antes = c.vy;
+            }
+            saltos
+        };
+        // A 60 y a 20 cuadros por segundo, un solo salto.
+        assert_eq!(saltos(24.0, 1.0 / 60.0), 1);
+        assert_eq!(saltos(30.0, 1.0 / 20.0), 1);
+        // Pedido demasiado pronto, se olvida: nadie salta sin querer.
+        assert_eq!(saltos(200.0, 1.0 / 60.0), 0);
+    }
+
+    #[test]
     fn la_pasarela_se_atraviesa_desde_abajo_y_se_pisa_desde_arriba() {
         let n = nivel();
         // Desde arriba se posa.
@@ -1354,5 +1621,301 @@ mod tests {
         assert!(c.en_suelo && c.y.abs() < 0.01, "{c:?}");
         // En un paso fijo nunca avanza más que el grosor del suelo.
         assert!(a.caida_maxima * PASO < 40.0);
+    }
+
+    // ---- Movimiento con saberes y atajos ----
+
+    fn pasillo() -> Nivel {
+        // Un suelo con un hueco de 260 px y, a la derecha, una chimenea:
+        // dos paredes a 90 px con una repisa arriba a la izquierda.
+        Nivel {
+            macizos: vec![
+                Caja::nueva(0.0, -100.0, 400.0, 100.0),
+                Caja::nueva(660.0, -100.0, 900.0, 100.0),
+                Caja::nueva(1000.0, 0.0, 60.0, 260.0),
+                Caja::nueva(1150.0, 0.0, 60.0, 600.0),
+            ],
+            pasarelas: vec![],
+            puentes: vec![],
+            cuerdas: vec![],
+        }
+    }
+
+    fn agil() -> Andar {
+        Andar {
+            velocidad: 250.0,
+            empuje: 2600.0,
+            ancho: 26.0,
+            alto: 95.0,
+            ..Default::default()
+        }
+    }
+
+    /// Corre a la derecha desde `x` y salta en `salta_en`; con `zancada`,
+    /// la da en lo alto del salto. Devuelve dónde acaba.
+    fn cruzar(sabe: bool) -> Cuerpo {
+        let (n, a) = (pasillo(), agil());
+        let mut c = Cuerpo::en(200.0, 0.0);
+        c.en_suelo = true;
+        let mut salto = false;
+        let mut dio = false;
+        for _ in 0..400 {
+            let saltar = !salto && c.x >= 380.0;
+            salto |= saltar;
+            let zancada = salto && !dio && c.vy <= 40.0 && !c.en_suelo;
+            dio |= zancada;
+            let mando = Mando {
+                lado: 1.0,
+                saltar,
+                zancada,
+                sabe_zancada: sabe,
+                ..Default::default()
+            };
+            n.avanzar(&mut c, mando, &a, 1.0 / 60.0);
+            if c.y < -80.0 || (c.en_suelo && c.x > 660.0) {
+                break;
+            }
+        }
+        c
+    }
+
+    #[test]
+    fn la_zancada_cruza_lo_que_un_salto_no() {
+        let a = agil();
+        assert!(
+            a.largo_de_salto() < 260.0,
+            "el hueco tiene que pedir zancada"
+        );
+        let sin = cruzar(false);
+        assert!(sin.y < -50.0, "sin zancada se cae: {sin:?}");
+        let con = cruzar(true);
+        assert!(con.en_suelo && con.x > 660.0, "con zancada llega: {con:?}");
+    }
+
+    #[test]
+    fn solo_hay_una_zancada_por_salto_y_pide_respiro() {
+        let (n, a) = (pasillo(), agil());
+        let mut c = Cuerpo::en(100.0, 0.0);
+        c.en_suelo = true;
+        let pide = Mando {
+            lado: 1.0,
+            zancada: true,
+            sabe_zancada: true,
+            ..Default::default()
+        };
+        n.avanzar(&mut c, pide, &a, 1.0 / 60.0);
+        assert!(c.vx > a.velocidad * 2.0, "{c:?}");
+        // Pedirla otra vez enseguida no hace nada.
+        for _ in 0..12 {
+            n.avanzar(&mut c, pide, &a, 1.0 / 60.0);
+        }
+        assert!(
+            c.vx <= a.velocidad + 1.0,
+            "tras la zancada vuelve al paso: {c:?}"
+        );
+        // Quien no sabe no la da.
+        let mut c = Cuerpo::en(100.0, 0.0);
+        c.en_suelo = true;
+        let no_sabe = Mando {
+            sabe_zancada: false,
+            ..pide
+        };
+        n.avanzar(&mut c, no_sabe, &a, 1.0 / 60.0);
+        assert!(c.vx <= a.velocidad);
+    }
+
+    #[test]
+    fn el_paso_se_coge_y_se_suelta_sin_golpes() {
+        let (n, a) = (pasillo(), agil());
+        let mut c = Cuerpo::en(100.0, 0.0);
+        c.en_suelo = true;
+        let anda = Mando {
+            lado: 1.0,
+            ..Default::default()
+        };
+        n.avanzar(&mut c, anda, &a, 1.0 / 60.0);
+        assert!(
+            c.vx > 0.0 && c.vx < a.velocidad,
+            "arranca poco a poco: {}",
+            c.vx
+        );
+        for _ in 0..12 {
+            n.avanzar(&mut c, anda, &a, 1.0 / 60.0);
+        }
+        assert!((c.vx - a.velocidad).abs() < 1.0);
+        for _ in 0..12 {
+            n.avanzar(&mut c, Mando::default(), &a, 1.0 / 60.0);
+        }
+        assert_eq!(c.vx, 0.0);
+    }
+
+    #[test]
+    fn soltar_pronto_el_salto_lo_deja_corto() {
+        let (n, a) = (pasillo(), agil());
+        let alto = |suelta_tras: usize| {
+            let mut c = Cuerpo::en(100.0, 0.0);
+            c.en_suelo = true;
+            let mut cima = 0.0f32;
+            for k in 0..90 {
+                let mando = Mando {
+                    saltar: k == 0,
+                    suelta: k >= suelta_tras,
+                    ..Default::default()
+                };
+                n.avanzar(&mut c, mando, &a, 1.0 / 60.0);
+                cima = cima.max(c.y);
+            }
+            cima
+        };
+        let (largo, corto) = (alto(90), alto(3));
+        assert!((largo - a.altura_de_salto()).abs() < 6.0, "{largo}");
+        assert!(
+            corto < largo * 0.6 && corto > 15.0,
+            "{corto} frente a {largo}"
+        );
+    }
+
+    /// Dentro de la chimenea, salta y se va apoyando en las paredes.
+    fn trepar_la_chimenea(sabe: bool) -> f32 {
+        let (n, a) = (pasillo(), agil());
+        let mut c = Cuerpo::en(1105.0, 0.0);
+        c.en_suelo = true;
+        let mut cima = 0.0f32;
+        let mut lado = 1.0;
+        for k in 0..600 {
+            // Empuja contra una pared; al tocarla, se apoya y cambia de lado.
+            let toca = !c.en_suelo && c.pared_s < 0.02 && c.en_el_aire > 0.2;
+            let saltar = k == 0 || (toca && c.pared == lado);
+            let mando = Mando {
+                lado,
+                saltar,
+                sabe_apoyo: sabe,
+                ..Default::default()
+            };
+            n.avanzar(&mut c, mando, &a, 1.0 / 120.0);
+            if saltar && k > 0 && sabe {
+                lado = -lado;
+            }
+            cima = cima.max(c.y);
+        }
+        cima
+    }
+
+    #[test]
+    fn el_apoyo_sube_por_donde_hay_dos_paredes() {
+        let a = agil();
+        let sin = trepar_la_chimenea(false);
+        assert!(
+            sin <= a.altura_de_salto() + 2.0,
+            "sin apoyo no pasa del salto: {sin}"
+        );
+        let con = trepar_la_chimenea(true);
+        assert!(
+            con >= 260.0,
+            "con apoyo sale por arriba de la repisa: {con}"
+        );
+    }
+
+    #[test]
+    fn no_vale_apoyarse_dos_veces_en_la_misma_pared() {
+        let (n, a) = (pasillo(), agil());
+        // Contra la pared alta de la derecha, sin otra enfrente.
+        let mut c = Cuerpo::en(1280.0, 0.0);
+        c.en_suelo = true;
+        let mut cima = 0.0f32;
+        for k in 0..500 {
+            let toca = !c.en_suelo && c.pared_s < 0.02 && c.en_el_aire > 0.2;
+            let mando = Mando {
+                lado: -1.0,
+                saltar: k == 0 || toca,
+                sabe_apoyo: true,
+                ..Default::default()
+            };
+            n.avanzar(&mut c, mando, &a, 1.0 / 120.0);
+            cima = cima.max(c.y);
+        }
+        // Un salto y un apoyo; no una escalera hasta arriba.
+        assert!(cima > a.altura_de_salto() + 20.0, "{cima}");
+        assert!(cima < a.altura_de_salto() * 2.4, "{cima}");
+    }
+
+    fn de_pie_en(n: &Nivel, a: &Andar, (x, y): (f32, f32)) -> bool {
+        let mut c = Cuerpo::en(x, y + 2.0);
+        for _ in 0..30 {
+            n.avanzar(&mut c, Mando::default(), a, 1.0 / 60.0);
+        }
+        c.en_suelo && (c.y - y).abs() < 1.0 && (c.x - x).abs() < 1.0
+    }
+
+    #[test]
+    fn los_atajos_estan_donde_se_pisa_y_casan_entre_regiones() {
+        let todos = [
+            leer_escenario(GRIETA).unwrap(),
+            leer_escenario(GALERIAS).unwrap(),
+        ];
+        let mut atajos = 0;
+        for e in &todos {
+            // Con todo abierto: el saber de la región y la pasarela rehecha.
+            let n = e.nivel_para(true, true);
+            for arg in &e.argollas {
+                atajos += 1;
+                assert!(
+                    de_pie_en(&n, &e.andar, (arg.x, arg.abajo)),
+                    "{} abajo",
+                    arg.id
+                );
+                assert!(
+                    arg.arriba > arg.abajo + e.andar.altura_de_salto(),
+                    "{}",
+                    arg.id
+                );
+                // Tendida, se sube por ella y se queda de pie arriba.
+                let mut con = n.clone();
+                con.cuerdas.extend(e.tendidas(&|_| true));
+                let mut c = Cuerpo::en(arg.x, arg.abajo);
+                c.en_suelo = true;
+                let sube = Mando {
+                    alto: 1.0,
+                    ..Default::default()
+                };
+                for _ in 0..600 {
+                    con.avanzar(&mut c, sube, &e.andar, 1.0 / 60.0);
+                }
+                assert!(c.y >= arg.arriba - 1.0, "{} no sube: {c:?}", arg.id);
+                assert_eq!(e.tendidas(&|_| false).len(), 0);
+            }
+            for p in &e.pasos {
+                atajos += 1;
+                assert!(de_pie_en(&n, &e.andar, p.sitio), "{} en {}", p.id, e.region);
+                let otra = todos
+                    .iter()
+                    .find(|o| o.region == p.a)
+                    .expect("la otra región");
+                let vuelta = otra
+                    .pasos
+                    .iter()
+                    .find(|q| q.id == p.id)
+                    .unwrap_or_else(|| panic!("{} no tiene vuelta", p.id));
+                assert_eq!(vuelta.sitio, p.llega, "{}", p.id);
+                assert_eq!(vuelta.llega, p.sitio, "{}", p.id);
+                assert_eq!(vuelta.a, e.region);
+                assert_ne!(vuelta.abre, p.abre, "{} se abre por un solo lado", p.id);
+                let mut c = Cuerpo::en(p.sitio.0, p.sitio.1);
+                c.en_suelo = true;
+                assert_eq!(e.pasadizo_a_mano(&c).map(|q| &q.id), Some(&p.id));
+                // No pisa el zócalo de la cámara: ahí, quieto, se cruza.
+                if let Some((cx, cy)) = e.camara {
+                    assert!((p.sitio.0 - cx).abs() > 60.0 || p.sitio.1 != cy, "{}", p.id);
+                }
+            }
+            for s in &e.salidas {
+                atajos += 1;
+                assert!(de_pie_en(&n, &e.andar, s.sitio), "{}", s.id);
+                if let Some((cx, cy)) = e.camara {
+                    assert!((s.sitio.0 - cx).abs() > 60.0 || s.sitio.1 != cy, "{}", s.id);
+                }
+            }
+        }
+        assert!(atajos >= 4);
     }
 }

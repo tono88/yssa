@@ -35,6 +35,26 @@ impl Pulsadas {
         self.0.clone()
     }
 
+    /// Se la queda quien la va a entregar después; dice si estaba.
+    pub(crate) fn quitar(&mut self, tecla: KeyCode) -> bool {
+        let estaba = self.una(tecla);
+        self.0.retain(|t| *t != tecla);
+        estaba
+    }
+
+    /// Entrega una pulsación que se había quedado alguien.
+    pub(crate) fn reponer(&mut self, tecla: KeyCode) {
+        if !self.una(tecla) {
+            self.0.push(tecla);
+        }
+    }
+
+    /// Como si se acabara de pulsar esa, y solo esa.
+    #[cfg(test)]
+    pub(crate) fn pulsar(&mut self, tecla: KeyCode) {
+        self.0 = vec![tecla];
+    }
+
     /// La pausa se las queda: ninguna llega al mundo.
     pub fn vaciar(&mut self) {
         self.0.clear();

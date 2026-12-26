@@ -99,7 +99,44 @@ pub struct MirarLaLuz {
     entro_en: f64,
 }
 
+/// Lo que se guarda de la bóveda: la luz, las placas y la vela.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct BovedaGuardada {
+    visitada: bool,
+    luz: Boveda,
+    fuera_desde: Option<f64>,
+}
+
 impl MirarLaLuz {
+    /// `None` dentro de la bóveda o cruzando: ahí no se guarda.
+    pub fn guardar(&self) -> Option<BovedaGuardada> {
+        (!self.dentro && self.cambio.is_none()).then(|| BovedaGuardada {
+            visitada: self.vista,
+            luz: self.luz.clone(),
+            fuera_desde: self.fuera_desde,
+        })
+    }
+
+    pub fn retomar(&mut self, g: BovedaGuardada) {
+        self.vista = g.visitada;
+        self.luz = g.luz;
+        self.fuera_desde = g.fuera_desde;
+        // Quien aparece junto a la cámara no cruza sin haberse movido.
+        self.recien_vuelto = true;
+        self.quieto = 0.0;
+    }
+
+    /// Lo que se oye dentro: la lumbrera abierta y si ya se vio volver la luz.
+    pub fn oido(&self) -> (Option<usize>, bool) {
+        (self.luz.abierta, self.luz.resuelto)
+    }
+
+    /// Los pasos por la sala.
+    pub fn paso(&self) -> Option<u32> {
+        (self.dentro && self.andando).then_some((self.reloj * 4.0) as u32)
+    }
+
     fn cuadro(&self) -> usize {
         if self.andando {
             CAMINAR + (self.reloj * 8.0) as usize % 4

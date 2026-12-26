@@ -61,3 +61,47 @@ Los nombres que ve el jugador nunca nombran el objeto humano (nudo, clavo, botó
 - `mapa_valle.ora`: todas las capas por separado, para editar en Krita o GIMP. Normalmente las capas se mezclan en multiplicar; papel, copas y etiquetas van en mezcla normal.
 - `capas/`: un PNG por capa.
 - `mapa.py` y `estilo.py`: el generador. Se usa con `python3 mapa.py salida/`.
+
+## Relieve
+
+A ras de mapa el Valle no se ve plano. `tools/arte/relieve.py <carpeta de trabajo> <destino>` vuelve a pintar el mapa con `mapa.py`, pero levanta lo que tiene altura y lo deja aparte:
+
+- `suelo.png`: el suelo con luz del noroeste, las sombras del terreno (las de las casas las tiende el juego y giran con la hora: `relieve.rs`, `mover_el_sol`), la piedra del mirador con su cantil y la pared de las grietas. Va encima de `fondo_borde.png`, que sigue siendo la hoja plana que se ve al subir la mirada.
+- `volumenes.png` y `volumenes.ron`: lo que está de pie (casas, puestos, el carro, los pilares, los troncos y las matas) y dónde va cada pieza. `orden` es la `y` con la que se compara quien pasa: quien pisa más al sur va delante. Las piezas con `tapa` se aclaran cuando el narrador queda detrás.
+
+La piedra del mirador levanta a quien se sube (`yssa_core::relieve::alza_en`, la misma cuesta que `altura_de_la_piedra` en `relieve.py`: si cambia una, cambia la otra).
+
+`mapa_a_juego.py` borra de `etiquetas.png` el título y la escala de la lámina, que nombran la sala.
+
+## Gente
+
+`zonas.ron` trae las `puertas` de los edificios. La gente sigue `assets/progresion/rutinas.ron` y va a pie por la rejilla (`Mapa::camino`). Como las casas se ven de frente, se entra por el pie de la fachada dibujada; la puerta del plano solo se usa donde no hay casa de pie.
+
+## Vegetación
+
+Las matas, flores, helechos y juncos del mapa no están pintados en la hoja ni guardados en ningún
+archivo: los siembra `crates/yssa_game/src/vegetacion.rs` (`sembrar`) a partir del mapa, siempre igual.
+Crecen donde se pisa, más en el lindero y el terreno, flores en el barrio de la luz, juncos junto al
+agua; nada en los caminos, delante de las puertas, en las plazas ni sobre lo que se trabaja. Se mecen
+con el aire del clima, se apartan al paso y toman el color de la hora.
+
+Los dibujos salen de `tools/arte/vegetacion.py assets/arte/valle/vegetacion` (celdas de 96 × 128 con el
+pie en (48, 122); el orden de `NOMBRES` es el mismo en el generador y en `vegetacion.rs`, y una prueba
+comprueba el tamaño de la hoja). En la misma hoja van los bancales por etapas, la pila, la caja de
+semilla, el cajón de recortes y lo que flota con el clima.
+
+## Fauna
+
+Los animales tampoco van en ningún archivo del mapa: los reparte `yssa_core::fauna` (`poblar`) a partir de
+las zonas, las flores, el agua, las lumbres y los tejados, siempre igual. Solo dan vida: no dan fichas ni
+piden nada. Cada especie tiene su hora y su tiempo; quien anda cerca los espanta y quien se queda quieto los
+ve volver. Nadie aparece ni desaparece a la vista: entran y salen por el borde o se esconden. Cada tanto
+cruza un bando muy alto, con su sombra en el suelo. El perro de tres patas va con Joel y lo espera a la
+puerta. Con «Reducir movimiento» no hay mariposas, libélulas, polillas ni bandos altos.
+
+Los dibujos y `perchas.ron` (dónde se posan en cada pieza de `volumenes.ron`) salen de
+`tools/arte/fauna.py`: si cambian las casas hay que volver a pasarlo, y una prueba avisa. El orden de
+`NOMBRES` es el mismo en el generador y en `crates/yssa_game/src/fauna.rs`. El aleteo, los trinos y el croar
+son de `tools/sonido.py`.
+
+Si se rehace el mapa, después de `tools/mapa_a_juego.py` hay que volver a correr, desde la raíz del repo, `tools/arte/casas_de_barrio.py assets/mapas/valle_c0` (las puertas de las casas de alrededor) y `tools/arte/muebles_instituto.py assets` (las mesas del Instituto, `muebles.ron`, y sus celdas en `rejilla.bin`).

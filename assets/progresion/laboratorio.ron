@@ -1,0 +1,56 @@
+// El banco de medir del laboratorio (círculo 1, «La enfermedad de los
+// relojes»): el círculo jugado como juego de laboratorio.
+//
+// Se mete una pieza en el recinto con su gemela fuera, se deja correr y se
+// comparan. La diferencia solo dice algo cuando pasa de lo que la pieza se
+// va ella sola; sacarla antes es perder los días. Para descartar una causa
+// se cambia esa cosa y se mira si atrasa lo mismo.
+//
+// Nada de aquí inventa hechos: cada pieza y cada cambio `cumple` una acción
+// que el guion ya trae (`descubrimientos` de circulo_1.ron), y solo se
+// ofrece cuando el guion la ofrece. Los textos son propuesta de programación
+// y están pendientes de que guion los repase.
+(
+    zona: "laboratorio",
+    // El banco se abre cuando el reloj viejo entra al recinto.
+    abre: "dos_relojes",
+    // Segundos que atrasa lo de dentro por cada día: nueve minutos en diez.
+    atraso_por_dia: 54,
+    // Lo que el guion apunta la primera vez que el reloj se queda sin cuerda.
+    al_pararse: "reloj_se_paro",
+    piezas: [
+        Pieza(
+            id: "reloj", nombre: "el reloj de cuerda de mi padre", corto: "el reloj de cuerda",
+            // Con una cuerda anda un día largo; pasado eso, se para.
+            cuerda_min: Some(1800),
+            // Lo que se va él solo: hasta el décimo día no se distingue.
+            se_va_solo: 530, base_sabida: false,
+            cumple: Some("dio_cuerda_diez_dias"), montar_min: 40,
+            solo: "Un reloj de cuerda se va eso él solo.",
+        ),
+        Pieza(
+            id: "oscilador", nombre: "el oscilador", corto: "el oscilador",
+            cuerda_min: None,
+            se_va_solo: 40, base_sabida: true,
+            cumple: None, montar_min: 60,
+            solo: "El oscilador baila eso él solo.",
+        ),
+    ],
+    cambios: [
+        Cambio(
+            id: "calibracion", nombre: "recalibrar el oscilador", con: "recalibrado otra vez",
+            no_es: "No es la calibración.", falta: "la calibración",
+            cumple: "recalibro_cuatro_veces", minutos: 120, solo_con: Some("oscilador"),
+        ),
+        Cambio(
+            id: "cable", nombre: "cambiar el cable de alimentación", con: "con el cable cambiado",
+            no_es: "No es el cable.", falta: "el cable",
+            cumple: "reviso_cable", minutos: 180, solo_con: Some("oscilador"),
+        ),
+        Cambio(
+            id: "humedad", nombre: "igualar la humedad de dentro y de fuera", con: "con la misma humedad dentro y fuera",
+            no_es: "No es la humedad.", falta: "la humedad",
+            cumple: "reviso_humedad", minutos: 60, solo_con: None,
+        ),
+    ],
+)

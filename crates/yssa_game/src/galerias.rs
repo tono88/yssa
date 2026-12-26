@@ -134,7 +134,63 @@ fn orilla(agua: &Agua, t: f32) -> f32 {
     }
 }
 
+/// Lo que se guarda de las galerías: el agua, la balsa y lo ya leído.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct GaleriasGuardadas {
+    agua: f32,
+    meta: f32,
+    quieta: f32,
+    balsa: f32,
+    visitas: u32,
+    leidas: Vec<u32>,
+}
+
+impl Default for GaleriasGuardadas {
+    fn default() -> Self {
+        let g = Galerias::default();
+        GaleriasGuardadas {
+            agua: g.agua,
+            meta: g.meta,
+            quieta: g.quieta,
+            balsa: g.balsa,
+            visitas: g.visitas,
+            leidas: g.leidas,
+        }
+    }
+}
+
 impl Galerias {
+    /// `None` mientras la balsa cruza con el narrador: ahí no se guarda.
+    pub fn guardar(&self) -> Option<GaleriasGuardadas> {
+        (!self.a_bordo).then(|| GaleriasGuardadas {
+            agua: self.agua,
+            meta: self.meta,
+            quieta: self.quieta,
+            balsa: self.balsa_meta,
+            visitas: self.visitas,
+            leidas: self.leidas.clone(),
+        })
+    }
+
+    pub fn retomar(&mut self, g: GaleriasGuardadas) {
+        *self = Galerias {
+            agua: g.agua.clamp(0.0, 1.0),
+            meta: g.meta.clamp(0.0, 1.0),
+            quieta: g.quieta,
+            balsa: g.balsa.clamp(0.0, 1.0),
+            balsa_meta: g.balsa.clamp(0.0, 1.0),
+            visitas: g.visitas,
+            leidas: g.leidas,
+            ..Galerias::default()
+        };
+    }
+
+    /// Lo que se oye: si la palanca se está moviendo y si la balsa cruza.
+    pub fn oido(&self) -> (bool, bool) {
+        (self.golpe > VAIVEN_S * 0.5, self.a_bordo)
+    }
+
     fn agua_alta(&self) -> bool {
         self.meta >= 0.5
     }
@@ -292,8 +348,9 @@ fn reglas(
     }
     let habilidades = &juego.partida.mundo.habilidades;
     let sabe = habilidades.contains(LEER_EL_AGUA);
-    // Sin luz no se pasa de la entrada.
+    // Sin luz no se pasa de la entrada. Una vela hecha en casa de Orla vale.
     if !habilidades.contains(LAMPARA)
+        && !lleva_vela(&juego.partida.mundo)
         && !depurar.0
         && perfil.cuerpo.x > HASTA_DONDE_SE_VE
         && suelo_de_arriba.is_some_and(|y| (perfil.cuerpo.y - y).abs() < 60.0)
@@ -518,6 +575,19 @@ fn radio_de_luz(lampara: bool, vela: Option<f32>) -> f32 {
     }
 }
 
+/// Lo que alumbra una vela hecha por el narrador (`oficio.ron`).
+const LUZ_DE_UNA_VELA: f32 = 230.0;
+
+/// ¿Lleva encima una vela de las suyas?
+pub(crate) fn lleva_vela(mundo: &yssa_core::guion::Mundo) -> bool {
+    yssa_core::oficio::lleva(mundo, "vela") > 0
+}
+
+/// ¿Tiene con qué alumbrarse ahí dentro?
+pub(crate) fn tiene_luz(mundo: &yssa_core::guion::Mundo) -> bool {
+    mundo.habilidades.contains(LAMPARA) || lleva_vela(mundo)
+}
+
 /// Cuánta oscuridad hay a la altura `y`: junto a la boca entra el día.
 fn negrura_a(y: f32) -> f32 {
     let (abajo, arriba) = LUZ_DE_LA_BOCA;
@@ -591,20 +661,8 @@ fn dibujar(
             Without<AguaAlta>,
             Without<AguaBaja>,
             Without<ManoDeLaCamara>,
-            Without<crate::grieta::PrimerPlano>,
         ),
     >,
-    mut primer_plano: Query<
-        (&mut Sprite, &ChildOf),
-        (
-            With<crate::grieta::PrimerPlano>,
-            Without<Oscuridad>,
-            Without<AguaAlta>,
-            Without<AguaBaja>,
-            Without<ManoDeLaCamara>,
-        ),
-    >,
-    grupos: Query<&DeRegion>,
 ) {
     if !perfil.activo || perfil.cual() != GALERIAS {
         return;
@@ -616,7 +674,12 @@ fn dibujar(
         let radio = radio_de_luz(
             juego.partida.mundo.habilidades.contains(LAMPARA),
             boveda.vela(),
-        );
+        )
+        .max(if lleva_vela(&juego.partida.mundo) {
+            LUZ_DE_UNA_VELA
+        } else {
+            0.0
+        });
         t.translation.x = c.x - e.ancho / 2.0;
         t.translation.y = c.y + e.andar.alto * 0.6 - e.alto / 2.0;
         let lado = Vec2::splat(2.0 * radio / CLARO);
@@ -624,22 +687,6 @@ fn dibujar(
             paño.custom_size = Some(lado);
         }
         paño.color.set_alpha(negrura_a(c.y));
-    }
-    // El entibado de primer plano corre más que el dibujo y, cerca de los
-    // dos extremos, se pone delante del narrador, de la boca y del hueco
-    // de la cámara: allí se aclara.
-    for (mut frente, padre) in &mut primer_plano {
-        if grupos.get(padre.parent()).is_ok_and(|r| r.0 == GALERIAS) {
-            let c = &perfil.cuerpo;
-            let quiere = if c.y > 700.0 || c.x < 420.0 || c.x > 1500.0 {
-                0.25
-            } else {
-                1.0
-            };
-            let ahora = frente.color.alpha();
-            let k = (6.0 * time.delta_secs()).min(1.0);
-            frente.color.set_alpha(ahora + (quiere - ahora) * k);
-        }
     }
     let e = &perfil.escenario;
     let (Some(agua), Some(bomba), Some(balsa)) = (e.agua, e.bomba, e.balsa) else {

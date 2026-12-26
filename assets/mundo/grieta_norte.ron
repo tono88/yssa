@@ -22,7 +22,7 @@
     boca: (x: 870.0, y: 880.0, ancho: 120.0, alto: 200.0),
     // Los pies delante del hueco oscuro de la cámara.
     camara: Some((548.0, 390.0)),
-    andar: (velocidad: 210.0, trepar: 170.0, ancho: 26.0, alto: 95.0),
+    andar: (velocidad: 250.0, trepar: 210.0, ancho: 26.0, alto: 95.0, empuje: 2600.0),
     // El torno es de la gente de la grieta: hay que saber de rutas y cuerdas.
     // Joel espera junto a él, en la terraza de arriba; cuando el narrador
     // ya ha mirado por la cámara, baja a la de enfrente, entre la cuerda y
@@ -49,6 +49,17 @@
             (de: (995.1, 394.4), a: (1222.0, 490.0), comba: 0.0),
         ],
     )),
+    // Atajos. La argolla está clavada bajo la terraza alta: quien llega a la
+    // de la cámara dando la vuelta puede echarle una cuerda suya (hecha en
+    // el taller) y desde entonces sube y baja por ahí. La canaleta vieja,
+    // al fondo de la terraza de la cámara, va a dar al tercer piso de las
+    // galerías viejas: está atrancada por este lado.
+    argollas: [
+        (id: "cuerda_de_la_camara", x: 666.0, abajo: 390.0, arriba: 600.0),
+    ],
+    pasos: [
+        (id: "canaleta", sitio: (612.0, 390.0), a: "galerias_viejas", llega: (1880.0, 639.0), abre: true, nombre: "La canaleta vieja"),
+    ],
     nivel: (
         macizos: [
             // Las dos paredes.

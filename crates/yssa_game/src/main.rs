@@ -8,23 +8,65 @@
 //! - `←` / `→`: ajuste fino entre círculos.
 //! - `Espacio`: pausar el reloj.
 
+mod ademanes;
+mod agenda;
+mod andar;
+mod atajos;
 mod auditorio;
+mod banco;
+mod banderas;
 mod boveda;
+mod brillo;
+mod brote;
+mod buscar;
 mod camara;
+mod capsula;
 #[cfg(not(target_arch = "wasm32"))]
 mod capturas;
 mod cel;
+mod cinematicas;
+mod cinta;
+mod circulos;
+mod clima;
+mod contemplar;
+mod controles;
+mod desvios;
+mod encendido;
+mod esperar;
+mod fauna;
 mod galerias;
+mod gente_de_despues;
+mod gestos;
 mod grieta;
+mod guardado;
+mod hojas;
 mod hud;
+mod inercia;
 mod interfaz;
+mod interiores;
+mod mancha;
+mod matriz;
+mod menu;
+mod objetivo;
+mod oficio;
 mod persona;
+mod planos;
+mod portada;
+mod puertas;
+mod regreso;
+mod relieve;
 mod reloj;
 mod reposo;
+mod rostros;
+mod sonido;
 mod teclas;
+mod tercera;
 mod terraza;
 mod valle;
+mod vecindario;
+mod vegetacion;
 mod viajero;
+mod vida;
 
 use bevy::prelude::*;
 
@@ -38,7 +80,7 @@ fn main() {
             DefaultPlugins
                 .set(WindowPlugin {
                     primary_window: Some(Window {
-                        title: "¿Y si fuéramos árboles? · prototipo de cámara".into(),
+                        title: "¿Y si fuéramos árboles?".into(),
                         resolution: (1280, 800).into(),
                         // En la web, el juego ocupa el lienzo de la página.
                         canvas: Some("#yssa".into()),
@@ -64,13 +106,56 @@ fn main() {
             viajero::ViajeroPlugin,
         ));
     app.add_plugins((
+        circulos::CirculosPlugin,
+        (gestos::GestosPlugin, ademanes::AdemanesPlugin),
+        tercera::TerceraPlugin,
+        planos::PlanosPlugin,
+        interiores::InterioresPlugin,
+        hojas::HojasPlugin,
+        clima::ClimaPlugin,
+        esperar::EsperarPlugin,
+        banco::BancoPlugin,
+        banderas::BanderasPlugin,
+        matriz::MatrizPlugin,
+        desvios::DesviosPlugin,
+        agenda::AgendaPlugin,
+        vegetacion::VegetacionPlugin,
+        encendido::EncendidoPlugin,
+    ));
+    app.add_plugins((
+        capsula::CapsulaPlugin,
+        mancha::ManchaPlugin,
+        contemplar::ContemplarPlugin,
+        brote::BrotePlugin,
+        cinta::CintaPlugin,
+        gente_de_despues::GenteDeDespuesPlugin,
+        (objetivo::ObjetivoPlugin, buscar::BuscarPlugin),
+        fauna::FaunaPlugin,
+        inercia::InerciaPlugin,
+    ));
+    app.add_plugins((
         cel::CelPlugin,
         grieta::GrietaPlugin,
         galerias::GaleriasPlugin,
         boveda::BovedaPlugin,
         terraza::TerrazaPlugin,
         reposo::ReposoPlugin,
+        relieve::RelievePlugin,
+        vecindario::VecindarioPlugin,
+        vida::VidaPlugin,
+        oficio::OficioPlugin,
+        atajos::AtajosPlugin,
+        rostros::RostrosPlugin,
         interfaz::InterfazPlugin,
+        guardado::GuardadoPlugin,
+        sonido::SonidoPlugin,
+    ));
+    app.add_plugins((
+        portada::PortadaPlugin,
+        cinematicas::CinematicasPlugin,
+        menu::MenuPlugin,
+        brillo::BrilloPlugin,
+        controles::ControlesPlugin,
     ));
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(capturas::CapturasPlugin);

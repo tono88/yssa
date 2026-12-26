@@ -181,7 +181,39 @@ pub struct Terraza {
     vista: bool,
 }
 
+/// Lo que se guarda de la terraza: lo que baja, las alarmas y la huida.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct TerrazaGuardada {
+    visitada: bool,
+    trapo: Trapo,
+    huida: [f32; 5],
+}
+
 impl Terraza {
+    /// `None` dentro de la cámara o cruzando: ahí no se guarda.
+    pub fn guardar(&self) -> Option<TerrazaGuardada> {
+        (!self.dentro && self.cambio.is_none()).then(|| TerrazaGuardada {
+            visitada: self.vista,
+            trapo: self.trapo.clone(),
+            huida: self.huida,
+        })
+    }
+
+    pub fn retomar(&mut self, g: TerrazaGuardada) {
+        self.vista = g.visitada;
+        self.trapo = g.trapo;
+        self.huida = g.huida;
+        // Quien aparece junto a la cámara no cruza sin haberse movido.
+        self.recien_vuelto = true;
+        self.quieto = 0.0;
+    }
+
+    /// Los pasos por la mesa.
+    pub fn paso(&self) -> Option<u32> {
+        (self.dentro && self.andando).then_some((self.reloj * 4.0) as u32)
+    }
+
     /// El narrador ya cruzó alguna vez.
     pub fn visitada(&self) -> bool {
         self.vista

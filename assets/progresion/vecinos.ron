@@ -1,0 +1,484 @@
+// Los barrios: las casas de alrededor, la gente que vive en ellas y lo que les
+// pasa (lo lee `yssa_core::casas`; formato en LEEME.md, «Los vecinos»).
+//
+// Ninguno de estos vecinos sale en los libros. Reglas para que no estorben:
+// no dan fichas ni marcan hechos del guion, no explican qué son los grandes
+// árboles, y lo que cuentan se apoya en algo que los libros ya dicen (la
+// señora de la esquina, la nota equivocada, la semilla guardada, las minas
+// del sur, las líneas de la grieta, los cuadernos del lindero).
+// Textos: propuesta de programación; faltan el repaso de guion y el visto
+// bueno de la autora. Sin cifras.
+Vecinos(
+    casas: [
+        // --- el barrio de la luz ---
+        Casa(id: "casa_tilda", nombre: "La casa de la esquina", de: ["tilda"], cosas: [
+            Cosa(id: "marcas", que: "El suelo está rayado: las patas de una silla, siempre la misma, cada vez un poco más hacia el poniente."),
+            Cosa(id: "mesa", que: "Una taza en uso y una fila de tazas que ya no tienen asa. Tilda no tira ninguna."),
+            Cosa(id: "ventana", que: "Desde aquí se ve el portón de mi madre. Ahora entiendo cómo lo sabe todo el barrio."),
+        ]),
+        Casa(id: "casa_nils", nombre: "El piso de Nils", de: ["nils"], cosas: [
+            Cosa(id: "atril", que: "El atril. Una sola frase, copiada muchas veces. La última nota tiene la hoja gastada de tanto borrarla."),
+            Cosa(id: "cama", que: "La cama sin hacer y, encima, el estuche de la flauta, muy bien cerrado."),
+            Cosa(id: "estante", que: "Hojas de música atadas con cinta. En el lomo, el nombre de su abuelo."),
+        ]),
+        Casa(id: "casa_signe", nombre: "La casa de la semilla", de: ["signe"], cosas: [
+            Cosa(id: "cajas", que: "Cajas de piedra, una por familia. No se abren: se levantan, y por el peso se sabe."),
+            Cosa(id: "mostrador", que: "El libro de cuentas de Signe. Una raya por caja, todos los años, desde antes de su abuela."),
+            Cosa(id: "estante", que: "Frascos de muestra. Cada semilla, con el año en que se probó que todavía brota."),
+        ]),
+        Casa(id: "casa_ciro", nombre: "La casa de las canaletas", de: ["ciro"], cosas: [
+            Cosa(id: "banco", que: "Tramos de canaleta de todos los anchos. Los más viejos tienen el filo redondeado por el agua."),
+            Cosa(id: "tablero", que: "Un plano del barrio hecho de goteras. Donde yo pondría calles, Ciro pone gotas."),
+            Cosa(id: "barril", que: "Un barril con marcas por dentro. Así se sabe cuánto se condensó, sin preguntarle a nadie."),
+        ]),
+        Casa(id: "casa_horno", nombre: "El horno del barrio", de: [], cosas: [
+            Cosa(id: "horno", que: "El horno es de todos. Cada familia marca su pan con un corte distinto para no discutir a la salida."),
+            Cosa(id: "escalon", que: "Para llegar al estante alto, alguien puso de escalón una caja de piedra. Está vuelta del revés."),
+            Cosa(id: "mostrador", que: "Una lista de turnos para amasar. El domingo está en blanco y nadie lo ha llenado nunca."),
+        ]),
+        Casa(id: "casa_sillas", nombre: "El cuarto de las sillas", de: [], cosas: [
+            Cosa(id: "sillas", que: "Las sillas de los domingos de toda la calle. Ninguna hace juego con otra."),
+            Cosa(id: "hueco", que: "Entre las sillas hay un hueco del ancho de una más. Nadie apoya nada ahí."),
+        ]),
+        Casa(id: "casa_comadrona", nombre: "La casa de la comadrona", de: [], cosas: [
+            Cosa(id: "cuna", que: "Una cuna prestada tantas veces que tiene varios nombres. Un cordel sube desde ella hasta la canaleta del techo."),
+            Cosa(id: "estante", que: "Paños doblados en cuatro. La puerta no tiene cerrojo: a la comadrona se la llama a cualquier hora."),
+        ]),
+        Casa(id: "casa_del_tronco", nombre: "La casa contra el tronco", de: [], cosas: [
+            Cosa(id: "pared", que: "La pared del fondo es el tronco negro. Le hicieron la casa alrededor porque no hubo quien lo moviera."),
+            Cosa(id: "mesa", que: "Un plato, un vaso y una lista de todo lo que han intentado para cortarlo. Al final pone: «déjalo»."),
+        ]),
+        Casa(id: "casa_lavadero", nombre: "El lavadero", de: [], cosas: [
+            Cosa(id: "pila", que: "La pila común. El agua entra por una canaleta que antes sonaba y ahora no."),
+            Cosa(id: "tendedero", que: "Ropa de varias casas en la misma cuerda. Aquí se sabe quién ha crecido antes que en su familia."),
+        ]),
+        Casa(id: "casa_costura", nombre: "La costurera", de: [], cosas: [
+            Cosa(id: "telar", que: "Una chaqueta a medio volver: lo de dentro hacia fuera, y a empezar otros tantos años."),
+            Cosa(id: "lampara", que: "La lámpara baja hasta casi tocar la aguja. Está en el mercado del sur hasta que se acabe la tela, dice la nota."),
+        ]),
+        Casa(id: "casa_gemelas", nombre: "La casa partida", de: [], cosas: [
+            Cosa(id: "camas", que: "Dos camas, dos mesillas y una raya de tiza por el medio. La raya está pisada por los dos lados."),
+            Cosa(id: "estante", que: "Todo está repartido por mitades, menos una muñeca, que ocupa justo el centro."),
+        ]),
+        Casa(id: "casa_de_paso", nombre: "La casa de paso", de: [], cosas: [
+            Cosa(id: "mesa", que: "Para quien llega tarde de los puertos y ya no hay quien lo suba. Deja la cama como la encontraste, dice el cartel."),
+            Cosa(id: "camas", que: "Mantas dobladas de cuatro maneras distintas. Cada cual cree que la suya es la normal."),
+        ]),
+
+        // --- la grieta del norte ---
+        Casa(id: "casa_dagna", nombre: "La casa de los botes", de: ["dagna"], cosas: [
+            Cosa(id: "botes", que: "Rojo para lo que no se guarda debajo, blanco para lo que se pisa. El amarillo está cerrado: «aún no hace falta»."),
+            Cosa(id: "banco", que: "Brochas lavadas y puestas boca arriba, de la más ancha a la que solo pinta puntos."),
+            Cosa(id: "tablero", que: "La grieta dibujada de perfil, terraza por terraza. Las líneas tienen fecha; las casas, no."),
+        ]),
+        Casa(id: "casa_lasse", nombre: "La casa de Lasse", de: ["lasse", "rufo"], cosas: [
+            Cosa(id: "cama", que: "La cama del abuelo junto a la pared y la del nieto encima, para que uno oiga si el otro se levanta."),
+            Cosa(id: "clavo", que: "Un clavo grande, sin nada colgado. La pared de alrededor tiene la sombra redonda de un rollo de cuerda."),
+            Cosa(id: "mesa", que: "Rufo ha dibujado a su abuelo subido a algo enorme. Los pies le salen de la hoja."),
+        ]),
+        Casa(id: "casa_runa", nombre: "La casa de Runa", de: ["runa"], cosas: [
+            Cosa(id: "linea", que: "La línea roja cruza la pared por encima de la cama. Está tan gastada que hay que saber que está."),
+            Cosa(id: "cama", que: "La cama de Runa. Debajo no hay zapatos ni cajas ni nada: aquí eso se aprende antes que a hablar."),
+        ]),
+        Casa(id: "casa_cuerdas", nombre: "La casa de las cuerdas", de: [], cosas: [
+            Cosa(id: "rollo", que: "Un rollo de cuerda vieja, atado aparte. Tiene muchos más nudos de los que pide cualquier pozo."),
+            Cosa(id: "banco", que: "Las cuerdas de las pasarelas se revisan aquí. Las que ya no aguantan se vuelven estera."),
+        ]),
+        Casa(id: "casa_sellada", nombre: "La casa sellada", de: [], cosas: [
+            Cosa(id: "marca", que: "En la pared hay otra línea roja, más vieja y un palmo más alta que la de las demás casas. Nadie vive aquí para contarlo."),
+            Cosa(id: "cajas", que: "Todo lo que dejaron está en lo alto. Lo de abajo se lo llevó el agua, o ya habían aprendido."),
+        ]),
+        Casa(id: "refugio_norte", nombre: "El refugio de la alarma", de: [], cosas: [
+            Cosa(id: "puntos", que: "Una frase de música pintada en puntos a la altura de la mano. Detrás de la última nota hay sitio para otra, y no está."),
+            Cosa(id: "bancos", que: "Bancos en fila contra la pared buena. Cuando suena la alarma, cada familia sabe cuál es el suyo."),
+            Cosa(id: "cajas", que: "Agua, mantas, velas. Se cambian cada temporada, se hayan usado o no."),
+        ]),
+        Casa(id: "casa_de_los_vasos", nombre: "La casa de los vasos", de: [], cosas: [
+            Cosa(id: "estante", que: "Vasos iguales, boca abajo, bien contados. En la fila falta uno: está fuera, en su repisa."),
+            Cosa(id: "mesa", que: "Una bandeja lista por si llega alguien. Aquí, a quien viene de fuera, primero se le da agua."),
+        ]),
+        Casa(id: "casa_del_puente", nombre: "La casa del puente azul", de: [], cosas: [
+            Cosa(id: "ventana", que: "Da justo a la fibra azul. En el marco, una muesca por cada niño que la cruzó sin permiso."),
+            Cosa(id: "banco", que: "Hebras azules sueltas, puestas a secar. No arden, no se pudren y nadie sabe teñir otra igual."),
+        ]),
+        Casa(id: "casa_de_las_lineas", nombre: "Donde se aprenden las líneas", de: [], cosas: [
+            Cosa(id: "suelo", que: "El suelo está pintado como la grieta de fuera, pero en pequeño. Primero se aprende a caminar aquí."),
+            Cosa(id: "pizarra", que: "«La blanca se pisa. La roja se mira. La que no está, se pregunta.»"),
+        ]),
+        Casa(id: "cocina_comun", nombre: "La cocina de la terraza", de: [], cosas: [
+            Cosa(id: "fogon", que: "Una olla para toda la terraza. La lumbre se cede: el último en cocinar guarda la brasa."),
+            Cosa(id: "mesa", que: "Migas doradas en una fuente. Nadie recuerda haberlas traído, pero se comen."),
+        ]),
+        Casa(id: "casa_pasarelas", nombre: "El de las pasarelas", de: [], cosas: [
+            Cosa(id: "banco", que: "Tablas con nombre: «la que cruje», «la buena», «la de mi hermano». Está fuera, colgado de alguna."),
+            Cosa(id: "tablero", que: "Un gancho por herramienta y, en cada gancho, un cordel para atársela a la muñeca."),
+        ]),
+        Casa(id: "casa_cuatro_hermanos", nombre: "La casa de los cuatro", de: [], cosas: [
+            Cosa(id: "camas", que: "Cuatro niños en dos camas. Los turnos para el lado de la pared están escritos y firmados."),
+            Cosa(id: "juguetes", que: "Una grieta hecha de cajas, con sus terrazas. Las figuras de arriba miran hacia un árbol hecho con un palo."),
+        ]),
+        Casa(id: "botica_norte", nombre: "La botica de la grieta", de: [], cosas: [
+            Cosa(id: "estante", que: "Frascos para la tos, para el polvo y para el susto. El del susto está casi vacío."),
+            Cosa(id: "mostrador", que: "Un papel de la clínica del sur, con la letra de Clara y un dibujo de cuatro tiempos."),
+        ]),
+        Casa(id: "casa_del_mirador_viejo", nombre: "La casa del que contaba", de: [], cosas: [
+            Cosa(id: "pared", que: "Rayas de cinco en cinco. Contaba árboles, creo; al llegar arriba siguió por el techo."),
+            Cosa(id: "silla", que: "Una silla atornillada frente a la ventana. Alguien pasó aquí muchas horas sin querer perder el sitio."),
+        ]),
+        Casa(id: "casa_nueva", nombre: "La casa a medias", de: [], cosas: [
+            Cosa(id: "cajas", que: "Piedra cortada, cal y una puerta sin marco. Se casan en la temporada seca, dice la tablilla."),
+            Cosa(id: "pared", que: "Antes de poner la cama ya han pintado la línea roja. Con la regla y sin torcerse."),
+        ]),
+        Casa(id: "casa_redes", nombre: "La casa de las redes", de: [], cosas: [
+            Cosa(id: "telar", que: "Redes para las terrazas. Se tejen flojas a propósito: lo tirante es lo que se rompe."),
+            Cosa(id: "ventana", que: "En la ventana hay un vaso con una sola flor seca. Es del color que tenían las de la repisa."),
+        ]),
+        Casa(id: "casa_de_los_puertos", nombre: "La casa del que se fue a los puertos", de: [], cosas: [
+            Cosa(id: "mesa", que: "Una carta de los puertos de condensación, abierta. «Aquí el agua no gotea: baja andando por las paredes.»"),
+            Cosa(id: "cama", que: "La cama está hecha y tiene polvo. Alguien sacude solo la almohada."),
+        ]),
+        Casa(id: "casa_sorda", nombre: "La casa callada", de: [], cosas: [
+            Cosa(id: "campana", que: "Una cinta roja atada al techo. Cuando suena la alarma, los vecinos tiran de ella desde fuera para que se vea."),
+            Cosa(id: "mesa", que: "Una pizarra pequeña con la mitad de una conversación. Es sobre sopa."),
+        ]),
+        Casa(id: "almacen_norte", nombre: "El almacén de arriba", de: [], cosas: [
+            Cosa(id: "cajas", que: "Todo en alto y con tapa. En el estante de abajo solo hay un letrero: «no»."),
+            Cosa(id: "balanza", que: "La balanza está calzada con una piedra. Todo el mundo lo sabe y nadie la quita: así pesa igual para todos."),
+        ]),
+
+        // --- la grieta del sur ---
+        Casa(id: "caseta_bomba_vieja", nombre: "La caseta de la bomba vieja", de: [], cosas: [
+            Cosa(id: "maquina", que: "La bomba quemada. La conservan para piezas y porque, según dicen, trabajó más que nadie."),
+            Cosa(id: "tablero", que: "Turnos para subir agua a mano. El último turno está tachado con mucha fuerza."),
+        ]),
+        Casa(id: "casa_del_deposito", nombre: "La casa del muchacho del depósito", de: [], cosas: [
+            Cosa(id: "barriles", que: "Agua medida en palmos. El muchacho no se fía de los números: mete el brazo y mira hasta dónde se moja."),
+            Cosa(id: "pared", que: "Una mancha horizontal, borrada a medias. Al lado, con letra de niño: «hasta aquí»."),
+        ]),
+        Casa(id: "casa_terraza_primera", nombre: "La primera casa de la terraza", de: [], cosas: [
+            Cosa(id: "mesa", que: "La mesa está atornillada y los platos tienen borde. En la grieta sur, el suelo a veces opina."),
+            Cosa(id: "ventana", que: "Por la mañana entra una franja de luz del ancho de la mano. La planta la persigue por el alféizar."),
+        ]),
+        Casa(id: "casa_tallador", nombre: "El tallador de escaleras", de: [], cosas: [
+            Cosa(id: "banco", que: "Cinceles gastados hasta el mango. Un escalón bien hecho, dice el letrero, no se recuerda."),
+            Cosa(id: "escalera", que: "Una escalera que no lleva a ninguna parte. La talla cuando no puede dormir."),
+        ]),
+        Casa(id: "casa_del_eco", nombre: "La casa del eco", de: [], cosas: [
+            Cosa(id: "pared", que: "Si apoyo la oreja, oigo la grieta entera: agua, pasos, alguien que tose tres casas más allá."),
+            Cosa(id: "cama", que: "La cama está en el rincón de donde no llega ningún ruido. La buscaron a oído."),
+        ]),
+        Casa(id: "vivero_de_sombra", nombre: "Los cultivos de sombra", de: [], cosas: [
+            Cosa(id: "macetas", que: "Brotes pálidos que crecen con lo poco que baja. Son amargos y son de aquí."),
+            Cosa(id: "banco", que: "Un cuaderno de pruebas: qué crece sin luz y cuánto aguanta. En la tapa, una caja de semilla dibujada."),
+        ]),
+        Casa(id: "casa_viuda_pozo", nombre: "La casa junto al pozo", de: [], cosas: [
+            Cosa(id: "estante", que: "Tarros con agua de distintos años, etiquetados. No todos tienen el mismo color."),
+            Cosa(id: "silla", que: "Una silla para sentarse a escuchar el pozo. El cojín tiene la forma de alguien paciente."),
+        ]),
+        Casa(id: "taller_de_faroles", nombre: "El taller de faroles", de: [], cosas: [
+            Cosa(id: "banco", que: "Faroles abiertos. Aquí abajo la luz se arregla antes que la comida."),
+            Cosa(id: "estante", que: "Cristales de colores. El verde es para las bocas de la grieta: quiere decir «hay alguien»."),
+        ]),
+        Casa(id: "casa_de_la_partera_sur", nombre: "La casa de las mantas", de: [], cosas: [
+            Cosa(id: "telar", que: "Mantas de recortes. En una reconozco las rayas de la de Noa."),
+            Cosa(id: "cajas", que: "Una manta por familia, para el refugio. Las de este año ya están."),
+        ]),
+        Casa(id: "casa_terraza_alta", nombre: "La casa de la terraza alta", de: [], cosas: [
+            Cosa(id: "ventana", que: "Desde aquí se ve la plataforma, lejanísima. En el cristal, alguien siguió con el dedo la silueta de los grandes."),
+            Cosa(id: "mesa", que: "Pan envuelto y una cuerda enrollada. Joel duerme aquí cuando se le hace tarde, dice la vecina."),
+        ]),
+        Casa(id: "casa_del_cartero", nombre: "La casa del cartero", de: [], cosas: [
+            Cosa(id: "cajas", que: "Cartas por terraza y, dentro de cada terraza, por ganas de recibirlas. No sé cómo lo sabe."),
+            Cosa(id: "tablero", que: "Las que no tienen a quién llegar están en la pared, abiertas, por si alguien se reconoce."),
+        ]),
+        Casa(id: "casa_ceramista", nombre: "La casa del barro", de: [], cosas: [
+            Cosa(id: "horno", que: "El horno guarda el calor hasta el día siguiente. Dicen que lo aprendieron de la cúpula fría."),
+            Cosa(id: "estante", que: "Tazas sin asa, a propósito. «Así se cogen con las dos manos.»"),
+        ]),
+        Casa(id: "casa_vacia_sur", nombre: "La casa que espera", de: [], cosas: [
+            Cosa(id: "mesa", que: "Mesa puesta para una familia que llega de los distritos. Las sillas las ha prestado media grieta."),
+            Cosa(id: "pared", que: "La pared está recién encalada, salvo un cuadro sin pintar: ahí irá su mano."),
+        ]),
+        Casa(id: "casa_del_cuentacuentos", nombre: "La casa de los cuentos", de: [], cosas: [
+            Cosa(id: "sillas", que: "Sillas bajas en corro. La Larga Noche se cuenta aquí a oscuras y siempre acaba con alguien encendiendo una vela."),
+            Cosa(id: "estante", que: "Figuras de sombra recortadas: una familia, una lámpara, una caja. No hay ninguna figura para la noche."),
+        ]),
+        Casa(id: "casa_del_fondo", nombre: "La última casa", de: [], cosas: [
+            Cosa(id: "ventana", que: "Más allá ya no hay casas. La ventana está limpia por fuera, y eso cuesta lo suyo."),
+            Cosa(id: "cama", que: "Hay botas de otra talla junto a la cama. Quien vive en la última casa siempre tiene a alguien de paso."),
+        ]),
+        Casa(id: "casa_de_los_nombres", nombre: "La casa de las rayas", de: [], cosas: [
+            Cosa(id: "pared", que: "Aquí también midieron niños en la pared. La raya más alta tiene al lado: «ya no se deja»."),
+            Cosa(id: "estante", que: "Zapatos de todas las tallas, limpios. Se los pasan de una casa a otra hasta que se acaban."),
+        ]),
+
+        // --- el poniente y el viejo camino ---
+        Casa(id: "casa_otto", nombre: "La casa del recolector", de: ["otto"], cosas: [
+            Cosa(id: "sacos", que: "Sacos de sedimento, atados con cuidado. En la puerta hay uno que no lleva su nudo."),
+            Cosa(id: "balanza", que: "Una balanza de platos. En el de las pesas hay también una piedra, un botón y una llave."),
+            Cosa(id: "rasqueta", que: "La rasqueta de su padre, colgada muy alto. Tiene el filo intacto desde hace años."),
+        ]),
+        Casa(id: "casa_alma", nombre: "El vivero de Alma", de: ["alma"], cosas: [
+            Cosa(id: "macetas", que: "Brotes cultivables en fila. Alma les da la vuelta cada mañana para que no crezcan torcidos buscando la luz."),
+            Cosa(id: "banco", que: "Tierra oscura, buena, mezclada con sedimento. Hay un saco abierto y otro cerrado, listo para salir."),
+            Cosa(id: "ventana", que: "La ventana da al poniente. Alma la abrió ahí hace poco; la vieja, tapiada, daba al otro lado."),
+        ]),
+        Casa(id: "casa_carretero", nombre: "El carretero", de: [], cosas: [
+            Cosa(id: "banco", que: "Una rueda en el potro. El eje está marcado: «viejo camino, hoyo grande, otra vez»."),
+            Cosa(id: "tablero", que: "Rutas de los productores dibujadas a mano. La del poniente termina en un signo de pregunta."),
+        ]),
+        Casa(id: "casa_faroleros", nombre: "La casa del turno de noche", de: [], cosas: [
+            Cosa(id: "cama", que: "La ventana tapada con una manta. Aquí se duerme de día y se deja la comida hecha para el que entra."),
+            Cosa(id: "mesa", que: "Dos que comparten casa y nunca coinciden. Se escriben en la mesa, con tiza."),
+        ]),
+        Casa(id: "casa_de_la_modista_ciega", nombre: "La casa de los botones", de: [], cosas: [
+            Cosa(id: "estante", que: "Botones ordenados por el tacto. Hay uno rosa, de cuatro agujeros, igual que aquella cúpula, pero pequeño."),
+            Cosa(id: "silla", que: "La silla da la espalda a la ventana. A ella la luz le basta con sentirla en la nuca."),
+        ]),
+        Casa(id: "casa_del_guarda", nombre: "La casa del guarda del camino", de: [], cosas: [
+            Cosa(id: "tablero", que: "Quién pasó y hacia dónde. La letra es seca, pero al lado de Edda pone siempre «con prisa y sin admitirlo»."),
+            Cosa(id: "estufa", que: "La estufa se enciende para el que llegue. El guarda está siempre en el otro extremo del camino."),
+        ]),
+        Casa(id: "casa_poniente_sola", nombre: "La casa a la que llegó la luz", de: [], cosas: [
+            Cosa(id: "ventana", que: "Hace unos años aquí no daba la luz. Ahora entra hasta la mesa y nadie ha movido la casa."),
+            Cosa(id: "macetas", que: "Los primeros brotes de la familia. Tienen un cartel cada uno, y en cada cartel, un signo de admiración."),
+        ]),
+
+        // --- el sur ---
+        Casa(id: "casa_marit", nombre: "La casa de Marit y Hugo", de: ["marit", "hugo"], cosas: [
+            Cosa(id: "telar", que: "Una manta larguísima en el telar. Una franja por semana; hay un tramo entero sin color."),
+            Cosa(id: "caja", que: "Una lata de las minas del sur. Está llena de cartas dobladas, y ninguna tiene sello."),
+            Cosa(id: "mesa", que: "Mesa para dos. La segunda silla es nueva, o hace mucho que no se usa."),
+        ]),
+        Casa(id: "casa_envasadora", nombre: "La casa de la envasadora", de: [], cosas: [
+            Cosa(id: "estante", que: "Frascos con un defecto cada uno. En la planta los tiran; aquí son la vajilla buena."),
+            Cosa(id: "mesa", que: "Un recorte del turno, subrayado: «preguntar a Ilse quién midió»."),
+        ]),
+        Casa(id: "casa_del_afinador", nombre: "El que arregla instrumentos", de: [], cosas: [
+            Cosa(id: "banco", que: "Una flauta abierta por la mitad. En la etiqueta: «No está rota. Decírselo con cariño»."),
+            Cosa(id: "estante", que: "Cuerdas, llaves, zapatillas de corcho. Cada cajón suena distinto al abrirlo."),
+        ]),
+        Casa(id: "casa_vigilante", nombre: "La casa del vigilante", de: [], cosas: [
+            Cosa(id: "tablero", que: "Ganchos para las llaves de todas las fábricas del sur. El domingo están todas en casa."),
+            Cosa(id: "cama", que: "Tapones de cera en la mesilla. Sin el zumbido de la semana, dice el vecino, este hombre no duerme."),
+        ]),
+        Casa(id: "casa_mercader", nombre: "La casa de los del mercado", de: [], cosas: [
+            Cosa(id: "cajas", que: "Lo que no se vendió, ordenado para mañana. Lo que ya no aguanta está aparte, con el nombre de quien lo necesita."),
+            Cosa(id: "balanza", que: "La balanza de casa pesa un poco de más. La del puesto, un poco de menos. Se compensa."),
+        ]),
+        Casa(id: "casa_del_aprendiz", nombre: "La casa del aprendiz de Aron", de: [], cosas: [
+            Cosa(id: "banco", que: "Una silla hecha para aprender: cada pata, un poco mejor que la anterior."),
+            Cosa(id: "pared", que: "«Mide una vez y espera.» Debajo, con otra letra: «esperé y se torció igual»."),
+        ]),
+        Casa(id: "casa_abuelas_sur", nombre: "La casa de las tres hermanas", de: [], cosas: [
+            Cosa(id: "camas", que: "Tres camas en fila, por edad. La de en medio es la que manda."),
+            Cosa(id: "fogon", que: "El caldo lleva puesto desde ayer. Una le echa sal, otra le echa agua y la tercera dice que está bien."),
+        ]),
+
+        // --- al norte del lindero ---
+        Casa(id: "casa_anselmo", nombre: "La casa del cuaderno", de: ["anselmo", "frida"], cosas: [
+            Cosa(id: "cuaderno", que: "Un cuaderno del lindero. Las últimas hojas están en blanco y la pluma lleva tiempo seca."),
+            Cosa(id: "estante", que: "Cuadernos de quienes sembraron aquí antes. Los originales; en el archivo tienen la copia."),
+            Cosa(id: "cama", que: "La cama de Frida tiene la ventana. Se la cambió a su abuelo cuando él dejó de usarla para mirar."),
+        ]),
+        Casa(id: "granja_norte", nombre: "La casa de la franja vieja", de: [], cosas: [
+            Cosa(id: "macetas", que: "Aquí se sembraba fuera. La luz se corrió, y lo que no se corrió con ella lo metieron en macetas."),
+            Cosa(id: "mesa", que: "Un mapa de lindes con las rayas borradas y vueltas a hacer, siempre hacia el mismo lado."),
+        ]),
+        Casa(id: "casa_colmenera", nombre: "La casa de los escarabajos", de: [], cosas: [
+            Cosa(id: "cajas", que: "Escarabajos de cultivo, por millares, muy ocupados. Los del laboratorio vienen a por ellos y nunca dicen para qué."),
+            Cosa(id: "silla", que: "En el respaldo hay una chaqueta con los bolsillos cosidos. Se entiende."),
+        ]),
+        Casa(id: "casa_agrimensor", nombre: "La casa del que mide lindes", de: [], cosas: [
+            Cosa(id: "banco", que: "Cordeles con nudos, colgados por largo. Uno, más corto, lleva una etiqueta: «de cuando era chico»."),
+            Cosa(id: "tablero", que: "«Un linde es un acuerdo entre dos que se cansaron.» No sé si es una norma o una queja."),
+        ]),
+
+        // --- el Instituto ---
+        Casa(id: "instituto_estacionamiento", nombre: "El cobertizo del Instituto", de: [], cosas: [
+            Cosa(id: "banco", que: "El banco de los vehículos. Alguien dejó un registrador abierto encima de un guante."),
+            Cosa(id: "tablero", que: "La hoja de salidas. La plaza de Emil está siempre ocupada y su vehículo casi nunca se mueve."),
+            Cosa(id: "cajas", que: "Cristal para el visor, bien acolchado. «Frágil», y debajo, de otra mano: «como todo»."),
+        ]),
+    ],
+
+    // Lo que les pasa: cada historia va por pasos, en orden. Un paso se da
+    // junto a alguien (`con`), delante de una cosa (`casa` y `cosa`) o en una
+    // zona del mapa (`casa` sola); y si pide algo, hay que llevarlo encima.
+    historias: [
+        Historia(id: "nota_torcida", de: "nils", titulo: "La nota torcida", pasos: [
+            Paso(con: Some("nils"), accion: "Preguntarle a Nils por la frase",
+                dice: "Ya sé que me oyen todos los domingos. Y ya sé que la última nota está mal. Pero mi abuelo la tocaba así, y mi abuelo no se equivocaba.",
+                nota: "Nils toca bien. Lo que no sabe es por qué la frase es como es.",
+                pista: "La señora de la esquina oyó tocar al abuelo de Nils."),
+            Paso(con: Some("tilda"), accion: "Preguntarle a Tilda por el abuelo de Nils",
+                dice: "¿Aquel? Tampoco la arreglaba. Decía que no era para bailar: que se tocaba a la puerta de los refugios, con todo apagado, para saber quién faltaba.",
+                nota: "Tilda no recuerda más. «Pregunta donde haya refugios», me dijo, y levantó la taza.",
+                pista: "En la grieta del norte hay un refugio, el de la alarma."),
+            Paso(casa: Some("refugio_norte"), cosa: Some("puntos"), accion: "Leer los puntos de la pared",
+                nota: "Es la misma frase. Al final hay un hueco. No falta una nota: es donde se calla quien toca, para que conteste quien está dentro.",
+                pista: "Nils tiene que saber lo de los puntos del refugio."),
+            Paso(con: Some("nils"), accion: "Contarle a Nils lo del hueco",
+                dice: "Entonces no se acaba mal. Es que no se acaba. Hay que esperar.",
+                nota: "Tocó la frase, llegó a la nota torcida y se calló. Pasó un rato. Desde otra ventana, alguien silbó la que faltaba.",
+                pista: ""),
+        ], cierre: "En la Larga Noche se contaban así: uno tocaba y los demás contestaban. La frase no está equivocada. Está esperando."),
+
+        Historia(id: "la_franja", de: "tilda", titulo: "Cuarenta años de silla", pasos: [
+            Paso(con: Some("tilda"), accion: "Sentarte con Tilda un momento",
+                dice: "Se me ha partido el travesaño de tanto correrla. Tráeme un poco de madera caída, que la silla todavía me debe unos domingos.",
+                nota: "Tilda lleva cuarenta años corriendo la misma silla detrás de la misma luz.",
+                pista: "Tilda espera madera caída para su silla."),
+            Paso(con: Some("tilda"), pide: [("madera", 1)], accion: "Darle la madera a Tilda",
+                dice: "Eso es. Y ahora que estás de rodillas, mira el suelo de dentro. Tú que cuentas, cuéntame eso.",
+                nota: "La silla quedó más firme que antes. Tilda la probó sin dejar la taza.",
+                pista: "Hay que mirar las marcas del suelo en la casa de la esquina."),
+            Paso(casa: Some("casa_tilda"), cosa: Some("marcas"), accion: "Seguir las marcas del suelo",
+                nota: "La primera raya está junto a la pared de oriente. La última, en el umbral. Un dedo por año, siempre hacia el mismo lado. La próxima ya cae en la calle.",
+                pista: "Contarle a Tilda dónde terminan las marcas."),
+            Paso(con: Some("tilda"), accion: "Decirle a Tilda dónde caerá la luz",
+                dice: "Ya lo sabía. Quería oírselo a alguien que mide. Cuando no me alcance, que ponga su silla el de la casa de al lado. Yo le presto la taza.",
+                nota: "No lo dijo triste. Lo dijo como quien pasa un turno.",
+                pista: "Tilda quiere saber si hay sitio en el cuarto de las sillas."),
+            Paso(casa: Some("casa_sillas"), cosa: Some("hueco"), accion: "Medir el hueco entre las sillas",
+                nota: "Cabe justa. Detrás, en la pared, alguien escribió hace mucho: «para la de Tilda, cuando ella diga». Es la letra de una vecina que ya no está.",
+                pista: ""),
+        ], cierre: "La luz se corre y la gente se corre con ella. En esta calle ya tenían guardado el sitio de la silla."),
+
+        Historia(id: "caja_que_falta", de: "signe", titulo: "La caja que no cuadra", pasos: [
+            Paso(con: Some("signe"), accion: "Preguntarle a Signe por la cuenta",
+                dice: "Una raya por caja, y me sobra una raya. Mi abuela tuvo que saberlo y no lo apuntó. Una caja de piedra no se pierde: alguien la está usando para otra cosa.",
+                nota: "Las cajas de semilla son para la Larga Noche. Que falte una le quita el sueño a Signe, no al barrio.",
+                pista: "Una caja de piedra, usada para otra cosa, en el barrio de la luz. En el horno entra todo el mundo."),
+            Paso(casa: Some("casa_horno"), cosa: Some("escalon"), accion: "Dar la vuelta al escalón del horno",
+                nota: "Es la caja. Está vacía. En el fondo, rayado con prisa: «Se sembró el año de los caminos perdidos. Comimos todos. Quien la encuentre, que la llene».",
+                pista: "Alguien mayor, de los que siembran al norte del lindero, puede acordarse de aquel año."),
+            Paso(con: Some("anselmo"), accion: "Preguntarle a Anselmo por la caja vacía",
+                dice: "Yo comí de esa caja. No había por dónde traer nada. Abrirla dio vergüenza y por eso nadie lo escribió. Yo tampoco, y eso que escribía.",
+                nota: "Anselmo se quedó mirando las manos. Dijo que sabía a poco y que era lo mejor que había comido.",
+                pista: "Llevarle semilla a Signe para llenar la caja."),
+            Paso(con: Some("signe"), pide: [("semilla", 3)], accion: "Darle la semilla a Signe",
+                dice: "Así que no se perdió. Hizo lo que tenía que hacer. Esto sí lo apunto, con su año y con su vergüenza.",
+                nota: "Signe pesó la caja en los brazos, sin abrirla, y la puso en su hueco.",
+                pista: ""),
+        ], cierre: "Guardamos semilla para la Larga Noche. Sirvió para una más corta. La cuenta vuelve a cuadrar."),
+
+        Historia(id: "la_otra_mitad", de: "rufo", titulo: "El abuelo mentiroso", pasos: [
+            Paso(con: Some("rufo"), accion: "Escuchar a Rufo",
+                dice: "¡Mi abuelo sí subió! Y vio la otra mitad. Los demás dicen que es mentira porque no trajo nada. Trajo la cuerda, pero dice que no sabe dónde está.",
+                nota: "Rufo no quiere que le crea a él. Quiere que le crea a su abuelo.",
+                pista: "Preguntarle a Lasse por la cuerda."),
+            Paso(con: Some("lasse"), accion: "Preguntarle a Lasse si subió",
+                dice: "El niño cuenta que subí. Yo no cuento nada. La cuerda la di para las pasarelas, que ahí servía. Si no la han hecho estera, seguirá donde las cuerdas.",
+                nota: "Lasse contestó a otra pregunta. Mi padre también hace eso.",
+                pista: "Buscar una cuerda vieja en la casa de las cuerdas, en la grieta del norte."),
+            Paso(casa: Some("casa_cuerdas"), cosa: Some("rollo"), accion: "Contar los nudos de la cuerda vieja",
+                nota: "Un nudo por descanso. Son demasiados para un pozo y demasiados para una terraza. El último está a medio apretar, como si allí arriba le hubieran temblado las manos.",
+                pista: "Volver con Lasse y decirle lo del último nudo."),
+            Paso(con: Some("lasse"), accion: "Hablarle a Lasse del último nudo",
+                dice: "Ahí me senté. Se ve el suelo seguir y seguir. Lo que no te dicen es que desde arriba los de abajo no se ven. Me dio miedo que me hubieran dejado de esperar. Bajé.",
+                nota: "No me dijo qué había en la otra mitad. Me dijo por qué volvió.",
+                pista: "Rufo espera en la grieta a que alguien le diga algo."),
+            Paso(con: Some("rufo"), accion: "Decirle a Rufo lo de los nudos",
+                dice: "¿Tantos? ¿Y el último mal hecho? Entonces es verdad. Las mentiras las hace uno bien.",
+                nota: "Rufo salió corriendo a contarlo. A mitad de la terraza ya eran el doble de nudos.",
+                pista: ""),
+        ], cierre: "No tengo prueba de que Lasse subiera a un grande. Tengo una cuerda, un nudo mal hecho y un hombre que volvió porque lo esperaban."),
+
+        Historia(id: "linea_de_runa", de: "runa", titulo: "La línea de encima de la cama", pasos: [
+            Paso(con: Some("runa"), accion: "Preguntarle a Runa qué mira",
+                dice: "La línea de mi casa se está borrando. Si se borra, ¿el agua ya puede pasar? Dagna sabe. Pero a Dagna no se la molesta cuando pinta.",
+                nota: "Los niños de la grieta aprenden las líneas antes que las letras. Runa se sabe la suya de memoria y ya casi no la ve.",
+                pista: "Hablar con Dagna, la que pinta las líneas de la grieta."),
+            Paso(con: Some("dagna"), accion: "Preguntarle a Dagna por la línea de Runa",
+                dice: "La línea no dice hasta dónde llega el agua. Dice hasta dónde llegó. Yo no invento: copio. Mírame la de la casa sellada, que es la más vieja, y me cuentas a qué altura está.",
+                nota: "Dagna habla de las líneas como Ilse habla de los legajos.",
+                pista: "Mirar la línea vieja de la casa sellada, en la grieta del norte."),
+            Paso(casa: Some("casa_sellada"), cosa: Some("marca"), accion: "Medir la línea vieja",
+                nota: "Un palmo por encima de todas las demás. Quien pintó las nuevas midió desde el suelo, y el suelo de la grieta ha ido subiendo de tanto pisarlo y rellenarlo.",
+                pista: "Llevarle a Dagna un fruto, para el aceite del rojo, y decirle la altura."),
+            Paso(con: Some("dagna"), pide: [("fruto", 1)], accion: "Darle a Dagna el fruto y la medida",
+                dice: "Un palmo. Entonces llevamos años durmiendo con la cabeza donde no se guarda nada. Hoy no ceno: hoy pinto.",
+                nota: "Machacó el fruto con el rojo y no volvió a hablar. Empezó por la casa de Runa.",
+                pista: "Pasar a ver a Runa."),
+            Paso(con: Some("runa"), accion: "Ver la línea nueva con Runa",
+                dice: "La puse yo, el primer punto. Y en esa cama ya no duermo. Ahora ahí no se guarda ni a mí.",
+                nota: "Runa durmió esa semana en alto, con los vecinos. En la grieta nadie preguntó por qué: habían visto subir la línea.",
+                pista: ""),
+        ], cierre: "En la grieta la memoria se pinta. Y de vez en cuando alguien tiene que volver a medirla."),
+
+        Historia(id: "cartas_de_la_mina", de: "hugo", titulo: "Cartas sin sello", pasos: [
+            Paso(con: Some("hugo"), accion: "Preguntarle a Hugo por las minas",
+                dice: "Dos años abajo. Me decía: un turno más y vuelvo con todo arreglado. Volví. La casa ya sabía estar sin mí. Hasta la puerta cierra de otra manera.",
+                nota: "Hugo se sienta en su propia casa como si estuviera esperando turno.",
+                pista: "Marit teje en la misma casa. Quizá quiera hablar."),
+            Paso(con: Some("marit"), accion: "Quedarte viendo tejer a Marit",
+                dice: "No estoy enfadada. Me acostumbré, que es peor. Una franja por semana, para no volverme loca. Si quieres saber cómo fue, no me preguntes: mira la manta.",
+                nota: "Marit no levantó la vista del telar. Le temblaba un poco la lanzadera.",
+                pista: "Mirar la manta del telar de Marit."),
+            Paso(casa: Some("casa_marit"), cosa: Some("telar"), accion: "Leer la manta franja por franja",
+                nota: "Azul cuando llegaba recado de él. Gris cuando no. A partir de un punto, ni gris: hilo crudo, sin teñir. Es lo que se hace cuando se deja de esperar y todavía no se sabe.",
+                pista: "Hugo guarda algo en una lata, en esa misma casa."),
+            Paso(casa: Some("casa_marit"), cosa: Some("caja"), accion: "Mirar la lata de las minas",
+                nota: "Una carta por semana. Las escribió todas. No mandó ninguna: en todas decía que le daba vergüenza no haber terminado todavía.",
+                pista: "Decirle a Hugo que las cartas y las franjas coinciden."),
+            Paso(con: Some("hugo"), accion: "Decirle a Hugo que cuente las franjas",
+                dice: "¿Tantas como cartas? Entonces escribíamos los dos. Ella con lana.",
+                nota: "Se las leyó en voz alta, una por franja. Marit no dijo nada. Cuando llegaron al hilo crudo, dejó de tejer y puso la mano encima.",
+                pista: ""),
+        ], cierre: "Volver no fue llegar. Pensé en eso todo el camino a casa y no se lo conté a Clara. Tendría que habérselo contado."),
+
+        Historia(id: "saco_sin_nombre", de: "otto", titulo: "El saco que no es suyo", pasos: [
+            Paso(con: Some("otto"), accion: "Preguntarle a Otto por el saco",
+                dice: "Mi padre rascaba la base de los grandes. Yo espero a que caiga. Se saca menos, y aun así cada semana me aparece un saco lleno en la puerta. No es caridad: la caridad no ata tan bien.",
+                nota: "Otto no quiere saber quién lo deja. Quiere saber si tiene que devolverlo.",
+                pista: "Quien compra sedimento bueno al poniente es la del vivero."),
+            Paso(casa: Some("casa_alma"), cosa: Some("banco"), accion: "Comparar los nudos de los sacos",
+                nota: "El saco cerrado lleva el mismo nudo que el de la puerta de Otto. Un nudo de vivero: aprieta sin cortar.",
+                pista: "Hablar con Alma, en el vivero."),
+            Paso(con: Some("alma"), accion: "Preguntarle a Alma por los sacos",
+                dice: "Me cobra lo caído al precio de lo rascado, para que nadie note que trae menos. Pues yo le devuelvo la diferencia. ¿Se lo has dicho? No se lo digas. O dile que me traiga semilla, y estamos en paz.",
+                nota: "Llevan años haciéndose el mismo favor a escondidas.",
+                pista: "Otto agradecería semilla para llevársela a Alma."),
+            Paso(con: Some("otto"), pide: [("semilla", 1)], accion: "Darle a Otto semilla para Alma",
+                dice: "Semilla. Bien. Eso se lleva en la mano y se da mirando a la cara. Dile que voy. No, no le digas nada. Voy yo.",
+                nota: "Otto se peinó. Luego se despeinó un poco, para que no se notara.",
+                pista: ""),
+        ], cierre: "Otto recoge lo que cae y no rasca. Nadie se lo ha pedido. Alguien, por lo menos, lo ha visto."),
+
+        Historia(id: "ultima_hoja", de: "anselmo", titulo: "La última hoja", pasos: [
+            Paso(con: Some("anselmo"), accion: "Preguntarle a Anselmo por el cuaderno",
+                dice: "Mi nieta me preguntó si la Larga Noche iba a volver, y le contesté lo que me contestaron a mí. Lo escribí. Desde ese día no he puesto nada más. Ya no me veo la letra.",
+                nota: "Es la letra del cuaderno del lindero. Ilse tiene la copia; el hombre estaba aquí, al norte, a un paseo.",
+                pista: "Hablar con Frida, su nieta."),
+            Paso(con: Some("frida"), accion: "Preguntarle a Frida por el cuaderno",
+                dice: "Él quiere dictármelo. Yo no quiero escribir lo que me digan. Yo escribiría lo que vea. Pero dice que para eso hay que saber mirar.",
+                nota: "Le dije que nadie sabe. Que se empieza por anotar que está. Eso lo aprendí en su propio cuaderno.",
+                pista: "Ir al lindero y apuntar dónde está hoy la luz, para Frida."),
+            Paso(casa: Some("lindero"), accion: "Anotar la luz como en el cuaderno",
+                nota: "La piedra, el árbol grande, la luz un poco más al poniente que en la última página. Lo apunté sin explicarlo.",
+                pista: "Llevarle a Frida lo que apunté en el lindero, y una vela para escribir de noche."),
+            Paso(con: Some("frida"), pide: [("vela", 1)], accion: "Darle a Frida la vela y el apunte",
+                dice: "«Anoto que está.» ¿Y ya? ¿No hay que decir qué es? Ah. Entonces sí puedo.",
+                nota: "Escribió media hoja sin levantar la cabeza. Su abuelo le preguntó qué había puesto. «Míralo tú», dijo ella, y se lo leyó.",
+                pista: ""),
+        ], cierre: "A mitad de una hoja cambia la letra. El cuaderno es el mismo."),
+
+        Historia(id: "gota_callada", de: "ciro", titulo: "La gota que falta", pasos: [
+            Paso(con: Some("ciro"), accion: "Preguntarle a Ciro qué escucha",
+                dice: "Los niños se duermen contando gotas. Yo las cuento de día, por oficio. Y me falta una. La del lavadero no suena, y no está seca.",
+                nota: "Ciro oye el barrio como Mara oye la bomba.",
+                pista: "Mirar la pila del lavadero: está frente a la casa de Tilda, en el barrio de la luz."),
+            Paso(casa: Some("casa_lavadero"), cosa: Some("pila"), accion: "Buscar por qué no gotea",
+                nota: "El agua baja callada por un cordel fino atado a la canaleta. El cordel cruza la pared, hacia la casa de la comadrona.",
+                pista: "Seguir el cordel hasta la casa de la comadrona."),
+            Paso(casa: Some("casa_comadrona"), cosa: Some("cuna"), accion: "Seguir el cordel hasta la cuna",
+                nota: "Aquí nació hace poco alguien que se despertaba con cada gota. Le ataron un cordel al ruido. El agua sigue cayendo, pero ya no llama.",
+                pista: "Contárselo a Ciro y llevarle un cordel."),
+            Paso(con: Some("ciro"), pide: [("cordel", 1)], accion: "Darle a Ciro el cordel y contárselo",
+                dice: "Toda la vida quitando atascos y resulta que hay que saber poner uno. Este lo guardo para la próxima cuna. Y cuando crezca, se lo quito y le enseño a contar.",
+                nota: "En el plano de goteras, Ciro dibujó una gota con los ojos cerrados.",
+                pista: ""),
+        ], cierre: "Una gota que calla también es una gota. Ciro ya la cuenta."),
+    ],
+)
