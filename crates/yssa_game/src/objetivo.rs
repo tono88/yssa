@@ -792,6 +792,14 @@ fn lugar_de_la_senal(sitio: Vec2, medio: Vec2, pantalla: Vec2) -> (Vec2, bool) {
     (p, true)
 }
 
+/// Lo que se corre un rótulo de `ancho` px centrado en `x` para que se lea
+/// entero.
+fn lo_que_se_corre(x: f32, ancho: f32, pantalla: f32) -> f32 {
+    let medio = ancho / 2.0 + 12.0;
+    x.min(pantalla - medio).max(medio) - x
+}
+
+#[allow(clippy::type_complexity)]
 fn senalar(
     time: Res<Time>,
     movimiento: Res<Movimiento>,
@@ -809,7 +817,10 @@ fn senalar(
     camara: Query<(&Camera, &GlobalTransform), With<CamaraValle>>,
     narrador: Query<&GlobalTransform, With<Narrador>>,
     mut senal: Query<(&mut Node, &mut Visibility), With<Senal>>,
-    mut rotulo: Query<&mut Visibility, (With<RotuloDeSenal>, Without<Senal>)>,
+    mut rotulo: Query<
+        (&mut Node, &ComputedNode, &mut Visibility),
+        (With<RotuloDeSenal>, Without<Senal>),
+    >,
     mut letra: Query<&mut Text, With<LetraDeSenal>>,
 ) {
     let Ok((mut nodo, mut visible)) = senal.single_mut() else {
@@ -860,7 +871,12 @@ fn senalar(
     // Encima del sitio, sin taparlo.
     nodo.top = Val::Px(p.y - LADO_DE_LA_SENAL - 8.0 + late);
     visible.set_if_neq(Visibility::Inherited);
-    if let Ok(mut r) = rotulo.single_mut() {
+    if let Ok((mut nodo, medido, mut r)) = rotulo.single_mut() {
+        let ancho = medido.size().x * medido.inverse_scale_factor();
+        let corre = Val::Px(lo_que_se_corre(p.x, ancho, pantalla.x));
+        if nodo.left != corre {
+            nodo.left = corre;
+        }
         r.set_if_neq(if fuera {
             Visibility::Inherited
         } else {
@@ -896,6 +912,18 @@ mod tests {
             },
         )
         .expect("sin objetivo")
+    }
+
+    #[test]
+    fn el_rotulo_de_la_senal_se_lee_entero_en_los_bordes() {
+        for x in [70.0, 400.0, 1210.0] {
+            for ancho in [60.0, 220.0] {
+                let medio = x + lo_que_se_corre(x, ancho, 1280.0);
+                assert!(medio - ancho / 2.0 >= 12.0 && medio + ancho / 2.0 <= 1268.0);
+            }
+        }
+        // Donde cabe, debajo de su señal.
+        assert_eq!(lo_que_se_corre(400.0, 220.0, 1280.0), 0.0);
     }
 
     #[test]
