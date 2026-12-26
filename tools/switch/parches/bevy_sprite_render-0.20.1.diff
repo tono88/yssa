@@ -1,0 +1,180 @@
+--- x/src/lib.rs
++++ x/src/lib.rs
+@@ -68,11 +68,14 @@
+             Mesh2dRenderPlugin,
+             Materials2dPlugin,
+             ColorMaterialPlugin,
+-            SpriteMeshPlugin,
+             TilemapChunkPlugin,
+             TilemapChunkMaterialPlugin,
+         ));
+         app.register_required_components::<Sprite, SyncToRenderWorld>();
++        // yssa: sprites are drawn in batches, not as one mesh and material each.
++        app.world_mut()
++            .register_component_hooks::<Sprite>()
++            .on_add(bevy_camera::visibility::add_visibility_class::<Sprite>);
+ 
+         if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
+             render_app
+@@ -91,6 +94,8 @@
+                         extract_sprite_events,
+                         #[cfg(feature = "bevy_text")]
+                         extract_text2d_sprite,
++                        #[cfg(feature = "bevy_text")]
++                        extract_sprites.after(extract_text2d_sprite),
+                     ),
+                 )
+                 .add_systems(
+--- x/src/render/mod.rs
++++ x/src/render/mod.rs
+@@ -1,8 +1,8 @@
+ use core::ops::Range;
+ 
+-use bevy_asset::{load_embedded_asset, AssetEvent, AssetId, AssetServer, Handle};
+-use bevy_camera::CompositingSpace;
+-use bevy_color::{ColorToComponents, LinearRgba};
++use bevy_asset::{load_embedded_asset, AssetEvent, AssetId, AssetServer, Assets, Handle};
++use bevy_camera::{visibility::ViewVisibility, CompositingSpace};
++use bevy_color::{Alpha, ColorToComponents, LinearRgba};
+ use bevy_core_pipeline::{
+     core_2d::{Transparent2d, CORE_2D_DEPTH_FORMAT},
+     tonemapping::{
+@@ -16,7 +16,7 @@
+     query::ROQueryItem,
+     system::{lifetimeless::*, SystemParamItem},
+ };
+-use bevy_image::Image;
++use bevy_image::{Image, TextureAtlasLayout};
+ use bevy_math::{Affine3A, FloatOrd, Quat, Rect, Vec2, Vec4};
+ use bevy_mesh::VertexBufferLayout;
+ use bevy_platform::collections::HashMap;
+@@ -40,10 +40,11 @@
+         texture_format_from_code, texture_format_to_code, ExtractedView, Msaa, ViewUniform,
+         ViewUniformOffset, ViewUniforms,
+     },
++    sync_world::RenderEntity,
+     Extract,
+ };
+ use bevy_shader::{Shader, ShaderDefVal};
+-use bevy_sprite::Sprite;
++use bevy_sprite::{Anchor, Sprite};
+ use bevy_transform::components::GlobalTransform;
+ use bevy_utils::default;
+ use bytemuck::{Pod, Zeroable};
+@@ -330,6 +331,13 @@
+     /// Indexes into the list of [`ExtractedSlice`]s stored in the [`ExtractedSlices`] resource
+     /// Used for elements composed from multiple sprites such as text or nine-patched borders
+     Slices { indices: Range<usize> },
++    /// yssa: a [`Sprite`], measured against its image once that is known
++    Whole {
++        rect: Option<Rect>,
++        custom_size: Option<Vec2>,
++        anchor: Vec2,
++        flip_x: bool,
++    },
+ }
+ 
+ #[derive(Resource, Default)]
+@@ -359,6 +367,56 @@
+     }
+ }
+ 
++/// yssa: every visible [`Sprite`], to be drawn in batches of the same image.
++/// Fully transparent ones are left out. Runs after the text, which empties
++/// the list.
++pub fn extract_sprites(
++    mut extracted_sprites: ResMut<ExtractedSprites>,
++    atlases: Extract<Res<Assets<TextureAtlasLayout>>>,
++    sprites: Extract<
++        Query<(
++            Entity,
++            RenderEntity,
++            &ViewVisibility,
++            &Sprite,
++            &Anchor,
++            &GlobalTransform,
++        )>,
++    >,
++) {
++    for (main_entity, render_entity, view_visibility, sprite, anchor, transform) in &sprites {
++        if !view_visibility.get() || sprite.color.alpha() <= 0.0 {
++            continue;
++        }
++        let in_atlas = sprite
++            .texture_atlas
++            .as_ref()
++            .and_then(|atlas| atlas.texture_rect(&atlases))
++            .map(|rect| rect.as_rect());
++        let rect = match (in_atlas, sprite.rect) {
++            (Some(atlas), Some(rect)) => Some(Rect {
++                min: atlas.min + rect.min,
++                max: atlas.min + rect.max,
++            }),
++            (atlas, rect) => atlas.or(rect),
++        };
++        extracted_sprites.sprites.push(ExtractedSprite {
++            main_entity,
++            render_entity,
++            transform: *transform,
++            color: sprite.color.into(),
++            image_handle_id: sprite.image.id(),
++            flip_y: sprite.flip_y,
++            kind: ExtractedSpriteKind::Whole {
++                rect,
++                custom_size: sprite.custom_size,
++                anchor: anchor.as_vec(),
++                flip_x: sprite.flip_x,
++            },
++        });
++    }
++}
++
+ #[repr(C)]
+ #[derive(Copy, Clone, Pod, Zeroable)]
+ struct SpriteInstance {
+@@ -668,6 +726,45 @@
+                     current_batch.as_mut().unwrap().get_mut().range.end += 1;
+                     index += 1;
+                 }
++                ExtractedSpriteKind::Whole {
++                    rect,
++                    custom_size,
++                    anchor,
++                    flip_x,
++                } => {
++                    let rect = rect.unwrap_or(Rect {
++                        min: Vec2::ZERO,
++                        max: batch_image_size,
++                    });
++                    let size = custom_size.unwrap_or(rect.size());
++                    let uv_size = rect.size() / batch_image_size;
++                    let uv_min = rect.min / batch_image_size;
++                    let mut uv_offset_scale =
++                        Vec4::new(uv_min.x, uv_min.y + uv_size.y, uv_size.x, -uv_size.y);
++                    if flip_x {
++                        uv_offset_scale.x += uv_offset_scale.z;
++                        uv_offset_scale.z *= -1.0;
++                    }
++                    if extracted_sprite.flip_y {
++                        uv_offset_scale.y += uv_offset_scale.w;
++                        uv_offset_scale.w *= -1.0;
++                    }
++                    let transform = extracted_sprite.transform.affine()
++                        * Affine3A::from_scale_rotation_translation(
++                            size.extend(1.0),
++                            Quat::IDENTITY,
++                            (size * (-Vec2::splat(0.5) - anchor)).extend(0.0),
++                        );
++                    sprite_meta
++                        .sprite_instance_buffer
++                        .push(SpriteInstance::from(
++                            &transform,
++                            &extracted_sprite.color,
++                            &uv_offset_scale,
++                        ));
++                    current_batch.as_mut().unwrap().get_mut().range.end += 1;
++                    index += 1;
++                }
+                 ExtractedSpriteKind::Slices { ref indices } => {
+                     for i in indices.clone() {
+                         let slice = &extracted_slices.slices[i];

@@ -84,7 +84,7 @@ fn pedido() -> bool {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        std::env::var("YSSA_CEL").is_ok_and(|v| v == "1")
+        !crate::demo::es() && std::env::var("YSSA_CEL").is_ok_and(|v| v == "1")
     }
 }
 
@@ -108,6 +108,7 @@ fn alternar(
     // Para capturas: `YSSA_CEL_DESDE=2` lo pone al llegar a ese círculo.
     #[cfg(not(target_arch = "wasm32"))]
     if !cel.0
+        && !crate::demo::es()
         && let Some(desde) = std::env::var("YSSA_CEL_DESDE")
             .ok()
             .and_then(|v| v.parse::<f32>().ok())

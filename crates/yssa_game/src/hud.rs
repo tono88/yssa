@@ -177,7 +177,7 @@ fn actualizar_hud(
     >,
     t: Res<Transicion>,
     reloj: Res<Reloj>,
-    depurar: Res<crate::valle::Depurar>,
+    (depurar, vista): (Res<crate::valle::Depurar>, Res<crate::valle::Vista>),
     mut rotulo: Query<
         &mut Text,
         (
@@ -211,6 +211,10 @@ fn actualizar_hud(
         if *resta <= 0.0 {
             mirada.baliza = None;
         }
+    }
+    // En el Valle nada de esto se ve, y escribirlo obliga a medirlo.
+    if *vista == crate::valle::Vista::Valle {
+        return;
     }
     if let Ok(mut texto) = coste.single_mut() {
         texto.0 = texto_coste(

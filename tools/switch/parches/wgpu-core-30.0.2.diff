@@ -1,0 +1,30 @@
+--- x/Cargo.toml
++++ x/Cargo.toml
+@@ -212,7 +212,7 @@
+ version = "30.0.0"
+ optional = true
+ 
+-[target.'cfg(any(windows, target_os = "linux", target_os = "android", target_os = "freebsd"))'.dependencies.wgpu-core-deps-windows-linux-android]
++[target.'cfg(any(windows, target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "horizon"))'.dependencies.wgpu-core-deps-windows-linux-android]
+ version = "30.0.0"
+ optional = true
+ 
+--- x/build.rs
++++ x/build.rs
+@@ -1,6 +1,6 @@
+ fn main() {
+     cfg_aliases::cfg_aliases! {
+-        windows_linux_android: { any(windows, target_os = "linux", target_os = "android", target_os = "freebsd") },
++        windows_linux_android: { any(windows, target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "horizon") },
+         send_sync: { all(
+             feature = "std",
+             any(
+@@ -17,7 +17,7 @@
+             all(target_vendor = "apple", feature = "angle") // ANGLE on Apple
+         ) },
+         vulkan: { any(
+-            all(windows_linux_android, feature = "vulkan"), // Regular Vulkan
++            all(windows_linux_android, not(target_os = "horizon"), feature = "vulkan"), // Regular Vulkan
+             all(target_vendor = "apple", feature = "vulkan-portability") // Vulkan Portability on Apple
+         ) },
+         drm: { all(

@@ -388,7 +388,10 @@ def logo_sin_papel(entrada, salida):
             A = al[x, y]
             if A:
                 q[x, y] = tuple(max(0, min(255, round((c - 255 + A) * 255 / A))) for c in px[x, y]) + (A,)
+    # Sin el lema de debajo (Ana, 2026-12-25): hasta la primera franja vacía.
     c = a.point(lambda v: 255 if v > 40 else 0).getbbox()
+    abajo = next(y for y in range(c[1], c[3]) if a.crop((0, y, i.width, y + 1)).getextrema()[1] <= 40)
+    c = (c[0], c[1], c[2], abajo)
     o.crop((c[0] - 6, c[1] - 6, c[2] + 6, c[3] + 6)).save(salida)
 
 

@@ -1,0 +1,106 @@
+--- x/src/unix/newlib/horizon/mod.rs
++++ x/src/unix/newlib/horizon/mod.rs
+@@ -281,4 +281,7 @@
+     pub fn getrandom(buf: *mut c_void, buflen: size_t, flags: c_uint) -> ssize_t;
+ 
+     pub fn gethostid() -> c_long;
++
++    #[cfg(target_arch = "aarch64")]
++    pub fn getentropy(buf: *mut c_void, buflen: size_t) -> c_int;
+ }
+--- x/src/unix/newlib/mod.rs
++++ x/src/unix/newlib/mod.rs
+@@ -1,7 +1,15 @@
+ use crate::prelude::*;
+ 
+-pub type blkcnt_t = i32;
+-pub type blksize_t = i32;
++cfg_if! {
++    if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        // devkitA64 + libnx (Nintendo Switch).
++        pub type blkcnt_t = i64;
++        pub type blksize_t = i64;
++    } else {
++        pub type blkcnt_t = i32;
++        pub type blksize_t = i32;
++    }
++}
+ 
+ cfg_if! {
+     if #[cfg(target_os = "rtems")] {
+@@ -20,6 +28,10 @@
+         pub type dev_t = u64;
+         pub type ino_t = u64;
+         pub type off_t = i64;
++    } else if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        pub type dev_t = c_short;
++        pub type ino_t = c_ushort;
++        pub type off_t = i64;
+     } else if #[cfg(any(target_arch = "arm", target_arch = "powerpc"))] {
+         pub type dev_t = u32;
+         pub type ino_t = u32;
+@@ -57,7 +69,15 @@
+ 
+ pub type socklen_t = u32;
+ pub type speed_t = u32;
+-pub type suseconds_t = i32;
++cfg_if! {
++    if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        pub type suseconds_t = c_long;
++        pub type useconds_t = c_ulong;
++    } else {
++        pub type suseconds_t = i32;
++        pub type useconds_t = u32;
++    }
++}
+ cfg_if! {
+     if #[cfg(target_os = "espidf")] {
+         pub type tcflag_t = u16;
+@@ -65,8 +85,6 @@
+         pub type tcflag_t = c_uint;
+     }
+ }
+-pub type useconds_t = u32;
+-
+ cfg_if! {
+     if #[cfg(any(
+         all(target_os = "espidf", espidf_time32),
+@@ -375,6 +393,12 @@
+ pub const PTHREAD_MUTEX_INITIALIZER: pthread_mutex_t = pthread_mutex_t {
+     size: [__PTHREAD_INITIALIZER_BYTE; __SIZEOF_PTHREAD_MUTEX_T],
+ };
++#[cfg(all(target_os = "horizon", target_arch = "aarch64"))]
++pub const PTHREAD_COND_INITIALIZER: pthread_cond_t = pthread_cond_t {
++    // El reloj va primero: CLOCK_REALTIME.
++    size: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++};
++#[cfg(not(all(target_os = "horizon", target_arch = "aarch64")))]
+ pub const PTHREAD_COND_INITIALIZER: pthread_cond_t = pthread_cond_t {
+     size: [__PTHREAD_INITIALIZER_BYTE; __SIZEOF_PTHREAD_COND_T],
+ };
+@@ -423,6 +447,16 @@
+         pub const __SIZEOF_PTHREAD_RWLOCK_T: usize = 32;
+         pub const __SIZEOF_PTHREAD_RWLOCKATTR_T: usize = 8;
+         pub const __SIZEOF_PTHREAD_BARRIER_T: usize = 32;
++    } else if #[cfg(all(target_os = "horizon", target_arch = "aarch64"))] {
++        const __PTHREAD_INITIALIZER_BYTE: u8 = 0;
++        pub const __SIZEOF_PTHREAD_ATTR_T: usize = 24;
++        pub const __SIZEOF_PTHREAD_MUTEX_T: usize = 16;
++        pub const __SIZEOF_PTHREAD_MUTEXATTR_T: usize = 8;
++        pub const __SIZEOF_PTHREAD_COND_T: usize = 16;
++        pub const __SIZEOF_PTHREAD_CONDATTR_T: usize = 8;
++        pub const __SIZEOF_PTHREAD_RWLOCK_T: usize = 16;
++        pub const __SIZEOF_PTHREAD_RWLOCKATTR_T: usize = 8;
++        pub const __SIZEOF_PTHREAD_BARRIER_T: usize = 32;
+     } else {
+         const __PTHREAD_INITIALIZER_BYTE: u8 = 0;
+         pub const __SIZEOF_PTHREAD_ATTR_T: usize = 56;
+@@ -578,7 +612,7 @@
+ 
+ pub const O_ACCMODE: c_int = 3;
+ cfg_if! {
+-    if #[cfg(any(target_os = "espidf", target_os = "rtems"))] {
++    if #[cfg(any(target_os = "espidf", target_os = "rtems", all(target_os = "horizon", target_arch = "aarch64")))] {
+         pub const O_CLOEXEC: c_int = 0x40000;
+     } else {
+         pub const O_CLOEXEC: c_int = 0x80000;

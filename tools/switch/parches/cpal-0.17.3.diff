@@ -1,0 +1,8 @@
+--- x/src/host/mod.rs
++++ x/src/host/mod.rs
+@@ -50,4 +50,5 @@
+     target_os = "android",
+     all(target_arch = "wasm32", feature = "wasm-bindgen"),
+ )))]
++#[cfg_attr(target_os = "horizon", path = "switch.rs")]
+ pub(crate) mod null;

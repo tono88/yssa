@@ -66,7 +66,9 @@ impl Piezas {
     }
 
     pub fn imagen(&self, assets: &AssetServer, id: &str) -> Handle<Image> {
-        let archivo = self.pieza(id).archivo_para(cfg!(target_arch = "wasm32"));
+        let archivo = self
+            .pieza(id)
+            .archivo_para(cfg!(any(target_arch = "wasm32", target_os = "horizon")));
         assets.load(format!("arte/interfaz/{archivo}"))
     }
 

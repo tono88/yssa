@@ -210,22 +210,19 @@ pub struct Depurar(pub bool);
 
 /// ¿Se puede entrar al modo de pruebas? En el escritorio, siempre. En la web
 /// solo con `?depurar=1` en la dirección, para que nadie vea los rostros en
-/// la primera semana por tocar F1 sin querer.
+/// la primera semana por tocar F1 sin querer. En la demo, nunca.
 fn pruebas_permitidas() -> bool {
-    #[cfg(target_arch = "wasm32")]
-    {
-        parametro("depurar").as_deref() == Some("1")
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        true
-    }
+    !crate::demo::es()
+        && (cfg!(not(target_arch = "wasm32")) || parametro("depurar").as_deref() == Some("1"))
 }
 
 /// Un parámetro de arranque: `?nombre=valor` en la web, `YSSA_NOMBRE` en
 /// escritorio. Sirven a quien prueba: `inicio` (zona), `dia` (día del
 /// círculo, desde 1) y `depurar`.
 pub fn parametro(nombre: &str) -> Option<String> {
+    if !crate::demo::se_atiende(nombre, crate::demo::es()) {
+        return None;
+    }
     #[cfg(target_arch = "wasm32")]
     {
         let ventana = web_sys::window()?;
@@ -3715,7 +3712,8 @@ fn montar_la_ayuda(
             if let Some(tecla) = tecla {
                 let letra = commands
                     .spawn((
-                        Text::new(tecla),
+                        Text::new(crate::mando::rotulo(tecla, accion)),
+                        crate::mando::Pastilla,
                         piezas.letra(&assets, Letra::Normal, 14.0),
                         TextColor(piezas.tinta()),
                     ))
@@ -4001,7 +3999,9 @@ fn crear_interfaz(
     let esquina = piezas.tam("ayuda_recogida");
     let interrogacion = commands
         .spawn((
-            Text::new("?"),
+            Text::new(crate::mando::rotulo("?", "")),
+            crate::mando::Pastilla,
+            TextLayout::no_wrap(),
             piezas.letra(&assets, Letra::Normal, 14.0),
             TextColor(piezas.tinta()),
         ))
@@ -4048,7 +4048,8 @@ fn crear_interfaz(
             .id();
         let letra = commands
             .spawn((
-                Text::new(tecla),
+                Text::new(crate::mando::rotulo(tecla, "")),
+                crate::mando::Pastilla,
                 piezas.letra(&assets, Letra::Normal, 14.0),
                 TextColor(piezas.tinta()),
             ))
@@ -4543,6 +4544,7 @@ fn pintar_interfaz(
     )>,
     mut letras: Query<&mut Text, Without<Pagina>>,
     mut paginas: Query<(&mut Text, &Pagina)>,
+    mut escritos: Local<[String; 3]>,
 ) {
     let p = &juego.partida;
     let mapa = &mapa.0;
@@ -4605,8 +4607,13 @@ fn pintar_interfaz(
         {
             s += &format!("\nSe entra: {nombre}");
         }
-        *v = ver(!paneles.cuaderno);
-        t.0 = s;
+        v.set_if_neq(ver(!paneles.cuaderno));
+        // Se compara con lo último escrito y no con lo que hay: otros lo
+        // traducen a las teclas o los botones de cada cual.
+        if escritos[0] != s {
+            t.0.clone_from(&s);
+            escritos[0] = s;
+        }
     }
     if let Ok((escrito, mut v)) = textos.p1().single_mut()
         && let Ok(mut t) = letras.get_mut(escrito.0)
@@ -4616,22 +4623,27 @@ fn pintar_interfaz(
         // en el cuaderno.
         let nota = bitacora.a_la_vista();
         let en_la_mano = p.mundo.en_la_mano.is_some();
-        *v =
-            ver(paneles.balances.is_empty() && !paneles.cuaderno && (nota.is_some() || en_la_mano));
-        t.0 = nota.unwrap_or_default().to_owned();
+        v.set_if_neq(ver(paneles.balances.is_empty()
+            && !paneles.cuaderno
+            && (nota.is_some() || en_la_mano)));
+        let mut s = nota.unwrap_or_default().to_owned();
         if let Some(f) = p
             .mundo
             .en_la_mano
             .as_ref()
             .and_then(|id| p.guion.fichas.iter().find(|f| f.id == *id))
         {
-            if !t.0.is_empty() {
-                t.0 += "\n\n";
+            if !s.is_empty() {
+                s += "\n\n";
             }
-            t.0 += &format!(
+            s += &format!(
                 "Llevas a la vista: {}",
                 entre_comillas(&recortar(&f.texto, 90))
             );
+        }
+        if escritos[1] != s {
+            t.0.clone_from(&s);
+            escritos[1] = s;
         }
     }
     // En px de la interfaz, que en ventanas pequeñas se encoge.
@@ -4642,7 +4654,9 @@ fn pintar_interfaz(
         .unwrap_or(Vec2::new(1280.0, 800.0));
     if let Ok((escrito, nombre_del_globo, mut v, mut nodo)) = textos.p2().single_mut() {
         // Los globos no se montan sobre el balance ni sobre el cuaderno.
-        *v = ver(!dialogo.cola.is_empty() && !paneles.a_pantalla_limpia() && !paneles.cuaderno);
+        v.set_if_neq(ver(!dialogo.cola.is_empty()
+            && !paneles.a_pantalla_limpia()
+            && !paneles.cuaderno));
         let (izquierda, ancho, abajo) = lugar_del_globo(pantalla);
         if nodo.left != izquierda || nodo.width != ancho || nodo.bottom != abajo {
             nodo.left = izquierda;
@@ -4842,20 +4856,21 @@ fn pintar_interfaz(
     if let Ok((escrito, mut v)) = textos.p4().single_mut()
         && let Ok(mut t) = letras.get_mut(escrito.0)
     {
-        if let Some(apertura) = &paneles.apertura {
-            *v = ver(true);
-            t.0 = apertura.clone();
+        let quiere = if let Some(apertura) = &paneles.apertura {
+            Some(apertura.clone())
         } else if let [b] = paneles.balances.as_slice() {
-            *v = ver(true);
-            t.0 = texto_balance(b, p, mapa);
+            Some(texto_balance(b, p, mapa))
         } else if !paneles.balances.is_empty() {
-            *v = ver(true);
-            t.0 = texto_regreso(&paneles.balances);
+            Some(texto_regreso(&paneles.balances))
         } else if p.terminada() {
-            *v = ver(true);
-            t.0 = texto_fin(p);
+            Some(texto_fin(p))
         } else {
-            *v = ver(false);
+            None
+        };
+        v.set_if_neq(ver(quiere.is_some()));
+        if let Some(s) = quiere.filter(|s| *s != escritos[2]) {
+            t.0.clone_from(&s);
+            escritos[2] = s;
         }
     }
     // El cuaderno se abre con sus dos páginas, si no hay nada que leer antes.
@@ -4864,7 +4879,7 @@ fn pintar_interfaz(
         && paneles.balances.is_empty()
         && !p.terminada();
     if let Ok(mut v) = textos.p5().single_mut() {
-        *v = ver(abierto);
+        v.set_if_neq(ver(abierto));
     }
     if abierto {
         let (izquierda, derecha) = if paneles.hoja == 0 {
@@ -4990,10 +5005,17 @@ fn mostrar_segun_vista(
         // la grieta: quien entra a la cámara sabe qué día deja atrás.
         // En la cápsula el calendario del Valle no va con este reloj.
         let parado = perfil.en_capsula && (reloj || hora);
-        n.display = mostrar(en_valle && !parado && (central || !perfil.en_camara));
+        let quiere = mostrar(en_valle && !parado && (central || !perfil.en_camara));
+        // Tocar un nodo obliga a medir otra vez toda la interfaz.
+        if n.display != quiere {
+            n.display = quiere;
+        }
     }
     for mut n in &mut solo_acoplado {
-        n.display = mostrar(!en_valle);
+        let quiere = mostrar(!en_valle);
+        if n.display != quiere {
+            n.display = quiere;
+        }
     }
 }
 
