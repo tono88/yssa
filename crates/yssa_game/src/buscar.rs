@@ -245,6 +245,7 @@ fn elegir(
     (vida, rutinas): (Res<VidaDelValle>, Res<RutinasDelValle>),
     dialogo: Res<Dialogo>,
     encuentro: Res<crate::inercia::Encuentro>,
+    visita: Res<crate::promesas::Visita>,
     mut paneles: ResMut<Paneles>,
     mut busqueda: ResMut<Busqueda>,
 ) {
@@ -270,6 +271,7 @@ fn elegir(
         || hojas.cambiando()
         || espera.corriendo()
         || encuentro.en_curso()
+        || visita.en_curso()
         || juego.partida.terminada()
         || crate::hojas::encerrado(&juego.partida)
     {

@@ -838,10 +838,9 @@ pub(crate) fn paginas(
     };
     let mut izquierda = format!("{}\n\nMe han pedido", crate::vida::pestanas(HOJA));
     let mundo = &partida.mundo;
-    let pendientes: Vec<String> = interiores
-        .casas
-        .historias_abiertas(mundo)
+    let pendientes: Vec<String> = crate::promesas::pendientes(partida)
         .into_iter()
+        .chain(interiores.casas.historias_abiertas(mundo))
         .chain(interiores.casas.pendientes(mundo, materia))
         .collect();
     if pendientes.is_empty() {

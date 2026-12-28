@@ -20,6 +20,10 @@ pub struct Rutina {
     pub casa: String,
     pub reposo: String,
     pub tramos: Vec<Tramo>,
+    /// Lo que va antes que su semana: mientras se cumpla, está ahí. Va
+    /// aparte porque el cuaderno apunta los `tramos` por su lugar en la lista.
+    #[serde(default)]
+    pub espera: Vec<Tramo>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -55,6 +59,9 @@ const FUERA: &str = "fuera";
 /// Entre estas horas, quien está en su casa está dentro.
 const SE_RECOGEN: u8 = 21;
 const SE_LEVANTAN: u8 = 6;
+/// Desde dónde se cuentan los tramos de espera, para no confundirlos con
+/// los de la semana.
+pub const ESPERANDO: usize = 1000;
 
 impl Rutinas {
     pub fn leer(texto: &str) -> Result<Rutinas, ron::error::SpannedError> {
@@ -70,13 +77,18 @@ impl Rutinas {
         if ahora.hora.0 < SE_LEVANTAN {
             return None;
         }
-        r.tramos.iter().enumerate().find(|(_, t)| {
+        let toca = |t: &Tramo| {
             t.temporadas.is_empty()
                 && t.dias.contains(&ahora.dia)
                 && ahora.hora >= t.desde
                 && ahora.hora < t.hasta
                 && t.si.se_cumple(mundo, llave)
-        })
+        };
+        let espera = r.espera.iter().enumerate();
+        espera
+            .map(|(i, t)| (ESPERANDO + i, t))
+            .chain(r.tramos.iter().enumerate())
+            .find(|(_, t)| toca(t))
     }
 
     /// Dónde está `quien` ahora. `None` si no tiene rutina.
@@ -90,6 +102,8 @@ impl Rutinas {
         // Lo que la rutina dice expresamente se ve, sea la hora que sea.
         Some(match self.tramo(quien, mundo, llave) {
             Some((_, t)) if t.zona == FUERA => Paradero::Dentro(&r.casa),
+            // Quien espera a alguien lo espera, haga el tiempo que haga.
+            Some((i, t)) if i >= ESPERANDO => Paradero::Zona(&t.zona),
             // Con la condensación alta nadie se queda a la intemperie.
             Some((_, t))
                 if mundo

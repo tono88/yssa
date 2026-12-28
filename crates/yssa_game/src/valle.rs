@@ -2179,6 +2179,10 @@ pub(crate) fn hacer_lo_de_cada_dia(
     if crate::regreso::es(&juego.partida) {
         return;
     }
+    // Lo prometido va antes que todo lo demás: lo abre `promesas.rs`.
+    if crate::promesas::a_mano(&juego.partida).is_some() {
+        return;
+    }
     // En el laboratorio, el banco de medir: se abre como una hoja más.
     if crate::banco::a_mano(&juego.partida) {
         paneles.abrir_por(crate::banco::HOJA);
@@ -4742,6 +4746,8 @@ fn pintar_interfaz(
                 if let Some(que) = crate::brote::en_la_barra(p, mapa, aqui) {
                     s = format!("{que}\n{s}");
                 }
+            } else if let Some(o) = crate::promesas::a_mano(p) {
+                s = format!("F  {}\n{s}", crate::promesas::accion(&o));
             } else if crate::banco::a_mano(p) {
                 s = format!("F  Ponerte al banco de medir\n{s}");
             } else if crate::contemplar::a_mano(p) {

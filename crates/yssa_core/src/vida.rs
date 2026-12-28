@@ -204,7 +204,10 @@ impl Vida {
         let mut cerca: Vec<&String> = mundo.cerca.iter().collect();
         cerca.sort();
         cerca.into_iter().find_map(|quien| {
-            let (tramo, _) = rutinas.tramo(quien, mundo, llave)?;
+            let (tramo, _) = rutinas
+                .tramo(quien, mundo, llave)
+                // Quien está esperando no está en un rato de los suyos.
+                .filter(|(tramo, _)| *tramo < crate::rutina::ESPERANDO)?;
             (!hoy(mundo, &format!("td_{quien}"))).then(|| Oferta::Acompanar {
                 quien: quien.clone(),
                 tramo,

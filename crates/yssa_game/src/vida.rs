@@ -98,7 +98,9 @@ fn fijarse(
         let Some((tramo, t)) = rutinas.tramo(p.quien, &partida.mundo, &partida.guion.llave) else {
             continue;
         };
-        if t.zona == "fuera"
+        // Quien está esperando no está en lo de su semana: no hay qué apuntar.
+        if tramo >= yssa_core::rutina::ESPERANDO
+            || t.zona == "fuera"
             || partida
                 .mundo
                 .claves
@@ -232,9 +234,13 @@ pub(crate) fn paginas(
     if desde + CABEN < conocidos.len() {
         izquierda += "\n…";
     }
-    let derecha = vida.hoja_de(conocidos[cursor], rutinas, &partida.mundo, &|z| {
-        lugar(mapa, z)
-    });
+    let quien = conocidos[cursor];
+    let mut derecha = vida.hoja_de(quien, rutinas, &partida.mundo, &|z| lugar(mapa, z));
+    // Debajo del nombre, lo que es del narrador.
+    if let Some(es) = crate::promesas::quien_es(partida, quien) {
+        let donde = derecha.find('\n').unwrap_or(derecha.len());
+        derecha.insert_str(donde, &format!("\n{es}"));
+    }
     (izquierda, derecha)
 }
 
