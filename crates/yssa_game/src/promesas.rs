@@ -853,7 +853,7 @@ fn hoja_de_la_lista(
     match tachada {
         Some(i) => {
             let de_mi = format!("De mí apunto: {}", l.promesas[i].de_mi);
-            let r = e.escribir(&de_mi, 0.0, -262.0, Letra::Cursiva, 22.0);
+            let r = e.escribir(&de_mi, 0.0, -238.0, Letra::Cursiva, 22.0);
             r.ancho = 840.0;
             e.pie("Enter  seguir");
         }
