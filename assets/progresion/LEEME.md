@@ -371,3 +371,33 @@ Las pruebas exigen que un jugador que mira acabe reconocido en las tres vueltas
 de los seis elementos, que uno despistado pierda a menudo, que no hacer nada no
 baste y que cada hecho de `tras`
 exista en su guion.
+
+## Lo que prometí (`promesas.ron`)
+
+La primera semana presenta a la gente. Al empezar una partida nueva se conoce
+al narrador («Yo») y él saca su lista: ocho promesas, una por persona, que son
+visitas con un rato jugable corto, y al final la comida del domingo en casa de
+Edda. Primero los de casa (Orla, Clara, Ari); luego, en cualquier orden, Emil,
+Mara, Ilse, Joel y Edda. Los textos son propuesta de programación: falta que
+Ana y guion los repasen.
+
+- `promesas`: `id`, `quien`, `zona` (donde se cumple; vale también el escalón o
+  el fondo de esa casa), `tras` (las que van antes), `rato` (el minijuego:
+  `Ollas`, `Mecer`, `Vigilante`, `Tazas`, `Bomba`, `Papeles`, `Pared` o
+  `Silla`), lo que se lee (`lista`, `objetivo`, `saluda`, `como`, `teclas`,
+  `cierra`), `de_mi` (lo que se aprende del narrador), `minutos` y `guarda`:
+  escenas del guion que esperan a que se conozca a esa persona.
+- `mesa`: la comida, el domingo entre las once y las tres, con todo cumplido.
+- `gente`: la tarjeta de cada cual. Quien habla sin que se le haya visitado se
+  presenta con una nota al margen la primera vez.
+
+En `rutinas.ron`, `espera` es dónde aguarda cada uno hasta que se cumple lo
+suyo; manda sobre su semana y sobre el clima, y deja de contar al guardar la
+lista (X) o al empezar la tercera semana. No se puede perder: si un rato se
+atasca, X sale y al minuto Q deja que lo acabe la otra persona.
+
+Reglas en `yssa_core::promesas` y `yssa_core::ratos`; pantallas en
+`yssa_game::promesas`; dibujo con `tools/arte/promesas.py`. Para probar:
+`?rato=ollas` (o `mecer`, `vigilante`, `tazas`, `bomba`, `papeles`, `pared`,
+`silla`, `mesa`), `?promesas=0` sin lista y `?promesas=1` con ella aunque haya
+otros parámetros. Fuera de la web: `YSSA_RATO` y `YSSA_PROMESAS`.

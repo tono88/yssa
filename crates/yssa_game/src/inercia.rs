@@ -465,9 +465,8 @@ pub(crate) fn llevar(
     }
 }
 
-/// Si el narrador está a lo suyo: nada que leer, nada a medias, nadie
-/// esperándolo. Solo entonces puede salir algo.
-fn a_lo_suyo(
+/// Si nada le ocupa las manos: ni algo que leer, ni una grieta, ni un final.
+pub(crate) fn se_puede_hacer_algo(
     partida: &Partida,
     vista: &Vista,
     paneles: &Paneles,
@@ -482,6 +481,18 @@ fn a_lo_suyo(
         && !perfil.ocupado()
         && !perfil.en_camara
         && !partida.terminada()
+}
+
+/// Si el narrador está a lo suyo: nada que leer, nada a medias, nadie
+/// esperándolo. Solo entonces puede salir algo.
+pub(crate) fn a_lo_suyo(
+    partida: &Partida,
+    vista: &Vista,
+    paneles: &Paneles,
+    dialogo: &Dialogo,
+    perfil: &crate::grieta::Perfil,
+) -> bool {
+    se_puede_hacer_algo(partida, vista, paneles, dialogo, perfil)
         // Quien está quieto porque la historia se lo pide, a lo suyo está.
         && !partida.la_quietud_lleva_a_algo()
         // Con una cita a punto de pasarse no se le quita el tiempo a nadie.

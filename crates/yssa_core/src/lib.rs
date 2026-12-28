@@ -28,6 +28,8 @@ pub mod percepcion;
 pub mod perfil;
 pub mod pista;
 pub mod progresion;
+pub mod promesas;
+pub mod ratos;
 pub mod relieve;
 pub mod reloj;
 pub mod reposo;

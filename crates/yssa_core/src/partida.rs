@@ -631,6 +631,8 @@ impl Partida {
                 .escenas
                 .iter()
                 .filter(|e| !self.mundo.hechos.contains(&e.id))
+                // Lo que dice alguien a quien aún no se ha presentado.
+                .filter(|e| !crate::promesas::espera(&self.mundo, &e.id))
                 .filter(|e| {
                     LUGARES_SIN_ZONA.contains(&e.lugar.as_str())
                         || self.mundo.zona.as_deref() == Some(e.lugar.as_str())

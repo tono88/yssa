@@ -232,14 +232,43 @@ fn donde(p: &Partida, l: &Lugar, zona: &str, ya: bool) -> Option<String> {
 }
 
 fn describir(p: &Partida, l: &Lugar) -> Option<Ahora> {
+    // La primera semana, antes que la historia, lo que se prometió.
+    if let Some(toca) = crate::promesas::toca(p) {
+        return Some(poner_sitio(
+            p,
+            l,
+            toca.id,
+            toca.que.to_owned(),
+            Some(toca.zona),
+            toca.espera,
+        ));
+    }
     let paso = paso(p)?;
-    let espera = paso.espera();
     let id = match &paso {
         Paso::Hacer { id, .. } => (*id).to_owned(),
         Paso::Releer(r) => r.id.clone(),
         Paso::Atar(ficha) => format!("atar:{ficha}"),
     };
-    let zona = zona_del_paso(&paso);
+    let que = que_hacer(p, &paso);
+    Some(poner_sitio(
+        p,
+        l,
+        id,
+        que,
+        zona_del_paso(&paso),
+        paso.espera(),
+    ))
+}
+
+/// Lo que hay que hacer, con su sitio, su rumbo y su cuándo.
+fn poner_sitio(
+    p: &Partida,
+    l: &Lugar,
+    id: String,
+    que: String,
+    zona: Option<&str>,
+    espera: u64,
+) -> Ahora {
     let cuando = (espera > 0).then(|| {
         if objetivos().sin_fecha.contains(&id) {
             "Te enterarás cuando pase".to_owned()
@@ -259,8 +288,8 @@ fn describir(p: &Partida, l: &Lugar) -> Option<Ahora> {
             let hasta = dentro.or_else(|| Some(l.hojas.camino_a(z, p.guion.circulo)?.0))?;
             Some((hasta, l.mapa().nombre_de_zona(z).to_owned()))
         });
-    Some(Ahora {
-        que: que_hacer(p, &paso),
+    Ahora {
+        que,
         donde: aparato(p, &id)
             .map(str::to_owned)
             .or_else(|| zona.and_then(|z| donde(p, l, z, espera == 0))),
@@ -268,7 +297,7 @@ fn describir(p: &Partida, l: &Lugar) -> Option<Ahora> {
         espera,
         destino,
         id,
-    })
+    }
 }
 
 fn en_mayuscula(texto: &str) -> String {
@@ -339,6 +368,17 @@ fn quien_anoto_la_pareja(p: &Partida, ficha: &str) -> Option<String> {
 /// Lo que se lee al abrir el cuaderno: qué hacer ahora, paso a paso, y si
 /// se hace aquí o fuera. `cabo` es la ficha ya tomada.
 pub(crate) fn en_el_cuaderno(p: &Partida, cabo: Option<&str>) -> String {
+    if let Some(toca) = crate::promesas::toca(p) {
+        let dia = if toca.espera > 0 {
+            format!("\n{}.", en_mayuscula(&cuando(p.instante(), toca.espera)))
+        } else {
+            String::new()
+        };
+        return format!(
+            "Qué hacer ahora\n{}.{dia}\nLo demás que prometí está en «Encargos».\n\n",
+            toca.que
+        );
+    }
     let Some(paso) = paso(p) else {
         return String::new();
     };

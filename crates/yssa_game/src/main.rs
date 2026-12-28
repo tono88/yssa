@@ -55,6 +55,7 @@ mod oficio;
 mod persona;
 mod planos;
 mod portada;
+mod promesas;
 mod puertas;
 mod regreso;
 mod relieve;
@@ -142,6 +143,7 @@ fn jugar() {
         (objetivo::ObjetivoPlugin, buscar::BuscarPlugin),
         fauna::FaunaPlugin,
         inercia::InerciaPlugin,
+        promesas::PromesasPlugin,
     ));
     app.add_plugins((
         cel::CelPlugin,

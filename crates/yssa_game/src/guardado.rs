@@ -102,7 +102,22 @@ pub struct Guardado {
 /// empezar en otro sitio u otro día: esas partidas ni se leen ni se guardan.
 /// Los tramos sueltos llevan cada uno la suya.
 fn ranura(pedido: impl Fn(&str) -> Option<String>) -> Option<String> {
-    if [
+    if es_de_prueba(&pedido) {
+        return None;
+    }
+    Some(match pedido("tramo").as_deref() {
+        Some(t @ ("terraza" | "mano_ocre")) => format!("partida_{t}"),
+        _ => "partida".into(),
+    })
+}
+
+/// Si se empieza en un sitio pedido, y no en una partida de verdad.
+pub(crate) fn de_prueba() -> bool {
+    es_de_prueba(&crate::valle::parametro)
+}
+
+fn es_de_prueba(pedido: &impl Fn(&str) -> Option<String>) -> bool {
+    [
         "dia",
         "hora",
         "inicio",
@@ -113,17 +128,11 @@ fn ranura(pedido: impl Fn(&str) -> Option<String>) -> Option<String> {
         "hechos",
         "fichas",
         "encuentro",
+        "rato",
     ]
     .iter()
     .any(|p| pedido(p).is_some())
         || pedido("guardar").as_deref() == Some("0")
-    {
-        return None;
-    }
-    Some(match pedido("tramo").as_deref() {
-        Some(t @ ("terraza" | "mano_ocre")) => format!("partida_{t}"),
-        _ => "partida".into(),
-    })
 }
 
 /// Los tres sitios donde guardar. El primero es el único que había: quien ya

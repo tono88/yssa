@@ -23,6 +23,9 @@ Rutinas(
                 Tramo(dias: [Sabado], desde: (16, 0), hasta: (18, 0), zona: "barrio_luz", hace: "Pasea a Noa por el barrio de la luz antes de que refresque."),
                 Tramo(dias: [Sabado], desde: (16, 0), hasta: (18, 30), zona: "casa_orla", hace: "En Condensación alta no sale: seca ropa junto a la estufa con Noa en la cadera.", temporadas: ["condensacion_alta"]),
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (19, 0), hasta: (21, 0), zona: "casa_orla", hace: "Baña a Noa y acuesta a Ari. Después se sienta un rato con la luz apagada."),
+            ],
+            espera: [
+                Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (7, 0), hasta: (21, 0), zona: "casa_orla", hace: "Con Noa en brazos y un libro abierto en la mesa; mira hacia la puerta.", si: Todas([Hizo("promesas_guian"), NoHizo("promesa_mecer")])),
             ]),
         Rutina(quien: "noa", casa: "casa_orla",
             reposo: "Abre y cierra la mano en el aire; se queda mirando un punto donde no hay nada y de pronto se ríe.",
@@ -45,6 +48,9 @@ Rutinas(
                 Tramo(dias: [Martes, Jueves], desde: (16, 30), hasta: (18, 0), zona: "taller", hace: "Ordena tornillos por paso de rosca en tu taller, estés o no.", si: Hizo("llego_a_tiempo_escuela")),
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes], desde: (16, 30), hasta: (19, 0), zona: "casa_orla", hace: "Tareas en la mesa de Orla y batallas de guerreros en el suelo."),
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (19, 0), hasta: (20, 30), zona: "casa_orla", hace: "Cena y cama. Deja el cordel colgado donde lo vea al despertar."),
+            ],
+            espera: [
+                Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (7, 0), hasta: (21, 0), zona: "casa_orla", hace: "Tiene el papel y los colores preparados en el suelo.", si: Todas([Hizo("promesas_guian"), NoHizo("promesa_vigilante")])),
             ]),
         Rutina(quien: "edda", casa: "casa_edda",
             reposo: "Alisa el mantel con la palma y endereza una silla que ya estaba derecha.",
@@ -58,6 +64,9 @@ Rutinas(
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado], desde: (13, 0), hasta: (14, 0), zona: "casa_edda", hace: "Come sola. Pone dos platos."),
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado], desde: (18, 0), hasta: (20, 0), zona: "casa_edda_corredor", hace: "Se sienta en el corredor a ver correrse la luz. Tararea algo que no se acaba."),
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado], desde: (18, 0), hasta: (20, 0), zona: "casa_edda", hace: "En Vísperas no sale al corredor: cose junto a la lámpara.", temporadas: ["visperas"]),
+            ],
+            espera: [
+                Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (7, 0), hasta: (21, 0), zona: "casa_edda", hace: "Empuja con un dedo la silla que cojea y la oye bailar.", si: Todas([Hizo("promesas_guian"), NoHizo("promesa_silla")])),
             ]),
         Rutina(quien: "joel", casa: "grietas_norte",
             reposo: "Hace y deshace un nudo con una sola mano sin mirarlo; se apoya en la pared con el hombro y mira hacia arriba, a las marcas.",
@@ -70,6 +79,9 @@ Rutinas(
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes], desde: (13, 0), hasta: (17, 0), zona: "grietas_norte", hace: "Baja encargos a los de las terrazas altas y sube lo que piden."),
                 Tramo(dias: [Martes, Jueves], desde: (18, 0), hasta: (20, 0), zona: "comedor_viejo_camino", hace: "Cena en el comedor del Viejo Camino. Se sienta de cara a la puerta."),
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes], desde: (13, 0), hasta: (17, 0), zona: "grieta_bomba", hace: "En Condensación alta se queda abajo, midiendo hasta dónde sube el agua.", temporadas: ["condensacion_alta"]),
+            ],
+            espera: [
+                Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (7, 0), hasta: (21, 0), zona: "grietas_norte", hace: "Mira hacia arriba, a las marcas, y se seca las manos.", si: Todas([Hizo("promesas_guian"), NoHizo("promesa_pared")])),
             ]),
         Rutina(quien: "emil", casa: "casa_emil",
             reposo: "Gira el anillo en el dedo con el pulgar; levanta la taza, descubre que está vacía y la vuelve a dejar exactamente sobre su marca.",
@@ -82,6 +94,9 @@ Rutinas(
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes], desde: (13, 0), hasta: (14, 0), zona: "instituto_estacionamiento", hace: "Come de pie junto a la entrada, leyendo."),
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes], desde: (14, 0), hasta: (18, 0), zona: "archivo", hace: "Revisa placas viejas en una mesa del archivo que Ilse le presta a regañadientes.", si: Hizo("archivo_ilse")),
                 Tramo(dias: [Sabado], desde: (10, 0), hasta: (13, 0), zona: "mirador", hace: "Limpia el visor y compara la placa de hoy con la de hace dos semanas."),
+            ],
+            espera: [
+                Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (7, 0), hasta: (21, 0), zona: "casa_emil", hace: "Cuenta tazas en voz baja y vuelve a empezar.", si: Todas([Hizo("promesas_guian"), NoHizo("promesa_tazas")])),
             ]),
         Rutina(quien: "ilse", casa: "archivo",
             reposo: "Golpea el canto de los legajos contra la mesa para cuadrarlos; se sube las mangas antes de leer.",
@@ -93,6 +108,9 @@ Rutinas(
                 Tramo(dias: [Sabado], desde: (9, 0), hasta: (12, 0), zona: "galerias_viejas", hace: "Calca escrituras de las paredes de las galerías, para ella."),
                 Tramo(dias: [Sabado], desde: (9, 0), hasta: (12, 0), zona: "archivo", hace: "En Condensación alta las galerías se mojan: ese sábado ventila legajos.", temporadas: ["condensacion_alta"]),
                 Tramo(dias: [Domingo], desde: (16, 0), hasta: (18, 0), zona: "plaza_mayor", hace: "Único rato sin papel: se sienta en la plaza a no leer."),
+            ],
+            espera: [
+                Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (7, 0), hasta: (21, 0), zona: "archivo", hace: "Cuadra un montón de papeles sin fecha contra la mesa.", si: Todas([Hizo("promesas_guian"), NoHizo("promesa_papeles")])),
             ]),
         Rutina(quien: "orla", casa: "casa_orla",
             reposo: "Cuenta con los dedos contra el pulgar, como sumando precios; huele lo que tiene en la olla.",
@@ -104,6 +122,9 @@ Rutinas(
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes], desde: (15, 0), hasta: (18, 0), zona: "casa_orla", hace: "Lava ollas con Noa en una manta al lado. Le habla de precios."),
                 Tramo(dias: [Domingo], desde: (11, 0), hasta: (15, 0), zona: "casa_orla", hace: "El domingo la casa se queda sola con ella. Come despacio, por una vez."),
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (19, 0), hasta: (21, 0), zona: "casa_orla", hace: "Hace las cuentas del día en la mesa, cuando los niños duermen."),
+            ],
+            espera: [
+                Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (7, 0), hasta: (21, 0), zona: "casa_orla", hace: "Tres ollas al fuego y una cuchara de más, para quien llegue.", si: Todas([Hizo("promesas_guian"), NoHizo("promesa_ollas")])),
             ]),
         Rutina(quien: "kai", casa: "casa_orla",
             reposo: "Se acerca un aparato pequeño al oído y lo sacude con suavidad.",
@@ -141,6 +162,9 @@ Rutinas(
                 Tramo(dias: [Martes, Jueves], desde: (20, 0), hasta: (24, 0), zona: "estacion_bombeo", hace: "Guardia de noche. Anota lo que la máquina hace cuando nadie mira."),
                 Tramo(dias: [Domingo], desde: (8, 0), hasta: (10, 0), zona: "estacion_bombeo", hace: "Pasa aunque no le toque, a oír cómo suena."),
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes], desde: (15, 0), hasta: (18, 0), zona: "estacion_bombeo", hace: "En Condensación alta dobla turno: el nivel sube y alguien tiene que estar.", temporadas: ["condensacion_alta"]),
+            ],
+            espera: [
+                Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (7, 0), hasta: (21, 0), zona: "estacion_bombeo", hace: "Escucha la bomba con la palma en la pared.", si: Todas([Hizo("promesas_guian"), NoHizo("promesa_bomba")])),
             ]),
         Rutina(quien: "erik", casa: "fuera",
             reposo: "Empieza a levantar la mano para decir algo y la baja; se mira la muñeca donde ya no lleva reloj.",
