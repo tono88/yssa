@@ -121,7 +121,7 @@ impl Plugin for VallePlugin {
                     desvanecer_al_subir,
                     disolver_la_llanura,
                     pintar_interfaz.in_set(InterfazEscrita),
-                    mostrar_segun_vista,
+                    mostrar_segun_vista.after(crate::promesas::VisitaPintada),
                     publicar_estado,
                 )
                     .chain()
@@ -4944,7 +4944,13 @@ fn mostrar_segun_vista(
         (With<CamaraValle>, Without<crate::camara::CamaraNarrador>),
     >,
     mut camara_3d: Query<(Entity, &mut Camera), With<crate::camara::CamaraNarrador>>,
-    (perfil, portada): (Res<crate::grieta::Perfil>, Res<crate::portada::Portada>),
+    (perfil, portada, visita, lamina, pausa): (
+        Res<crate::grieta::Perfil>,
+        Res<crate::portada::Portada>,
+        Res<crate::promesas::Visita>,
+        Res<crate::promesas::LaminaPuesta>,
+        Res<crate::interfaz::Pausa>,
+    ),
     mut solo_valle: Query<
         (
             &mut Node,
@@ -4966,7 +4972,8 @@ fn mostrar_segun_vista(
     // la sala. Entre medias pintan las dos: la sala debajo y el mapa encima,
     // sin borrar, encogiéndose sobre la mesa.
     let (mapa_activo, sala_activa) = (altura.s < 1.0, altura.s > 0.0);
-    let pinta = mapa_activo && !portada.tapa_el_mapa();
+    let de_visita = lamina.0 && visita.en_curso() && !pausa.abierta;
+    let pinta = mapa_activo && !portada.tapa_el_mapa() && !de_visita;
     if c2.is_active != pinta {
         c2.is_active = pinta;
     }

@@ -406,6 +406,16 @@ pub(crate) fn con_botones(texto: &str) -> Cow<'_, str> {
     }
 }
 
+/// Lo que va escrito sobre un dibujo (`Text2d`), con los botones si se juega
+/// con mando: `nombrar_los_botones` solo mira los textos de la interfaz.
+pub(crate) fn en_pantalla(texto: &str) -> Cow<'_, str> {
+    if se_juega_con_mando() {
+        con_botones(texto)
+    } else {
+        Cow::Borrowed(texto)
+    }
+}
+
 /// Una pastilla con solo la letra de una tecla dentro.
 #[derive(Component)]
 pub(crate) struct Pastilla;
@@ -673,6 +683,15 @@ mod tests {
         assert_eq!(
             con_botones("Si te saca del círculo, despiertas en casa.   Enter  empezar"),
             "Si te saca del círculo, despiertas en casa.   A  empezar"
+        );
+        // Los ratos de «Lo que prometí».
+        assert_eq!(
+            con_botones("W A S D  mover la mano     F  contar"),
+            "Palanca  mover la mano     Y  contar"
+        );
+        assert_eq!(
+            con_botones("A  a la izquierda     W  recto          Q  que lo acabe Joel"),
+            "Izq.  a la izquierda     Arriba  recto          L  que lo acabe Joel"
         );
         // Lo que no nombra teclas se queda igual, y dos veces es como una.
         for t in ["A veces, de noche, baja.", "E", "X  hacerlo"] {

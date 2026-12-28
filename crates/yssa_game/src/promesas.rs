@@ -1260,6 +1260,15 @@ struct PuestoDeRotulo(usize);
 const ESTAMPAS: usize = 72;
 const ROTULOS: usize = 16;
 
+/// Cuando ya se sabe lo que enseña la visita en este cuadro.
+#[derive(SystemSet, Clone, PartialEq, Eq, Hash, Debug)]
+pub(crate) struct VisitaPintada;
+
+/// Si la lámina de la visita ya está cargada y tapa la ventana entera: el
+/// mapa de debajo no se ve y no hace falta pintarlo.
+#[derive(Resource, Default)]
+pub(crate) struct LaminaPuesta(pub(crate) bool);
+
 #[derive(Resource)]
 struct Dibujos {
     objetos: Handle<Image>,
@@ -1361,6 +1370,7 @@ impl Dibujos {
 
 fn pintar(
     visita: Res<Visita>,
+    mut lamina: ResMut<LaminaPuesta>,
     pausa: Res<Pausa>,
     juego: Res<Juego>,
     movimiento: Res<Movimiento>,
@@ -1402,6 +1412,20 @@ fn pintar(
     }
     let cabe = (v.width() / HOJA.x).min(v.height() / HOJA.y);
     let que_se_ve = escena(&visita, &juego.partida, movimiento.reducido);
+    let tapa = que_se_ve.estampas.first().is_some_and(|e| {
+        matches!(e.que, Que::Lamina(_))
+            && e.color.alpha() >= 1.0
+            && assets.is_loaded(&dibujos.de(e.que, &assets).0)
+    });
+    if lamina.0 != tapa {
+        lamina.0 = tapa;
+        // Quien pinta primero, limpia.
+        camara.clear_color = if tapa {
+            ClearColorConfig::Custom(Color::BLACK)
+        } else {
+            ClearColorConfig::None
+        };
+    }
     for (i, mut tr, mut sprite, mut visible) in &mut estampas {
         let Some(e) = que_se_ve.estampas.get(i.0) else {
             visible.set_if_neq(Visibility::Hidden);
@@ -1430,8 +1454,9 @@ fn pintar(
             visible.set_if_neq(Visibility::Hidden);
             continue;
         };
-        if texto.0 != r.texto {
-            texto.0.clone_from(&r.texto);
+        let dice = crate::mando::en_pantalla(&r.texto);
+        if texto.0 != *dice {
+            texto.0 = dice.into_owned();
         }
         // Se escribe ya a su tamaño: estirada, la letra sale borrosa.
         let quiere = piezas.letra(&assets, r.letra, (r.px * cabe).max(9.0));
@@ -1636,6 +1661,7 @@ pub struct PromesasPlugin;
 impl Plugin for PromesasPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Visita>()
+            .init_resource::<LaminaPuesta>()
             .init_resource::<Nota>()
             .add_systems(Startup, preparar)
             .add_systems(PostStartup, crear_la_nota)
@@ -1653,7 +1679,7 @@ impl Plugin for PromesasPlugin {
                     sacar_la_lista,
                     empezar_visita.before(crate::valle::hacer_lo_de_cada_dia),
                     presentar_al_margen.after(crate::valle::InterfazEscrita),
-                    pintar,
+                    pintar.in_set(VisitaPintada),
                     publicar,
                 )
                     .chain(),
