@@ -24,9 +24,23 @@ pub struct Anim {
     pub bucle: bool,
     /// Segundos de cada fotograma.
     pub dur: Vec<f32>,
+    /// Dónde queda la mano derecha en cada fotograma, si arte lo dice: ahí
+    /// va lo que se lleve en ella.
+    #[serde(default)]
+    pub mano: Vec<(i32, i32)>,
 }
 
 impl Anim {
+    /// La mano a los `t` segundos, contada desde los pies (x a la derecha,
+    /// y hacia arriba), en px de la tira.
+    pub fn mano_en(&self, t: f32) -> Option<(f32, f32)> {
+        let (x, y) = self.mano.get(self.fotograma(t))?;
+        Some((
+            *x as f32 - self.ancla.0 as f32,
+            self.ancla.1 as f32 - *y as f32,
+        ))
+    }
+
     pub fn duracion(&self) -> f32 {
         self.dur.iter().sum()
     }
@@ -88,6 +102,7 @@ impl Reposo {
         Some(Hoja {
             base: base.clone(),
             gestos: de_la_vista().filter(|a| !a.bucle).cloned().collect(),
+            a_pedido: Vec::new(),
         })
     }
 }
@@ -123,6 +138,7 @@ impl Pieza {
             ancla: (self.ancla.0.max(0) as u32, self.ancla.1.max(0) as u32),
             bucle: self.bucle,
             dur: self.dur.clone(),
+            mano: Vec::new(),
         })
     }
 }
@@ -155,6 +171,7 @@ impl Secretos {
         Some(Hoja {
             base: suyas().find(|a| a.bucle)?,
             gestos: suyas().filter(|a| !a.bucle).collect(),
+            a_pedido: Vec::new(),
         })
     }
 }
@@ -164,15 +181,30 @@ impl Secretos {
 pub struct Hoja {
     pub base: Anim,
     pub gestos: Vec<Anim>,
+    /// Los que no salen solos: los pide lo que se toca o el sitio en que se
+    /// está (`ademanes`).
+    pub a_pedido: Vec<Anim>,
 }
 
 impl Hoja {
-    /// La tira `i`: 0 es el bucle de base y las demás, los gestos.
+    /// La tira `i`: 0 es el bucle de base; después van los gestos y, al
+    /// final, los que se piden.
     pub fn tira(&self, i: usize) -> &Anim {
         match i {
             0 => &self.base,
-            n => &self.gestos[n - 1],
+            n if n <= self.gestos.len() => &self.gestos[n - 1],
+            n => &self.a_pedido[n - 1 - self.gestos.len()],
         }
+    }
+
+    /// Cuántas tiras tiene, con la de base.
+    pub fn cuantas(&self) -> usize {
+        1 + self.gestos.len() + self.a_pedido.len()
+    }
+
+    /// El puesto de la tira que se llama así.
+    pub fn puesto(&self, nombre: &str) -> Option<usize> {
+        (0..self.cuantas()).find(|i| self.tira(*i).nombre == nombre)
     }
 }
 
@@ -264,6 +296,14 @@ impl Animador {
             Some((g, t)) => (g + 1, hoja.gestos[g].fotograma(t)),
             None => (0, hoja.base.fotograma(self.fase)),
         }
+    }
+
+    /// Acaba de hacer otra cosa: vuelve a respirar desde el principio y
+    /// tarda en hacer un gesto suyo.
+    pub fn descansar(&mut self) {
+        self.gesto = None;
+        self.fase = 0.0;
+        self.falta = self.entre(ESPERA);
     }
 
     pub fn en_gesto(&self) -> bool {

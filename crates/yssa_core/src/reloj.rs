@@ -5,12 +5,14 @@
 //! `f / 950.400` segundos humanos. El reloj del Valle no se detiene nunca: ese es
 //! el precio de mirar.
 
+use serde::{Deserialize, Serialize};
+
 use crate::circulo::SEGUNDOS_VALLE_POR_SEGUNDO_HUMANO;
 
 const SEGUNDOS_POR_DIA: f64 = 24.0 * 3600.0;
 const DIAS_POR_SEMANA: f64 = 7.0;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct RelojDoble {
     /// Segundos que el narrador ha vivido (lo que siente el jugador).
     pub vividos: f64,

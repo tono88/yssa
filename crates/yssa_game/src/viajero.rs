@@ -430,7 +430,7 @@ fn percibir(
     time: Res<Time>,
     altura: Res<Altura>,
     t: Res<Transicion>,
-    juego: Res<Juego>,
+    (juego, rutinas): (Res<Juego>, Res<crate::vecindario::RutinasDelValle>),
     mapa: Res<MapaDelValle>,
     ventana: Query<&Window>,
     narrador: Query<&Transform, (With<Narrador>, Without<Visto>, Without<Parte>)>,
@@ -455,7 +455,7 @@ fn percibir(
     let vista = tamano_de_vista(&ventana);
     let ahora = time.elapsed_secs();
     let aqui = Vec2::from(a_px(mapa, n.translation.truncate()));
-    let gente = gente_del_valle(&juego.partida, mapa, aqui.into());
+    let gente = gente_del_valle(&juego.partida, &rutinas.0, mapa, aqui.into());
     let circulo = (t.actual.round() as usize).clamp(1, 3);
     let rapidez = percepcion::rapidez(t.actual);
     let enjambre = Enjambre::en_posicion(t.actual);

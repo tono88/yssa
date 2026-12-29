@@ -1,0 +1,91 @@
+// Los gestos del narrador: qué hace con el cuerpo en cada sitio, con cada
+// tiempo y con cada cosa. Lo lee `yssa_core::ademanes`. No cambia ninguna
+// regla del juego; se puede editar a mano. Los dibujos y los nombres que hay
+// son los de `assets/arte/personajes/narrador/gestos/gestos.ron`, más los de
+// su reposo: mirar_reloj, palpar_bolsillo y acomodarse.
+(
+    // Al llegar a un sitio y pararse, el primero que se dé allí ese día; y
+    // mientras se está quieto, los demás, de vez en cuando.
+    sitios: [
+        Sitio(zonas: ["mirador", "terreno_base_arbol", "piedra_poniente"], al_llegar: "mirar_arriba",
+            quieto: ["mirar_arriba", "mano_al_pecho", "anotar", "mirar_reloj"]),
+        Sitio(zonas: ["lindero", "camino_del_lindero", "borde_norte"], al_llegar: "mirar_arriba",
+            quieto: ["mirar_arriba", "mirar_alrededor", "secarse_la_frente", "anotar"]),
+        Sitio(zonas: ["terreno"], al_llegar: "mirar_arriba",
+            quieto: ["secarse_la_frente", "estirarse", "sacudirse", "mirar_arriba"]),
+        Sitio(zonas: ["salon", "barrio_luz", "instituto_estacionamiento"], al_llegar: "mirar_alrededor",
+            quieto: ["mirar_alrededor", "mirar_arriba", "sacudirse", "acomodarse"]),
+        Sitio(zonas: ["plaza_mayor", "mercado_sur"], al_llegar: "mirar_alrededor",
+            quieto: ["mirar_alrededor", "saludar", "palpar_bolsillo", "acomodarse"]),
+        Sitio(zonas: ["casa_narrador"], al_llegar: "estirarse",
+            quieto: ["estirarse", "mirar_reloj", "anotar", "nuca"]),
+        Sitio(zonas: ["casa_edda", "casa_edda_corredor", "casa_edda_fondo", "casa_orla", "casa_orla_entrada", "comedor_viejo_camino"],
+            al_llegar: "acomodarse", quieto: ["acomodarse", "mirar_alrededor", "mano_al_pecho", "palpar_bolsillo"]),
+        Sitio(zonas: ["casa_emil", "archivo", "archivo_tercer_sotano", "escuela", "escuela_tecnica", "direccion", "instituto_pasillo"],
+            al_llegar: "mirar_alrededor", quieto: ["nuca", "anotar", "mirar_alrededor", "mirar_reloj"]),
+        Sitio(zonas: ["laboratorio", "laboratorio_biologia", "sotano", "estacion_bombeo", "estacion_provisional", "taller_arno"],
+            al_llegar: "anotar", quieto: ["anotar", "nuca", "mirar_reloj", "secarse_la_frente"]),
+        Sitio(zonas: ["taller", "carpinteria", "carpinteria_sala"], al_llegar: "sacudirse",
+            quieto: ["sacudirse", "mirar_la_mano", "secarse_la_frente", "estirarse"]),
+        Sitio(zonas: ["clinica_sur", "hospital"], al_llegar: "mano_al_pecho",
+            quieto: ["mano_al_pecho", "acomodarse", "mirar_reloj"]),
+        Sitio(zonas: ["borde_poniente"], al_llegar: "mirar_arriba", quieto: ["mano_al_pecho", "mirar_arriba", "sacudirse"]),
+        Sitio(zonas: ["meseta"], al_llegar: "mirar_arriba", quieto: ["mirar_arriba", "mirar_reloj", "mano_al_pecho"]),
+        Sitio(zonas: ["capsula"], al_llegar: "mirar_reloj",
+            quieto: ["mirar_reloj", "estirarse", "mano_al_pecho", "anotar", "palpar_bolsillo", "mirar_la_mano"]),
+        // Doscientos veinte años después.
+        Sitio(zonas: ["patio_del_viajero"], al_llegar: "mano_al_pecho", quieto: ["mano_al_pecho", "mirar_la_mano", "mirar_arriba"]),
+        Sitio(zonas: ["cobertizo", "gimnasio", "regreso"], al_llegar: "mirar_alrededor", quieto: ["mano_al_pecho", "tocar", "mirar_alrededor"]),
+        // Abajo, de perfil.
+        Sitio(zonas: ["grietas_norte", "grietas_del_norte", "galerias_viejas", "grieta_bomba"], al_llegar: "mirar_arriba",
+            quieto: ["mirar_arriba", "tocar", "sacudirse", "secarse_la_frente", "mirar_alrededor"]),
+    ],
+    // Donde no se dice nada.
+    donde_sea: ["mirar_alrededor", "acomodarse", "mirar_reloj", "palpar_bolsillo"],
+    // Al aire libre, lo que pide el tiempo que hace.
+    gotea: ["abrigarse", "mirar_arriba", "secarse_la_frente"],
+    aire: ["abrigarse", "mirar_alrededor", "sacudirse"],
+    bruma: ["abrigarse", "mirar_alrededor"],
+    seco: ["sacudirse", "secarse_la_frente", "mirar_arriba"],
+    de_noche: ["abrigarse", "mirar_reloj", "mirar_arriba", "estirarse"],
+    // Lo que hace al mirar de cerca cada cosa de una casa.
+    cosas: [
+        (["mesa", "mesa_emil", "mesa_kai", "mesa_fondo", "mesa_puerta", "mostrador", "barra", "silla", "camilla", "pupitres", "piedra", "maquina", "madera"], "tocar"),
+        (["fogon", "estufa"], "abrigarse"),
+        (["cama"], "estirarse"),
+        (["lampara", "escalera", "rueda"], "mirar_arriba"),
+        (["frascos", "placas", "taza", "velas", "guerreros", "cordel", "tornillos"], "mirar_la_mano"),
+        (["ollas"], "a_la_boca"),
+        (["visor", "legajos", "tabla", "cuaderno", "tableros", "pizarra"], "anotar"),
+        (["banco", "herramientas"], "trabajar"),
+        (["abrigo"], "mano_al_pecho"),
+    ],
+    // Los quehaceres de cada día (`vida.ron`), por su costumbre.
+    costumbres: [
+        ("luz", "anotar"), ("banco", "trabajar"), ("pan", "tocar"), ("comedor", "a_la_boca"),
+        ("plaza", "mirar_alrededor"), ("lindero", "mirar_arriba"), ("aire", "mirar_arriba"),
+    ],
+    // Lo que se mira con E: manda la primera línea que tenga una palabra de
+    // las que trae el texto. Si ninguna, «tocar».
+    palabras: [
+        (["sentarse", "quedarse", "esperar", "cerrar los ojos", "escuchar", "no enviar nada", "sueñ"], "acomodarse"),
+        (["portón", "la puerta", "el cajón", "los cajones"], "abrir_puerta"),
+        (["dibujar", "anotar", "escribir", "apunt", "copiar", "repasar", "la libreta", "contar", "la tabla", "registro"], "anotar"),
+        (["cuelga", "reparar", "arreglar", "montar", "armar", "cable", "cablea", "conectar", "atar", "recalibrar", "cuerda", "poner en hora", "darle su propi"], "trabajar"),
+        (["en el suelo", "brote", "agacharse", "de rodillas", "raíces", "migas", "piedras doradas"], "recoger"),
+        (["comer", "beber", "olla", "ración"], "a_la_boca"),
+        (["saluda", "hacer lo mismo", "mover una mano"], "saludar"),
+        (["control", "botón", "consola", "seguro", "captador", "programar", "encender", "matriz"], "accionar"),
+        (["gran árbol", "arriba", "bóveda", "techo", "terraza", "la luz", "mirarla"], "mirar_arriba"),
+        (["foto", "carta", "mensaje", "paquete", "nota", "hoja", "reloj", "cordel", "vela", "guerrero", "placa"], "mirar_la_mano"),
+    ],
+    // Los tableros en los que se juega: hasta dónde anda antes de tocarlos,
+    // hacia dónde mira, con qué gesto y qué palabras del guion hablan de él. En
+    // px de su hoja.
+    puestos: [
+        Puesto(id: "banco_de_medir", hoja: 0, pisa: (718.0, 1868.0), mira: (704.0, 1866.0), gesto: "accionar"),
+        Puesto(id: "matriz_de_luces", hoja: 2, pisa: (1429.0, 620.0), mira: (1405.0, 605.0), gesto: "accionar", palabras: ["matriz"]),
+        Puesto(id: "control_de_retorno", hoja: 2, pisa: (1538.0, 616.0), mira: (1555.0, 605.0), gesto: "tocar", palabras: ["control de retorno", "el control"]),
+        Puesto(id: "consola", hoja: 2, pisa: (1480.0, 582.0), mira: (1480.0, 558.0), gesto: "tocar", palabras: ["consola", "captador"]),
+    ],
+)

@@ -1,0 +1,179 @@
+// La matriz de luces (círculo 4, «La mesa»): el círculo jugado como
+// desciframiento de un idioma.
+//
+// El narrador habla dibujando en una matriz de siete por siete luces. Lo que
+// dibuja se lee por sus rasgos (una cuenta, un aro, una flecha, una figura de
+// pie) y leerlo no cuesta; mandarlo cuesta `dias_por_destello` abajo por cada
+// destello. Del otro lado contestan y después enseñan cosas con sus signos:
+// el narrador apunta qué cree que dice cada uno y solo lo sabe cuando se los
+// dice de vuelta, juntos los que se enseñaron juntos, y asienten.
+//
+// Nada de aquí inventa hechos: cada logro cumple una acción que el guion ya
+// trae (`descubrimientos` de circulo_4.ron) y solo cuando el guion la ofrece.
+// Los signos, las muestras y las palabras son propuesta de programación y
+// están pendientes de que guion los repase. En el libro un nombre son varios
+// símbolos; aquí cada palabra es un signo.
+(
+    zona: "capsula",
+    // Un destello es un segundo de ellos: once días abajo.
+    dias_por_destello: 11,
+    // Lo que tarda en buscar y enseñar otra cosa: tres segundos más.
+    dias_por_ejemplo: 33,
+
+    // Las acciones del guion que se hacen en la matriz.
+    numeros: "numeros_y_formas",
+    mas: "pidio_mas_ejemplos",
+    guerrero: "dibujo_el_guerrero",
+    proteger: "propuesta_proteger_primero",
+    estudiar: "propuesta_estudiar_primero",
+    sin_sentido: "pregunto_por_que",
+    // La propuesta: de estos dos signos, el que vaya primero decide.
+    signo_de_proteger: "proteger",
+    signo_de_estudiar: "estudiar",
+
+    // Los signos de ellas. Ninguno se parece a lo que nombra: hay que
+    // deducirlos de cuándo salen.
+    signos: [
+        Signo(id: "arbol", palabra: "árbol", trazo: [
+            "#..#..#",
+            "#..#..#",
+            "#######",
+            "......#",
+            "..#####",
+            "..#....",
+            "..#....",
+        ]),
+        Signo(id: "agua", palabra: "agua", trazo: [
+            "#####..",
+            "....#..",
+            "###.###",
+            "#.#...#",
+            "#.#####",
+            "#......",
+            "#######",
+        ]),
+        Signo(id: "animal", palabra: "animal", trazo: [
+            "#.....#",
+            "#.....#",
+            "#######",
+            "......#",
+            "......#",
+            "#######",
+            "#......",
+        ]),
+        Signo(id: "ada", palabra: "Ada", trazo: [
+            "#..#..#",
+            "#.###.#",
+            "#..#..#",
+            "#..#..#",
+            "#.###.#",
+            "#..#..#",
+            "#..#..#",
+        ]),
+        Signo(id: "irene", palabra: "Irene", trazo: [
+            "#.#.#.#",
+            "#.#.#.#",
+            "#.....#",
+            "#.###.#",
+            "#.....#",
+            "#.#.#.#",
+            "#.#.#.#",
+        ]),
+        Signo(id: "yo", palabra: "yo", trazo: [
+            "...#...",
+            "..#.#..",
+            ".#...#.",
+            "#..#..#",
+            ".#...#.",
+            "..#.#..",
+            "...#...",
+        ]),
+        Signo(id: "no", palabra: "no", trazo: [
+            "#######",
+            "#......",
+            "#.####.",
+            "#.#....",
+            "#.#.###",
+            "#.#.#..",
+            "#.#.#..",
+        ]),
+        Signo(id: "tocar", palabra: "tocar", trazo: [
+            ".#####.",
+            ".#...#.",
+            ".#...#.",
+            "#######",
+            "...#...",
+            "..###..",
+            ".#####.",
+        ]),
+        Signo(id: "limpiar", palabra: "limpiar", trazo: [
+            "#.#.#.#",
+            ".......",
+            "#######",
+            ".......",
+            "#.#.#.#",
+            ".......",
+            "#######",
+        ]),
+        Signo(id: "proteger", palabra: "proteger", trazo: [
+            "..###..",
+            ".#...#.",
+            "#..#..#",
+            "#.###.#",
+            "#..#..#",
+            ".#...#.",
+            "..###..",
+        ]),
+        Signo(id: "estudiar", palabra: "estudiar", trazo: [
+            "###....",
+            "#.#....",
+            "###....",
+            "...#...",
+            "....###",
+            "....#.#",
+            "....###",
+        ]),
+    ],
+
+    // Lo que enseñan, por orden. Cada lección empieza en una escena del guion
+    // (`cuando`) con su primera muestra a la vista; las demás se piden.
+    // `que` cabe en un renglón del cuaderno (44 letras).
+    lecciones: [
+        Leccion(
+            id: "cosas", titulo: "nombres de cosas", cuando: "ensenando_nombres",
+            palabras: ["árbol", "animal", "agua", "luz", "piedra"],
+            muestras: [
+                Muestra(que: "Un árbol verde, a la orilla de un agua.", signos: ["arbol", "agua"]),
+                Muestra(que: "Un animal de cuatro patas, bebiendo.", signos: ["animal", "agua"]),
+                Muestra(que: "El mismo animal, echado bajo el árbol.", signos: ["animal", "arbol"]),
+            ],
+        ),
+        Leccion(
+            id: "nombres", titulo: "nombres propios", cuando: "el_nombre_de_los_otros",
+            palabras: ["Ada", "Irene", "yo", "grande", "dos"],
+            muestras: [
+                Muestra(que: "Su imagen y la de la cría, una junto a otra.", signos: ["ada", "irene"]),
+                Muestra(que: "La grande se señala a sí misma.", signos: ["yo", "ada"]),
+                Muestra(que: "La cría se señala, con las dos extremidades.", signos: ["yo", "irene"]),
+            ],
+        ),
+        Leccion(
+            id: "cartel", titulo: "avisos", cuando: "muchos",
+            palabras: ["no", "tocar", "limpiar", "mesa", "muchos"],
+            muestras: [
+                Muestra(que: "Un papel doblado, con dos renglones.", signos: ["no", "tocar", "no", "limpiar"]),
+                Muestra(que: "Aparta de la mesa la extremidad de Irene.", signos: ["irene", "no", "tocar"]),
+                Muestra(que: "Señala la tela gris, lejos, en un asiento.", signos: ["limpiar"]),
+            ],
+        ),
+        Leccion(
+            id: "discusion", titulo: "palabras de la discusión", cuando: "lo_que_ada_quiere",
+            palabras: ["proteger", "estudiar", "publicar", "primero", "todos"],
+            muestras: [
+                Muestra(que: "Nora señala el aumento; Ada, la mesa entera.", signos: ["estudiar", "proteger"]),
+                Muestra(que: "Ada rodea a Irene con una extremidad.", signos: ["proteger", "irene"]),
+                Muestra(que: "Nora levanta sus aros transparentes.", signos: ["estudiar"]),
+            ],
+        ),
+    ],
+)

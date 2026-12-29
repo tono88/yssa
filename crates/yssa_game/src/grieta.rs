@@ -23,10 +23,12 @@ impl Plugin for GrietaPlugin {
                 (
                     aviso_del_tramo,
                     pasar_por_la_boca,
+                    recordar_la_bajada,
                     aguada,
                     mover.in_set(Paso::Mover),
                     hablar_con_el_maestro,
                     dibujar.in_set(Paso::Dibujar),
+                    aclarar_el_frente,
                     dar_vida,
                     mostrar_la_region,
                 )
@@ -54,19 +56,23 @@ pub const GALERIAS: usize = 1;
 
 /// A qué distancia de la boca, en px del mapa, se puede bajar por ella.
 const CERCA_DE_LA_BOCA: f32 = 72.0;
+/// La zancada: cualquiera de las dos mayúsculas, o la K para quien juega
+/// con una mano en las flechas.
+pub const TECLAS_DE_ZANCADA: [KeyCode; 3] =
+    [KeyCode::ShiftLeft, KeyCode::ShiftRight, KeyCode::KeyK];
 /// Lo que dura la aguada de papel que cambia de vista, en segundos.
 const AGUADA_S: f32 = 0.8;
 /// Cuánto se acerca la cámara abajo: el narrador tiene que leerse bien.
 const ACERCAMIENTO: f32 = 1.5;
-const LEJOS_DEL_MAPA: Vec2 = Vec2::new(40_000.0, 0.0);
+pub(crate) const LEJOS_DEL_MAPA: Vec2 = Vec2::new(40_000.0, 0.0);
 const PAPEL_GRIETA: Color = Color::srgb(0.941, 0.910, 0.843);
 
 /// Los cuadros de la hoja de perfil de arte, en su orden.
 const CUADRO: UVec2 = UVec2::new(200, 300);
 const REPOSO: usize = 0;
 const CAMINAR: usize = 1;
-const SALTAR: usize = 5;
-const TREPAR: usize = 6;
+const SALTAR: usize = CAMINAR + crate::andar::TIEMPOS_DEL_PASO;
+const TREPAR: usize = SALTAR + 1;
 /// En la hoja, el cuerpo mide 224 px de alto y los pies caen 126 px por
 /// debajo del centro del cuadro.
 const ALTO_EN_LA_HOJA: f32 = 224.0;
@@ -78,6 +84,9 @@ pub struct Perfil {
     pub activo: bool,
     /// Dentro de la cámara de la grieta: ni se anda ni se pinta el perfil.
     pub en_camara: bool,
+    /// Dentro de la cápsula, en primera persona (`capsula`): ni se anda por
+    /// el mapa ni se hace nada en él, pero el globo y la ayuda siguen.
+    pub en_capsula: bool,
     pub cuerpo: Cuerpo,
     /// La región en la que se está o la última en la que se estuvo.
     pub escenario: Escenario,
@@ -93,6 +102,10 @@ pub struct Perfil {
     avisado: bool,
     a_la_izquierda: bool,
     reloj: f32,
+    /// Lo que lleva andado por el suelo, en px: de ahí sale el cuadro del paso.
+    andado: f32,
+    /// Segundos desde que cayó de pie por última vez.
+    desde_que_cayo: f32,
     /// Segundos que lleva de pie sin moverse: pasado un rato, reposa.
     quieto_s: f32,
     /// El último sitio de roca que pisó: ahí vuelve si se cae.
@@ -114,6 +127,14 @@ pub struct Perfil {
     /// Tras un percance (empaparse) no se anda hasta soltar las teclas: así
     /// la tecla mantenida no vuelve a meter al narrador donde estaba.
     pub hasta_soltar: bool,
+    /// Lo que E hace aquí con un atajo (argolla, canaleta, portón).
+    pub pista_de_atajo: Option<&'static str>,
+    /// Al acabar la aguada en curso no se aparece en la boca, sino en esta
+    /// región y en este sitio: se viene por un paso o por una salida.
+    pub llegada: Option<(usize, (f32, f32))>,
+    /// Qué argollas de la región tienen ya cuerda: si cambia, se rehace el
+    /// nivel.
+    atadas: Vec<bool>,
 }
 
 impl Perfil {
@@ -132,10 +153,13 @@ impl Perfil {
             avisado: false,
             activo: false,
             en_camara: false,
+            en_capsula: false,
             cuerpo: Cuerpo::default(),
             escenario,
             a_la_izquierda: false,
             reloj: 0.0,
+            andado: 0.0,
+            desde_que_cayo: 9.0,
             quieto_s: 0.0,
             ultimo_firme: None,
             cayo_desde: None,
@@ -146,12 +170,34 @@ impl Perfil {
             cambio: None,
             pista_de_region: None,
             hasta_soltar: false,
+            pista_de_atajo: None,
+            llegada: None,
+            atadas: Vec::new(),
         }
+    }
+
+    /// Dónde está la boca que queda a mano, en px del mapa.
+    pub(crate) fn boca_a_mano_en(&self, px: (f32, f32)) -> Option<(f32, f32)> {
+        self.boca_a_mano(px).map(|i| self.todos[i].boca_en_el_mapa)
+    }
+
+    /// Los segundos que lleva de pie sin moverse, abajo.
+    pub(crate) fn lleva_quieto(&self) -> f32 {
+        self.quieto_s
+    }
+
+    pub(crate) fn de_pie_y_quieto(&self) -> bool {
+        self.activo && self.quieto_s > 0.0
     }
 
     /// ¿Está el narrador del mapa junto a una boca? `px` son px del mapa.
     pub fn boca_cerca(&self, px: (f32, f32)) -> bool {
         self.boca_a_mano(px).is_some()
+    }
+
+    /// Cómo se llama la región a cuya boca se llega desde `px` del mapa.
+    pub fn region_de_la_boca(&self, px: (f32, f32)) -> Option<&str> {
+        self.boca_a_mano(px).map(|i| self.todos[i].region.as_str())
     }
 
     /// La región a cuya boca se llega desde `px` del mapa.
@@ -166,14 +212,48 @@ impl Perfil {
     }
 
     /// Cambia de región de perfil (antes de bajar por su boca).
-    fn ir_a(&mut self, cual: usize) {
+    pub(crate) fn ir_a(&mut self, cual: usize) {
         if cual != self.cual {
             self.cual = cual;
+            self.atadas.clear();
             self.escenario = self.todos[cual].clone();
             self.nivel = self.escenario.nivel_para(self.sabe, self.rehecha);
             self.ultimo_firme = None;
             self.cayo_desde = None;
         }
+    }
+
+    /// El puesto de una región de perfil, por su id del mundo.
+    pub fn cual_es(&self, region: &str) -> Option<usize> {
+        self.todos.iter().position(|e| e.region == region)
+    }
+
+    /// La boca de cada región en el mapa: de qué región es y dónde está.
+    pub fn bocas(&self) -> impl Iterator<Item = (&str, (f32, f32))> {
+        self.todos
+            .iter()
+            .map(|e| (e.region.as_str(), e.boca_en_el_mapa))
+    }
+
+    /// Cuántas regiones de perfil hay.
+    pub fn cuantas(&self) -> usize {
+        self.todos.len()
+    }
+
+    /// Empieza la aguada que lleva a otro sitio de perfil (o al mismo).
+    pub fn pasar_a(&mut self, cual: usize, sitio: (f32, f32)) {
+        self.llegada = Some((cual, sitio));
+        self.cambio = Some((0.0, true));
+    }
+
+    /// En plena aguada: no se toca nada hasta que acabe.
+    pub fn ocupado_cambiando(&self) -> bool {
+        self.cambio.is_some()
+    }
+
+    /// Empieza la aguada de vuelta al mapa.
+    pub fn salir_al_mapa(&mut self) {
+        self.cambio = Some((0.0, false));
     }
 
     /// Los datos de una región, esté o no en curso.
@@ -202,6 +282,57 @@ impl Perfil {
     /// la física no dice que esté en el suelo).
     pub fn en_el_zocalo(&self) -> bool {
         self.activo && self.escenario.junto_a_la_camara(&self.cuerpo)
+    }
+
+    /// ¿Se puede guardar ahora? A mitad de una aguada o dentro de la
+    /// cámara, no.
+    pub fn a_salvo(&self) -> bool {
+        self.cambio.is_none() && !self.en_camara
+    }
+
+    /// Si se está abajo, la región y el último suelo firme pisado; quien solo
+    /// ha pisado tablas, donde está de pie. Quien aún cuelga de la cuerda de
+    /// la boca se guarda arriba, junto a ella.
+    pub fn guardar(&self) -> Option<(String, (f32, f32))> {
+        let de_pie = self
+            .cuerpo
+            .en_suelo
+            .then_some((self.cuerpo.x, self.cuerpo.y));
+        self.activo
+            .then_some(self.ultimo_firme.or(de_pie))
+            .flatten()
+            .map(|sitio| (self.escenario.region.clone(), sitio))
+    }
+
+    /// Vuelve al sitio guardado de una región, de pie. Si la región ya no
+    /// existe, se queda en el mapa, junto a la boca.
+    pub fn retomar(&mut self, region: &str, (x, y): (f32, f32)) {
+        let Some(cual) = self.todos.iter().position(|e| e.region == region) else {
+            return;
+        };
+        self.ir_a(cual);
+        self.llevar_a(x, y);
+        self.activo = true;
+        self.ha_bajado = true;
+        self.ultimo_firme = Some((x, y));
+        self.quieto_s = 0.0;
+        self.cambio = None;
+    }
+
+    /// Lo que se oye del narrador abajo.
+    pub fn oido(&self) -> Pisadas {
+        Pisadas {
+            en_suelo: self.cuerpo.en_suelo,
+            sube: self.cuerpo.vy > 0.0,
+            // Cada dos cuadros de la hoja se apoya un pie, o una mano.
+            paso: if self.cuerpo.en_cuerda {
+                (self.reloj * 2.0) as u32
+            } else {
+                crate::andar::pisadas(self.andado, self.ciclo_del_paso())
+            },
+            en_cuerda: self.cuerpo.en_cuerda,
+            aguada: self.cambio.is_some(),
+        }
     }
 
     /// De pie junto a la cámara de la grieta.
@@ -238,10 +369,34 @@ impl Perfil {
         self.activo && self.escenario.en_la_boca(&self.cuerpo)
     }
 
-    /// La región del mundo que se está recorriendo de perfil.
     #[cfg(test)]
+    pub(crate) fn regiones(&self) -> impl Iterator<Item = &str> {
+        self.todos.iter().map(|e| e.region.as_str())
+    }
+
+    /// La región del mundo que se está recorriendo de perfil.
     pub fn region(&self) -> &str {
         &self.escenario.region
+    }
+
+    /// Lo que avanza en un paso entero: algo más que su propia altura.
+    fn ciclo_del_paso(&self) -> f32 {
+        self.escenario.andar.alto * 1.25
+    }
+
+    /// Cuánto se echa hacia delante (en radianes, con signo: positivo hacia
+    /// la derecha) y cuánto se encoge al caer.
+    fn porte(&self) -> (f32, f32) {
+        let c = &self.cuerpo;
+        if c.en_cuerda {
+            return (0.0, 1.0);
+        }
+        let paso = c.vx.abs() / self.escenario.andar.velocidad.max(1.0);
+        let echado = crate::andar::echado(paso, c.zancada_s > 0.0);
+        (
+            echado * c.vx.signum(),
+            crate::andar::encogido(self.desde_que_cayo),
+        )
     }
 
     fn cuadro(&self) -> usize {
@@ -251,16 +406,31 @@ impl Perfil {
         } else if !c.en_suelo {
             SALTAR
         } else if c.vx.abs() > 1.0 {
-            CAMINAR + (self.reloj * 8.0) as usize % 4
+            CAMINAR
+                + crate::andar::cuadro_del_paso(
+                    self.andado,
+                    self.ciclo_del_paso(),
+                    crate::andar::TIEMPOS_DEL_PASO,
+                )
         } else {
             REPOSO
         }
     }
 }
 
+/// Cómo se mueve el narrador abajo, para ponerle sonido.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Pisadas {
+    pub en_suelo: bool,
+    pub sube: bool,
+    pub paso: u32,
+    pub en_cuerda: bool,
+    pub aguada: bool,
+}
+
 /// Lo que pinta la grieta: todo cuelga de aquí y se oculta al salir.
 #[derive(Component)]
-struct Escena;
+pub(crate) struct Escena;
 /// Lo que solo se pinta en una región de perfil (su puesto en la lista).
 #[derive(Component)]
 pub struct DeRegion(pub usize);
@@ -277,6 +447,8 @@ const TARDA_EN_REPOSAR: f32 = 0.6;
 /// El primer plano de una región, para aclararlo cuando tapa al narrador.
 #[derive(Component)]
 pub(crate) struct PrimerPlano;
+/// Lo que queda del primer plano mientras tapa a alguien.
+const FRENTE_ACLARADO: f32 = 0.25;
 /// Una capa que se mueve a otro ritmo que el plano de juego.
 #[derive(Component)]
 struct Capa(f32);
@@ -325,11 +497,13 @@ fn aviso_del_tramo(
     teclado: Res<ButtonInput<KeyCode>>,
     vista: Res<crate::valle::Vista>,
     paneles: Res<crate::valle::Paneles>,
+    guardado: Res<crate::guardado::Guardado>,
     mut dialogo: ResMut<crate::valle::Dialogo>,
     mut ya_juega: Local<bool>,
     mut dicho: Local<bool>,
 ) {
-    if *dicho || !tramo_de_la_terraza() {
+    // Quien retoma la partida ya lo leyó.
+    if *dicho || guardado.retomada || !tramo_de_la_terraza() {
         return;
     }
     // Un cuadro después de la primera tecla: así esa pulsación (un Enter,
@@ -496,9 +670,15 @@ pub(crate) fn crear(
             // El narrador es el mismo en todas las regiones.
             n.spawn((
                 Sprite::from_atlas_image(
-                    assets.load("arte/valle/narrador_perfil/narrador_perfil_hoja_200x300.png"),
+                    assets.load("arte/valle/narrador_perfil/narrador_perfil_hoja12_200x300.png"),
                     TextureAtlas {
-                        layout: atlas.add(TextureAtlasLayout::from_grid(CUADRO, 8, 1, None, None)),
+                        layout: atlas.add(TextureAtlasLayout::from_grid(
+                            CUADRO,
+                            crate::andar::CELDAS_DE_LA_HOJA,
+                            1,
+                            None,
+                            None,
+                        )),
                         index: REPOSO,
                     },
                 ),
@@ -605,12 +785,17 @@ pub(crate) fn crear(
                 } else {
                     let mut dibujo = Sprite::from_atlas_image(
                         assets.load(format!(
-                            "arte/valle/elenco_perfil/{0}/{0}_perfil_hoja_200x300.png",
+                            "arte/valle/elenco_perfil/{0}/{0}_perfil_hoja12_200x300.png",
                             m.quien
                         )),
                         TextureAtlas {
-                            layout: atlas
-                                .add(TextureAtlasLayout::from_grid(CUADRO, 8, 1, None, None)),
+                            layout: atlas.add(TextureAtlasLayout::from_grid(
+                                CUADRO,
+                                crate::andar::CELDAS_DE_LA_HOJA,
+                                1,
+                                None,
+                                None,
+                            )),
                             index: REPOSO,
                         },
                     );
@@ -651,11 +836,13 @@ pub(crate) fn crear(
                 Transform::from_xyz(0.0, 0.0, 3.8),
                 Capa(1.12),
                 Liana,
+                PrimerPlano,
             ));
             n.spawn((
                 capa("capa_3_frente"),
                 Transform::from_xyz(0.0, 0.0, 4.0),
                 Capa(1.3),
+                PrimerPlano,
             ));
         });
 
@@ -707,6 +894,26 @@ pub(crate) fn crear(
         GlobalZIndex(50),
         Aguada,
     ));
+}
+
+/// La primera vez que se pisa cada sitio de abajo queda apuntada en la
+/// partida: desde entonces el reloj deja de señalar su boca.
+fn recordar_la_bajada(perfil: Res<Perfil>, mut juego: ResMut<crate::valle::Juego>) {
+    if !perfil.activo {
+        return;
+    }
+    let clave = format!("bajo_{}", perfil.region());
+    // Mirar no marca la partida como cambiada; apuntar, sí.
+    if juego
+        .partida
+        .mundo
+        .claves
+        .get(&clave)
+        .is_some_and(|v| *v > 0)
+    {
+        return;
+    }
+    juego.partida.mundo.claves.insert(clave, 1);
 }
 
 /// Con E junto a la boca se baja; abajo, con E en la boca o trepando hasta
@@ -795,7 +1002,13 @@ fn aguada(
     // A media aguada, con la pantalla cubierta, se cambia de vista.
     if antes < AGUADA_S / 2.0 && t >= AGUADA_S / 2.0 {
         perfil.activo = destino;
-        if destino {
+        if let Some((cual, (x, y))) = perfil.llegada.take().filter(|_| destino) {
+            // Por un paso o una salida se llega de pie, al otro lado.
+            perfil.ir_a(cual);
+            perfil.llevar_a(x, y);
+            perfil.ha_bajado = true;
+            perfil.empieza_en_la_camara = false;
+        } else if destino {
             // Se aparece ya agarrado a la cuerda de la boca.
             let (x, y) = perfil.escenario.entrada;
             perfil.cuerpo = Cuerpo {
@@ -848,11 +1061,25 @@ fn mover(
             .is_none_or(|o| juego.partida.mundo.habilidades.contains(o));
     // Quien vuelve de la cámara encuentra la pasarela rehecha.
     let rehecha = terraza.visitada();
-    if (sabe, rehecha) != (perfil.sabe, perfil.rehecha) {
+    let claves = &juego.partida.mundo.claves;
+    let tendida = |id: &str| claves.contains_key(&format!("at_{id}"));
+    let atadas: Vec<bool> = perfil
+        .escenario
+        .argollas
+        .iter()
+        .map(|a| tendida(&a.id))
+        .collect();
+    if (sabe, rehecha) != (perfil.sabe, perfil.rehecha) || atadas != perfil.atadas {
         perfil.sabe = sabe;
         perfil.rehecha = rehecha;
         perfil.nivel = perfil.escenario.nivel_para(sabe, rehecha);
+        let cuerdas = perfil.escenario.tendidas(&tendida);
+        perfil.nivel.cuerdas.extend(cuerdas);
+        perfil.atadas = atadas;
     }
+    // Lo aprendido fuera vale aquí dentro: la zancada y el apoyo.
+    let saberes = &juego.partida.mundo.habilidades;
+    let todo = depurar.0 || crate::valle::parametro("saberes").is_some();
     let eje = |menos: [KeyCode; 2], mas: [KeyCode; 2]| {
         f32::from(u8::from(teclado.any_pressed(mas)))
             - f32::from(u8::from(teclado.any_pressed(menos)))
@@ -870,11 +1097,24 @@ fn mover(
             [KeyCode::KeyW, KeyCode::ArrowUp],
         ),
         saltar: pulsadas.una(KeyCode::Space),
+        suelta: !teclado.pressed(KeyCode::Space),
+        zancada: pulsadas.alguna(&TECLAS_DE_ZANCADA),
+        sabe_zancada: todo || saberes.contains("zancada"),
+        sabe_apoyo: todo || saberes.contains("apoyo"),
     };
     let dt = time.delta_secs().min(0.1);
     let p = &mut *perfil;
+    let (x_antes, en_suelo_antes) = (p.cuerpo.x, p.cuerpo.en_suelo);
     p.nivel
         .avanzar(&mut p.cuerpo, mando, &p.escenario.andar, dt);
+    if p.cuerpo.en_suelo {
+        p.andado += (p.cuerpo.x - x_antes).abs();
+    }
+    p.desde_que_cayo = if p.cuerpo.en_suelo && !en_suelo_antes {
+        0.0
+    } else {
+        p.desde_que_cayo + dt
+    };
     // Quien no sabe y lo intenta, se entera de por qué no puede.
     let lo_intenta = !p.sabe && mando.alto != 0.0 && p.escenario.cuerda_de_oficio_cerca(&p.cuerpo);
     if lo_intenta && !p.avisado {
@@ -923,6 +1163,10 @@ fn mover(
     let quieto = p.cuerpo.en_suelo && p.cuerpo.vx.abs() <= 1.0;
     let colgado = p.cuerpo.en_cuerda && mando.alto == 0.0;
     p.reloj = if quieto || colgado { 0.0 } else { p.reloj + dt };
+    // Las piernas van con lo que avanza por el suelo.
+    if quieto {
+        p.andado = 0.0;
+    }
     p.quieto_s = if quieto { p.quieto_s + dt } else { 0.0 };
 }
 
@@ -1037,6 +1281,7 @@ fn encuadre(pies: f32, medio_dibujo: f32, media_vista: f32) -> f32 {
 
 fn dibujar(
     perfil: Res<Perfil>,
+    ademan: Res<crate::ademanes::Ademan>,
     altura: Res<Altura>,
     ventana: Query<&Window>,
     mut escena: Query<(&Transform, &mut Visibility), With<Escena>>,
@@ -1107,7 +1352,10 @@ fn dibujar(
     let escala = e.andar.alto / ALTO_EN_LA_HOJA;
     let pies = Vec2::new(c.x - e.ancho / 2.0, c.y - e.alto / 2.0);
     // Tras un momento quieto, el narrador pasa a sus tiras de reposo.
-    let reposa = perfil.quieto_s >= TARDA_EN_REPOSAR && !reposos.parado() && !en_reposo.is_empty();
+    let en_gesto = ademan.a_la_vista().is_some() && perfil.quieto_s > 0.0;
+    let reposa = (perfil.quieto_s >= TARDA_EN_REPOSAR || en_gesto)
+        && !reposos.parado()
+        && !en_reposo.is_empty();
     let ver = |si: bool| {
         if si {
             Visibility::Inherited
@@ -1116,9 +1364,13 @@ fn dibujar(
         }
     };
     if let Ok((mut tr, mut sprite, mut v)) = narrador.single_mut() {
-        tr.translation.x = pies.x;
-        tr.translation.y = pies.y + PIES_EN_LA_HOJA * escala;
-        tr.scale = Vec3::splat(escala);
+        // Se echa hacia donde va y se encoge al caer, sin despegar los pies.
+        let (echado, encogido) = perfil.porte();
+        let hasta_el_centro = PIES_EN_LA_HOJA * escala * encogido;
+        tr.translation.x = pies.x + echado.sin() * hasta_el_centro;
+        tr.translation.y = pies.y + echado.cos() * hasta_el_centro;
+        tr.scale = Vec3::new(escala, escala * encogido, 1.0);
+        tr.rotation = Quat::from_rotation_z(-echado);
         sprite.flip_x = perfil.a_la_izquierda;
         if let Some(atlas) = &mut sprite.texture_atlas {
             atlas.index = perfil.cuadro();
@@ -1158,6 +1410,48 @@ fn dibujar(
         let desfase = mira * (1.0 - capa.0);
         tr.translation.x = desfase.x;
         tr.translation.y = desfase.y;
+    }
+}
+
+/// La roca y el entibado del frente corren más que el dibujo y a veces se
+/// ponen delante del narrador: mientras le tapan la cabeza, se aclaran.
+fn aclarar_el_frente(
+    time: Res<Time>,
+    perfil: Res<Perfil>,
+    imagenes: Res<Assets<Image>>,
+    grupos: Query<&DeRegion>,
+    mut frentes: Query<(&mut Sprite, &Transform, &ChildOf), With<PrimerPlano>>,
+) {
+    if !perfil.activo {
+        return;
+    }
+    let e = &perfil.escenario;
+    let c = &perfil.cuerpo;
+    // En las galerías, cerca de los dos extremos, además están la boca y el
+    // hueco de la cámara, que tampoco se tapan.
+    let en_un_extremo = perfil.cual == GALERIAS && (c.y > 700.0 || c.x < 420.0 || c.x > 1500.0);
+    let k = (6.0 * time.delta_secs()).min(1.0);
+    for (mut frente, tr, padre) in &mut frentes {
+        if !grupos.get(padre.parent()).is_ok_and(|r| r.0 == perfil.cual) {
+            continue;
+        }
+        let tapa = imagenes.get(&frente.image).is_some_and(|dibujo| {
+            crate::relieve::queda_detras(
+                Vec2::new(c.x, c.y) - tr.translation.truncate(),
+                e.andar.alto,
+                Vec2::new(e.ancho, e.alto),
+                |x, y| dibujo.get_color_at(x, y).map_or(0.0, |c| c.alpha()),
+            )
+        });
+        let quiere = if tapa || en_un_extremo {
+            FRENTE_ACLARADO
+        } else {
+            1.0
+        };
+        let ahora = frente.color.alpha();
+        if (quiere - ahora).abs() > 0.002 {
+            frente.color.set_alpha(ahora + (quiere - ahora) * k);
+        }
     }
 }
 
@@ -1284,7 +1578,7 @@ mod tests {
         assert!(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join(format!(
-                    "../../assets/arte/valle/elenco_perfil/{0}/{0}_perfil_hoja_200x300.png",
+                    "../../assets/arte/valle/elenco_perfil/{0}/{0}_perfil_hoja12_200x300.png",
                     m.quien
                 ))
                 .exists(),
@@ -1300,7 +1594,7 @@ mod tests {
         assert_eq!(p.cuadro(), REPOSO);
         p.cuerpo.vx = 200.0;
         p.reloj = 0.3;
-        assert!((CAMINAR..CAMINAR + 4).contains(&p.cuadro()));
+        assert!((CAMINAR..SALTAR).contains(&p.cuadro()));
         p.cuerpo.en_suelo = false;
         assert_eq!(p.cuadro(), SALTAR);
         p.cuerpo.en_cuerda = true;

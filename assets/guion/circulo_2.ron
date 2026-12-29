@@ -7,7 +7,7 @@ Guion(
     circulo: 2,
     titulo: "El aplauso",
     pregunta: "¿Están vivos? ¿Nos ven?",
-    semanas: 4,
+    semanas: 5,
 
     fichas: [
         Ficha(id: "once_dias", texto: "En las grabaciones de la plataforma hay una unidad que se repite. En nuestra escala tarda unos once días en completarse. ¿Cuánto dura para quien la hace?", observador: "Emil", lugar: "sotano", anio: None, marca: Prueba, une_con: ["dos_noches", "curvas_juntas", "dos_institutos"], fuente: Libro),

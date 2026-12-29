@@ -56,3 +56,12 @@ Cada `Anim` de `reposo.ron` lleva estos campos:
 - **Fila 1:** el gesto. Narrador: el reloj. Clara: a compás. Ari: el cordel.
 
 Las entradas van en `interfaz.ron`, en el grupo `retratos`. Generador: `tools/arte/3d/retratos.py`.
+
+## Gestos a pedido del narrador
+
+Además de los de su reposo, el narrador tiene dieciocho gestos que no salen solos: los pide lo que toca o el sitio en que está. Tiras y `gestos.ron` en `assets/arte/personajes/narrador/gestos/`, en las mismas cinco vistas y a la misma escala que el reposo.
+
+- **Formato:** el de `reposo.ron`, más `mano`: dónde queda la mano derecha en cada fotograma, en px de la tira. Ahí va el objeto que lleve. Cada tira tiene su ancho y su ancla.
+- **Andar:** tres hojas de andar más, `narrador_andar_{rozar,mirar,abrigado}_200x300.png`, con las mismas filas y celdas que `narrador_andar_200x300.png`.
+- **Cuándo sale cada uno:** `assets/progresion/gestos.ron`.
+- **Generador:** `tools/arte/gestos_narrador.py`, con el modelo y el crayón de `tools/arte/3d/` de la rama de arte (`ARTE3D=<ruta>`). `cuadros <carpeta> i/n` pinta (se puede cortar y seguir, y repartir en n colas); `montar <carpeta> assets` hace las tiras.

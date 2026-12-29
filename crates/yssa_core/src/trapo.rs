@@ -11,6 +11,8 @@
 //!
 //! Las medidas son las de la mesa: x de -11 a 11 y z de -6,5 a 6,5.
 
+use serde::{Deserialize, Serialize};
+
 /// Una ruta del Valle con su poste de alarma.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Ruta {
@@ -58,7 +60,7 @@ const SIN_AVISO: u32 = 40;
 const AVISO_TARDIO: u32 = 12;
 
 /// Lo que pasó cuando la superficie se apoyó.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Resultado {
     /// Los que quedaron debajo hasta que se levantó.
     pub atrapados: u32,
@@ -91,7 +93,7 @@ pub struct Postura {
 }
 
 /// El estado del puzle. Se conserva entre visitas a la cámara.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Trapo {
     /// Días del Valle que han pasado desde la primera mirada.
     pub dias: f32,

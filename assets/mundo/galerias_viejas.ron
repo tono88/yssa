@@ -26,7 +26,7 @@
     boca: (x: 165.0, y: 900.0, ancho: 120.0, alto: 200.0),
     // Los pies delante del hueco oscuro, en la orilla seca.
     camara: Some((1695.0, 46.0)),
-    andar: (velocidad: 210.0, trepar: 170.0, ancho: 26.0, alto: 95.0),
+    andar: (velocidad: 250.0, trepar: 210.0, ancho: 26.0, alto: 95.0, empuje: 2600.0),
     // El agua del nivel de abajo: sube hasta la mancha de la pared y baja
     // con la bomba. Con el agua alta cubre a quien entra andando.
     agua: Some((x0: 878.0, x1: 1607.0, alta: 151.0, baja: 71.0, mancha: 164.0)),
@@ -67,6 +67,17 @@
             "Rayas a distintas alturas, cada una con su fecha. Alguien llevó la cuenta de hasta dónde subió.",
             "La más alta queda por encima de mi cabeza. No tiene fecha. Tiene un nombre.",
         ]),
+    ],
+    // Atajos. La canaleta del tercer piso sale a la terraza de la cámara
+    // de las grietas del norte (se abre desde allí). El portón del fondo,
+    // pasado el agua, da a la calle junto a la casa de Edda: en los libros
+    // se cruzan las galerías viejas para llegar a casa de la madre. Tiene
+    // la tranca por dentro.
+    pasos: [
+        (id: "canaleta", sitio: (1880.0, 639.0), a: "grietas_del_norte", llega: (612.0, 390.0), nombre: "La canaleta vieja"),
+    ],
+    salidas: [
+        (id: "porton_del_fondo", sitio: (1870.0, 46.0), en_el_mapa: (1090.0, 1270.0), nombre: "El portón del fondo"),
     ],
     nivel: (
         macizos: [
