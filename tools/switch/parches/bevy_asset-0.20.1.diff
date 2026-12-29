@@ -1,0 +1,25 @@
+--- x/Cargo.toml
++++ x/Cargo.toml
+@@ -192,7 +192,7 @@
+ ]
+ default-features = false
+ 
+-[target.'cfg(not(any(target_os = "windows", target_arch = "wasm32")))'.dependencies.async-io]
++[target.'cfg(not(any(target_os = "windows", target_arch = "wasm32", target_os = "horizon")))'.dependencies.async-io]
+ version = "2.6"
+ 
+ [target.'cfg(not(target_arch = "wasm32"))'.dependencies.blocking]
+--- x/src/io/file/mod.rs
++++ x/src/io/file/mod.rs
+@@ -7,9 +7,9 @@
+ #[cfg(feature = "file_watcher")]
+ mod file_watcher;
+ 
+-#[cfg(feature = "multi_threaded")]
++#[cfg(all(feature = "multi_threaded", not(target_os = "horizon")))]
+ mod file_asset;
+-#[cfg(not(feature = "multi_threaded"))]
++#[cfg(any(not(feature = "multi_threaded"), target_os = "horizon"))]
+ pub(crate) mod sync_file_asset;
+ 
+ #[cfg(feature = "file_watcher")]

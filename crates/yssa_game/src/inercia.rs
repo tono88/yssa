@@ -1350,7 +1350,7 @@ fn pintar(
             }
         }
     }
-    let [nombre, cuerpo, pie] = textos(e);
+    let [nombre, cuerpo, pie] = textos(e).map(|t| crate::mando::en_pantalla(&t).into_owned());
     let escala = (radio / 312.0).clamp(0.45, 1.6);
     for (pieza, mut tr, mut texto, mut cabe, mut color, mut visible) in &mut letras {
         let (dice, donde, ancho, claro) = match pieza {

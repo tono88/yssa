@@ -272,7 +272,7 @@ pub(crate) fn cambiar_las_teclas(
 /// Los rótulos se escriben con las teclas de siempre y se leen con las
 /// elegidas. De cada texto cambiado se recuerda el de verdad, para volver a
 /// traducirlo si se eligen otras teclas.
-fn nombrar_las_teclas(
+pub(crate) fn nombrar_las_teclas(
     controles: Res<Controles>,
     mut textos: Query<(Entity, &mut Text), Without<TalCual>>,
     mut hechos: Local<HashMap<Entity, (String, String)>>,

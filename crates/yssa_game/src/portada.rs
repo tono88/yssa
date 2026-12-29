@@ -598,7 +598,7 @@ fn montar(
     let (tinta, mano) = (piezas.tinta(), piezas.mano());
     commands.spawn(letrero(0)).with_children(|l| {
         l.spawn(escribe("Producido por", Letra::Cursiva, 26.0, mano));
-        l.spawn(dibujo("tecnodyne", 560.0, 137.0));
+        l.spawn(dibujo("tecnodyne", 560.0, 101.0));
     });
     commands.spawn(letrero(1)).with_children(|l| {
         l.spawn(escribe("Director y escritor", Letra::Cursiva, 26.0, mano));

@@ -13,6 +13,7 @@ use crate::controles::{Controles, MANDOS, nombre_de};
 use crate::guardado::{EnLaRanura, RANURAS};
 use crate::inercia::Tension;
 use crate::interfaz::{Letra, Movimiento, Piezas};
+use crate::mando::{EN_CONTROLES, se_juega_con_mando};
 use crate::sonido::{Efecto, QueSuene, VOLUMEN_MAS_ALTO, Volumen};
 use crate::teclas::Pulsadas;
 
@@ -192,9 +193,11 @@ impl Menu {
                 Renglon::Amenazas,
                 Renglon::Volver,
             ],
+            // Los botones de la consola se miran; no se cambian.
             Some(Papel::Teclas) => (0..MANDOS.len())
                 .map(Renglon::Mando)
-                .chain([Renglon::DeFabrica, Renglon::Volver])
+                .chain((!se_juega_con_mando()).then_some(Renglon::DeFabrica))
+                .chain([Renglon::Volver])
                 .collect(),
         }
     }
@@ -271,7 +274,7 @@ impl Menu {
             Renglon::Partidas => self.entrar(Papel::Partidas),
             Renglon::Opciones => self.entrar(Papel::Opciones),
             Renglon::Teclas => self.entrar(Papel::Teclas),
-            Renglon::Mando(_) => self.esperando = true,
+            Renglon::Mando(_) => self.esperando = !se_juega_con_mando(),
             Renglon::DeFabrica => return Some(Hacer::DeFabrica),
             Renglon::Volver => self.volver(),
             Renglon::Salir => return Some(Hacer::Salir),
@@ -307,6 +310,7 @@ impl Menu {
             (Some(Papel::Opciones), Some(Renglon::Teclas | Renglon::Volver)) => {
                 "W S  elegir     Enter  aceptar     Esc  volver"
             }
+            (Some(Papel::Teclas), _) if se_juega_con_mando() => "Esc  volver",
             (Some(Papel::Opciones), _) => "W S  elegir     A D  cambiar     Esc  volver",
             _ => "W S  elegir     Enter  cambiar     Esc  volver",
         }
@@ -505,12 +509,17 @@ fn leer_renglon(r: Renglon, m: &Menu, a: &Ajustes) -> (String, String) {
         Renglon::General => solo("Volumen general"),
         Renglon::Musica => solo("Música"),
         Renglon::Efectos => solo("Efectos"),
+        Renglon::Teclas if se_juega_con_mando() => ("Controles".into(), "ver".into()),
         Renglon::Teclas => ("Controles".into(), "ver y cambiar".into()),
         Renglon::Movimiento => (
             "Reducir movimiento".into(),
             if a.movimiento.reducido { "sí" } else { "no" }.into(),
         ),
         Renglon::Amenazas => ("Amenazas".into(), a.tension.nombre().into()),
+        Renglon::Mando(i) if se_juega_con_mando() => {
+            let (nombre, boton) = EN_CONTROLES[i];
+            (nombre.into(), boton.into())
+        }
         Renglon::Mando(i) => {
             let (nombre, tecla) = MANDOS[i];
             let esta = m.cursor == i && m.esperando;
@@ -707,7 +716,12 @@ fn pintar(
                     ..default()
                 },
                 escribe(
-                    "Las flechas, Enter y Esc sirven siempre. Correr va con Mayús.".into(),
+                    if se_juega_con_mando() {
+                        "El clic de la palanca derecha enseña los de cada momento."
+                    } else {
+                        "Las flechas, Enter y Esc sirven siempre. Correr va con Mayús."
+                    }
+                    .into(),
                     Letra::Mano,
                     19.0,
                     piezas.mano(),

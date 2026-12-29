@@ -10,7 +10,7 @@ license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 yssa_core = { path = "crates/yssa_core" }
-bevy = "0.20"
+bevy = { version = "0.20", default-features = false }
 
 # Compila las dependencias optimizadas aunque el juego esté en modo debug:
 # Bevy es muy lento sin optimizar.

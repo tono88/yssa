@@ -1,0 +1,33 @@
+--- x/Cargo.toml
++++ x/Cargo.toml
+@@ -113,7 +113,7 @@
+ version = "0.2.176"
+ default-features = false
+ 
+-[target.'cfg(any(target_os = "openbsd", target_os = "vita", target_os = "emscripten"))'.dependencies.libc]
++[target.'cfg(any(target_os = "openbsd", target_os = "vita", target_os = "emscripten", all(target_os = "horizon", target_arch = "aarch64")))'.dependencies.libc]
+ version = "0.2.176"
+ default-features = false
+ 
+--- x/src/backends.rs
++++ x/src/backends.rs
+@@ -53,6 +53,8 @@
+         target_os = "openbsd",
+         target_os = "vita",
+         target_os = "emscripten",
++        // Nintendo Switch con libnx.
++        all(target_os = "horizon", target_arch = "aarch64"),
+     ))] {
+         mod getentropy;
+         pub use getentropy::*;
+--- x/src/utils/get_errno.rs
++++ x/src/utils/get_errno.rs
+@@ -11,7 +11,7 @@
+         use libc::_errnop as errno_location;
+     } else if #[cfg(any(target_os = "nto", target_os = "qnx"))] {
+         use libc::__get_errno_ptr as errno_location;
+-    } else if #[cfg(any(all(target_os = "horizon", target_arch = "arm"), target_os = "vita"))] {
++    } else if #[cfg(any(target_os = "horizon", target_os = "vita"))] {
+         unsafe extern "C" {
+             // Not provided by libc: https://github.com/rust-lang/libc/issues/1995
+             fn __errno() -> *mut libc::c_int;

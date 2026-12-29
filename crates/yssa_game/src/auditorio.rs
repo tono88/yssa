@@ -4,13 +4,13 @@
 //! Todo con primitivas y colores planos de la paleta de los bocetos. El arte
 //! pintado y el shader de acuarela llegan en los hitos 7 y siguientes.
 
-use bevy::light::CascadeShadowConfigBuilder;
+use bevy::light::{CascadeShadowConfigBuilder, NotShadowCaster};
 use bevy::math::Affine2;
 use bevy::prelude::*;
 
 use crate::persona::{
-    Disfraces, Disfraz, MEDIO_MESA, MEDIO_ROCA, MEDIO_SUELO, Pintura, Pose, SpawnPersona, mosaico,
-    tinte,
+    Disfraces, Disfraz, MEDIO_MESA, MEDIO_ROCA, MEDIO_SUELO, Pintura, Pose, SpawnPersona, juntar,
+    mosaico, tinte,
 };
 use crate::reloj::Reloj;
 
@@ -76,6 +76,11 @@ fn caja(
     ));
 }
 
+/// Una caja en su sitio, para juntarla con otras del mismo material.
+fn tabla(centro: Vec3, tamano: Vec3) -> Mesh {
+    Mesh::from(Cuboid::from_size(tamano)).translated_by(centro)
+}
+
 fn crear_auditorio(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -100,17 +105,20 @@ fn crear_auditorio(
         Vec3::new(0.0, -0.05, 0.0),
         Vec3::new(ANCHO_SALON, 0.1, FONDO_SALON),
     );
+    let mut juntas = Vec::new();
     let mut z = -FONDO_SALON / 2.0;
     while z < FONDO_SALON / 2.0 {
-        caja(
-            &mut commands,
-            &mut meshes,
-            junta.clone(),
+        juntas.push(tabla(
             Vec3::new(0.0, 0.001, z),
             Vec3::new(ANCHO_SALON, 0.002, 0.025),
-        );
+        ));
         z += 0.32;
     }
+    commands.spawn((
+        Mesh3d(meshes.add(juntar(Vec3::ZERO, juntas))),
+        MeshMaterial3d(junta),
+        NotShadowCaster,
+    ));
 
     // Plataforma de la oradora, detrás de la mesa.
     caja(
@@ -251,25 +259,17 @@ fn crear_publico(
     // Asientos vacíos: «la silla de más».
     let vacios = [(0, 9), (2, 0), (3, 5), (4, 8)];
     let mut n = 0u32;
+    let (mut asientos, mut respaldos) = (Vec::new(), Vec::new());
     for fila in 0..FILAS {
         for i in 0..ASIENTOS_POR_FILA {
             let x = (i as f32 - (ASIENTOS_POR_FILA as f32 - 1.0) / 2.0) * SEPARACION_ASIENTOS;
             let z = PRIMERA_FILA_Z + fila as f32 * SEPARACION_FILAS;
             // Asientos plegables: los «soportes de bordes rectos en serie».
-            caja(
-                &mut commands,
-                &mut meshes,
-                asiento.clone(),
-                Vec3::new(x, 0.43, z),
-                Vec3::new(0.5, 0.06, 0.48),
-            );
-            caja(
-                &mut commands,
-                &mut meshes,
-                respaldo.clone(),
+            asientos.push(tabla(Vec3::new(x, 0.43, z), Vec3::new(0.5, 0.06, 0.48)));
+            respaldos.push(tabla(
                 Vec3::new(x, 0.7, z + 0.26),
                 Vec3::new(0.5, 0.55, 0.05),
-            );
+            ));
             if vacios.contains(&(fila, i)) {
                 continue;
             }
@@ -281,6 +281,12 @@ fn crear_publico(
             });
             n += 1;
         }
+    }
+    for (piezas, material) in [(asientos, asiento), (respaldos, respaldo)] {
+        commands.spawn((
+            Mesh3d(meshes.add(juntar(Vec3::ZERO, piezas))),
+            MeshMaterial3d(material),
+        ));
     }
     // Ada, de pie junto a la mesa y vuelta hacia ella: el «árbol de la plataforma».
     commands.queue(SpawnPersona {
@@ -312,8 +318,10 @@ fn crear_valle(
         Color::srgb(0.62, 0.36, 0.30),
     ];
     let mats: Vec<_> = colores.iter().map(|c| material(&mut mats, *c)).collect();
-    let casita = meshes.add(Cuboid::new(0.025, 0.02, 0.025));
-    let cultivo = meshes.add(Cuboid::new(0.08, 0.003, 0.05));
+    let casita = Mesh::from(Cuboid::new(0.025, 0.02, 0.025));
+    let cultivo = Mesh::from(Cuboid::new(0.08, 0.003, 0.05));
+    // Son setecientas: van en una malla por color.
+    let mut de_cada_color = vec![Vec::new(); mats.len()];
     let mut azar = Azar(7);
     let tapa = MESA_CENTRO.y + MESA_TAMANO.y / 2.0;
     for k in 0..700 {
@@ -334,17 +342,23 @@ fn crear_valle(
         } else {
             casita.clone()
         };
-        let mat = mats[if es_cultivo {
+        let color = if es_cultivo {
             2
         } else {
             (azar.unidad() * 4.0) as usize % 4
-        }]
-        .clone();
+        };
+        de_cada_color[color].push(
+            mesh.transformed_by(
+                Transform::from_translation(p + Vec3::Y * 0.01)
+                    .with_rotation(Quat::from_rotation_y(azar.unidad() * 0.6)),
+            ),
+        );
+    }
+    for (piezas, mat) in de_cada_color.into_iter().zip(mats) {
         commands.spawn((
-            Mesh3d(mesh),
+            Mesh3d(meshes.add(juntar(Vec3::ZERO, piezas))),
             MeshMaterial3d(mat),
-            Transform::from_translation(p + Vec3::Y * 0.01)
-                .with_rotation(Quat::from_rotation_y(azar.unidad() * 0.6)),
+            NotShadowCaster,
         ));
     }
 }

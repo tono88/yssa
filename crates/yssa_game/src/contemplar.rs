@@ -588,7 +588,15 @@ impl Cubierta {
         self.abierta
     }
 
-    fn a_la_vista(&self, p: &Partida, paneles: &Paneles, vista: &Vista) -> bool {
+    /// Lo que se mira pide decidir: hacerlo o dejarlo.
+    pub(crate) fn decidiendo(&self) -> bool {
+        self.mirando
+            .as_ref()
+            .and_then(|(r, _)| r.mirada())
+            .is_some_and(|m| matches!(m.modo, Modo::Decision { .. }))
+    }
+
+    pub(crate) fn a_la_vista(&self, p: &Partida, paneles: &Paneles, vista: &Vista) -> bool {
         self.abierta
             && a_mano(p)
             && *vista == Vista::Valle
