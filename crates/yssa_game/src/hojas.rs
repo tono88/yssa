@@ -369,6 +369,17 @@ impl Hojas {
         }
     }
 
+    /// Lo mismo, sin viaje: de un cuadro al siguiente y sin velo, para cuando
+    /// otra cosa tapa la pantalla.
+    pub(crate) fn ir_ya(&mut self, a: usize, local: (f32, f32)) {
+        self.cambio = Some(Cambio {
+            a,
+            sale: self.px(a, local),
+            t: 2.0,
+            hecho: false,
+        });
+    }
+
     /// Dónde queda una zona al aire libre: su hoja y su centro, en px del
     /// juego.
     pub(crate) fn sitio_de(&self, zona: &str) -> Option<(usize, (f32, f32))> {

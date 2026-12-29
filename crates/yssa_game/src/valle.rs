@@ -67,6 +67,7 @@ impl Plugin for VallePlugin {
                 partida.mundo.ataduras.insert((a.to_owned(), b.to_owned()));
             }
         }
+        crate::promesas::amanecer(&mut partida);
         app.insert_resource(Juego { partida })
             .insert_resource(MapaDelValle(cargar_mapa()))
             .insert_resource(ProgresionDelValle(

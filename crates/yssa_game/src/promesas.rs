@@ -14,7 +14,7 @@
 //! Al resto de la gente se la presenta con una nota al margen la primera
 //! vez que habla. Para probar: `?promesas=0` quita la lista, `?promesas=1`
 //! la saca empiece donde se empiece, `?rato=<id>` va directo a una promesa
-//! y `?rato=mesa` a la comida. Estado en `window.yssa_promesas`.
+//! y `?rato=mesa` a la comida; `?promesas=lista` se salta la mañana. Estado en `window.yssa_promesas`.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -78,12 +78,16 @@ const NOTA_S: f32 = 9.0;
 enum Fase {
     #[default]
     Nada,
+    /// Abrir los ojos en la cama, frase a frase.
+    Despertar(usize),
     /// Quién soy yo.
     Yo,
     /// La lista. Con una promesa, la que se acaba de tachar.
     Lista(Option<usize>),
     /// Quién es, qué dice y qué quiere.
     Tarjeta(usize),
+    /// Lo que se habla antes de ponerse a ello, línea a línea.
+    Antes(usize, usize),
     /// Cómo se hace.
     Como(usize),
     Jugando(usize),
@@ -108,6 +112,8 @@ pub(crate) struct Visita {
     teclas: Vec<KeyCode>,
     /// La lista se abre por primera vez: se puede guardar en el bolsillo.
     primera: bool,
+    /// A quién se señala en la lista, por su sitio en `promesas`.
+    cual: usize,
     semilla: u32,
 }
 
@@ -121,6 +127,17 @@ impl Visita {
         self.fase = fase;
         self.t = 0.0;
         self.teclas.clear();
+    }
+
+    /// La lista, con el dedo en quien toca.
+    fn sacar(&mut self, tachada: Option<usize>, p: &Partida) {
+        let toca = lista().siguiente(&p.mundo).map(|q| q.id.as_str());
+        self.cual = lista()
+            .promesas
+            .iter()
+            .position(|q| Some(q.id.as_str()) == toca)
+            .unwrap_or(0);
+        self.a(Fase::Lista(tachada));
     }
 
     fn poner_a_jugar(&mut self, i: usize) {
@@ -166,16 +183,10 @@ pub(crate) fn a_mano(p: &Partida) -> Option<Ofrece<'static>> {
 /// Lo que dice el aviso de la tecla.
 pub(crate) fn accion(o: &Ofrece) -> String {
     match o {
-        Ofrece::Promesa(p) => {
-            let mut letras = p.lista.chars();
-            let bajo: String = letras
-                .next()
-                .into_iter()
-                .flat_map(char::to_lowercase)
-                .chain(letras)
-                .collect();
-            format!("Cumplir lo prometido: {bajo}")
-        }
+        Ofrece::Promesa(p) => p
+            .accion
+            .clone()
+            .unwrap_or_else(|| format!("Hablar con {}", nombre(&p.quien))),
         Ofrece::Mesa(m) => m.accion.clone(),
     }
 }
@@ -194,7 +205,7 @@ pub(crate) fn pendientes(p: &Partida) -> Vec<String> {
         .renglones(&p.mundo)
         .into_iter()
         .filter(|(_, hecha)| !hecha)
-        .map(|(texto, _)| format!("Prometí: {texto}."))
+        .map(|(texto, _)| format!("{texto}."))
         .collect()
 }
 
@@ -212,6 +223,28 @@ fn es_nueva(p: &Partida) -> bool {
     hay_lista(p) && i.semana == 0 && i.dia.indice() == 0 && i.hora.0 < 9
 }
 
+/// Si aún no ha visitado a nadie y la historia grande espera.
+pub(crate) fn antes_de_la_historia(p: &Partida) -> bool {
+    hay_lista(p) && lista().antes_de_la_historia(&p.mundo)
+}
+
+/// Lo que lleva puesto una partida que empieza: amanece en la cama. Hay que
+/// decidirlo antes del primer cuadro, o la historia grande se adelanta.
+pub(crate) fn amanecer(p: &mut Partida) {
+    if !hay_lista(p) {
+        return;
+    }
+    let quiere = match parametro("promesas").as_deref() {
+        Some("0") => return,
+        Some("lista") => return lista().empezar(&mut p.mundo),
+        Some(_) => true,
+        None => es_nueva(p) && !crate::guardado::de_prueba(),
+    };
+    if quiere {
+        lista().amanecer(&mut p.mundo);
+    }
+}
+
 /// Saca la lista al empezar y la aparta cuando la historia pone fechas.
 /// También abre lo que pida quien prueba.
 fn sacar_la_lista(
@@ -221,6 +254,8 @@ fn sacar_la_lista(
     perfil: Res<crate::grieta::Perfil>,
     paneles: Res<Paneles>,
     dialogo: Res<Dialogo>,
+    interiores: Res<crate::interiores::Interiores>,
+    mut hojas: ResMut<crate::hojas::Hojas>,
     mut juego: ResMut<Juego>,
     mut visita: ResMut<Visita>,
     mut pedido: Local<Option<Option<String>>>,
@@ -248,15 +283,19 @@ fn sacar_la_lista(
         }
         return;
     }
-    let quiere = match parametro("promesas").as_deref() {
-        Some("0") => false,
-        Some(_) => hay_lista(p),
-        None => es_nueva(p) && !crate::guardado::de_prueba(),
-    };
-    if quiere && !p.mundo.hechos.contains(promesas::EMPEZADA) {
-        lista().empezar(&mut juego.partida.mundo);
+    if hay_lista(p) && lista().en_la_cama(&p.mundo) {
+        interiores.a_su_cama(&mut hojas);
+        visita.a(Fase::Despertar(0));
+    } else if parametro("promesas").as_deref() == Some("lista")
+        && !p.mundo.hechos.contains(promesas::DESPIERTO)
+    {
+        juego
+            .partida
+            .mundo
+            .hechos
+            .insert(promesas::DESPIERTO.into());
         visita.primera = true;
-        visita.a(Fase::Yo);
+        visita.sacar(None, &juego.partida);
     }
 }
 
@@ -296,6 +335,8 @@ fn empezar_visita(
 /// Lo que se dice de un fallo, si hay que decirlo.
 fn por_que_no(j: &Jugada) -> Option<&'static str> {
     Some(match j {
+        Jugada::Panal(p) if p.noa == ratos::Noa::Tranquila => "Eso todavía no.",
+        Jugada::Panal(_) => "Así no se deja. Hazle una cara.",
         Jugada::Ollas(_) => "Se ha subido. Orla baja un poco el fuego.",
         Jugada::Mecer(m) if m.tiempo().0 == 3 => "Ese era el silencio.",
         Jugada::Mecer(_) => "Más despacio. Con el compás.",
@@ -320,6 +361,7 @@ fn sonido_de(eco: Eco, rato: Rato) -> Efecto {
         Eco::Mal => Efecto::NoEncaja,
         Eco::Pulso if rato == Rato::Mecer => Efecto::SeApoya,
         Eco::Pulso => Efecto::PasoEnRoca,
+        Eco::Cambia if rato == Rato::Panal => Efecto::Latido,
         Eco::Cambia => Efecto::Nota,
     }
 }
@@ -380,14 +422,27 @@ pub(crate) fn llevar(
     let deja = listo && pulsa.contains(&KeyCode::KeyX);
     match v.fase.clone() {
         Fase::Nada => {}
-        Fase::Yo if sigue => {
-            suena.0.push(Efecto::Pagina);
-            v.a(Fase::Lista(None));
+        Fase::Despertar(n) if sigue => {
+            if n + 1 < lista().despierta.len() {
+                v.a(Fase::Despertar(n + 1));
+            } else {
+                suena.0.push(Efecto::Pagina);
+                v.a(Fase::Yo);
+            }
         }
-        Fase::Lista(None) if deja && v.primera => {
+        Fase::Yo if sigue => {
+            juego
+                .partida
+                .mundo
+                .hechos
+                .insert(promesas::DESPIERTO.into());
+            v.a(Fase::Nada);
+            tiempo.unpause();
+        }
+        Fase::Lista(_) if deja && v.primera => {
             lista().guardar(&mut juego.partida.mundo);
             bitacora.anotar(
-                "Me guardo la lista en el bolsillo. Lo prometido sigue en el cuaderno, en «Encargos»."
+                "Me guardo la lista en el bolsillo. Quien quería hablar conmigo sigue en el cuaderno, en «Encargos»."
                     .into(),
             );
             v.primera = false;
@@ -395,16 +450,39 @@ pub(crate) fn llevar(
             tiempo.unpause();
         }
         Fase::Lista(_) if sigue => {
+            lista().elegir(v.cual, &mut juego.partida.mundo);
             v.primera = false;
             v.a(Fase::Nada);
             tiempo.unpause();
         }
-        Fase::Tarjeta(i) if sigue => {
+        Fase::Lista(_) if listo => {
+            let hay = lista().se_pueden(&juego.partida.mundo);
+            for k in pulsa.iter().filter_map(|k| tecla_de(*k)) {
+                let aqui = hay.iter().position(|i| *i == v.cual).unwrap_or(0);
+                let otro = match k {
+                    Tecla::Arriba => aqui.checked_sub(1),
+                    Tecla::Abajo => Some(aqui + 1),
+                    _ => None,
+                };
+                if let Some(i) = otro.and_then(|o| hay.get(o)) {
+                    v.cual = *i;
+                    suena.0.push(Efecto::Boton);
+                }
+            }
+        }
+        Fase::Tarjeta(i) if sigue && !lista().promesas[i].antes.is_empty() => {
+            suena.0.push(Efecto::Pagina);
+            v.a(Fase::Antes(i, 0));
+        }
+        Fase::Antes(i, n) if sigue && n + 1 < lista().promesas[i].antes.len() => {
+            v.a(Fase::Antes(i, n + 1));
+        }
+        Fase::Tarjeta(i) | Fase::Antes(i, _) if sigue => {
             suena.0.push(Efecto::Pagina);
             v.poner_a_jugar(i);
             v.a(Fase::Como(i));
         }
-        Fase::Tarjeta(_) | Fase::Como(_) if deja => {
+        Fase::Tarjeta(_) | Fase::Antes(..) | Fase::Como(_) if deja => {
             v.a(Fase::Nada);
             tiempo.unpause();
         }
@@ -440,7 +518,9 @@ pub(crate) fn llevar(
             bitacora.anotar(format!("De mí: {}", p.de_mi));
             suena.0.push(Efecto::Nota);
             v.jugada = None;
-            v.a(Fase::Lista(Some(i)));
+            // Con lo de la mañana se recibe la lista.
+            v.primera = p.al_empezar;
+            v.sacar(Some(i), &juego.partida);
         }
         Fase::Mesa if sigue => {
             let partida = &mut juego.partida;
@@ -654,6 +734,7 @@ const NUMEROS: [&str; 12] = [
 
 fn lamina_de(rato: Rato) -> &'static str {
     match rato {
+        Rato::Panal => "cambiador",
         Rato::Ollas => "cocina",
         Rato::Mecer => "rincon",
         Rato::Vigilante => "suelo",
@@ -682,12 +763,13 @@ fn escena(v: &Visita, p: &Partida, quieto: bool) -> Escena {
     let l = lista();
     match &v.fase {
         Fase::Nada => {}
+        Fase::Despertar(n) => al_despertar(&mut e, *n, v.t, quieto),
         Fase::Yo => {
             e.velar(0.82);
             let yo = &l.yo;
             let quien = yo.nombre.as_deref().unwrap_or("Yo");
             tarjeta(&mut e, "narrador", quien, &yo.es, &yo.apunte, t, quieto);
-            e.pie("Enter  sacar la lista");
+            e.pie("Enter  ir a desayunar");
         }
         Fase::Lista(tachada) => {
             e.velar(0.82);
@@ -695,7 +777,11 @@ fn escena(v: &Visita, p: &Partida, quieto: bool) -> Escena {
         }
         Fase::Tarjeta(i) => {
             let q = &l.promesas[*i];
-            e.poner(Que::Lamina(lamina_de(q.rato)), 0.0, 0.0, 1.0);
+            if q.antes.is_empty() {
+                e.poner(Que::Lamina(lamina_de(q.rato)), 0.0, 0.0, 1.0);
+            } else {
+                el_desayuno(&mut e, t, quieto, false);
+            }
             e.velar(0.42);
             let ficha = &l.gente[&q.quien];
             let nombre = ficha.nombre.clone().unwrap_or_else(|| nombre(&q.quien));
@@ -704,7 +790,7 @@ fn escena(v: &Visita, p: &Partida, quieto: bool) -> Escena {
                 cara(&q.quien),
                 &nombre,
                 &ficha.es,
-                &ficha.apunte,
+                q.apunte.as_ref().unwrap_or(&ficha.apunte),
                 t,
                 quieto,
             );
@@ -716,7 +802,16 @@ fn escena(v: &Visita, p: &Partida, quieto: bool) -> Escena {
                 23.0,
                 500.0,
             );
-            e.pie("Enter  cumplir lo prometido          X  dejarlo para otro rato");
+            e.pie(if q.antes.is_empty() {
+                "Enter  echar una mano          X  dejarlo para otro rato"
+            } else {
+                "Enter  sentarse a la mesa          X  dejarlo para otro rato"
+            });
+        }
+        Fase::Antes(i, n) => {
+            let rie = l.promesas[*i].antes[..=*n].iter().any(|f| f.quien == "noa");
+            el_desayuno(&mut e, t, quieto, rie);
+            lo_dicho(&mut e, &l.promesas[*i].antes[*n], v.t, quieto);
         }
         Fase::Como(i) => {
             let q = &l.promesas[*i];
@@ -756,25 +851,7 @@ fn escena(v: &Visita, p: &Partida, quieto: bool) -> Escena {
                 del_rato(&mut e, j, v, p, q, 0.0);
             }
             e.velar(0.38);
-            let f = &q.cierra[*linea];
-            let quien = if f.quien.is_empty() {
-                "narrador"
-            } else {
-                &f.quien
-            };
-            e.objeto("tarjeta", 0.0, -150.0, 1.0).s = v2(1.06, 0.5);
-            let cuadro = crate::rostros::cuadro(v.t, quieto);
-            e.poner(Que::Rostro(cara(quien), cuadro), -390.0, -142.0, 1.0);
-            let firma = match f.quien.as_str() {
-                "" => String::new(),
-                "narrador" => "Yo".to_owned(),
-                q => nombre(q),
-            };
-            let alto = if firma.is_empty() { -84.0 } else { -110.0 };
-            e.parrafo(&firma, -280.0, -66.0, Letra::Mano, 30.0, 700.0)
-                .color = TEJA;
-            e.parrafo(&f.texto, -280.0, alto, Letra::Normal, 24.0, 730.0);
-            e.pie("Enter  seguir");
+            lo_dicho(&mut e, &q.cierra[*linea], v.t, quieto);
         }
         Fase::Mesa => la_mesa(&mut e, v, p, quieto),
     }
@@ -786,6 +863,178 @@ fn escena(v: &Visita, p: &Partida, quieto: bool) -> Escena {
         }
     }
     e
+}
+
+/// Alguien dice algo: su cara, su nombre y la frase.
+fn lo_dicho(e: &mut Escena, f: &promesas::Frase, t: f32, quieto: bool) {
+    let quien = if f.quien.is_empty() {
+        "narrador"
+    } else {
+        &f.quien
+    };
+    e.objeto("tarjeta", 0.0, -150.0, 1.0).s = v2(1.06, 0.5);
+    let cuadro = crate::rostros::cuadro(t, quieto);
+    if quien == "noa" {
+        e.objeto("cara_1", -390.0, -148.0, 0.86);
+    } else {
+        e.poner(Que::Rostro(cara(quien), cuadro), -390.0, -142.0, 1.0);
+    }
+    let firma = match f.quien.as_str() {
+        "" => String::new(),
+        "narrador" => "Yo".to_owned(),
+        q => nombre(q),
+    };
+    let alto = if firma.is_empty() { -84.0 } else { -110.0 };
+    e.parrafo(&firma, -280.0, -66.0, Letra::Mano, 30.0, 700.0)
+        .color = TEJA;
+    e.parrafo(&f.texto, -280.0, alto, Letra::Normal, 24.0, 730.0);
+    e.pie("Enter  seguir");
+}
+
+/// Desde la cama: los párpados se abren un poco más con cada frase.
+fn al_despertar(e: &mut Escena, n: usize, t: f32, quieto: bool) {
+    let frases = &lista().despierta;
+    e.poner(Que::Lamina("alcoba"), 0.0, 0.0, 1.0);
+    let parte = |n: usize| (n as f32 / frases.len() as f32).powf(1.4);
+    let llega = if quieto { 1.0 } else { (t / 0.9).min(1.0) };
+    // Abrir los ojos cuesta: se vuelven a cerrar un momento.
+    let pesa = if quieto {
+        0.0
+    } else {
+        (t * 1.3).sin().max(0.0) * 0.05
+    };
+    let abre = (parte(n) + (parte(n + 1) - parte(n)) * llega - pesa).clamp(0.0, 1.0);
+    for (de_mas, alfa) in [(0.0, 0.93), (34.0, 0.5), (74.0, 0.3)] {
+        let borde = if abre > 0.98 {
+            1000.0
+        } else {
+            400.0 * abre - de_mas
+        };
+        for lado in [-1.0, 1.0] {
+            let parpado = e.poner(Que::Color, 0.0, lado * (borde + 500.0), 1.0);
+            parpado.s = v2(4000.0, 1000.0);
+            parpado.color = Color::srgba(0.13, 0.08, 0.11, alfa);
+        }
+    }
+    let f = &frases[n];
+    e.objeto("tarjeta", 0.0, -218.0, 1.0).s = v2(0.94, 0.25);
+    if f.quien.is_empty() {
+        e.escribir(&f.texto, 0.0, -216.0, Letra::Mano, 29.0);
+    } else {
+        // Todavía no se la ve: es su voz, desde la cocina.
+        e.escribir(&nombre(&f.quien), 0.0, -188.0, Letra::Mano, 25.0)
+            .color = TEJA;
+        e.escribir(&f.texto, 0.0, -230.0, Letra::Normal, 25.0);
+    }
+    e.pie(if n + 1 < frases.len() {
+        "Enter  abrir los ojos"
+    } else {
+        "Enter  levantarme"
+    });
+}
+
+/// Clara y Noa, al otro lado de la mesa.
+fn el_desayuno(e: &mut Escena, t: f32, quieto: bool, rie: bool) {
+    e.poner(Que::Lamina("desayuno"), 0.0, 0.0, 1.0);
+    let c = crate::rostros::cuadro(t, quieto);
+    e.poner(Que::Rostro("clara", c), -60.0, 92.0, 1.5);
+    // Noa, en su brazo: la misma que luego se ve en la manta.
+    let da_saltos = if rie {
+        (t * 9.0).sin().abs() * 7.0
+    } else {
+        0.0
+    };
+    e.objeto("bebe_cuerpo", 128.0, -14.0 + da_saltos, 0.62);
+    let cara = e.objeto(
+        if rie { "cara_1" } else { "cara_0" },
+        128.0,
+        84.0 + da_saltos,
+        0.66,
+    );
+    cara.giro = 0.08 * (t * 1.1).sin();
+    e.poner(Que::Lamina("desayuno_mesa"), 0.0, 0.0, 1.0);
+}
+
+/// Noa en la manta, vista desde arriba, y lo que toca hacer.
+fn a_noa(e: &mut Escena, j: &ratos::Panal, t: f32) {
+    use ratos::Noa;
+    const PASOS: [&str; 8] = [
+        "S  bájale el pijama",
+        "W  levántale las piernas",
+        "A  límpiala por un lado",
+        "D  y por el otro",
+        "S  ponle debajo el limpio",
+        "A  cierra un lado",
+        "D  cierra el otro",
+        "W  súbele el pijama",
+    ];
+    // Se retuerce entera, sobre la barriga.
+    let (giro, lado) = match j.noa {
+        Noa::Tranquila => ((t * 1.7).sin() * 0.015, 0.0),
+        Noa::SeVa => (0.30 + (t * 7.0).sin() * 0.05, -46.0),
+        Noa::SeLoPiensa(_) => (0.16, -24.0),
+    };
+    let eje = v2(10.0, 30.0);
+    let parte = |e: &mut Escena, que: &'static str, x: f32, y: f32| {
+        let p = eje + v2(lado, 0.0) + Vec2::from_angle(giro).rotate(v2(x, y));
+        e.objeto(que, p.x, p.y, 1.12).giro = giro;
+    };
+    let patalea = (t * 5.0).sin() * 4.0;
+    let limpio_puesto = (5..8).contains(&j.paso);
+    match j.paso {
+        0 | 8 => parte(e, "pantalon", 0.0, -168.0 + patalea * 0.4),
+        2..=4 => {
+            if j.paso == 4 {
+                parte(e, "panal_2", 0.0, -108.0);
+            }
+            parte(e, "piernas_1", 0.0, -160.0 + patalea * 0.5);
+            parte(
+                e,
+                if j.paso == 2 { "panal_0" } else { "panuelo" },
+                match j.paso {
+                    3 => -10.0,
+                    4 => 10.0,
+                    _ => 0.0,
+                },
+                -118.0,
+            );
+        }
+        _ => parte(e, "piernas_0", 0.0, -178.0 + patalea),
+    }
+    if j.paso == 1 {
+        parte(e, "panal_0", 0.0, -122.0);
+    }
+    if limpio_puesto {
+        parte(e, "panal_1", 0.0, -122.0);
+        if j.paso > 5 {
+            parte(e, "cierre", -112.0, -96.0);
+        }
+        if j.paso > 6 {
+            parte(e, "cierre", 112.0, -96.0);
+        }
+    }
+    parte(e, "bebe_cuerpo", 0.0, 24.0);
+    let cara = match j.noa {
+        _ if j.risa < 1.0 || j.paso == 8 => "cara_1",
+        Noa::SeVa => "cara_2",
+        _ => "cara_0",
+    };
+    parte(e, cara, 0.0, 182.0);
+    let (que, color) = match j.noa {
+        Noa::Tranquila => (PASOS.get(j.paso).copied().unwrap_or("Ya está."), TINTA),
+        Noa::SeVa => ("F  hazle una cara", TEJA),
+        Noa::SeLoPiensa(_) => ("Se lo piensa…", TINTA),
+    };
+    e.objeto("tarjeta", -462.0, 120.0, 1.0).s = v2(0.345, 0.30);
+    let r = e.escribir(que, -462.0, 124.0, Letra::Mano, 29.0);
+    r.ancho = 280.0;
+    r.color = color;
+    if let Noa::SeLoPiensa(lleva) = j.noa {
+        // La cara que se le pone: la de uno, torcida.
+        let yo = e.poner(Que::Rostro("narrador", 0), 470.0, 70.0, 1.35);
+        yo.giro = 0.32 * (lleva * 5.0).cos();
+        yo.s.x *= 1.0 + 0.12 * (lleva * 9.0).sin();
+    }
 }
 
 /// La cara grande a un lado; al otro, quién es y lo que hay apuntado.
@@ -821,13 +1070,18 @@ fn hoja_de_la_lista(
     let l = lista();
     e.objeto("tarjeta", 0.0, 22.0, 1.0).s = v2(0.98, 1.26);
     e.escribir(&l.titulo, 0.0, 294.0, Letra::Mano, 44.0).color = TEJA;
-    let quienes = l
-        .promesas
-        .iter()
-        .map(|q| q.quien.as_str())
-        .chain(["narrador"]);
-    for (i, ((texto, hecha), quien)) in l.renglones(&p.mundo).into_iter().zip(quienes).enumerate() {
+    let sitios = l.de_la_lista().map(|(i, q)| (Some(i), q.quien.as_str()));
+    let quienes = sitios.chain([(None, "narrador")]);
+    let elige = !l.se_pueden(&p.mundo).is_empty();
+    for (i, ((texto, hecha), (sitio, quien))) in
+        l.renglones(&p.mundo).into_iter().zip(quienes).enumerate()
+    {
         let y = 226.0 - 52.0 * i as f32;
+        if elige && sitio == Some(v.cual) {
+            let dedo = e.poner(Que::Color, -20.0, y, 1.0);
+            dedo.s = v2(830.0, 48.0);
+            dedo.color = Color::srgba(0.95, 0.74, 0.36, 0.36);
+        }
         // A quien ya se conoce se le pone cara; a los demás, un hueco.
         if hecha || promesas::conocido(&p.mundo, quien) {
             e.poner(Que::Rostro(cara(quien), 0), -392.0, y, 0.25);
@@ -839,7 +1093,7 @@ fn hoja_de_la_lista(
         if hecha {
             r.color = Color::srgb(0.52, 0.43, 0.37);
             // El tachón se hace a la vista la primera vez.
-            let cuanto = if tachada == Some(i) && !quieto {
+            let cuanto = if tachada.is_some() && tachada == sitio && !quieto {
                 ((v.t - 0.35) / 0.5).clamp(0.0, 1.0)
             } else {
                 1.0
@@ -850,19 +1104,18 @@ fn hoja_de_la_lista(
         }
     }
     let _ = entra;
-    match tachada {
-        Some(i) => {
-            let de_mi = format!("De mí apunto: {}", l.promesas[i].de_mi);
-            let r = e.escribir(&de_mi, 0.0, -238.0, Letra::Cursiva, 22.0);
-            r.ancho = 840.0;
-            e.pie("Enter  seguir");
-        }
-        None => e.pie(if v.primera {
-            "Enter  salir a cumplirla          X  guardármela en el bolsillo y andar a mi aire"
-        } else {
-            "Enter  seguir"
-        }),
+    if let Some(i) = tachada {
+        let de_mi = format!("De mí apunto: {}", l.promesas[i].de_mi);
+        let r = e.escribir(&de_mi, 0.0, -238.0, Letra::Cursiva, 22.0);
+        r.ancho = 840.0;
     }
+    e.pie(match (elige, v.primera) {
+        (false, _) => "Enter  seguir",
+        (true, true) => {
+            "W S  a quién          Enter  empezar por aquí          X  guardármela y andar a mi aire"
+        }
+        (true, false) => "W S  a quién          Enter  seguir por aquí          X  guardármela",
+    });
 }
 
 /// La comida del domingo: cada cual en su sitio y uno libre en medio.
@@ -956,6 +1209,7 @@ fn del_rato(e: &mut Escena, j: &Jugada, v: &Visita, p: &Partida, q: &Promesa, t:
         }
     }
     match j {
+        Jugada::Panal(j) => a_noa(e, j, t),
         Jugada::Ollas(o) => {
             const OLLAS: [&str; 3] = ["olla_0", "olla_1", "olla_2"];
             for (i, olla) in OLLAS.iter().enumerate() {
@@ -1630,9 +1884,11 @@ fn publicar(visita: Res<Visita>, juego: Res<Juego>, nota: Res<Nota>, mut ultimo:
     let l = lista();
     let (fase, id) = match &visita.fase {
         Fase::Nada => ("nada", ""),
+        Fase::Despertar(_) => ("despertar", ""),
         Fase::Yo => ("yo", ""),
         Fase::Lista(_) => ("lista", ""),
         Fase::Tarjeta(i) => ("tarjeta", l.promesas[*i].id.as_str()),
+        Fase::Antes(i, _) => ("antes", l.promesas[*i].id.as_str()),
         Fase::Como(i) => ("como", l.promesas[*i].id.as_str()),
         Fase::Jugando(i) => ("jugando", l.promesas[*i].id.as_str()),
         Fase::Cierre(i, _) => ("cierre", l.promesas[*i].id.as_str()),
@@ -1694,6 +1950,8 @@ mod tests {
     /// Las fases por las que pasa una partida, con cada rato a medias.
     fn fases() -> Vec<Visita> {
         let mut v = vec![
+            Fase::Despertar(0),
+            Fase::Despertar(lista().despierta.len() - 1),
             Fase::Yo,
             Fase::Lista(None),
             Fase::Lista(Some(0)),
@@ -1701,6 +1959,7 @@ mod tests {
         ];
         for (i, p) in lista().promesas.iter().enumerate() {
             v.extend([Fase::Tarjeta(i), Fase::Como(i), Fase::Jugando(i)]);
+            v.extend((0..p.antes.len()).map(|n| Fase::Antes(i, n)));
             v.extend((0..p.cierra.len()).map(|n| Fase::Cierre(i, n)));
         }
         v.into_iter()
@@ -1775,11 +2034,36 @@ mod tests {
         assert!(es_nueva(&p));
         assert!(pendientes(&p).is_empty() && toca(&p).is_none());
         lista().empezar(&mut p.mundo);
-        assert_eq!(pendientes(&p).len(), lista().promesas.len() + 1);
+        assert_eq!(
+            pendientes(&p).len(),
+            lista().promesas.len(),
+            "sin el desayuno, con la comida"
+        );
         assert_eq!(toca(&p).unwrap().zona, "casa_orla");
         p.avanzar(3.0 * 3600.0);
         assert!(!es_nueva(&p));
         assert!(!es_nueva(&crate::valle::juego_de_circulo(1).partida));
+    }
+
+    #[test]
+    fn una_partida_nueva_amanece_en_la_cama_y_sin_la_historia_grande() {
+        let mut p = crate::valle::juego_de_circulo(0).partida;
+        amanecer(&mut p);
+        assert!(lista().en_la_cama(&p.mundo) && antes_de_la_historia(&p));
+        assert_eq!(toca(&p).unwrap().zona, "casa_narrador");
+        let cuentos = |s: Vec<yssa_core::partida::Suceso>| {
+            s.iter()
+                .any(|s| format!("{s:?}").contains("prologo_cuaderno"))
+        };
+        assert!(!cuentos(p.mover_a(Some("casa_narrador"))));
+        lista().cumplir("desayuno", &mut p.mundo);
+        lista().cumplir("tazas", &mut p.mundo);
+        assert!(!antes_de_la_historia(&p));
+        assert!(cuentos(p.mover_a(Some("casa_emil"))), "ya puede empezar");
+        // A los demás círculos no les toca.
+        let mut otra = crate::valle::juego_de_circulo(1).partida;
+        amanecer(&mut otra);
+        assert!(toca(&otra).is_none());
     }
 
     #[test]

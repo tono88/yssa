@@ -219,6 +219,14 @@ impl Interiores {
         Some(cama.1)
     }
 
+    /// Pone al narrador junto a su cama, sin que se vea el viaje.
+    pub(crate) fn a_su_cama(&self, hojas: &mut Hojas) {
+        if let Some(cama) = self.junto_a_su_cama() {
+            let (ox, oy) = crate::hojas::ORIGEN_DE_INTERIORES;
+            hojas.ir_ya(INTERIORES, (cama.0 - ox, cama.1 - oy));
+        }
+    }
+
     pub(crate) fn cargar() -> Interiores {
         let vecinos: Vecinos =
             ron::from_str(VECINOS_RON).expect("assets/progresion/vecinos.ron debe cargar");

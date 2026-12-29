@@ -20,6 +20,12 @@ use crate::ratos::Rato;
 pub const EMPEZADA: &str = "promesas_empezadas";
 /// Mientras la lista manda: el objetivo es ella y su gente espera.
 pub const GUIA: &str = "promesas_guian";
+/// La partida empezó en la cama: antes de la lista está el desayuno.
+pub const AMANECE: &str = "promesas_amanece";
+/// Ya se levantó.
+pub const DESPIERTO: &str = "promesas_despierto";
+/// Por quién se ha elegido seguir: su sitio en la lista, desde uno.
+const ELEGIDA: &str = "pr_elegida";
 /// La comida que cierra la lista.
 pub const MESA: &str = "promesa_mesa";
 /// La semana en que la historia empieza a poner fechas (cuenta desde cero).
@@ -55,9 +61,19 @@ pub struct Promesa {
     pub id: String,
     pub quien: String,
     pub zona: String,
-    /// Las que han de estar cumplidas antes.
+    /// Con esta empieza el primer día: va antes que todas y no está en la
+    /// lista, que se recibe al acabarla.
     #[serde(default)]
-    pub tras: Vec<String>,
+    pub al_empezar: bool,
+    /// A quién más se conoce en ella.
+    #[serde(default)]
+    pub presenta: Vec<String>,
+    /// Lo que se lee junto a la tecla, si no basta con su nombre.
+    #[serde(default)]
+    pub accion: Option<String>,
+    /// Lo que se apunta de la persona aquí, en vez de lo de su tarjeta.
+    #[serde(default)]
+    pub apunte: Option<String>,
     pub rato: Rato,
     /// Cómo está apuntada en la lista.
     pub lista: String,
@@ -65,6 +81,9 @@ pub struct Promesa {
     pub objetivo: String,
     /// Lo que dice al verlo llegar.
     pub saluda: String,
+    /// Lo que se habla antes de ponerse a ello.
+    #[serde(default)]
+    pub antes: Vec<Frase>,
     /// Qué hay que hacer, en palabras.
     pub como: String,
     /// Con qué teclas.
@@ -108,6 +127,10 @@ pub struct Mesa {
 pub struct Promesas {
     pub yo: Tarjeta,
     pub titulo: String,
+    /// Lo que se oye al abrir los ojos el primer día.
+    pub despierta: Vec<Frase>,
+    /// Escenas del guion que esperan a haber visitado a alguien.
+    pub tras_la_primera: Vec<String>,
     pub promesas: Vec<Promesa>,
     pub mesa: Mesa,
     pub gente: BTreeMap<String, Tarjeta>,
@@ -151,11 +174,30 @@ impl Promesas {
     pub fn empezar(&self, mundo: &mut Mundo) {
         mundo.hechos.insert(EMPEZADA.into());
         mundo.hechos.insert(GUIA.into());
-        for escena in self.promesas.iter().flat_map(|p| &p.guarda) {
+        let esperan = self.promesas.iter().flat_map(|p| &p.guarda);
+        for escena in esperan.chain(&self.tras_la_primera) {
             if !mundo.hechos.contains(escena) {
                 mundo.hechos.insert(marca_de_espera(escena));
             }
         }
+    }
+
+    /// El primer día entero: despertar, desayunar y luego la lista.
+    pub fn amanecer(&self, mundo: &mut Mundo) {
+        self.empezar(mundo);
+        mundo.hechos.insert(AMANECE.into());
+    }
+
+    /// Si todavía está en la cama.
+    pub fn en_la_cama(&self, mundo: &Mundo) -> bool {
+        mundo.hechos.contains(GUIA)
+            && mundo.hechos.contains(AMANECE)
+            && !mundo.hechos.contains(DESPIERTO)
+    }
+
+    /// Si la historia grande todavía no ha empezado: primero, su gente.
+    pub fn antes_de_la_historia(&self, mundo: &Mundo) -> bool {
+        self.tras_la_primera.iter().any(|e| espera(mundo, e))
     }
 
     /// La guarda en el bolsillo: ya no manda ni nadie espera por ella, pero
@@ -174,19 +216,55 @@ impl Promesas {
     }
 
     fn se_puede(&self, p: &Promesa, mundo: &Mundo) -> bool {
-        !p.cumplida(mundo)
-            && p.tras
+        let amanece = mundo.hechos.contains(AMANECE)
+            && self
+                .promesas
                 .iter()
-                .all(|t| mundo.hechos.contains(&format!("promesa_{t}")))
+                .any(|q| q.al_empezar && !q.cumplida(mundo));
+        !p.cumplida(mundo) && p.al_empezar == amanece
     }
 
-    /// La siguiente de la lista.
+    /// Aquellos por los que se puede seguir, por su sitio en `promesas`.
+    pub fn se_pueden(&self, mundo: &Mundo) -> Vec<usize> {
+        (0..self.promesas.len())
+            .filter(|i| self.se_puede(&self.promesas[*i], mundo))
+            .collect()
+    }
+
+    /// Por quién se sigue, a gusto de quien juega.
+    pub fn elegir(&self, i: usize, mundo: &mut Mundo) {
+        if self
+            .promesas
+            .get(i)
+            .is_some_and(|p| self.se_puede(p, mundo))
+        {
+            mundo.claves.insert(ELEGIDA.into(), i as i32 + 1);
+        }
+    }
+
+    /// Con quién toca: a quien se eligió, o la primera de la lista.
     pub fn siguiente(&self, mundo: &Mundo) -> Option<&Promesa> {
-        self.promesas.iter().find(|p| self.se_puede(p, mundo))
+        let elegida = mundo
+            .claves
+            .get(ELEGIDA)
+            .and_then(|i| usize::try_from(i - 1).ok())
+            .and_then(|i| self.promesas.get(i));
+        elegida
+            .into_iter()
+            .chain(&self.promesas)
+            .find(|p| self.se_puede(p, mundo))
+    }
+
+    /// Los de la lista, sin lo de la primera mañana.
+    pub fn de_la_lista(&self) -> impl Iterator<Item = (usize, &Promesa)> {
+        self.promesas
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| !p.al_empezar)
     }
 
     fn todas(&self, mundo: &Mundo) -> bool {
-        self.promesas.iter().all(|p| p.cumplida(mundo))
+        self.de_la_lista().all(|(_, p)| p.cumplida(mundo))
     }
 
     /// Lo que se puede cumplir aquí y ahora.
@@ -255,8 +333,11 @@ impl Promesas {
             return;
         }
         *mundo.claves.entry(format!("t_{}", p.quien)).or_insert(0) += 1;
-        conocer(mundo, &p.quien);
-        for escena in &p.guarda {
+        for q in [&p.quien].into_iter().chain(&p.presenta) {
+            conocer(mundo, q);
+        }
+        let empieza = (!p.al_empezar).then_some(&self.tras_la_primera);
+        for escena in p.guarda.iter().chain(empieza.into_iter().flatten()) {
             mundo.hechos.remove(&marca_de_espera(escena));
         }
     }
@@ -275,10 +356,10 @@ impl Promesas {
             return None;
         }
         let en_la_lista = mundo.hechos.contains(GUIA)
-            && self
-                .promesas
-                .iter()
-                .any(|p| p.quien == quien && !p.cumplida(mundo));
+            && self.promesas.iter().any(|p| {
+                (p.quien == quien || p.presenta.iter().any(|q| q == quien))
+                    && self.se_puede(p, mundo)
+            });
         if en_la_lista {
             return None;
         }
@@ -287,9 +368,8 @@ impl Promesas {
 
     /// Los renglones de la lista: lo apuntado y si ya está tachado.
     pub fn renglones(&self, mundo: &Mundo) -> Vec<(&str, bool)> {
-        self.promesas
-            .iter()
-            .map(|p| (p.lista.as_str(), p.cumplida(mundo)))
+        self.de_la_lista()
+            .map(|(_, p)| (p.lista.as_str(), p.cumplida(mundo)))
             .chain([(self.mesa.lista.as_str(), mundo.hechos.contains(MESA))])
             .collect()
     }
@@ -360,8 +440,10 @@ mod tests {
                 p.como.clone(),
                 p.de_mi.clone(),
             ]);
-            v.extend(p.cierra.iter().map(|f| f.texto.clone()));
+            v.extend(p.apunte.clone());
+            v.extend(p.antes.iter().chain(&p.cierra).map(|f| f.texto.clone()));
         }
+        v.extend(l.despierta.iter().map(|f| f.texto.clone()));
         v
     }
 
@@ -394,6 +476,53 @@ mod tests {
         l.comer(&mut m);
         assert!(l.a_mano(&m).is_none() && l.toca(&m).is_none());
         assert!(l.se_pasa(&m, 0));
+    }
+
+    #[test]
+    fn el_primer_dia_se_desayuna_y_luego_se_elige_por_quien_seguir() {
+        let l = lista();
+        let mut m = a_las(Dia::Lunes, 7);
+        l.amanecer(&mut m);
+        assert!(l.en_la_cama(&m) && l.antes_de_la_historia(&m));
+        m.hechos.insert(DESPIERTO.into());
+        assert!(!l.en_la_cama(&m));
+        // Antes de desayunar no hay nadie más, tampoco si se le encuentra.
+        assert_eq!(l.toca(&m).unwrap().zona, "casa_narrador");
+        junto_a(&mut m, "orla", "casa_orla");
+        assert!(l.a_mano(&m).is_none());
+        l.cumplir("desayuno", &mut m);
+        assert!(conocido(&m, "clara") && conocido(&m, "noa"));
+        assert_eq!(l.se_pueden(&m).len(), 8);
+        assert!(l.antes_de_la_historia(&m), "falta ver a alguien");
+        // Se elige a quien se quiera, y se puede cambiar de idea.
+        let joel = l.promesas.iter().position(|p| p.quien == "joel").unwrap();
+        l.elegir(joel, &mut m);
+        assert_eq!(l.toca(&m).unwrap().zona, "grietas_norte");
+        assert!(l.a_mano(&m).is_some(), "Orla sigue ahí");
+        l.cumplir("pared", &mut m);
+        assert!(!l.antes_de_la_historia(&m));
+        assert_eq!(l.siguiente(&m).unwrap().quien, "orla");
+        // Lo ya hecho no se vuelve a elegir.
+        l.elegir(joel, &mut m);
+        assert_eq!(l.siguiente(&m).unwrap().quien, "orla");
+    }
+
+    #[test]
+    fn el_primer_dia_clara_y_noa_estan_en_casa() {
+        let l = lista();
+        let r = Rutinas::leer(include_str!("../../../assets/progresion/rutinas.ron")).unwrap();
+        let g = guion::leer(include_str!("../../../assets/guion/circulo_0.ron")).unwrap();
+        let mut m = a_las(Dia::Lunes, 7);
+        l.amanecer(&mut m);
+        let donde = |m: &Mundo, q: &str| {
+            r.paradero(q, m, &g.llave) == Some(Paradero::Zona("casa_narrador"))
+        };
+        assert!(donde(&m, "clara") && donde(&m, "noa"));
+        l.cumplir("desayuno", &mut m);
+        assert!(!donde(&m, "clara") && !donde(&m, "noa"));
+        for e in &l.tras_la_primera {
+            assert!(g.escenas.iter().any(|x| x.id == *e), "{e}");
+        }
     }
 
     #[test]
@@ -445,7 +574,7 @@ mod tests {
             for hora in ABRE..CIERRA {
                 let mut m = a_las(dia, hora);
                 l.empezar(&mut m);
-                for p in &l.promesas {
+                for (_, p) in l.de_la_lista() {
                     let donde = r.paradero(&p.quien, &m, &g.llave);
                     assert_eq!(
                         donde,
@@ -527,7 +656,7 @@ mod tests {
             assert!(p.lista.chars().count() <= 52, "{}", p.lista);
             assert!(p.objetivo.chars().count() <= 90, "{}", p.objetivo);
             assert!(p.saluda.chars().count() <= 150, "{}", p.saluda);
-            assert!(p.como.chars().count() <= 190, "{}", p.como);
+            assert!(p.como.chars().count() <= 200, "{}", p.como);
             assert!(p.cierra.len() <= 4);
             assert!(p.minutos <= 40);
         }

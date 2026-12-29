@@ -25,6 +25,7 @@ Rutinas(
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (19, 0), hasta: (21, 0), zona: "casa_orla", hace: "Baña a Noa y acuesta a Ari. Después se sienta un rato con la luz apagada."),
             ],
             espera: [
+                Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (6, 0), hasta: (21, 0), zona: "casa_narrador", hace: "Parte el pan con Noa en el brazo y mira hacia la cama.", si: Todas([Hizo("promesas_amanece"), NoHizo("promesa_desayuno")])),
                 Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (7, 0), hasta: (21, 0), zona: "casa_orla", hace: "Con Noa en brazos y un libro abierto en la mesa; mira hacia la puerta.", si: Todas([Hizo("promesas_guian"), NoHizo("promesa_mecer")])),
             ]),
         Rutina(quien: "noa", casa: "casa_orla",
@@ -34,6 +35,9 @@ Rutinas(
                 Tramo(dias: [Domingo], desde: (11, 0), hasta: (17, 0), zona: "casa_edda", hace: "En brazos de quien toque. Edda es la que más tarda en devolverla."),
                 Tramo(dias: [Lunes], desde: (15, 30), hasta: (16, 30), zona: "escuela", hace: "Con Clara, en la puerta de la escuela."),
                 Tramo(dias: [Sabado], desde: (16, 0), hasta: (18, 0), zona: "barrio_luz", hace: "De paseo con Clara."),
+            ],
+            espera: [
+                Tramo(dias: [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo], desde: (6, 0), hasta: (21, 0), zona: "casa_narrador", hace: "En el brazo de Clara, mira mucho rato una miga.", si: Todas([Hizo("promesas_amanece"), NoHizo("promesa_desayuno")])),
             ]),
         Rutina(quien: "ari", casa: "casa_orla",
             reposo: "Enrolla y desenrolla el cordel en la mano, y cuenta los nudos con el pulgar moviendo los labios.",

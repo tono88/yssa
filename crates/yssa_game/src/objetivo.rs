@@ -375,7 +375,7 @@ pub(crate) fn en_el_cuaderno(p: &Partida, cabo: Option<&str>) -> String {
             String::new()
         };
         return format!(
-            "Qué hacer ahora\n{}.{dia}\nLo demás que prometí está en «Encargos».\n\n",
+            "Qué hacer ahora\n{}.{dia}\nLos demás que quieren hablar contigo están en «Encargos».\n\n",
             toca.que
         );
     }
@@ -457,6 +457,8 @@ fn plantear(
         || paneles.a_pantalla_limpia()
         || p.terminada()
         || p.abrio_el_siguiente()
+        // La historia grande espera a que se conozca a su gente.
+        || crate::promesas::antes_de_la_historia(p)
         || crate::circulos::final_alcanzado(&p.mundo).is_some()
         || p.mundo
             .claves
@@ -706,6 +708,7 @@ pub(crate) fn crear(
 fn renglon(r: Renglon, p: &Partida, o: &Objetivo) -> String {
     let ahora = o.ahora.as_ref();
     match r {
+        Renglon::Meta if crate::promesas::antes_de_la_historia(p) => "Un día normal".into(),
         Renglon::Meta => objetivos()
             .meta(p.guion.circulo)
             .map(|m| format!("Tu meta: {}", m.meta))

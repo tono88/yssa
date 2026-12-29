@@ -240,6 +240,74 @@ def mantel():
     return capa('Mantel', s + g('aguada-s', som, 'multiply') + g('pincel-seco', fr), 'normal') + capa('Platos', g('aguada-xs', pl) * 2, 'normal'), ''
 
 
+def alcoba():
+    """Lo que se ve al abrir los ojos: los pies bajo la colcha y la puerta."""
+    r = random.Random(37)
+    c = capa('Pared', rect(-20, -20, W + 40, H + 40, 'url(#p)'), 'normal') + manchas(r, ['#e2b98a', '#c9a0a8', '#a8a0c0', '#f2cf8a'], 24, (0, 0, W, 620))
+    c += capa('Ventana', g('aguada-s', ventana(170, 130, 250, 290)) * 2, 'normal')
+    # Los estantes con cajas etiquetadas: todo tiene ya una razón.
+    est = ''
+    for y in (180, 300):
+        est += rect(1090, y, 320, 14, '#8a5f42')
+        for x in range(1100, 1390, 74):
+            est += rect(x, y - 62, 62, 62, r.choice(['#c9a577', '#b0855a', '#a8909a', '#8d9a8a'])) + rect(x + 14, y - 40, 34, 16, '#f7ead0', .9)
+    c += capa('Estantes', g('aguada-xs', est) * 2, 'normal')
+    pue = rect(640, 120, 250, 520, '#8a5f42') + rect(660, 140, 210, 500, '#ffe9b8') + rect(690, 420, 150, 14, '#a8714a') + rect(702, 432, 12, 120, '#a8714a') + rect(816, 432, 12, 120, '#a8714a')
+    pue += m('M728,420 v-34 q18,-12 36,0 v34 Z', '#b9604a') + elip(800, 414, 18, 6, '#fffaf0') + m('M870,140 L960,104 L960,676 L870,640 Z', '#a8764e')
+    pue += elip(946, 400, 7, 7, '#e2c08a')
+    c += capa('Puerta de la cocina', g('aguada-s', pue) * 2, 'normal')
+    sue = m(f'M-30,640 L{W + 30},640 V{H + 40} H-30 Z', '#b98058')
+    c += capa('Suelo', g('aguada-m', sue) * 2 + g('pincel-seco', tablas(r, 650, 800, '#8a5a44', 4)), 'normal')
+    mes = rect(1070, 560, 210, 20, '#7a5240') + rect(1084, 580, 182, 180, '#96664a') + rect(1104, 604, 142, 44, '#7a5240') + elip(1175, 626, 8, 8, '#e2c08a')
+    mes += trazo('M1130,556 V500', '#5a3a30', 8, .95) + m('M1088,502 L1172,502 L1152,440 L1108,440 Z', '#e8b86a') + rect(1206, 532, 56, 12, '#6f8aa6') + rect(1200, 545, 66, 14, '#b9604a')
+    # El cajón, entreabierto, con la cadena del reloj.
+    mes += trazo('M1190,612 q14,30 34,14 q10,-8 20,6', '#e9c46a', 5, .95)
+    c += capa('Mesilla', g('aguada-xs', mes) * 2, 'normal')
+    col = m(f'M-30,{H + 40} V770 C120,700 260,716 400,690 C470,610 560,604 610,676 C660,700 700,700 740,676 C790,600 890,606 950,690 C1100,716 1290,700 {W + 30},780 V{H + 40} Z', '#7d9cc4')
+    ray = ''.join(trazo(curva([(x, 940), (x + (720 - x) * .1, 820), (x + (720 - x) * .24, 700)]), k, 26, .75) for x, k in zip(range(40, W, 150), ['#f0dcb4', '#c4623f', '#e9b85a', '#f0dcb4', '#7f9a6a'] * 2))
+    c += capa('Colcha', g('aguada-m', col) * 2 + g('aguada-s', ray) + g('aguada-s', trazo('M520,668 C490,730 470,800 480,880 M860,668 C890,730 910,800 896,880 M675,700 C672,760 676,820 668,890', '#4f6a92', 10, .45)), 'normal')
+    return c + haz('M170,130 L420,130 L1000,760 L560,760 Z', op=.5), grad('p', '#f0dcb8', '#d9a98a')
+
+
+def desayuno():
+    """La cocina del narrador, con lo justo. A la gente la pone el juego."""
+    r = random.Random(41)
+    c = capa('Pared', rect(-20, -20, W + 40, H + 40, 'url(#p)'), 'normal') + manchas(r, ['#e8c07a', '#d9d0a0', '#e2a98a', '#b9c0b0'], 24, (0, 0, W, 640))
+    c += capa('Ventana', g('aguada-s', ventana(560, 100, 330, 270) + m('M546,90 C590,170 570,280 548,392 L620,392 C640,280 640,170 660,90 Z M904,90 C860,170 880,280 902,392 L830,392 C810,280 810,170 790,90 Z', '#c4705a', .92)) * 2, 'normal')
+    rep = rect(130, 250, 300, 14, '#8a5f42') + ''.join(rect(x, 206, 40, 44, k) + rect(x + 8, 220, 24, 12, '#f7ead0', .9) for x, k in [(146, '#b9604a'), (200, '#6f8aa6'), (254, '#d9a94f'), (308, '#7f9a6a'), (362, '#a8757a')])
+    rep += rect(1030, 230, 290, 14, '#8a5f42') + trazo('M1060,244 v34 M1120,244 v34 M1180,244 v34 M1240,244 v34', '#6d4a3a', 4, .9) + ''.join(elip(x, 300, 20, 24, k) for x, k in [(1060, '#b98a5a'), (1120, '#8a94a0'), (1180, '#b98a5a'), (1240, '#8a94a0')])
+    c += capa('Repisas', g('aguada-xs', rep) * 2, 'normal')
+    return c + haz('M560,100 L890,100 L1200,800 L420,800 Z', op=.6), grad('p', '#f7e6b8', '#e0b088')
+
+
+def desayuno_mesa():
+    """La mesa puesta, por delante de Clara y de Noa."""
+    s = m(f'M-30,500 C300,484 1140,484 {W + 30},500 V{H + 40} H-30 Z', '#b98058')
+    vet = trazo(f'M-30,560 C400,548 1000,566 {W + 30},556 M-30,650 C500,640 900,664 {W + 30},648 M-30,760 C400,750 1000,772 {W + 30},758', '#8a5a44', 5, .5)
+    x = elip(470, 566, 96, 26, '#8a5a44', .4) + elip(470, 556, 92, 24, '#fffaf0') + elip(470, 552, 60, 14, '#f0dfc4') + m('M430,552 C430,520 510,520 512,552 C490,562 450,562 430,552 Z', '#d9a05a')
+    x += elip(930, 566, 96, 26, '#8a5a44', .4) + elip(930, 556, 92, 24, '#fffaf0') + elip(906, 548, 22, 12, '#c4623f') + elip(944, 546, 20, 11, '#e9b85a') + elip(930, 556, 18, 9, '#9ab06a')
+    x += m('M640,560 C630,500 790,496 796,556 C780,580 660,582 640,560 Z', '#c98a4e') + trazo('M676,526 l22,22 M712,518 l20,26 M748,520 l16,24', '#f0cf9a', 7, .9)
+    x += m('M1080,552 L1090,420 h84 l10,132 Z M1176,446 c44,-6 46,64 4,66 l-2,-16 c22,-4 22,-36 0,-34 Z M1090,424 l-34,-14 l6,26 Z', '#6f8aa6') + elip(1132, 418, 44, 11, '#45597a') + elip(1132, 408, 8, 8, '#e2c08a')
+    x += m('M300,560 l6,-56 h58 l6,56 Z M368,514 c26,0 26,36 0,36 Z', '#d97a5a') + elip(335, 505, 28, 8, '#5a3426')
+    return capa('Mesa', g('aguada-m', s) * 2 + g('pincel-seco', vet), 'normal') + capa('Lo puesto', g('aguada-xs', x) * 2, 'normal'), ''
+
+
+def cambiador():
+    """La manta sobre la mesa, desde arriba. A Noa la pone el juego."""
+    r = random.Random(43)
+    c = capa('Mesa', rect(-20, -20, W + 40, H + 40, '#b98a66') + g('pincel-seco', tablas(r, 0, H, '#8a5f46', 8)), 'normal') + manchas(r, ['#a8704c', '#e2b98a', '#9a7a86'], 18, (0, 0, W, H))
+    man = pliego('M420,70 C600,56 900,60 1034,78 C1050,300 1046,620 1030,850 C860,864 580,862 414,846 C400,600 402,300 420,70 Z', '#f0e2c4')
+    ray = ''.join(trazo(f'M410,{y} C600,{y - 10} 860,{y + 10} 1040,{y}', k, 20, .8) for y, k in [(130, '#c4623f'), (166, '#6f8aa6'), (770, '#d9a94f'), (806, '#7f9a6a')])
+    som = m('M440,90 C620,80 900,80 1056,100 C1070,320 1066,640 1050,872 C880,884 600,880 436,868 Z', '#5a3a40', .4)
+    c += capa('La manta de rayas', g('aguada-m', som) + man + g('aguada-s', ray), 'normal')
+    cos = rect(1120, 520, 180, 130, '#fffaf0') + rect(1120, 556, 180, 8, '#d9c8c0', .8) + rect(1120, 594, 180, 8, '#d9c8c0', .8)
+    cos += elip(1210, 350, 84, 78, '#6f8aa6') + elip(1210, 346, 66, 60, '#cfe4ea') + m('M1160,330 q50,-22 100,6 l-8,20 q-44,-22 -86,-6 Z', '#ffffff', .8)
+    cos += '<g transform="translate(250,330) rotate(-24)">' + m('M-20,-90 C20,-100 34,-50 14,-30 L10,92 L-14,92 L-14,-30 C-44,-50 -44,-84 -20,-90 Z', '#b98254') + '</g>'
+    cos += elip(240, 610, 48, 44, '#d9a94f') + elip(240, 610, 22, 20, '#b98a66') + elip(300, 640, 26, 24, '#b9604a')
+    c += capa('Lo que hace falta', g('aguada-xs', cos) * 2, 'normal')
+    return c + haz('M-60,-60 L420,-60 L1000,960 L300,960 Z', op=.4), ''
+
+
 # --- objetos ---------------------------------------------------------------------
 
 def olla(col, osc, luz):
@@ -272,6 +340,67 @@ def noa():
     ojo = trazo('M50,166 q12,10 24,2', '#4a2a26', 5, .95) + trazo('M44,198 q8,6 15,0', '#a85a4a', 4, .9)
     man = elip(168, 210, 24, 19, '#e3ae8a')
     return g('aguada-s', s) * 2 + g('aguada-s', ray) + g('aguada-xs', cab + man) * 2 + g('pincel', ojo)
+
+
+PIEL, PIEL_O, PIJ, PIJ_O = '#e9b896', '#cf946e', '#e9c46a', '#c99a45'
+
+
+def bebe_cuerpo():
+    """Noa boca arriba, vista desde encima: el pijama y los brazos."""
+    s = elip(38, 58, 24, 22, PIEL) + elip(342, 58, 24, 22, PIEL)
+    s += m('M118,40 C80,30 56,36 40,40 L44,84 C74,92 96,100 116,116 Z M262,40 C300,30 324,36 340,40 L336,84 C306,92 284,100 264,116 Z', PIJ_O)
+    s += m('M112,24 C150,8 230,8 268,24 C288,90 290,170 280,236 C240,256 140,256 100,236 C90,170 92,90 112,24 Z', PIJ)
+    lun = ''.join(elip(x, y, 7, 7, '#fff3cf') for x, y in [(140, 70), (190, 60), (240, 74), (124, 130), (168, 118), (214, 124), (256, 136), (142, 184), (190, 176), (238, 188)])
+    return g('aguada-s', s) * 2 + g('aguada-xs', lun + trazo('M190,24 V240', PIJ_O, 4, .7))
+
+
+def bebe_cara(i):
+    cab = elip(110, 112, 88, 84, PIEL) + elip(24, 118, 16, 20, PIEL_O) + elip(196, 118, 16, 20, PIEL_O)
+    pel = m('M26,100 C24,40 70,18 112,18 C158,18 198,44 194,100 C176,66 150,52 118,56 C116,44 104,44 104,56 C70,54 42,70 26,100 Z', '#5a3a30')
+    mej = elip(60, 142, 18, 12, '#e08f78', .6) + elip(160, 142, 18, 12, '#e08f78', .6)
+    if i == 0:
+        f = elip(78, 112, 9, 11, '#3a2420') + elip(142, 112, 9, 11, '#3a2420') + elip(81, 108, 3, 3, '#fff') + elip(145, 108, 3, 3, '#fff') + trazo('M98,156 q12,-6 24,0', '#a85a4a', 5, .95) + trazo('M64,90 q12,-8 24,-2 M132,88 q12,-6 24,2', '#5a3a30', 4, .8)
+    elif i == 1:
+        f = trazo('M64,114 q13,-16 27,0 M129,114 q13,-16 27,0', '#3a2420', 6, .95) + m('M82,140 C96,150 126,150 138,140 C136,172 86,172 82,140 Z', '#9a4a42') + elip(110, 160, 14, 7, '#e08f88') + rect(104, 142, 10, 8, '#fffaf0')
+    else:
+        f = elip(48, 114, 8, 11, '#3a2420') + elip(104, 114, 9, 11, '#3a2420') + elip(46, 110, 3, 3, '#fff') + elip(101, 110, 3, 3, '#fff') + trazo('M60,156 q12,8 26,0', '#a85a4a', 5, .95) + trazo('M36,92 q12,-8 22,-2 M94,90 q12,-6 22,2', '#5a3a30', 4, .8)
+    return g('aguada-s', cab) * 2 + g('aguada-xs', pel + mej) * 2 + g('pincel', f) * 2
+
+
+def bebe_piernas(i):
+    if i:  # levantadas: los pies hacia quien mira
+        s = m('M76,150 C56,110 60,70 84,50 L140,56 C150,90 146,130 134,156 Z M244,150 C264,110 260,70 236,50 L180,56 C170,90 174,130 186,156 Z', PIEL)
+        s += elip(100, 48, 36, 42, PIEL_O) + elip(220, 48, 36, 42, PIEL_O) + elip(100, 44, 33, 39, PIEL) + elip(220, 44, 33, 39, PIEL)
+        s += ''.join(elip(100 + d, 14 + abs(d) * .3, 7, 7, PIEL) + elip(220 + d, 14 + abs(d) * .3, 7, 7, PIEL) for d in (-24, -12, 0, 12, 24)) + elip(100, 58, 14, 12, '#e08f78', .5) + elip(220, 58, 14, 12, '#e08f78', .5)
+    else:
+        s = m('M84,6 L156,20 C158,70 140,120 116,150 L62,140 C50,90 58,40 84,6 Z M236,6 L164,20 C162,70 180,120 204,150 L258,140 C270,90 262,40 236,6 Z', PIEL)
+        s += elip(86, 160, 32, 24, PIEL) + elip(234, 160, 32, 24, PIEL) + trazo('M70,100 q24,12 54,4 M250,100 q-24,12 -54,4', PIEL_O, 5, .6)
+    return g('aguada-s', s) * 2
+
+
+def bebe_pantalon():
+    s = m('M66,4 C130,16 190,16 254,4 C280,60 276,120 262,168 L190,176 C184,140 172,96 160,76 C148,96 136,140 130,176 L58,168 C44,120 40,60 66,4 Z', PIJ) + elip(94, 178, 40, 22, PIJ_O) + elip(226, 178, 40, 22, PIJ_O)
+    lun = ''.join(elip(x, y, 7, 7, '#fff3cf') for x, y in [(90, 50), (146, 40), (214, 44), (84, 104), (124, 118), (238, 100), (200, 124), (96, 150), (226, 150)])
+    return g('aguada-s', s) * 2 + g('aguada-xs', lun)
+
+
+def bebe_panal(i):
+    if i == 2:  # el limpio, extendido debajo
+        s = m('M16,20 C60,8 260,8 304,20 L300,74 C260,78 236,90 226,120 L94,120 C84,90 60,78 20,74 Z', '#fffdf6') + trazo('M40,34 C110,26 210,26 280,34 M100,108 C130,100 190,100 220,108', '#b9c8d8', 5, .8)
+        return g('aguada-xs', s) * 2
+    s = m('M52,8 C120,20 200,20 268,8 L276,56 C236,60 206,84 192,122 L128,122 C114,84 84,60 44,56 Z', '#fffdf6') + trazo('M66,24 C130,34 190,34 254,24', '#b9c8d8', 5, .8)
+    if i == 0:
+        s += m('M124,70 C140,60 180,60 196,70 C190,96 178,112 160,112 C142,112 130,96 124,70 Z', '#ecdca8', .8)
+    return g('aguada-xs', s) * 2
+
+
+def cierre():
+    return g('aguada-xs', rect(6, 6, 56, 26, '#6f8aa6') + rect(12, 11, 44, 7, '#cfe0ee', .8)) * 2
+
+
+def panuelo():
+    s = m('M10,20 C40,4 90,12 120,8 C128,40 120,80 124,106 C90,116 40,104 14,110 C4,80 14,50 10,20 Z', '#cfe4ea') + trazo('M30,34 C60,28 84,36 106,30 M28,64 C60,58 84,68 108,60', '#8fb0c0', 4, .7)
+    return g('aguada-xs', s) * 2
 
 
 def aro():
@@ -409,6 +538,9 @@ OBJETOS = {
     'boca_0': (182, 88, lambda: boca(0)), 'boca_1': (182, 88, lambda: boca(1)), 'boca_2': (182, 88, lambda: boca(2)),
     'taza_0': (134, 112, lambda: taza('#e9dcc4', '#b39a86', '#6a3f2c')), 'taza_1': (134, 112, lambda: taza('#7d9cc4', '#4f6a92', '#7a4a30')), 'taza_2': (134, 112, lambda: taza('#cf7a62', '#92483e', '#5a3426')),
     'cosa_0': (120, 116, lambda: otra(0)), 'cosa_1': (120, 116, lambda: otra(1)), 'cosa_2': (120, 116, lambda: otra(2)),
+    'bebe_cuerpo': (380, 262, bebe_cuerpo), 'cara_0': (220, 206, lambda: bebe_cara(0)), 'cara_1': (220, 206, lambda: bebe_cara(1)), 'cara_2': (220, 206, lambda: bebe_cara(2)),
+    'piernas_0': (320, 190, lambda: bebe_piernas(0)), 'piernas_1': (320, 170, lambda: bebe_piernas(1)), 'pantalon': (320, 206, bebe_pantalon),
+    'panal_0': (320, 130, lambda: bebe_panal(0)), 'panal_1': (320, 130, lambda: bebe_panal(1)), 'panal_2': (320, 130, lambda: bebe_panal(2)), 'cierre': (68, 38, cierre), 'panuelo': (132, 118, panuelo),
     'agarre': (116, 76, agarre), 'marca': (78, 68, marca), 'ojo': (70, 70, ojo), 'pliegue': (92, 26, pliegue), 'tachon': (402, 34, tachon), 'velo': (8, 8, velo),
 }
 HOJA = 2040
@@ -427,7 +559,7 @@ def hoja_de_objetos():
     return s, y + alto, '// Lo escribe tools/arte/promesas.py: dónde está cada objeto (x, y, ancho, alto).\n{\n' + '\n'.join(ron) + '\n}\n'
 
 
-LAMINAS = {f.__name__: f for f in (cocina, rincon, suelo, tazas, bomba, papeles, pared, silla, mesa, mantel)}
+LAMINAS = {f.__name__: f for f in (cocina, rincon, suelo, tazas, bomba, papeles, pared, silla, mesa, mantel, alcoba, desayuno, desayuno_mesa, cambiador)}
 
 
 def con_cuerpo(png):
