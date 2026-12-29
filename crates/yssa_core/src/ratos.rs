@@ -1,9 +1,10 @@
-//! Los ratos de «Lo que prometí»: ocho cosas cortas, cada una de alguien.
+//! Los ratos de «Lo que prometí»: nueve cosas cortas, cada una de alguien.
 //!
 //! Ninguna se pierde. Equivocarse se nota, y quien se equivoca mucho lo
 //! tiene más fácil a la siguiente. Aquí solo hay reglas: qué se oye, qué
 //! se ve y qué se dice lo pone quien las dibuja.
 //!
+//! - Pañal (Noa): paso a paso, y sin prisa cuando se quiere ir.
 //! - Ollas (Orla): tres a la vez, y cada una se remueve dos veces.
 //! - Mecer (Clara y Noa): tres golpes y un silencio. El silencio cuenta.
 //! - Vigilante (Ari): se inventa entero, menos los ojos, que son cosa suya.
@@ -17,6 +18,7 @@ use serde::Deserialize;
 
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq, Hash)]
 pub enum Rato {
+    Panal,
     Ollas,
     Mecer,
     Vigilante,
@@ -28,7 +30,8 @@ pub enum Rato {
 }
 
 impl Rato {
-    pub const TODOS: [Rato; 8] = [
+    pub const TODOS: [Rato; 9] = [
+        Rato::Panal,
         Rato::Ollas,
         Rato::Mecer,
         Rato::Vigilante,
@@ -66,6 +69,7 @@ pub enum Eco {
 /// Un rato en marcha.
 #[derive(Debug, Clone)]
 pub enum Jugada {
+    Panal(Panal),
     Ollas(Ollas),
     Mecer(Mecer),
     Vigilante(Vigilante),
@@ -79,6 +83,7 @@ pub enum Jugada {
 impl Jugada {
     pub fn nueva(rato: Rato, semilla: u32) -> Jugada {
         match rato {
+            Rato::Panal => Jugada::Panal(Panal::default()),
             Rato::Ollas => Jugada::Ollas(Ollas::default()),
             Rato::Mecer => Jugada::Mecer(Mecer::default()),
             Rato::Vigilante => Jugada::Vigilante(Vigilante::default()),
@@ -92,6 +97,7 @@ impl Jugada {
 
     pub fn tecla(&mut self, t: Tecla) -> Option<Eco> {
         match self {
+            Jugada::Panal(j) => j.tecla(t),
             Jugada::Ollas(j) => j.tecla(t),
             Jugada::Mecer(j) => j.tecla(t),
             Jugada::Vigilante(j) => j.tecla(t),
@@ -107,6 +113,7 @@ impl Jugada {
     /// vertical hacia arriba.
     pub fn avanzar(&mut self, dt: f32, hacia: (f32, f32)) -> Option<Eco> {
         match self {
+            Jugada::Panal(j) => j.avanzar(dt),
             Jugada::Ollas(j) => j.avanzar(dt),
             Jugada::Mecer(j) => j.avanzar(dt),
             Jugada::Vigilante(j) => j.avanzar(dt),
@@ -129,6 +136,7 @@ impl Jugada {
 
     pub fn acabada(&self) -> bool {
         match self {
+            Jugada::Panal(j) => j.paso >= PASOS_DEL_PANAL.len(),
             Jugada::Ollas(j) => j.hechas >= 1.0,
             Jugada::Mecer(j) => j.calma >= 1.0,
             Jugada::Vigilante(j) => j.acabado(),
@@ -144,6 +152,7 @@ impl Jugada {
     pub fn va(&self) -> f32 {
         let de = |a: usize, b: usize| a as f32 / b as f32;
         match self {
+            Jugada::Panal(j) => de(j.paso, PASOS_DEL_PANAL.len()),
             Jugada::Ollas(j) => j.hechas.min(1.0),
             Jugada::Mecer(j) => j.calma.clamp(0.0, 1.0),
             Jugada::Vigilante(j) => j.ojos() as f32 / 6.0,
@@ -241,6 +250,97 @@ impl Ollas {
             }
         }
         eco
+    }
+}
+
+// --- Noa, por la mañana -------------------------------------------------------
+
+/// Lo que hay que hacer, en orden.
+pub const PASOS_DEL_PANAL: [Tecla; 8] = [
+    Tecla::Abajo,
+    Tecla::Arriba,
+    Tecla::Izquierda,
+    Tecla::Derecha,
+    Tecla::Abajo,
+    Tecla::Izquierda,
+    Tecla::Derecha,
+    Tecla::Arriba,
+];
+/// Antes de qué pasos se gira para irse.
+const SE_VA_ANTES_DE: [usize; 3] = [2, 5, 7];
+/// Lo que tarda en decidir si una cara le hace gracia.
+pub const SE_LO_PIENSA_S: f32 = 1.3;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Noa {
+    /// Se deja.
+    Tranquila,
+    /// Se está dando la vuelta.
+    SeVa,
+    /// Mira la cara que se le ha puesto. Lo que lleva mirándola.
+    SeLoPiensa(f32),
+}
+
+/// Cambiarla paso a paso. Cuando se quiere ir no vale sujetarla: se le hace
+/// una cara y se espera a que se ría, que es cosa suya y tarda.
+#[derive(Debug, Clone)]
+pub struct Panal {
+    pub paso: usize,
+    pub noa: Noa,
+    /// Lo que hace que se rio por última vez.
+    pub risa: f32,
+    /// Las veces que ya se ha girado.
+    giros: usize,
+}
+
+impl Default for Panal {
+    fn default() -> Self {
+        Panal {
+            paso: 0,
+            noa: Noa::Tranquila,
+            risa: 99.0,
+            giros: 0,
+        }
+    }
+}
+
+impl Panal {
+    fn tecla(&mut self, t: Tecla) -> Option<Eco> {
+        let toca = *PASOS_DEL_PANAL.get(self.paso)?;
+        match (self.noa, t) {
+            (Noa::Tranquila, Tecla::Hacer) => {
+                self.risa = 0.0;
+                Some(Eco::Paso)
+            }
+            (Noa::Tranquila, t) if t == toca => {
+                self.paso += 1;
+                if SE_VA_ANTES_DE.get(self.giros) == Some(&self.paso) {
+                    self.giros += 1;
+                    self.noa = Noa::SeVa;
+                }
+                Some(Eco::Bien)
+            }
+            // Con prisa, vuelve a empezar a pensárselo.
+            (Noa::SeVa | Noa::SeLoPiensa(_), Tecla::Hacer) => {
+                self.noa = Noa::SeLoPiensa(0.0);
+                Some(Eco::Paso)
+            }
+            _ => Some(Eco::Mal),
+        }
+    }
+
+    fn avanzar(&mut self, dt: f32) -> Option<Eco> {
+        self.risa += dt;
+        let Noa::SeLoPiensa(lleva) = &mut self.noa else {
+            return None;
+        };
+        *lleva += dt;
+        if *lleva < SE_LO_PIENSA_S {
+            return None;
+        }
+        self.noa = Noa::Tranquila;
+        self.risa = 0.0;
+        Some(Eco::Cambia)
     }
 }
 
@@ -818,6 +918,11 @@ mod tests {
             assert!(t < 90.0, "no se acaba: {j:?}");
             let mut hacia = (0.0, 0.0);
             let tecla = match j {
+                Jugada::Panal(p) => match p.noa {
+                    Noa::Tranquila => Some(PASOS_DEL_PANAL[p.paso]),
+                    Noa::SeVa => Some(Tecla::Hacer),
+                    Noa::SeLoPiensa(_) => None,
+                },
                 Jugada::Ollas(o) => {
                     let peor = (0..3)
                         .max_by(|a, b| o.calor[*a].total_cmp(&o.calor[*b]))
@@ -916,6 +1021,23 @@ mod tests {
             o.tecla(t);
         }
         assert_eq!(o.calor, antes);
+    }
+
+    #[test]
+    fn a_noa_no_se_le_mete_prisa() {
+        let mut p = Panal::default();
+        assert_eq!(p.tecla(Tecla::Izquierda), Some(Eco::Mal), "va en orden");
+        p.tecla(Tecla::Abajo);
+        p.tecla(Tecla::Arriba);
+        assert_eq!(p.noa, Noa::SeVa);
+        assert_eq!(p.tecla(Tecla::Izquierda), Some(Eco::Mal), "no se deja");
+        // Una cara tras otra no le da tiempo a reírse.
+        for _ in 0..10 {
+            p.tecla(Tecla::Hacer);
+            assert_eq!(p.avanzar(SE_LO_PIENSA_S * 0.8), None);
+        }
+        assert_eq!(p.avanzar(SE_LO_PIENSA_S * 0.3), Some(Eco::Cambia));
+        assert_eq!(p.tecla(Tecla::Izquierda), Some(Eco::Bien));
     }
 
     #[test]

@@ -8,16 +8,52 @@
 // Textos: propuesta de programación; faltan el repaso de guion y el visto
 // bueno de la autora.
 (
-    titulo: "Lo que prometí",
+    titulo: "Quieren hablar conmigo",
     yo: (
         nombre: Some("Yo"),
         es: "Hijo, hermano, marido, padre. Ingeniero.",
-        apunte: "Arreglo cosas que otros dan por rotas. Cuando tengo miedo, cuento. Todo lo que prometo lo apunto, y casi todo lo cumplo tarde. Esta semana quiero empezar por la lista.",
+        apunte: "Arreglo cosas que otros dan por rotas. Cuando tengo miedo, cuento. Todo lo que prometo lo apunto, y casi todo lo cumplo tarde.",
     ),
+    // Lo primero que se ve: abrir los ojos en la cama. Con cada frase, un
+    // poco más.
+    despierta: [
+        (quien: "", texto: "Lunes. La luz todavía no ha llegado a la cama."),
+        (quien: "", texto: "En el cajón suena el reloj de mi padre. Nunca ha dado la hora buena."),
+        (quien: "clara", texto: "¿Estás despierto? El desayuno, sí."),
+    ],
+    // Escenas que esperan a haber visitado a alguien: con ellas empieza la
+    // historia grande.
+    tras_la_primera: ["prologo_cuaderno"],
     promesas: [
         (
+            id: "desayuno", quien: "clara", zona: "casa_narrador", rato: Panal, al_empezar: true,
+            presenta: ["noa"],
+            lista: "Clara y Noa: desayunar juntos",
+            accion: Some("Desayunar con Clara y Noa"),
+            objetivo: "Ve a desayunar con Clara y Noa (F)",
+            apunte: Some("Anoche se hizo tarde y se quedaron. Unas noches dormimos todos aquí y otras en casa de su madre. Estudia terapia del habla."),
+            saluda: "Buenos días. Hay pan, hay café y hay un pañal.",
+            antes: [
+                (quien: "clara", texto: "Siéntate antes de ponerte a arreglar algo."),
+                (quien: "", texto: "Noa me mira. Siempre mira mucho rato antes de decidir si algo le hace gracia."),
+                (quien: "narrador", texto: "Buenos días, Noa."),
+                (quien: "noa", texto: "(Se lo piensa. Luego se ríe entera, hasta los pies.)"),
+                (quien: "clara", texto: "Te ha elegido a ti. El pañal también."),
+            ],
+            como: "Haz lo que pide la nota, paso a paso. Si Noa se gira para escaparse, hazle una cara y espera a que se ría: tarda un poco. Otra cara antes de tiempo, y vuelve a pensárselo.",
+            teclas: "W A S D  lo que pida la nota     F  hacerle una cara",
+            cierra: [
+                (quien: "narrador", texto: "Al derecho y sin instrucciones."),
+                (quien: "clara", texto: "Te vi leerlas anoche."),
+                (quien: "clara", texto: "Medio Valle quiere hablar contigo, cada uno de lo suyo. Elige tú por quién empiezas. No hace falta que arregles nada: con que vayas, basta."),
+                (quien: "", texto: "Me dio la lista, escrita con su letra. Ella se volvía con Noa a casa de Orla, y dejó la puerta abierta para que yo también saliera."),
+            ],
+            de_mi: "Leo las instrucciones de todo, también de mis hijos.",
+            minutos: 30,
+        ),
+        (
             id: "ollas", quien: "orla", zona: "casa_orla", rato: Ollas,
-            lista: "A Orla, cuidarle las ollas una mañana",
+            lista: "Orla: que le cuide las ollas una mañana",
             objetivo: "Cuídale las ollas a Orla, la madre de Clara (F)",
             saluda: "Llegas tarde, pero llegas. Agarra la cuchara. Cada olla se remueve dos veces.",
             como: "Tres ollas al fuego y ninguna espera. Ve a la que esté más cerca de subirse y remuévela dos veces seguidas. Una sola vuelta no cuenta.",
@@ -33,8 +69,8 @@
             guarda: ["guerreros_amigos"],
         ),
         (
-            id: "mecer", quien: "clara", zona: "casa_orla", tras: ["ollas"], rato: Mecer,
-            lista: "A Clara, dormir yo a Noa para que ella estudie",
+            id: "mecer", quien: "clara", zona: "casa_orla", rato: Mecer,
+            lista: "Clara: que duerma yo a Noa y ella estudie",
             objetivo: "Duerme a Noa para que Clara pueda estudiar (F)",
             saluda: "Tengo el examen en menos de tres meses y una hija que no quiere dormir. Te toca.",
             como: "Tres golpes suaves en la espalda y uno en que no se hace nada. Ese también cuenta: escúchala respirar. Oye un compás entero antes de empezar.",
@@ -49,8 +85,8 @@
             minutos: 20,
         ),
         (
-            id: "vigilante", quien: "ari", zona: "casa_orla", tras: ["mecer"], rato: Vigilante,
-            lista: "A Ari, dibujar juntos un monstruo",
+            id: "vigilante", quien: "ari", zona: "casa_orla", rato: Vigilante,
+            lista: "Ari: un monstruo, dibujado entre los dos",
             objetivo: "Dibuja un monstruo con Ari, tu hijo (F)",
             saluda: "Tú haces el cuerpo. Los ojos no, que tú pones siempre dos.",
             como: "Inventa el monstruo: cuerpo, boca, brazos y color. Cuando te guste, dáselo a Ari y él lo acaba.",
@@ -65,8 +101,8 @@
             minutos: 25,
         ),
         (
-            id: "tazas", quien: "emil", zona: "casa_emil", tras: ["vigilante"], rato: Tazas,
-            lista: "A Emil, ayudarle a recoger las tazas",
+            id: "tazas", quien: "emil", zona: "casa_emil", rato: Tazas,
+            lista: "Emil: que le ayude a encontrar sus tazas",
             objetivo: "Ayuda a Emil, tu amigo físico, a recoger sus tazas (F)",
             saluda: "Pasa. No pises los papeles. Tengo once tazas y en la mesa nunca me salen.",
             como: "Cuenta todas las tazas de la mesa sin contar ninguna dos veces. Hay cosas que se parecen a una taza y no lo son.",
@@ -81,8 +117,8 @@
             minutos: 25,
         ),
         (
-            id: "bomba", quien: "mara", zona: "estacion_bombeo", tras: ["vigilante"], rato: Bomba,
-            lista: "A Mara, ir a oír la bomba",
+            id: "bomba", quien: "mara", zona: "estacion_bombeo", rato: Bomba,
+            lista: "Mara: que vaya a oír la bomba",
             objetivo: "Ve a oír la bomba con Mara, que es quien la cuida (F)",
             saluda: "No traigas nada. Ponte aquí y mira las agujas.",
             como: "Cinco agujas que deberían moverse juntas. Una va con retraso. Espera a verla y señálala.",
@@ -96,8 +132,8 @@
             minutos: 25,
         ),
         (
-            id: "papeles", quien: "ilse", zona: "archivo", tras: ["vigilante"], rato: Papeles,
-            lista: "A Ilse, ordenarle unos papeles sin leerlos",
+            id: "papeles", quien: "ilse", zona: "archivo", rato: Papeles,
+            lista: "Ilse: que ordene unos papeles sin leerlos",
             objetivo: "Ordénale unos papeles a Ilse, tu hermana (F)",
             saluda: "Por fecha. Del más viejo al más nuevo. Y sin leerlos, que te conozco.",
             como: "Pon los seis papeles por su año, el más viejo a la izquierda. Uno no trae fecha: cuanto más amarillo, más viejo.",
@@ -113,8 +149,8 @@
             guarda: ["archivo_ilse"],
         ),
         (
-            id: "pared", quien: "joel", zona: "grietas_norte", tras: ["vigilante"], rato: Pared,
-            lista: "A Joel, subir una vez por donde sube él",
+            id: "pared", quien: "joel", zona: "grietas_norte", rato: Pared,
+            lista: "Joel: que suba una vez por donde sube él",
             objetivo: "Sube la pared con Joel, tu hermano menor (F)",
             saluda: "Deja el plano abajo, ingeniero. La pared se lee con los pies.",
             como: "Mira por dónde sube Joel y luego sube igual, agarre por agarre. Si te sueltas, te lo enseña otra vez.",
@@ -129,8 +165,8 @@
             minutos: 30,
         ),
         (
-            id: "silla", quien: "edda", zona: "casa_edda", tras: ["vigilante"], rato: Silla,
-            lista: "A mi madre, mirar la silla que cojea",
+            id: "silla", quien: "edda", zona: "casa_edda", rato: Silla,
+            lista: "Mi madre: que mire la silla que cojea",
             objetivo: "Calza la silla que cojea en casa de Edda, tu madre (F)",
             saluda: "¿Trajiste el pan? No, trajiste herramientas. Pues mira la silla, que baila.",
             como: "Es la silla de más, la que nadie usa. Pon papel doblado bajo cada pata hasta que las cuatro toquen el suelo y pruébala.",
@@ -141,13 +177,13 @@
                 (quien: "narrador", texto: "No viene nadie más, mamá."),
                 (quien: "edda", texto: "Si tanto te molesta, siéntate tú."),
             ],
-            de_mi: "Prometí tres reparaciones en esta casa. Esta no estaba en la lista.",
+            de_mi: "Vine por una silla y conté las tres cosas que aún no he reparado aquí.",
             minutos: 30,
         ),
     ],
     mesa: (
         quien: "edda", zona: "casa_edda",
-        lista: "A todos, llegar a la comida del domingo",
+        lista: "Todos: que llegue a la comida del domingo",
         objetivo: "Come el domingo en casa de tu madre, con todos (F)",
         accion: "Sentarte a la mesa con todos",
         titulo: "La mesa del domingo",

@@ -374,19 +374,24 @@ exista en su guion.
 
 ## Lo que prometí (`promesas.ron`)
 
-La primera semana presenta a la gente. Al empezar una partida nueva se conoce
-al narrador («Yo») y él saca su lista: ocho promesas, una por persona, que son
-visitas con un rato jugable corto, y al final la comida del domingo en casa de
-Edda. Primero los de casa (Orla, Clara, Ari); luego, en cualquier orden, Emil,
-Mara, Ilse, Joel y Edda. Los textos son propuesta de programación: falta que
-Ana y guion los repasen.
+La primera semana presenta a la gente. Una partida nueva empieza en la cama:
+se abren los ojos (`despierta`), se desayuna con Clara y Noa, se cambia a Noa
+y Clara da la lista de quienes quieren hablar con el narrador. Quien juega
+elige por quién seguir (W S y Enter) cada vez que acaba con uno. Son ocho
+visitas, cada una con un rato jugable, y al final la comida del domingo en
+casa de Edda. Los textos son propuesta de programación: falta que Ana y guion
+los repasen.
 
 - `promesas`: `id`, `quien`, `zona` (donde se cumple; vale también el escalón o
-  el fondo de esa casa), `tras` (las que van antes), `rato` (el minijuego:
-  `Ollas`, `Mecer`, `Vigilante`, `Tazas`, `Bomba`, `Papeles`, `Pared` o
-  `Silla`), lo que se lee (`lista`, `objetivo`, `saluda`, `como`, `teclas`,
-  `cierra`), `de_mi` (lo que se aprende del narrador), `minutos` y `guarda`:
-  escenas del guion que esperan a que se conozca a esa persona.
+  el fondo de esa casa), `rato` (el minijuego: `Panal`, `Ollas`, `Mecer`,
+  `Vigilante`, `Tazas`, `Bomba`, `Papeles`, `Pared` o `Silla`), lo que se lee
+  (`lista`, `objetivo`, `saluda`, `antes`, `como`, `teclas`, `cierra`), `de_mi`
+  (lo que se aprende del narrador), `minutos` y `guarda`: escenas del guion que
+  esperan a que se conozca a esa persona.
+- `al_empezar: true` es la de la primera mañana: va antes que las demás y no
+  sale en la lista. `presenta`: a quién más se conoce en ella.
+- `tras_la_primera`: escenas que esperan a la primera visita. Con ellas llega
+  la hoja de «Tu meta»; hasta entonces es «Un día normal».
 - `mesa`: la comida, el domingo entre las once y las tres, con todo cumplido.
 - `gente`: la tarjeta de cada cual. Quien habla sin que se le haya visitado se
   presenta con una nota al margen la primera vez.
@@ -398,6 +403,7 @@ atasca, X sale y al minuto Q deja que lo acabe la otra persona.
 
 Reglas en `yssa_core::promesas` y `yssa_core::ratos`; pantallas en
 `yssa_game::promesas`; dibujo con `tools/arte/promesas.py`. Para probar:
-`?rato=ollas` (o `mecer`, `vigilante`, `tazas`, `bomba`, `papeles`, `pared`,
-`silla`, `mesa`), `?promesas=0` sin lista y `?promesas=1` con ella aunque haya
-otros parámetros. Fuera de la web: `YSSA_RATO` y `YSSA_PROMESAS`.
+`?rato=desayuno` (o `ollas`, `mecer`, `vigilante`, `tazas`, `bomba`, `papeles`,
+`pared`, `silla`, `mesa`), `?promesas=0` sin nada de esto, `?promesas=1` desde la
+cama aunque haya otros parámetros y `?promesas=lista` directo a la lista. Fuera
+de la web: `YSSA_RATO` y `YSSA_PROMESAS`.

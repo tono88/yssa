@@ -7,7 +7,7 @@ Casas(
         Casa(
             id: "casa_narrador", nombre: "Tu casa", de: [],
             cosas: [
-                Cosa(id: "mesa", que: "La mesa. El plato del otro lado está limpio, sin usar."),
+                Cosa(id: "mesa", que: "La mesa. Los días que Clara no se queda, el plato del otro lado sigue limpio."),
                 Cosa(id: "lampara", que: "La lámpara de las placas. Contra su luz se nota más lo que no se mueve que lo que se mueve."),
                 Cosa(id: "cama", que: "La cama. Aquí el día se cierra solo."),
                 Cosa(id: "banco", que: "Fibra, un clavo en el marco y paciencia: aquí se tuerce el cordel.", hace: ["cordel"]),

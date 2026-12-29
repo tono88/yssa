@@ -350,7 +350,7 @@ def casa_narrador(c):
     ventana(c, 80); estante(c, 250, 70, "cajas"); perchero(c, 340)
     mesa(c, 150, 110); plato(c, 172, 104); plato(c, 224, 104, (244, 240, 232)); silla(c, 120, 126); silla(c, 256, 126)
     lampara(c, 300, 40); cama(c, 20, 60); banco(c, 250, 190, 100, "cordel")
-    return dict(mesa=(198, 180), lampara=(313, 76), cama=(92, 110), banco=(300, 240)), [("", 130, 200)]
+    return dict(mesa=(198, 180), lampara=(313, 76), cama=(92, 110), banco=(300, 240)), [("clara", 226, 188), ("", 130, 200)]
 
 
 def casa_edda(c):
